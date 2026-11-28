@@ -6,7 +6,8 @@ PROVES: test_labels_stay_blind_until_saved, test_error_and_praise_can_coexist_wi
     test_removed_sources_are_hidden_from_the_library, test_corpus_observation_cannot_store_a_retry,
     test_a_shaped_fix_keeps_its_words_pace_and_pauses, test_the_rewrite_is_the_kept_one_else_made_once,
     test_an_acted_mistake_goes_through_the_import_lane_with_its_state_and_name,
-    test_acted_clips_are_only_the_founders_and_never_a_coach_queue (N708 Act it).
+    test_acted_clips_are_only_the_founders_and_never_a_coach_queue (N708 Act it),
+    test_the_correct_version_is_paired_with_its_error (N709).
 """
 from unittest.mock import Mock, patch
 
@@ -162,7 +163,7 @@ def test_an_acted_mistake_goes_through_the_import_lane_with_its_state_and_name(c
         assert response.status_code == 202
         kwargs = start.call_args.kwargs
         assert kwargs["topic"] == "Rushing" and kwargs["language"] == "pl"
-        assert kwargs["acted"] == {"state": "tense", "pattern": "Rushing"}
+        assert kwargs["acted"] == {"state": "tense", "role": "error", "pattern": "Rushing"}
         assert kwargs["uploader_id"] == "curator"
         bad = {**form, "state": "calm", "audio_file": (BytesIO(b"voice"), "mistake.webm")}
         assert client.post("/v2/user/speaking-patterns/acted", headers=headers, data=bad,
@@ -184,14 +185,39 @@ def test_acted_clips_are_only_the_founders_and_never_a_coach_queue(client):
     assert acted_examples.acted_clip(database, "curator", TAKE, SNIP) is None
     database.takes.list_training_import_sessions.return_value = [ACTED]
     database.get_snippets_by_session.return_value = [database.get_snippet_by_id.return_value]
-    with patch("services.corpus_coach_queue.playback_body", return_value={"url": "https://audio"}):
+    with (patch("services.corpus_coach_queue.playback_body", return_value={"url": "https://audio"}),
+          patch("services.vv_suite.for_clip", return_value={"version": "vv-1"})):
         listed = acted_examples.listing(database, "curator")
     assert listed["names"] == ["Rushing"]
     assert listed["recordings"][0]["clips"] == [{"snippet_id": SNIP, "words": "We start in March.",
-                                                 "duration_ms": 5000, "start_offset_ms": 0, "src": "https://audio"}]
+                                                 "duration_ms": 5000, "start_offset_ms": 0, "src": "https://audio",
+                                                 "vv": {"version": "vv-1"}}]
+    assert listed["recordings"][0]["role"] == "error"
     headers = {"Authorization": "Bearer test"}
     from routes.v2 import speaking_patterns as routes
     with (patch.object(routes, "queued_corpus_clip", return_value=(None, None)),
           patch.object(acted_examples, "acted_clip", return_value=MOMENT),
           patch.object(speaking_patterns, "clip_examples", return_value={"examples": [], "cues": {}})):
         assert client.get(PATH, headers=headers).status_code == 200
+
+
+def test_the_correct_version_is_paired_with_its_error(client):
+    def client_post(headers, form):
+        return client.post("/v2/user/speaking-patterns/acted", headers=headers, data=form,
+                           content_type="multipart/form-data")
+    from io import BytesIO
+    headers = {"Authorization": "Bearer test"}
+    database = Mock()
+    database.v2_get_session_by_id.return_value = ACTED
+    with (patch("routes.v2.speaking_patterns.db", database),
+          patch("services.training_import_request.start_training_import",
+                return_value=({"ok": True, "status": "processing", "session_id": "c1"}, 202)) as start):
+        form = {"state": "tense", "role": "correct", "pair_of": TAKE, "language": "pl",
+                "audio_file": (BytesIO(b"voice"), "right.webm")}
+        assert client_post(headers, form).status_code == 202
+        assert start.call_args.kwargs["acted"] == {"state": "tense", "role": "correct",
+                                                    "pattern": "Rushing", "pair_of": TAKE}
+        database.v2_get_session_by_id.return_value = {**ACTED, "user_id": "someone-else"}
+        form["audio_file"] = (BytesIO(b"voice"), "right.webm")
+        assert client_post(headers, form).status_code == 400
+        assert start.call_count == 1

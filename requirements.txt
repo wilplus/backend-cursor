@@ -46,6 +46,8 @@ librosa==0.10.2
 numba==0.67.0
 llvmlite==0.49.0
 soundfile>=0.12.0
+# The VV suite's voice quality: jitter, shimmer, HNR, formants (N709). GPLv3, server-side only.
+praat-parselmouth==0.4.7
 # Slide-deck parsing (UX Wave 4, PDF-only): pypdf extracts per-slide text from
 # the uploaded PDF. Lazy-imported in services/deck_parser.py. (PPTX is not
 # converted server-side — users export to PDF; LibreOffice was dropped.)

@@ -17,7 +17,7 @@ here plays it to a speaker. Odyssey reads of these clips come later.
 from __future__ import annotations
 
 import logging
-from typing import Any, Optional
+from typing import Any
 
 from services.refusal import Refusal
 
@@ -31,9 +31,11 @@ SPEAKER_LABEL = "Act it"
 MAX_AUDIO_BYTES = 3_000_000
 #: The founder's acted recordings read per list.
 LIST_LIMIT = 200
+#: An acted recording is the error, or the same line said correctly (N709).
+ROLES = ("error", "correct")
 
 
-def acted_of(session: Any) -> Optional[dict]:
+def acted_of(session: Any) -> dict | None:
     """The acted marker of an import, or None."""
     ctx = session.get("intake_context") if isinstance(session, dict) else None
     acted = ctx.get("acted") if isinstance(ctx, dict) else None
@@ -48,7 +50,7 @@ def _owned(session: Any, curator: str) -> bool:
             and not (ctx or {}).get("archived_at"))
 
 
-def acted_clip(database: Any, curator: str, session_id: str, snippet_id: str) -> Optional[dict]:
+def acted_clip(database: Any, curator: str, session_id: str, snippet_id: str) -> dict | None:
     """A clip of the founder's own acted recording, or None."""
     try:
         snippet = database.get_snippet_by_id(str(snippet_id))
@@ -70,23 +72,41 @@ def _text(value: Any, limit: int) -> str:
     return value.strip()
 
 
+def _paired_error(database: Any, curator: str, pair_of: Any) -> dict:
+    """The founder's own acted error a correct recording answers."""
+    session = database.v2_get_session_by_id(str(pair_of)) if pair_of else None
+    acted = acted_of(session) or {}
+    if not _owned(session, curator) or acted.get("role", "error") != "error":
+        raise Refusal("INVALID_ACTED", "Record the error first.", 400)
+    return acted
+
+
 def start(database: Any, curator: str, upload: Any, form: Any) -> tuple[dict, int]:
     """POST: one acted recording into the import lane; 202 while it is
-    written out."""
+    written out. ``role`` "correct" with ``pair_of`` (the error's session)
+    is the same line said the right way (N709): it takes its error's name
+    and state."""
     from services.training_import_request import start_training_import
     state = form.get("state")
     language = (form.get("language") or "").strip().lower()
-    if state not in STATES or language not in LANGUAGES or upload is None:
+    role = form.get("role") or "error"
+    if state not in STATES or language not in LANGUAGES or role not in ROLES or upload is None:
         raise Refusal("INVALID_ACTED", "Choose the state and record the mistake.", 400)
-    pattern = _text(form.get("pattern"), 100)
+    acted: dict = {"state": state, "role": role}
+    if role == "correct":
+        error = _paired_error(database, curator, form.get("pair_of"))
+        acted.update(pattern=str(error.get("pattern") or ""), state=error.get("state") or state,
+                     pair_of=str(form.get("pair_of")))
+    else:
+        acted["pattern"] = _text(form.get("pattern"), 100)
     return start_training_import(
         database, upload, {"speaker_label": SPEAKER_LABEL, "note": "Act it"},
-        uploader_id=curator, topic=pattern, language=language,
-        acted={"state": state, "pattern": pattern},
+        uploader_id=curator, topic=acted["pattern"], language=language, acted=acted,
     )
 
 
-def _clip(snippet: dict) -> Optional[dict]:
+def _clip(snippet: dict, database: Any = None, language: str = "pl") -> dict | None:
+    from services import vv_suite
     from services.corpus_coach_queue import playback_body
     from services.speaking_patterns import clip_words
     if type(snippet.get("duration_ms")) is not int or snippet["duration_ms"] <= 0:
@@ -98,6 +118,8 @@ def _clip(snippet: dict) -> Optional[dict]:
         "duration_ms": snippet["duration_ms"],
         "start_offset_ms": snippet.get("start_offset_ms") or 0,
         "src": playback["url"] if playback else None,
+        # The clip's vocal and verbal cues (N709), measured once and kept.
+        "vv": vv_suite.for_clip(database, snippet, language) if database is not None else None,
     }
 
 
@@ -112,15 +134,17 @@ def listing(database: Any, curator: str) -> dict:
             continue
         acted = acted_of(row) or {}
         name = str(acted.get("pattern") or "")
-        if name and name not in names:
+        if name and name not in names and acted.get("role", "error") == "error":
             names.append(name)
         status = row.get("analysis_state") or "ready"
         clips = []
         if status == "ready":
             snippets = database.get_snippets_by_session(str(row["id"])) or []
-            clips = [clip for clip in map(_clip, snippets) if clip]
+            language = str((row.get("intake_context") or {}).get("language") or "pl")
+            clips = [clip for clip in (_clip(s, database, language) for s in snippets) if clip]
         recordings.append({
             "session_id": str(row["id"]), "state": acted.get("state"), "pattern": name,
+            "role": acted.get("role", "error"), "pair_of": acted.get("pair_of"),
             "status": status, "created_at": row.get("created_at"), "clips": clips,
         })
     return {"recordings": recordings, "names": names, "states": list(STATES)}
