@@ -232,6 +232,15 @@ def _acted_fields(acted: Optional[dict]) -> dict:
     return {"acted": dict(acted)}
 
 
+def stamp_spoken_language(context: dict, language: str) -> None:
+    """The spoken language, and one transcription call. Parts plus a second
+    whole-file call was the multi-minute wait on a longer take."""
+    code = str(language).strip().lower()
+    context["language"] = code
+    context["transcription_language"] = code
+    context["one_transcription"] = True
+
+
 def _refusal(language: Optional[str]) -> Optional[dict]:
     """Why an import may not start, or None: no language was given (N56.4:
     the language is required)."""
@@ -381,7 +390,7 @@ def prepare_training_import(
     if idem:
         session_context["import_key"] = idem
     if language and str(language).strip():
-        session_context["language"] = str(language).strip().lower()
+        stamp_spoken_language(session_context, language)
     session_context.update(_acted_fields(acted))
     # Parked so the STATUS poll can report it without re-reading the audio —
     # duration is what separates "never decoded" from "decoded but nothing
@@ -569,6 +578,14 @@ def run_training_import_analysis(
     if database is None:
         from services.db import db as database
 
+    import time
+    started = time.monotonic()
+
+    def _timed(stage: str, begin: float) -> float:
+        logger.info("training_import timing sid=%s stage=%s ms=%d",
+                    session_id, stage, int((time.monotonic() - begin) * 1000))
+        return time.monotonic()
+
     session_id = prepared["session_id"]
     arc_id = prepared["arc_id"]
     picked_stages = set(prepared.get("stages") or DEFAULT_STAGES)
@@ -577,6 +594,7 @@ def run_training_import_analysis(
 
     # 5. The analysis — the SAME call a live take makes, with the unticked
     #    stages skipped (stages=None on the live path = everything, unchanged).
+    stage = started
     try:
         from services.lab_recording import process_lab_recording
         readout = process_lab_recording(
@@ -589,6 +607,7 @@ def run_training_import_analysis(
             parent_audio_url=prepared.get("parent_audio_url"),
             stages=picked_stages,
         ) or {}
+        stage = _timed("transcribe_and_cut", stage)
     except Exception as e:
         logger.error("training_import: analysis failed for %s: %s",
                      filename, e, exc_info=True)
@@ -672,21 +691,21 @@ def run_training_import_analysis(
     #    it; a failed write is assigned again by the speaker's next import.
     _assign_split(database, session_context, session_id)
 
-    # An acted recording's VV suite is measured HERE, before ready, so the
-    # founder's poll (GET /acted) only reads what was stored. Measuring on
-    # that poll ran Praat for every clip of every acted recording, outlived
-    # the proxy, and the "Writing out your words…" screen never moved on.
+    # Ready as soon as the words are cut. The VV suite is the same audio
+    # measured again; it must not hold the "writing out" screen.
+    try:
+        database.takes.set_session_analysis_state(session_id, "ready")
+        stage = _timed("ready", stage)
+    except Exception:
+        pass
     try:
         from services.acted_examples import remember_suite
         remember_suite(database, session_id, session_context)
+        _timed("vv_suite", stage)
     except Exception:
         logger.warning("training_import: acted suite was not measured for %s",
                        session_id, exc_info=True)
-
-    try:
-        database.takes.set_session_analysis_state(session_id, "ready")
-    except Exception:
-        pass
+    _timed("total", started)
 
     return {
         "ok": True,
