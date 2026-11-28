@@ -161,6 +161,56 @@ def v2_speaking_pattern_right_way(session, snippet):
         language, clip.get("words") if isinstance(clip.get("words"), list) else None, complete))
 
 
+def _voice_refused(made: dict):
+    if made.get("voice_status") != 401:
+        return None
+    return _json({"code": "SPEECH_TO_SPEECH_REFUSED", "error": "Speech to speech was refused.",
+                  "line": made.get("line"), "line_changed": made.get("line_changed"),
+                  "generated": None, "voice": None}, 401)
+
+
+@v2_bp.route(_ROOT + "/corpus/<session>/<snippet>/in-their-voice", methods=["POST"])
+@require_founder
+@phase1_provider_route
+def v2_speaking_pattern_in_their_voice(session, snippet):
+    """One click: this clip's speaker says the corrected version (N712).
+    Nothing is cloned until this request, and nothing is stored."""
+    from services import intervention_vv, moment_picker_vv, vv_suite
+    from services.authorized_provider import ProviderCoordinates
+    from services.authorized_voice_provider import AuthorizedVoiceProvider
+    from services.llm import chat_complete
+    from services.llm_config import SPEC_SAY_IT_STRONGER
+    body = request.get_json(silent=True) or {}
+    pattern = body.get("pattern") if isinstance(body.get("pattern"), str) else ""
+    if not pattern.strip():
+        return _json({"code": "INVALID_PATTERN", "error": "Choose what you heard."}, 400)
+    try:
+        clip = _source_moment("corpus", session, snippet)
+    except Refusal as error:
+        return _json(error.body, error.status)
+    imported = db.v2_get_session_by_id(session)
+    language = str((imported or {}).get("intake_context", {}).get("language") or "pl")
+    snippets = [s for s in db.get_snippets_by_session(session) or []
+                if type(s.get("duration_ms")) is int and s["duration_ms"] > 0]
+    deviation = moment_picker_vv.deviations(_stored_suites(snippets)).get(str(clip.get("id") or snippet), {})
+    score = body.get("score") if isinstance(body.get("score"), (int, float)) else 1.0
+
+    def complete(messages):
+        system = next((m["content"] for m in messages if m.get("role") == "system"), "")
+        user = next((m["content"] for m in messages if m.get("role") == "user"), "")
+        result = chat_complete(spec=SPEC_SAY_IT_STRONGER, system=system, user=user, surface="intervention_rewrite")
+        return result.text if result is not None else None
+
+    owner = str(request.user_id)
+    made = intervention_vv.voice_for_clip(
+        vv_suite._clip_pcm(clip), speaking_patterns.clip_words(clip), pattern.strip(),
+        deviation, float(score), acted_examples.listing(db, owner)["recordings"],
+        language, clip.get("words") if isinstance(clip.get("words"), list) else None, complete,
+        AuthorizedVoiceProvider(db, ProviderCoordinates(owner, session, None)), owner)
+    refused = _voice_refused(made)
+    return refused if refused is not None else _json(made)
+
+
 @v2_bp.route(_ROOT + "/golden", methods=["GET"])
 @require_founder
 def v2_speaking_pattern_golden():

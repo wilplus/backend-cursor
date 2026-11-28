@@ -6,7 +6,8 @@ OUTCOME: Directions from a pair have the right signs. The Praat guide on a
     is refused.
 PROVES: test_directions_from_a_pair_have_the_right_signs,
     test_the_praat_guide_is_slower_and_longer_when_asked,
-    test_a_longer_hedgier_line_is_refused.
+    test_a_longer_hedgier_line_is_refused,
+    test_their_voice_is_cloned_only_for_the_call_and_a_refusal_is_not_replaced.
 """
 import numpy as np
 
@@ -44,6 +45,72 @@ def test_the_praat_guide_is_slower_and_longer_when_asked():
     assert guided is not None and len(guided) > len(sig)
     before, after = vocal(sig, words=8), vocal(guided, words=8)
     assert after["articulation_rate_wpm"] < before["articulation_rate_wpm"]
+
+
+class _Speech:
+    def __init__(self, audio: bytes):
+        self.audio = audio
+
+
+class _Voice:
+    def __init__(self, fail=None):
+        self.fail = fail
+        self.calls: list[str] = []
+        self.deleted = False
+
+    def create_voice(self, **_kwargs):
+        self.calls.append("create")
+        if self.fail == "create":
+            from services.elevenlabs_client import VoiceProviderError
+            raise VoiceProviderError("invalid_key", 401)
+        return "voice-1"
+
+    def speak(self, **_kwargs):
+        self.calls.append("speak")
+        return _Speech(b"tts")
+
+    def convert(self, **_kwargs):
+        self.calls.append("convert")
+        if self.fail == "convert":
+            from services.elevenlabs_client import VoiceProviderError
+            raise VoiceProviderError("invalid_key", 401)
+        return _Speech(b"sts")
+
+    def delete_voice(self, **_kwargs):
+        self.deleted = True
+        self.calls.append("delete")
+
+
+def test_their_voice_is_cloned_only_for_the_call_and_a_refusal_is_not_replaced():
+    voice = _Voice()
+    heard = iv.say_in_their_voice(voice, owner_key="founder", sample=b"wav", delivery=b"guide",
+                                  line="We start in March.", line_changed=False)
+    assert heard == b"sts" and voice.calls == ["create", "convert", "delete"] and voice.deleted
+    said = _Voice()
+    iv.say_in_their_voice(said, owner_key="founder", sample=b"wav", delivery=None,
+                          line="We start in March.", line_changed=True)
+    assert said.calls == ["create", "speak", "delete"]
+    refused = _Voice(fail="convert")
+    try:
+        iv.say_in_their_voice(refused, owner_key="founder", sample=b"wav", delivery=b"guide",
+                              line="We start.", line_changed=False)
+    except Exception as error:
+        assert getattr(error, "status", None) == 401
+    else:
+        raise AssertionError("a refused speech-to-speech call was replaced")
+    assert refused.calls == ["create", "convert", "delete"] and "speak" not in refused.calls
+    idle = _Voice()
+
+    def _nothing(*_args, **_kwargs):
+        return {"line": "We start.", "line_changed": False, "audio": None, "generated": None}
+
+    original = iv.for_clip
+    iv.for_clip = _nothing
+    try:
+        skipped = iv.voice_for_clip(_voice(), "We start.", "Rushing", {}, 1.0, [], "en", None, None, idle, "founder")
+    finally:
+        iv.for_clip = original
+    assert idle.calls == [] and skipped.get("voice") is None
 
 
 def test_a_longer_hedgier_line_is_refused():

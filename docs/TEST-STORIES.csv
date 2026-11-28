@@ -2026,7 +2026,8 @@ tests/test_intervention_vv.py,Story,": The founder asks for the right way of a l
 synthetic clip is slower and longer when asked. A longer, hedgier rewrite
 is refused.",": test_directions_from_a_pair_have_the_right_signs,
 test_the_praat_guide_is_slower_and_longer_when_asked,
-test_a_longer_hedgier_line_is_refused.",
+test_a_longer_hedgier_line_is_refused,
+test_their_voice_is_cloned_only_for_the_call_and_a_refusal_is_not_replaced.",
 tests/test_iphone_m4a_take.py,Story,"As a speaker recording in the iPhone app, I want my Take (an m4a the phone writes itself, N655, N662) to be heard like a web Take, so that it reaches the Ideal Text and the feedback. (Critical path: record.)","O1  An iPhone m4a, whose index sits at the END of the file as iOS writes
 it, passes the no-speech gate and decodes in full: before, ffmpeg read
 it from stdin, found nothing, and the gate refused it as ""no_audio"".

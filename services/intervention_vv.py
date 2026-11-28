@@ -254,6 +254,65 @@ def _moved(before: dict, after: dict, plan: dict[str, float]) -> dict[str, bool]
     }
 
 
+def _wav_bytes(sig: np.ndarray) -> bytes:
+    return base64.b64decode(_wav(sig))
+
+
+def say_in_their_voice(voice: Any, *, owner_key: str, sample: bytes, delivery: bytes | None,
+                       line: str, line_changed: bool) -> bytes:
+    """One click: a temporary clone of this clip says the corrected version,
+    then the clone is deleted. A provider refusal is not replaced by another
+    method. Nothing is stored."""
+    from config import Config
+    voice_id = None
+    try:
+        voice_id = voice.create_voice(owner_key=owner_key, sample=sample, filename="clip.wav",
+                                      content_type="audio/wav")
+        if line_changed and line.strip():
+            spoken = voice.speak(owner_key=owner_key, voice_id=voice_id, body={
+                "text": line, "model_id": Config.ELEVENLABS_MODEL_ID})
+        else:
+            spoken = voice.convert(owner_key=owner_key, voice_id=voice_id,
+                                   audio=delivery or sample, filename="guide.wav",
+                                   content_type="audio/wav")
+        return spoken.audio
+    finally:
+        if voice_id:
+            try:
+                voice.delete_voice(owner_key=owner_key, voice_id=voice_id)
+            except Exception:
+                logger.warning("intervention: the temporary voice was not deleted", exc_info=True)
+
+
+def voice_for_clip(sig: np.ndarray | None, words: str, pattern: str, deviation: dict[str, float], score: float,
+                   recordings: list[dict], language: str, timed: list[dict] | None,
+                   complete: Callable[[list[dict[str, str]]], str | None] | None,
+                   voice: Any, owner_key: str) -> dict:
+    """The corrected version, said in a temporary clone of this clip. The
+    clone exists only for this call."""
+    made = for_clip(sig, words, pattern, deviation, score, recordings, language, timed, complete)
+    if sig is None or len(sig) < SAMPLE_RATE // 2:
+        return made
+    from services.elevenlabs_client import VoiceProviderError
+    line = str(made.get("line") or words)
+    changed = bool(made.get("line_changed")) and bool(line.strip())
+    delivery = base64.b64decode(made["audio"]) if isinstance(made.get("audio"), str) else None
+    if not changed and delivery is None:
+        made["voice"] = None
+        return made
+    try:
+        spoken = say_in_their_voice(
+            voice, owner_key=owner_key, sample=_wav_bytes(sig), delivery=delivery,
+            line=line, line_changed=changed)
+    except VoiceProviderError as error:
+        made["voice"] = None
+        made["voice_error"] = error.kind
+        made["voice_status"] = error.status
+        return made
+    made["voice"] = base64.b64encode(spoken).decode("ascii")
+    return made
+
+
 def for_clip(sig: np.ndarray | None, words: str, pattern: str, deviation: dict[str, float], score: float,
             recordings: list[dict], language: str, timed: list[dict] | None,
             complete: Callable[[list[dict[str, str]]], str | None] | None) -> dict:
