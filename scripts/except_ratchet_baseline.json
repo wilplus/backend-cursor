@@ -78,7 +78,7 @@
   "services/journey_messages.py": 1,
   "services/lab_analysis_dispatch.py": 1,
   "services/lab_audio_storage.py": 1,
-  "services/lab_recording.py": 4,
+  "services/lab_recording.py": 3,
   "services/lab_recording_gate.py": 1,
   "services/lab_recording_persistence.py": 3,
   "services/lab_recording_response.py": 2,

@@ -99,6 +99,9 @@ WRITERS: dict[str, list[tuple[dict, str]]] = {
         ({"role": "bot", "kind": "text", "metadata": {"offer": "sunday_note", "sunday_note_id": "n"}}, SPEAKING)],
     "services/voice_notebook.py": [({"role": "bot", "kind": "text", "metadata": {"offer": "voice_notebook"}},PRINCIPLES)],
     "services/your_why.py": [({"role": "bot", "kind": "text", "metadata": {"offer": "your_why"}},PRINCIPLES)],
+    "services/take_error_match.py": [  # the moment that fits a named error
+        ({"role": "bot", "kind": "text", "metadata": {"arc_id": "a", "take_session_id": "t",
+                                                       "chat_practice": {"tool": "right_way"}}}, SPEAKING)],
     # The app's own rows (POST /v2/user/lounge/messages): a Take's readout,
     # the walk's steps, a typed line to Will, an offer the app makes.
     "routes/v2/lounge.py": [

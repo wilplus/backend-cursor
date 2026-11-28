@@ -74,6 +74,7 @@ def receipt_payload(raw: object) -> dict | None:
 
 def _measure(audio: bytes, transcript: str, *, practice_words: list[dict] | None = None,
              language: str = "en") -> dict:
+    """Step 4, when this recording is a try: also store a VV suite on the attempt."""
     from services.audio_metrics import SAMPLE_RATE, analyze_pcm_window, decode_audio_to_pcm
     from services.plan_flow import MIN_VOICED_SEC
 

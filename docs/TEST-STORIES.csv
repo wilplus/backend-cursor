@@ -4281,6 +4281,9 @@ O6 -> TakeDoorTest::test_practice_follows_the_hosts_switch_for_a_take_made_in_th
 TakeDoorTest::test_a_practice_cannot_be_started_while_the_hosts_switch_is_off
 TakeDoorTest::test_no_exercise_is_offered_while_the_hosts_switch_is_off
 O7 -> TakeDoorTest::test_the_hosts_developer_mode_does_not_count_the_tag","N642 item 7, N644, N648 item 8 (founder, 11 November 2026): Artur's chat, set up by hand, does what the speaking coach does; the loop is never copied or broken (Never 3); a Take reaches someone else only when its speaker sends it (Privacy 4f). Built on tests/test_take_sends.py's in-memory chat tables."
+tests/test_take_error_match.py,Story,": After a take, the chat names the moment that fits a named error and says whether a try moved toward its right way.",": The closest moment is chosen from the VV suites. The stored number
+says how far the attempt moved, and the reply says closer or further.",": test_the_closest_moment_is_named,
+test_a_try_stores_how_far_it_moved_and_says_closer_or_further.",
 tests/test_take_feedback_candidates.py,Story,"As a speaker, I want the Confident Voice moment I am asked about to be quoted from my own words in this Take, so that the feedback points at what I really said.","O1  The quote is the phrase the model picked when I said it; else a
 phrase I said that the Ideal Text shares; else the start of that
 slide's paragraph (a route), never words from elsewhere.

@@ -18100,3 +18100,22 @@ No migration in this entry. The rules: [AI voice in practice](https://github.com
 4. **The words are covered.** The standing OK of 28 November 2026, 18:00 Warsaw, "No need to ask just do it all you have my ok either way," covers the new sentences: "That sits with the right way." and "That still sounds like the original moment."
 
 No migration in this entry. The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
+
+**N715 · After a take, the chat names the error and the right way** (founder, 28 November 2026, 20:42 Warsaw: remove the walk marks and the say-it-stronger cards, keep the Ideal Text; 20:46 Warsaw: "That's all we want" — transcribe, Ideal Text, a VV suite on every moment, then the chat names the closest error, shows its right way, and says whether a try moved closer). Extends N714.
+
+1. **A finished take is the words and the suites.** It is transcribed, the Ideal Text is built, and every moment gets a VV suite. The walk's marks are not made and the say-it-stronger cards are not generated. The screen does not wait for either. The take opens as soon as it is marked ready.
+2. **The chat names the moment.** It uses the VV moment picker (N710) against this user's error and right-way pairs. It says which error the closest moment looks like, or comes close to, and quotes that moment. It then shows that error's right way, and an approved version when one is stored.
+3. **The try is measured.** The chat mic is ready for that ask. The attempt gets a VV suite. How far it moved from the error toward the right way is stored as a number. The reply says only whether it moved closer, moved further, or stayed about where it was.
+4. **What still reads the old marks.** The pace offer in the chat reads a stored bake and does not offer when there is none. The coach email and the acoustic KPI do not read the marks, and they stay.
+5. **The words are covered.** The standing OK of 28 November 2026, 18:00 Warsaw, covers the new sentences.
+
+No migration in this entry. The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
+
+**N716 · One feature at a time, and nothing is deleted without a yes** (founder, 28 November 2026, 20:54 Warsaw: a lean, minimalist, laser-focused method. Only one feature at a time; it is documented, then tested with users, then the next. Everything clear and transparent. Every function must be documented. Any function without a clear goal in the current flow must be proposed for deletion and deleted only once he approves).
+
+1. **One feature at a time.** It is written down, then tried with users, then the next one starts. The current feature is the take flow in N715.
+2. **Every function in that flow says what it is for** and which step it serves.
+3. **Deletion is a proposal until he says yes.** Code is not removed unless he has already named it. He has named, and those stay removed: memorable-moment scoring, slide scores, feedback-moment suggestions, the walk's marks, and the say-it-stronger cards. Everything else that does not serve the flow is listed in the deletion proposal and waits.
+4. **Docs that are clearly superseded may be removed.** The proposal itself is a reference page, not a rule.
+
+No migration in this entry. The rules: [the deletion proposal](docs/DELETION-PROPOSAL.md).

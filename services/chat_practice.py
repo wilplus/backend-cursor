@@ -402,6 +402,8 @@ def _practice_result(database, user: str, message_id: str, project: str | None, 
             ("Powtórz ten sam fragment jeszcze raz. Możesz go przeczytać albo powiedzieć własnymi słowami.",
              "Try the same passage again. Read the line or say it in your own words."), language,
         ))
+    if plan.get("tool") == "right_way":
+        return _right_way_try(plan, heard, language, moment)
     if plan["tool"] == "ai_audio":
         return _opening_retry(database, user, project, moment, plan, heard, language)
     if not pace_landed(original, heard, plan.get("reading", "")):
@@ -414,6 +416,22 @@ def _practice_result(database, user: str, message_id: str, project: str | None, 
                                   next_plan, _copy(_PACE_DONE, language))
         return answer, {**metadata, **completed}
     return _copy(_PACE_DONE, language), completed
+
+
+def _right_way_try(plan: dict, heard: dict, language: str, moment: dict) -> tuple[str, dict]:
+    """Steps 4 and 5. The attempt already has a VV suite. Say closer or further, and store the number."""
+    from services.take_error_match import movement, reading_line
+
+    attempt = (heard.get("metrics") or {}).get("vv")
+    moved = movement(attempt, plan.get("error_vv"), plan.get("right_vv"))
+    line = reading_line(moved, language) or _copy((
+        "Nagraj ten fragment jeszcze raz.",
+        "Record that part once more.",
+    ), language)
+    text, meta = _offer(moment, plan, line)
+    if moved:
+        meta = {**meta, "vv_movement": moved}
+    return text, meta
 
 
 def opening_example(database, user: str, moment: dict, heard: dict) -> str | None:
