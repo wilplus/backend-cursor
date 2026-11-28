@@ -136,12 +136,16 @@ def _examples(recordings: list[dict], pattern: str) -> list[tuple[str, str]]:
 
 
 def rewrite_line(words: str, pattern: str, examples: list[tuple[str, str]], language: str,
-                 complete: Callable[[list[dict[str, str]]], str | None]) -> str | None:
-    """One new line. None when the model gives nothing usable."""
+                 complete: Callable[[list[dict[str, str]]], str | None], direction: str = "") -> str | None:
+    """One new line. None when the model gives nothing usable.
+
+    ``direction`` is the founder's own instruction, such as slower or warmer.
+    """
     shots = "\n".join(f"Error: {old}\nRight way: {new}" for old, new in examples)
+    steer = f"\nHow to say it: {direction.strip()}" if direction.strip() else ""
     messages = [
         {"role": "system", "content": "Rewrite the line with fewer hedges and fillers. Keep the meaning. One line only."},
-        {"role": "user", "content": f"Mistake: {pattern}\nLanguage: {language}\n{shots}\nError: {words}\nRight way:"},
+        {"role": "user", "content": f"Mistake: {pattern}\nLanguage: {language}\n{shots}\nError: {words}{steer}\nRight way:"},
     ]
     text = complete(messages)
     if not isinstance(text, str):
@@ -315,41 +319,61 @@ def voice_for_clip(sig: np.ndarray | None, words: str, pattern: str, deviation: 
     return made
 
 
+_DEFAULT_PLAN: dict[str, float] = {
+    "pace_ratio": 0.9, "pause_share": 0.04, "pitch_range_st": 1.5, "pitch_end_sign": -1.0,
+    "loudness_end_drop_db": -1.0, "hedges_per_100": -1.0, "fillers_per_100": -1.0,
+}
+
+
 def for_clip(sig: np.ndarray | None, words: str, pattern: str, deviation: dict[str, float], score: float,
             recordings: list[dict], language: str, timed: list[dict] | None,
-            complete: Callable[[list[dict[str, str]]], str | None] | None) -> dict:
+            complete: Callable[[list[dict[str, str]]], str | None] | None,
+            direction: str = "", forced_line: str | None = None) -> dict:
+    """The right way for one clip. A missing or tiny clip says so and stops."""
     if sig is None or len(sig) < SAMPLE_RATE // 2:
         return {"line": words, "line_changed": False, "directions": {}, "audio": None,
-                "generated": None, "reason": "no_audio", "check": {"moved": False, "cues": {}}}
-    return build(sig, words, pattern, deviation, score, recordings, language, timed, complete)
+                "generated": None, "guided": None, "reason": "no_audio", "check": {"moved": False, "cues": {}}}
+    return build(sig, words, pattern, deviation, score, recordings, language, timed, complete,
+                 direction, forced_line)
 
 
 def build(sig: np.ndarray, words: str, pattern: str, deviation: dict[str, float], score: float,
           recordings: list[dict], language: str, timed: list[dict] | None,
-          complete: Callable[[list[dict[str, str]]], str | None] | None) -> dict:
-    """The right way for one clip. Audio is omitted when the check does not move."""
+          complete: Callable[[list[dict[str, str]]], str | None] | None,
+          direction: str = "", forced_line: str | None = None) -> dict:
+    """The right way for one clip.
+
+    A pair sets the guide. With no pair, a small default guide still runs so
+    the after can be heard. ``forced_line`` keeps the founder's own words.
+    ``direction`` is passed to the rewrite. The audio is returned with the check.
+    """
     pair = closest_pair(deviation, recordings, pattern)
-    if not pair:
-        return {"line": words, "line_changed": False, "directions": {}, "audio": None,
-                "generated": None, "reason": "no_pair", "check": {"moved": False, "cues": {}}}
-    plan = directions(_clip_vv(pair["error"]) or {}, _clip_vv(pair["correct"]) or {}, score)
+    if pair:
+        plan = directions(_clip_vv(pair["error"]) or {}, _clip_vv(pair["correct"]) or {}, score)
+        guided = "pair"
+    else:
+        plan = dict(_DEFAULT_PLAN)
+        guided = "default"
     line, changed = words, False
-    if verbal_moves(plan) and complete is not None:
-        rewritten = rewrite_line(words, pattern, _examples(recordings, pattern), language, complete)
+    if isinstance(forced_line, str) and forced_line.strip() and line_ok(words, forced_line.strip(), language):
+        line, changed = forced_line.strip(), forced_line.strip() != words
+    elif complete is not None and (verbal_moves(plan) or bool(direction.strip()) or guided == "default"):
+        rewritten = rewrite_line(words, pattern, _examples(recordings, pattern), language, complete, direction)
         if rewritten and rewritten != words:
             line, changed = rewritten, True
     audio = guide(sig, plan, timed)
     if audio is None:
         return {"line": line, "line_changed": changed, "directions": plan, "audio": None,
-                "generated": None, "reason": "no_guide", "check": {"moved": False, "cues": {}}}
+                "generated": None, "guided": guided, "reason": "no_guide", "check": {"moved": False, "cues": {}}}
     before = (measure(sig, words, language).get("vocal") or {})
     after = (measure(audio, words, language).get("vocal") or {})
     cues = _moved(before, after, plan)
     moved = all(cues.values())
     return {
         "line": line, "line_changed": changed, "directions": plan,
-        "audio": _wav(audio) if moved else None,
-        "generated": True if moved else None,
+        "audio": _wav(audio),
+        "generated": True,
+        "guided": guided,
         "reason": None if moved else "not_moved",
         "check": {"moved": moved, "cues": cues},
     }

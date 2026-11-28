@@ -101,6 +101,43 @@ def _against_stored(flats: dict[str, dict[str, float]], baseline: dict) -> dict[
     return out
 
 
+def library_suites(recordings: list[dict]) -> dict[str, Any]:
+    """Stored VV suites on acted clips.
+
+    A short recording with no speaker baseline is read against these. The
+    warm-up baseline, when it is ready, is applied first and is not replaced.
+    """
+    out: dict[str, Any] = {}
+    for recording in recordings:
+        for index, clip in enumerate(recording.get("clips") or []):
+            suite = clip.get("vv")
+            if isinstance(suite, dict):
+                out[f"{recording.get('session_id')}:{clip.get('snippet_id') or index}"] = suite
+    return out
+
+
+def _from_library(suites: dict[str, Any], recordings: list[dict]) -> dict[str, dict[str, float]]:
+    """Distance from the acted library's usual. Empty when that pool is short."""
+    own = {clip: flat(suite) for clip, suite in suites.items()}
+    own = {clip: cues for clip, cues in own.items() if cues}
+    pooled = {clip: flat(suite) for clip, suite in library_suites(recordings).items()}
+    pooled = {clip: cues for clip, cues in pooled.items() if cues}
+    pooled.update({f"clip:{key}": value for key, value in own.items()})
+    if len(pooled) < MIN_CLIPS:
+        return {}
+    out: dict[str, dict[str, float]] = {clip: {} for clip in own}
+    for key, scale in SCALES.items():
+        values = [cues[key] for cues in pooled.values() if key in cues]
+        if len(values) < MIN_CLIPS:
+            continue
+        middle = float(median(values))
+        spread = max(pstdev(values), scale * 0.5)
+        for clip, cues in own.items():
+            if key in cues:
+                out[clip][key] = (cues[key] - middle) / spread
+    return {clip: cues for clip, cues in out.items() if cues}
+
+
 def deviations(suites: dict[str, Any], baseline: dict | None = None) -> dict[str, dict[str, float]]:
     """Each clip's cues as distance from the speaker's usual, in steps of spread.
 
@@ -159,14 +196,20 @@ def for_recording(suites: dict[str, Any], recordings: list[dict],
                   baseline: dict | None = None) -> dict:
     """Suggestions for every clip of one recording.
 
-    Step 6. ``baseline`` is the speaker's stored VV baseline. Library
+    Step 6. ``baseline`` is the speaker's stored VV baseline and wins when
+    it is ready. A short recording with no baseline is read against the
+    acted library when that library has enough measured clips. Library
     pairs keep the signature they already have.
     """
     sigs = signatures(recordings)
     devs = deviations(suites, baseline)
+    own = bool(devs)
+    if not devs:
+        devs = _from_library(suites, recordings)
     return {
         "rules": RULES_VERSION,
         "errors": {name: len(pairs) for name, pairs in sigs.items()},
-        "baseline": bool(devs),
+        "baseline": own,
+        "normalisation": "recording" if own else ("library" if devs else "none"),
         "suggestions": {clip: s for clip, d in devs.items() if (s := suggest(d, sigs))},
     }

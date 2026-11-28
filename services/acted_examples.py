@@ -92,7 +92,10 @@ def start(database: Any, curator: str, upload: Any, form: Any) -> tuple[dict, in
     role = form.get("role") or "error"
     if state not in STATES or language not in LANGUAGES or role not in ROLES or upload is None:
         raise Refusal("INVALID_ACTED", "Choose the state and record the mistake.", 400)
-    acted: dict = {"state": state, "role": role}
+    kind = form.get("kind") or "error"
+    if kind not in ("error", "praise"):
+        raise Refusal("INVALID_ACTED", "Choose an error or a praise.", 400)
+    acted: dict = {"state": state, "role": role, "kind": kind}
     if role == "correct":
         error = _paired_error(database, curator, form.get("pair_of"))
         acted.update(pattern=str(error.get("pattern") or ""), state=error.get("state") or state,
@@ -156,6 +159,73 @@ def remember_suite(database: Any, session_id: str, session_context: dict | None,
         logger.warning("acted suite was not measured for %s", session_id, exc_info=True)
 
 
+def _public(session: dict, acted: dict, status: str, clips: list, accepted: bool = False) -> dict:
+    """One acted recording as the waiting room and the library read it.
+
+    An existing pair (a correct recording points at it) counts as accepted,
+    so pairs recorded before the library stay in the library. Removed rows
+    stay in the database and are left out of both lists by the caller.
+    """
+    chosen = str(acted.get("snippet_id") or "")
+    kept = next((clip for clip in clips if clip.get("snippet_id") == chosen), None)
+    if kept is None and clips:
+        kept = clips[0]
+    kept = kept or {}
+    return {
+        "session_id": str(session.get("id") or ""),
+        "state": acted.get("state"),
+        "pattern": str(acted.get("pattern") or ""),
+        "role": acted.get("role", "error"),
+        "kind": acted.get("kind") or "error",
+        "pair_of": acted.get("pair_of"),
+        "snippet_id": acted.get("snippet_id") or kept.get("snippet_id"),
+        "status": status,
+        "created_at": session.get("created_at"),
+        "clips": clips,
+        "accepted": bool(acted.get("accepted_at")) or accepted,
+        "removed": bool(acted.get("removed_at")),
+        "vv": bool(kept.get("vv")),
+        "duration_ms": kept.get("duration_ms") or 0,
+        "words": kept.get("words") or "",
+        "src": kept.get("src"),
+    }
+
+
+def _write_acted(database: Any, session: dict, acted: dict) -> None:
+    """Store the acted marker. The import row and its audio stay."""
+    context = dict(session.get("intake_context") or {})
+    context["acted"] = acted
+    if not database.takes.set_session_intake_context(str(session.get("id") or ""), context):
+        raise Refusal("SERVER_ERROR", "Couldn’t open or save the pattern library. Try again.", 500)
+
+
+def moment(database: Any, curator: str, session_id: str, action: str, body: dict | None = None) -> dict:
+    """Measure, accept, or remove one acted moment. Nothing is dropped.
+
+    Measure stores the VV suite the picker reads. Accept keeps the moment
+    in the library. Remove hides it from both lists and leaves the row.
+    """
+    from datetime import datetime, timezone
+    session = database.v2_get_session_by_id(str(session_id))
+    if not _owned(session, curator):
+        raise Refusal("NOT_FOUND", "Couldn’t open that recording. Try again.", 404)
+    acted = dict(acted_of(session) or {})
+    if action == "measure":
+        remember_suite(database, str(session_id), session.get("intake_context"))
+        return one(database, curator, session_id)
+    if action == "accept":
+        if not (body or {}).get("played"):
+            raise Refusal("INVALID_ACTED", "Play the after before you accept it.", 400)
+        acted["accepted_at"] = datetime.now(timezone.utc).isoformat()
+        _write_acted(database, session, acted)
+        return one(database, curator, session_id)
+    if action == "remove":
+        acted["removed_at"] = datetime.now(timezone.utc).isoformat()
+        _write_acted(database, session, acted)
+        return {"session_id": str(session_id), "removed": True}
+    raise Refusal("INVALID_ACTED", "Choose what to do with this moment.", 400)
+
+
 def one(database: Any, curator: str, session_id: str) -> dict:
     """One acted recording, for the screen that waits while its words are
     written out. The stored words and any suite already measured. It does
@@ -170,13 +240,7 @@ def one(database: Any, curator: str, session_id: str) -> dict:
     if status == "ready":
         snippets = database.get_snippets_by_session(str(session_id)) or []
         clips = [clip for clip in (_clip(s) for s in snippets) if clip]
-    return {
-        "session_id": str(session_id), "state": acted.get("state"),
-        "pattern": str(acted.get("pattern") or ""),
-        "role": acted.get("role", "error"), "pair_of": acted.get("pair_of"),
-        "snippet_id": acted.get("snippet_id"), "status": status,
-        "created_at": session.get("created_at"), "clips": clips,
-    }
+    return _public(session, acted, status, clips, accepted=False)
 
 
 def choose(database: Any, curator: str, session_id: Any, snippet_id: Any) -> dict:
@@ -216,10 +280,13 @@ def listing(database: Any, curator: str) -> dict:
         if status == "ready":
             snippets = database.get_snippets_by_session(str(row["id"])) or []
             clips = [clip for clip in (_clip(s) for s in snippets) if clip]
-        recordings.append({
-            "session_id": str(row["id"]), "state": acted.get("state"), "pattern": name,
-            "role": acted.get("role", "error"), "pair_of": acted.get("pair_of"),
-            "snippet_id": acted.get("snippet_id"),
-            "status": status, "created_at": row.get("created_at"), "clips": clips,
-        })
-    return {"recordings": recordings, "names": names, "states": list(STATES)}
+        recordings.append(_public(row, acted, status, clips, accepted=False))
+    paired = {str(item.get("pair_of") or "") for item in recordings if item.get("role") == "correct"}
+    kept = []
+    for item in recordings:
+        accepted = bool(item.get("accepted")) or item["session_id"] in paired
+        if item.get("removed"):
+            continue
+        item["accepted"] = accepted
+        kept.append(item)
+    return {"recordings": kept, "names": names, "states": list(STATES)}
