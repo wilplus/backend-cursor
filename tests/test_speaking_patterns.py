@@ -8,11 +8,10 @@ PROVES: test_labels_stay_blind_until_saved, test_error_and_praise_can_coexist_wi
     test_an_acted_mistake_goes_through_the_import_lane_with_its_state_and_name,
     test_acted_clips_are_only_the_founders_and_never_a_coach_queue (N708 Act it),
     test_the_correct_version_is_paired_with_its_error (N709),
-    test_a_corpus_recording_gets_the_vv_pickers_suggestions (N710),
+    test_the_corpus_batch_picker_is_gone_and_a_moment_is_accepted_only_after_it_is_played (N722),
     test_the_acted_poll_reads_the_stored_suite_and_does_not_measure,
     test_one_acted_recording_answers_with_its_words_and_suite,
-    test_the_founder_keeps_one_moment_of_a_longer_acted_take (N711),
-    test_a_cached_read_does_not_measure.
+    test_the_founder_keeps_one_moment_of_a_longer_acted_take (N711).
 """
 from unittest.mock import Mock, patch
 
@@ -168,7 +167,7 @@ def test_an_acted_mistake_goes_through_the_import_lane_with_its_state_and_name(c
         assert response.status_code == 202
         kwargs = start.call_args.kwargs
         assert kwargs["topic"] == "Rushing" and kwargs["language"] == "pl"
-        assert kwargs["acted"] == {"state": "tense", "role": "error", "pattern": "Rushing"}
+        assert kwargs["acted"] == {"state": "tense", "role": "error", "pattern": "Rushing", "kind": "error"}
         assert kwargs["uploader_id"] == "curator"
         bad = {**form, "state": "calm", "audio_file": (BytesIO(b"voice"), "mistake.webm")}
         assert client.post("/v2/user/speaking-patterns/acted", headers=headers, data=bad,
@@ -342,45 +341,25 @@ def test_the_correct_version_is_paired_with_its_error(client):
                 "audio_file": (BytesIO(b"voice"), "right.webm")}
         assert client_post(headers, form).status_code == 202
         assert start.call_args.kwargs["acted"] == {"state": "tense", "role": "correct",
-                                                    "pattern": "Rushing", "pair_of": TAKE}
+                                                    "pattern": "Rushing", "pair_of": TAKE, "kind": "error"}
         database.v2_get_session_by_id.return_value = {**ACTED, "user_id": "someone-else"}
         form["audio_file"] = (BytesIO(b"voice"), "right.webm")
         assert client_post(headers, form).status_code == 400
         assert start.call_count == 1
 
 
-def test_a_corpus_recording_gets_the_vv_pickers_suggestions(client):
+def test_the_corpus_batch_picker_is_gone_and_a_moment_is_accepted_only_after_it_is_played(client):
     headers = {"Authorization": "Bearer test"}
+    assert client.get(f"/v2/user/speaking-patterns/corpus/{TAKE}/suggestions", headers=headers).status_code == 404
     database = Mock()
-    corpus = {"id": TAKE, "source": "training_import", "intake_context": {"topic": "Talk", "language": "pl"}}
-    database.v2_get_session_by_id.return_value = corpus
-    database.get_snippets_by_session.return_value = [{"id": SNIP, "duration_ms": 4000}]
-    path = f"/v2/user/speaking-patterns/corpus/{TAKE}/suggestions"
+    database.v2_get_session_by_id.return_value = ACTED
+    database.takes.set_session_intake_context.return_value = True
+    path = f"/v2/user/speaking-patterns/acted/{TAKE}/moment"
     with (patch("routes.v2.speaking_patterns.db", database),
-          patch("services.vv_suite.for_clips", return_value={SNIP: {"version": "vv-1"}}) as measured,
-          patch("services.acted_examples.listing", return_value={"recordings": []}),
-          patch("services.moment_picker_vv.for_recording", return_value={"suggestions": {}}) as picked):
-        assert client.get(path, headers=headers).status_code == 200
-        assert measured.call_args.args[2] == "pl"
-        assert picked.call_args.args[0] == {SNIP: {"version": "vv-1"}}
-        database.v2_get_session_by_id.return_value = ACTED
-        assert client.get(path, headers=headers).status_code == 404
-
-
-def test_a_cached_read_does_not_measure(client):
-    headers = {"Authorization": "Bearer test"}
-    database = Mock()
-    corpus = {"id": TAKE, "source": "training_import", "intake_context": {"language": "pl"}}
-    database.v2_get_session_by_id.return_value = corpus
-    database.get_snippets_by_session.return_value = [
-        {"id": SNIP, "duration_ms": 4000, "metrics": {"vv": {"version": "vv-1"}}}]
-    path = f"/v2/user/speaking-patterns/corpus/{TAKE}/suggestions?cached=1"
-    with (patch("routes.v2.speaking_patterns.db", database),
-          patch("services.vv_suite.for_clips") as measured,
-          patch("services.acted_examples.listing", return_value={"recordings": []}),
-          patch("services.moment_picker_vv.for_recording", return_value={"suggestions": {}}) as picked):
-        response = client.get(path, headers=headers)
-        assert response.status_code == 200
-        assert response.get_json()["cached"] is True
-        assert measured.call_count == 0
-        assert picked.call_args.args[0] == {SNIP: {"version": "vv-1"}}
+          patch("services.acted_examples.one", return_value={"session_id": TAKE, "accepted": True})):
+        early = client.post(path, headers=headers, json={"action": "accept"})
+        assert early.status_code == 400
+        kept = client.post(path, headers=headers, json={"action": "accept", "played": True})
+        assert kept.status_code == 200
+        stored = database.takes.set_session_intake_context.call_args.args[1]["acted"]
+        assert stored.get("accepted_at")

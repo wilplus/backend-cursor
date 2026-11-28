@@ -110,35 +110,63 @@ def v2_speaking_pattern_acted_record():
         return _json(error.body, error.status)
 
 
-@v2_bp.route(_ROOT + "/corpus/<session>/suggestions", methods=["GET"])
-@require_founder
-def v2_speaking_pattern_suggestions(session):
-    """The VV moment picker on one corpus recording (N710): which clip looks
-    like which of the founder's acted errors, and why. Measures the clips
-    it has not measured yet (once; kept on each clip)."""
-    from services import moment_picker_vv, vv_suite
-    from services.corpus_coach_queue import is_corpus_import
-    imported = db.v2_get_session_by_id(session) if _is_valid_uuid(session) else None
-    ctx = (imported or {}).get("intake_context") or {}
-    if not is_corpus_import(imported) or ctx.get("archived_at") or ctx.get("acted"):
-        return _json(_unavailable().body, 404)
-    snippets = [s for s in db.get_snippets_by_session(session) or []
+def _acted_after(session_id: str, owner: str, body: dict) -> dict:
+    """The generated after for one acted moment: the rewrite and the guided voice."""
+    from services import intervention_vv, moment_picker_vv, vv_suite
+    from services.llm import chat_complete
+    from services.llm_config import SPEC_SAY_IT_STRONGER
+    snippet_id = str(body.get("snippet_id") or "")
+    clip = acted_examples.acted_clip(db, owner, session_id, snippet_id) if snippet_id else None
+    if clip is None:
+        opened = acted_examples.one(db, owner, session_id)
+        snippet_id = str(opened.get("snippet_id") or "")
+        clip = acted_examples.acted_clip(db, owner, session_id, snippet_id) if snippet_id else None
+    if clip is None:
+        raise Refusal("NOT_FOUND", "Couldn’t open that recording. Try again.", 404)
+    imported = db.v2_get_session_by_id(session_id) or {}
+    language = str((imported.get("intake_context") or {}).get("language") or "pl")
+    pattern = str((acted_examples.acted_of(imported) or {}).get("pattern") or "")
+    snippets = [s for s in db.get_snippets_by_session(session_id) or []
                 if type(s.get("duration_ms")) is int and s["duration_ms"] > 0]
-    language = str(ctx.get("language") or "pl")
-    # cached=1 answers from suites already stored. The founder starts a
-    # fresh measure with the ordinary call, from a button.
-    if request.args.get("cached") == "1":
-        suites = {str(s["id"]): s["metrics"]["vv"] for s in snippets
-                  if isinstance(s.get("metrics"), dict) and isinstance((s["metrics"]).get("vv"), dict)}
-        body = moment_picker_vv.for_recording(suites, acted_examples.listing(
-            db, str(request.user_id))["recordings"])
-        body["cached"] = bool(snippets) and len(suites) == len(snippets)
-        return _json(body)
-    suites = vv_suite.for_clips(db, snippets, language)
-    recordings = acted_examples.listing(db, str(request.user_id))["recordings"]
-    body = moment_picker_vv.for_recording(suites, recordings)
-    body["cached"] = True
-    return _json(body)
+    recordings = _pairs(owner, str(clip.get("id") or ""))
+    suites = _stored_suites(snippets)
+    devs = moment_picker_vv.deviations(suites) or moment_picker_vv._from_library(suites, recordings)
+    raw_direction = body.get("direction")
+    direction = raw_direction if isinstance(raw_direction, str) else ""
+    raw_line = body.get("line")
+    forced = raw_line if isinstance(raw_line, str) else None
+
+    def complete(messages):
+        system = next((item["content"] for item in messages if item.get("role") == "system"), "")
+        user = next((item["content"] for item in messages if item.get("role") == "user"), "")
+        result = chat_complete(spec=SPEC_SAY_IT_STRONGER, system=system, user=user, surface="intervention_rewrite")
+        return result.text if result is not None else None
+
+    made = intervention_vv.for_clip(
+        vv_suite._clip_pcm(clip), speaking_patterns.clip_words(clip), pattern,
+        devs.get(str(clip.get("id") or ""), {}), 1.0, recordings, language,
+        clip.get("words") if isinstance(clip.get("words"), list) else None, complete,
+        direction, forced)
+    made["session_id"] = session_id
+    return made
+
+
+@v2_bp.route(_ROOT + "/acted/<session_id>/moment", methods=["POST"])
+@require_founder
+@phase1_provider_route
+def v2_speaking_pattern_acted_moment(session_id):
+    """Measure, accept, remove, or build the after of one acted moment (N722)."""
+    body = request.get_json(silent=True) or {}
+    action = body.get("action") if isinstance(body.get("action"), str) else ""
+    owner = str(request.user_id)
+    try:
+        if action in ("measure", "accept", "remove"):
+            return _json(acted_examples.moment(db, owner, session_id, action, body))
+        if action == "after":
+            return _json(_acted_after(session_id, owner, body))
+    except Refusal as error:
+        return _json(error.body, error.status)
+    return _json({"code": "INVALID_ACTED", "error": "Choose what to do with this moment."}, 400)
 
 
 def _stored_suites(snippets: list) -> dict:

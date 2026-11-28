@@ -59,4 +59,9 @@ def test_ordinary_moments_and_short_recordings_get_nothing():
     assert found["suggestions"] == {}
     short = picker.for_recording({"a": _suite(215, 0.01), "b": _suite(150, 0.12)}, PAIR)
     assert short["baseline"] is False and short["suggestions"] == {}
+    library = [{"session_id": f"lib{n}", "role": "error", "pattern": "Other",
+                "clips": [{"vv": _suite(148 + n, 0.11)}]} for n in range(7)]
+    wider = picker.for_recording({"a": _suite(215, 0.01, pitch_range=2.0)}, [*library, *PAIR])
+    assert wider["baseline"] is False and wider["normalisation"] == "library"
+    assert wider["suggestions"]["a"]["pattern"] == "Rushing"
     assert picker.for_recording(_recording({"fast": _suite(215, 0.01)}), [])["suggestions"] == {}
