@@ -162,11 +162,18 @@ def v2_speaking_pattern_right_way(session, snippet):
 
 
 def _voice_refused(made: dict):
-    if made.get("voice_status") != 401:
+    """The provider's own refusal, unchanged. Nothing else is played instead."""
+    if not made.get("voice_error"):
         return None
-    return _json({"code": "SPEECH_TO_SPEECH_REFUSED", "error": "Speech to speech was refused.",
+    status = made.get("voice_status")
+    http = status if isinstance(status, int) and 400 <= status <= 599 else 502
+    exact = made.get("voice_message") or " ".join(
+        str(part) for part in (status, made.get("voice_code") or made.get("voice_error")) if part)
+    return _json({"code": made.get("voice_code") or made.get("voice_error"),
+                  "error": exact, "provider_status": status,
+                  "provider_code": made.get("voice_code"),
                   "line": made.get("line"), "line_changed": made.get("line_changed"),
-                  "generated": None, "voice": None}, 401)
+                  "generated": None, "voice": None}, http)
 
 
 @v2_bp.route(_ROOT + "/corpus/<session>/<snippet>/in-their-voice", methods=["POST"])

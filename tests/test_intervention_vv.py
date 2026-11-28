@@ -73,7 +73,9 @@ class _Voice:
         self.calls.append("convert")
         if self.fail == "convert":
             from services.elevenlabs_client import VoiceProviderError
-            raise VoiceProviderError("invalid_key", 401)
+            raise VoiceProviderError(
+                "invalid_key", 401, "missing_permissions",
+                "The API key is missing the permission speech_to_speech.")
         return _Speech(b"sts")
 
     def delete_voice(self, **_kwargs):
@@ -96,6 +98,8 @@ def test_their_voice_is_cloned_only_for_the_call_and_a_refusal_is_not_replaced()
                               line="We start.", line_changed=False)
     except Exception as error:
         assert getattr(error, "status", None) == 401
+        assert getattr(error, "message", None) == "The API key is missing the permission speech_to_speech."
+        assert getattr(error, "code", None) == "missing_permissions"
     else:
         raise AssertionError("a refused speech-to-speech call was replaced")
     assert refused.calls == ["create", "convert", "delete"] and "speak" not in refused.calls
@@ -111,6 +115,18 @@ def test_their_voice_is_cloned_only_for_the_call_and_a_refusal_is_not_replaced()
     finally:
         iv.for_clip = original
     assert idle.calls == [] and skipped.get("voice") is None
+    from services.elevenlabs_client import _error
+
+    class _Response:
+        status_code = 401
+
+        def json(self):
+            return {"detail": {"status": "missing_permissions",
+                               "message": "The API key is missing the permission speech_to_speech."}}
+
+    parsed = _error(_Response())
+    assert parsed.status == 401 and parsed.code == "missing_permissions"
+    assert parsed.message == "The API key is missing the permission speech_to_speech."
 
 
 def test_a_longer_hedgier_line_is_refused():

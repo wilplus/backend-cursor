@@ -34,11 +34,13 @@ class VoiceProviderError(Exception):
     """
 
     def __init__(self, kind: str, status: Optional[int] = None,
-                 code: Optional[str] = None):
+                 code: Optional[str] = None, message: Optional[str] = None):
         super().__init__(kind)
         self.kind = kind
         self.status = status
         self.code = code
+        #: The provider's own words, when it sent any. Never the key.
+        self.message = message
 
     @property
     def transient(self) -> bool:
@@ -61,26 +63,35 @@ _QUOTA_CODES = ("quota_exceeded", "insufficient_credits", "credits_exhausted")
 _MISSING_CODES = ("voice_not_found", "voice_does_not_exist", "not_found")
 
 
-def _error(response: httpx.Response) -> VoiceProviderError:
-    status = response.status_code
-    code = None
+def _provider_detail(response: httpx.Response) -> tuple[Optional[str], Optional[str]]:
+    """The provider's own code and message. A body that isn't JSON still has a status."""
     try:
         detail = (response.json() or {}).get("detail")
-        if isinstance(detail, dict):
-            code = str(detail.get("status") or detail.get("code") or "") or None
-    except Exception:  # noqa: BLE001 — a body that isn't JSON still has a status
-        code = None
+    except Exception:  # noqa: BLE001
+        return None, None
+    if isinstance(detail, str):
+        return None, detail.strip() or None
+    if not isinstance(detail, dict):
+        return None, None
+    code = str(detail.get("status") or detail.get("code") or "") or None
+    message = detail.get("message")
+    return code, (str(message).strip() or None) if message else None
+
+
+def _error(response: httpx.Response) -> VoiceProviderError:
+    status = response.status_code
+    code, message = _provider_detail(response)
     if code in _QUOTA_CODES:
-        return VoiceProviderError("quota_exceeded", status, code)
+        return VoiceProviderError("quota_exceeded", status, code, message)
     if status == 401:
-        return VoiceProviderError("invalid_key", status, code)
+        return VoiceProviderError("invalid_key", status, code, message)
     if status == 404 or code in _MISSING_CODES:
-        return VoiceProviderError("not_found", status, code)
+        return VoiceProviderError("not_found", status, code, message)
     if status == 429:
-        return VoiceProviderError("rate_limited", status, code)
+        return VoiceProviderError("rate_limited", status, code, message)
     if status >= 500:
-        return VoiceProviderError("outage", status, code)
-    return VoiceProviderError("rejected", status, code)
+        return VoiceProviderError("outage", status, code, message)
+    return VoiceProviderError("rejected", status, code, message)
 
 
 def _int_header(response: httpx.Response, *names: str) -> Optional[int]:

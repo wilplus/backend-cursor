@@ -308,6 +308,8 @@ def voice_for_clip(sig: np.ndarray | None, words: str, pattern: str, deviation: 
         made["voice"] = None
         made["voice_error"] = error.kind
         made["voice_status"] = error.status
+        made["voice_code"] = error.code
+        made["voice_message"] = error.message
         return made
     made["voice"] = base64.b64encode(spoken).decode("ascii")
     return made
