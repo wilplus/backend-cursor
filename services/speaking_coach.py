@@ -1136,6 +1136,18 @@ def _mode_reply(database: Any, user_id: Any, question: str, history: list,
     return asked, {"route": "evaluative", "model_calls": 0}
 
 
+def _later_clip(database: Any, user_id: Any, question: str, language: str):
+    """N720. One light question in a later session, or None."""
+    if not user_id or getattr(database, "get_user_vv_baseline", None) is None:
+        return None
+    from services.baseline_clips import question as clip_question
+
+    asked = clip_question(database, str(user_id), question, language)
+    if asked is None:
+        return None
+    return asked, {"route": "baseline_clip", "model_calls": 0}
+
+
 def answer(
     database: Any, user_id: Any, question: str, *,
     history: Optional[list[dict]] = None, app_config: Any = None,
@@ -1150,13 +1162,14 @@ def answer(
     from services.content_language import resolve_content_language
 
     history = list(history or [])
+    language = resolve_content_language(typed_message=question)
     handled = _mode_reply(
-        database, user_id, question, history,
-        resolve_content_language(typed_message=question), topic=topic,
+        database, user_id, question, history, language, topic=topic,
         presentation_id=presentation_id or "default",
         session_has_recording=session_has_recording,
     )
-    return handled or _answer_body(
+    clip = _later_clip(database, user_id, question, language) if handled is None else None
+    return handled or clip or _answer_body(
         database, user_id, question, history=history, app_config=app_config,
         topic=topic, presentation_id=presentation_id,
         session_has_recording=session_has_recording,
