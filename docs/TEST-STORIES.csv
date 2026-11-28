@@ -3092,10 +3092,10 @@ test_ghost_run_mid_take_keeps_later_sentences
 O3 -> test_persist_then_read_round_trip",Founder 2026-07-14: the <=200-char piece IS the moment (F1-CORE).
 tests/test_pieces_slide_stickiness.py,Story,"As a speaker, I want slide-fit scores, overall scores and ranks never to appear in my readout, while my coach can see them, so that I see words, not numbers (Never rule 1).","O1  The speaker readout JSON contains none of slide_stickiness,
 overall_score or rank.
-O2  The coach packet carries all three.
+O2  The coach packet no longer carries them either (N717).
 O3  A take still persists every piece when memorable-moment and slide
 scores are not run, and it does not write a slide score (N714).","O1 -> test_speaker_readout_carries_no_slide_scores
-O2 -> test_coach_packet_carries_all_three
+O2 -> test_the_coach_packet_carries_no_slide_scores
 O3 -> test_a_take_persists_every_piece_without_a_slide_score","AC-9 fence (founder fix-pack BE-5, 2026-07-16)."
 tests/test_pipeline_degradation.py,Story,"As a speaker, I want my Take to open as soon as it is ready, and any skipped step to be named, so that I am never stuck and problems are visible. (Record -> process -> Ideal Text.)","O1  The job flips the session to 'ready' before the job itself finishes.
 O2  A healthy job keeps its result shape (no 'degraded' key); a job whose
@@ -4070,7 +4070,9 @@ there, and not one word is changed.
 O5  The boundary measurement finds the pause a speaker left at a tap, and
 reports a tap they talked straight through.
 O6  A Take with nothing said (no words, no deck, no taps) comes out empty
-from every step of the split, never as an error that stops the loop.","O1 -> test_words_on_both_sides_of_a_slide_change_split_there
+from every step of the split, never as an error that stops the loop.
+O7  The slide on screen is the latest tap at or before the moment, and a
+moment is attached to that slide. It is a clock, not a score.","O1 -> test_words_on_both_sides_of_a_slide_change_split_there
 -> test_a_fragment_spans_its_own_words
 O2 -> test_words_on_both_sides_of_a_slide_change_split_there
 O3 -> test_a_word_longer_than_the_cap_gets_its_own_piece
@@ -4078,7 +4080,9 @@ O3 -> test_a_word_longer_than_the_cap_gets_its_own_piece
 -> test_an_old_long_blob_is_recut_without_spans
 O4 -> test_a_run_on_sentence_closes_a_piece_at_the_pause
 O5 -> test_the_boundary_measurement_sees_the_pause_at_a_tap
-O6 -> test_a_take_with_nothing_said_comes_out_empty","Founder #6 and Part A: words after a mid-snippet click stayed under the old slide, and the quiet first slide went missing."
+O6 -> test_a_take_with_nothing_said_comes_out_empty
+O7 -> test_the_slide_on_screen_is_the_latest_tap
+-> test_a_moment_is_attached_to_that_slide","Founder #6 and Part A: words after a mid-snippet click stayed under the old slide, and the quiet first slide went missing."
 tests/test_snippet_transcription_request.py,Story,"As a speaker, I want each short clip sent to transcription in a format the provider accepts and the result cleaned up, so that my practice and feedback get accurate words.","O1  The file name is fixed up to its lowercase extension and its type
 sent; no language is forced without a hint.
 O2  The returned text is trimmed, malformed word times are dropped, the

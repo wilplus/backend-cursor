@@ -92,16 +92,11 @@ def _attach_piece_provenance(output: dict, metrics: dict) -> None:
         output["recording_kind"] = recording_kind
 
 
-def _attach_coach_fields(output: dict, snippet: dict, metrics: dict) -> None:
+def _attach_coach_fields(output: dict, snippet: dict, _metrics: dict) -> None:
+    """A stored rewrite draft, if one exists. Slide scores are not served (N717)."""
     draft = snippet.get("say_it_stronger")
     if isinstance(draft, dict):
         output["say_it_stronger_draft"] = draft
-    slide_stickiness = metrics.get("slide_stickiness")
-    if isinstance(slide_stickiness, dict):
-        output["slide_stickiness"] = slide_stickiness
-    for key in ("overall_score", "rank"):
-        if metrics.get(key) is not None:
-            output[key] = metrics.get(key)
 def _serialize_snippets(
     snippets: list,
     *,

@@ -39,20 +39,6 @@ def _best_presentation(inp: dict) -> Any:
     return {str(k): v for k, v in out.items()}
 
 
-def _slide_claims(inp: dict) -> Any:
-    from services.slide_alignment import _llm_decompose
-    slides = {int(k): v for k, v in (inp.get("slides") or {}).items()}
-    out = _llm_decompose(slides)
-    if out is None:
-        return None
-    return {str(k): v for k, v in out.items()}
-
-
-def _slide_entailment(inp: dict) -> Any:
-    from services.slide_alignment import _entail_batch
-    return _entail_batch(inp.get("work") or [])
-
-
 def _coach_comment_draft(inp: dict) -> Any:
     from services.coach_comment_drafter import generate_coach_note_draft
     return generate_coach_note_draft(
@@ -346,8 +332,6 @@ ADAPTERS: dict[str, Callable[[dict], Any]] = {
     "exercise_script": _coach_answer("exercise_script"),
     "say_it_stronger": _say_it_stronger,
     "best_presentation": _best_presentation,
-    "slide_claims": _slide_claims,
-    "slide_entailment": _slide_entailment,
     "coach_comment_draft": _coach_comment_draft,
     "moment_suggestion": _moment_suggestion,
     "verbal_read": _verbal_read,

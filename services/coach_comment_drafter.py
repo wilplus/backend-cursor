@@ -235,7 +235,7 @@ def dispatch_coach_note_drafts(
 
 def _draft_all(session_id, snippets, slides, advances, goal,
                llm_ids=None, target_language=None) -> None:
-    from services.slide_alignment import slide_index_for_offset
+    from services.slide_word_split import slide_index_for_offset
     from services.db import db
     slides = slides or []
     # one take-comparison per session (fed to every snippet's draft)

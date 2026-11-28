@@ -38,7 +38,6 @@ from services.recording_piece_analysis import (
     prepare_canonical_pieces,
 )
 from services.recording_feedback_scoring import (
-    compute_overall_ranking as _compute_overall_ranking,
     join_recording_feedback,
     score_recording_feedback,
 )
@@ -65,7 +64,6 @@ __all__ = [
     "_WHISPER_MAX_BYTES",
     "_merge_slide_vocab",
     "_build_canonical_pieces",
-    "_compute_overall_ranking",
     "analyze_canonical_pieces",
     "PiecesCanonicalUnavailable",
     "process_lab_recording",
@@ -316,21 +314,7 @@ def _process_lab_recording_impl(
     )
     from services.audio_metrics import decode_audio_to_pcm
     from services.pipeline_stage_execution import ReadyStage, run_ready_stages
-    from services.slide_alignment import prewarm_slide_claims
 
-    # The slide-claims decomposition needs only the deck, so it rides the
-    # first wave and warms the cache the scoring wave reads (founder
-    # 2026-10-14, the wait). Optional: a failure here costs nothing — the
-    # scoring wave decomposes for itself, as it always did. Only on the live
-    # path; the import lane runs no LLM layer (``stages``).
-    _prewarm = (
-        (ReadyStage(
-            "slide_claims",
-            lambda: prewarm_slide_claims(session_context),
-            required=False,
-        ),)
-        if _run_analytics else ()
-    )
     first_wave = run_ready_stages(
         ReadyStage(
             "audio_decode",
@@ -341,7 +325,6 @@ def _process_lab_recording_impl(
             lambda: transcribe_recording(initial_state, log=logger),
             canonical_stage="transcription",
         ),
-        *_prewarm,
         stage_recorder=stage_recorder,
         log=logger,
     )
@@ -637,14 +620,6 @@ def build_readout_from_session(
         log=logger,
         session_row=session_row,
     )
-
-    # Per-slide coverage ledger (Stickiness #2 (i)) — COACH-ONLY audit; parked
-    # once on the first snippet's metrics at process time.
-    if include_slide_scores and snippets:
-        m0 = snippets[0].get("metrics")
-        cov = m0.get("slide_coverage") if isinstance(m0, dict) else None
-        if cov:
-            result["slide_coverage"] = cov
 
     # audit_paid = the ARC-level paid flag — an ECHO only (kept so the FE can
     # contextualize its paid-deliverable CTAs from this screen); it no longer

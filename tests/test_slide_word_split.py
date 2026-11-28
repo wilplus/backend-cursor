@@ -15,6 +15,8 @@ OUTCOME
       reports a tap they talked straight through.
   O6  A Take with nothing said (no words, no deck, no taps) comes out empty
       from every step of the split, never as an error that stops the loop.
+  O7  The slide on screen is the latest tap at or before the moment, and a
+      moment is attached to that slide. It is a clock, not a score.
 PROVES   O1 -> test_words_on_both_sides_of_a_slide_change_split_there
             -> test_a_fragment_spans_its_own_words
          O2 -> test_words_on_both_sides_of_a_slide_change_split_there
@@ -24,6 +26,8 @@ PROVES   O1 -> test_words_on_both_sides_of_a_slide_change_split_there
          O4 -> test_a_run_on_sentence_closes_a_piece_at_the_pause
          O5 -> test_the_boundary_measurement_sees_the_pause_at_a_tap
          O6 -> test_a_take_with_nothing_said_comes_out_empty
+         O7 -> test_the_slide_on_screen_is_the_latest_tap
+            -> test_a_moment_is_attached_to_that_slide
 WHY      Founder #6 and Part A: words after a mid-snippet click stayed under
          the old slide, and the quiet first slide went missing.
 """
@@ -40,6 +44,8 @@ from services.slide_word_split import (
     chunk_words_by_chars,
     deckless_chunks_from_stx,
     slice_words_for_window,
+    slide_for_snippet,
+    slide_index_for_offset,
     split_runon_sentences,
     split_words_by_slides,
 )
@@ -53,6 +59,38 @@ SLIDES = [{"title": "S1", "body": ""}, {"title": "S2", "body": ""},
           {"title": "S3", "body": ""}]
 # slide 0 from t=0, slide 1 from t=5 s; slide 2 is never reached.
 ADV = [{"index": 0, "t_ms": 0}, {"index": 1, "t_ms": 5000}]
+
+
+class SlideClockTests(unittest.TestCase):
+    """Step 1. Which slide was on screen, from the taps. Not a score."""
+
+    def test_the_slide_on_screen_is_the_latest_tap(self):
+        advances = [
+            {"index": 0, "t_ms": 0},
+            {"index": 1, "t_ms": 1000},
+            {"index": 2, "t_ms": 1000},
+            "not-a-tap",
+            {"index": "nope", "t_ms": 50},
+        ]
+        self.assertIsNone(slide_index_for_offset(500, None))
+        self.assertIsNone(slide_index_for_offset(500, []))
+        self.assertEqual(slide_index_for_offset(999, advances), 0)
+        self.assertEqual(slide_index_for_offset(1000, advances), 2)
+        self.assertEqual(slide_index_for_offset("not-a-time", advances), 0)
+
+    def test_a_moment_is_attached_to_that_slide(self):
+        slides = [{"title": "Open", "body": "Hello"}, {"title": "Next", "body": ""}]
+        advances = [{"index": 0, "t_ms": 0}, {"index": 1, "t_ms": 4000}]
+        self.assertIsNone(slide_for_snippet({"start_offset_ms": 0}, advances, []))
+        self.assertIsNone(slide_for_snippet({"start_offset_ms": 0}, [], slides))
+        self.assertIsNone(slide_for_snippet(
+            {"start_offset_ms": 0}, [{"index": 9, "t_ms": 0}], slides))
+        self.assertIsNone(slide_for_snippet(
+            {"start_offset_ms": 0}, [{"index": 0, "t_ms": 0}], ["not-a-slide"]))
+        self.assertEqual(
+            slide_for_snippet({"start_offset_ms": 4000}, advances, slides),
+            {"index": 1, "title": "Next", "body": ""},
+        )
 
 
 class PerSlideSplitTests(unittest.TestCase):

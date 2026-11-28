@@ -553,7 +553,7 @@ def v2_user_get_session_readout(session_id):
           "coach_review": { "overall_message"?, "video_ref"? },
         } }
 
-    The per-snippet `slide` (slide_alignment.slide_for_snippet) plus top-level
+    The per-snippet `slide` (slide_word_split.slide_for_snippet) plus top-level
     `slides` / `presentation_ref` are the contract the FE per-slide readout
     groups by (one slide header → its snippets stacked chronologically) — don't
     drop them.

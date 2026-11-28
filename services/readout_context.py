@@ -175,7 +175,7 @@ def _map_snippets_to_slides(
     advances: Any,
     slides: list,
 ) -> None:
-    from services.slide_alignment import slide_for_snippet
+    from services.slide_word_split import slide_for_snippet
 
     for snippet in output_snippets:
         slide = slide_for_snippet(snippet, advances, slides)

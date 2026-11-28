@@ -2,7 +2,7 @@
 
 **Label: Reference** · how something works today; where it differs from the In force docs, they win.
 
-Nothing in this list is deleted by this page. Artur deletes a row only by saying yes (N716, 28 November 2026, 20:54 Warsaw).
+Artur deletes a row only by saying yes (N716, 28 November 2026, 20:54 Warsaw). The slide-scoring row is the exception: he approved it on 28 November 2026 at 21:02 Warsaw, and that code is removed (N717).
 
 The current flow, and the only feature until it has been tried with users (N715):
 
@@ -12,7 +12,7 @@ The current flow, and the only feature until it has been tried with users (N715)
 4. The user tries it on the chat mic. The attempt gets a VV suite.
 5. The movement from the error toward the right way is stored as a number. The reply says closer, further, or about the same.
 
-Already removed from the take job, because Artur named them: memorable-moment scoring (stickiness), slide scores, feedback-moment suggestions, the walk's marks (`bake_after_ready`), and the say-it-stronger cards. The modules are still on disk. They are in the table.
+Already removed from the take job, because Artur named them: memorable-moment scoring (stickiness), feedback-moment suggestions, the walk's marks (`bake_after_ready`), and the say-it-stronger cards. Those modules are still on disk. They are in the table. Slide scoring is gone from the code as well (N717).
 
 | Piece | What it does | In the flow? | Recommendation |
 | --- | --- | --- | --- |
@@ -29,7 +29,7 @@ Already removed from the take job, because Artur named them: memorable-moment sc
 | `audio_metrics.analyze_pcm_window` | Pace and pitch on each moment. Voice confidence and the old pace check still read them | Not a step. Still read | Keep until those readers go |
 | `lab_send` coach email | Tells the coach a take arrived | No | Keep. A standing promise: every moment reaches a coach |
 | `snippet_stickiness.score_snippets_stickiness` and `_score_stickiness` | Memorable-moment score. The take no longer calls it | No | Delete the leftover, when you say yes |
-| `_score_slides` / `slide_alignment.compute_piece_slide_scores` | Slide-fit score. The take no longer calls it | No | Delete the leftover, when you say yes |
+| Slide scoring (`slide_alignment.py`, the claim prompts, `SPEC_SLIDE_CLAIMS`, `SPEC_SLIDE_ENTAILMENT`, the coach coverage route) | On-slide score and the coverage ledger | No | Removed. Artur, 28 November 2026, 21:02 Warsaw. The tap timeline (`slide_advances`) stays, because the Ideal Text still cuts moments by the slide that was on screen |
 | `moment_suggestions.generate_for_session` | Feedback-moment suggestions. The take no longer calls it. `MOMENT_SUGGESTIONS_ENABLED` still switches the verbal read's rewrites | No | Delete the leftover and the flag, when you say yes |
 | `ideal_text_feedback_bake.bake_after_ready` / `bake_now` / `hold_for_bake` | Builds the walk's marks. The job no longer calls it. The chat's pace offer still reads a stored bake and offers nothing when there is none | No | Delete the leftover, when you say yes |
 | `say_it_stronger.dispatch_say_it_stronger` / `wait_for_cards` | Rewrite cards. The job no longer calls them. The coach route `PUT …/say-it-stronger` can still save one | No | Delete the leftover, the route, and the flag, when you say yes |

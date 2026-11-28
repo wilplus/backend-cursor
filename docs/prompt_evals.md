@@ -12,7 +12,7 @@ Every LLM prompt is tracked in `services/prompts/`:
 
 - **Extracted tier** — one module per surface holding the verbatim
   prompt text/builders (`say_it_stronger.py`, `best_presentation.py`,
-  `slide_alignment.py`, `coach_comment_drafter.py`,
+  `coach_comment_drafter.py`,
   `moment_suggestions.py`, `delivery_alignment.py`,
   `master_document.py`, `snippet_stickiness.py`). Services import from
   here; the text was moved byte-identically (verified by capturing the

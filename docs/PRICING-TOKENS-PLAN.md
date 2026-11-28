@@ -75,8 +75,8 @@ Sized for a **4-minute spoken take**, LLM budget `WILLAB_PIECE_LLM_BUDGET=16` pi
 | 1 | **Whisper transcription** (full take, verbose_json + word timings) | `openai_service.py:245` | whisper-1 | 1 | **$0.0240** |
 | 2 | Say It Stronger (per budgeted piece) | `say_it_stronger.py:350` | 4o-mini | 16 | **$0.0122** |
 | 3 | Moment / star suggestions | `moment_suggestions.py:92` | 4o-mini | ~8 | $0.0024 |
-| 4 | Slide claim extraction | `slide_alignment.py:251` | 4o-mini | 1 | $0.0014 |
-| 5 | Slide entailment (claim ledger) | `slide_alignment.py:314` | 4o-mini | 1 | $0.0014 |
+| 4 | Slide claim extraction | removed (N717) | — | 0 | $0 |
+| 5 | Slide entailment (claim ledger) | removed (N717) | — | 0 | $0 |
 | 6 | Snippet stickiness (batched) | `snippet_stickiness.py:173` | 4o-mini | 1–2 | $0.0013 |
 | 7 | Structural-device star | `moment_suggestions.py:149` | 4o-mini | ~6 | $0.0009 |
 | 8 | Ideal-text compose / polish | `best_presentation.py:196` | 4o-mini | 1 | $0.0008 |

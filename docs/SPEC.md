@@ -244,7 +244,7 @@ The within-band pick stays hash-deterministic and the final order stays band-shu
 
 ### 3.5 · The embedding layer (D13)
 
-Semantic distance requires a semantic representation. There are **no embeddings anywhere in the repo today** — `A6` (topic discipline) and slide concept alignment currently run through LLM reads (`snippet_stickiness`, `slide_alignment`), which are model-version-dependent and not reproducible.
+Semantic distance requires a semantic representation. There are **no embeddings anywhere in the repo today** — `A6` (topic discipline) still runs through an LLM read (`snippet_stickiness`), which is model-version-dependent and not reproducible. Slide scoring was removed (N717).
 
 Add one embedding model. Embed each spoken window and each slide's text; cosine for alignment; distance-from-thesis for `A6`. Cheaper per call than an LLM read, deterministic, and version-stampable like every other composite.
 
