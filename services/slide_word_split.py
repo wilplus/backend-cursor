@@ -7,7 +7,7 @@ word-level Whisper timestamps we can do it precisely: every WORD is bucketed to
 the slide that was on screen when that word was spoken, so a snippet spanning a
 click is split — the post-click words move to the new slide.
 
-Pure + dependency-light (only slide_alignment). When there is no usable click
+Pure. When there is no usable click
 timeline (no slide_advances) or no words, ``split_words_by_slides`` returns [] so
 the caller falls back to the legacy whole-snippet assignment.
 
@@ -23,6 +23,44 @@ from typing import Any, Optional
 from config import Config
 
 config = Config()
+
+
+def slide_index_for_offset(start_offset_ms, slide_advances):
+    """Step 1. Which slide was on screen at this millisecond, from the taps.
+
+    The greatest tap at or before the moment wins. A tie keeps the later tap.
+    None when the recording has no usable tap timeline. Not a score."""
+    if not slide_advances:
+        return None
+    t0 = start_offset_ms if isinstance(start_offset_ms, int) else 0
+    chosen = None
+    best_t = None
+    for advance in slide_advances:
+        if not isinstance(advance, dict):
+            continue
+        tapped = advance.get("t_ms")
+        index = advance.get("index")
+        if not isinstance(tapped, int) or not isinstance(index, int):
+            continue
+        if tapped <= t0 and (best_t is None or tapped >= best_t):
+            best_t = tapped
+            chosen = index
+    return chosen
+
+
+def slide_for_snippet(snippet, slide_advances, slides):
+    """Step 1. The slide on screen for this moment, from the tap timeline.
+
+    None when there is no deck or no usable tap. Not a score."""
+    if not slides:
+        return None
+    index = slide_index_for_offset(snippet.get("start_offset_ms"), slide_advances)
+    if not isinstance(index, int) or index < 0 or index >= len(slides):
+        return None
+    slide = slides[index]
+    if not isinstance(slide, dict):
+        return None
+    return {"index": index, "title": slide.get("title") or "", "body": slide.get("body") or ""}
 
 
 # ── Pause-snap — RETIRED FROM THE PIPELINE (founder 2026-08-11) ───────────
@@ -245,8 +283,6 @@ def _slide_on_screen(slide_advances: Any, n: int):
     """``start_ms -> slide index`` for one click timeline: the slide on
     screen at that moment, clamped into 0..n-1. A word before the first
     advance, or a timeline with no usable tap, is slide 0."""
-    from services.slide_alignment import slide_index_for_offset
-
     def slide_at(start_ms: int) -> int:
         si = slide_index_for_offset(start_ms, slide_advances)
         return 0 if not isinstance(si, int) else max(0, min(si, n - 1))

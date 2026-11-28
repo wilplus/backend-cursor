@@ -18119,3 +18119,11 @@ No migration in this entry. The rules: [Feedback walk and chat](https://github.c
 4. **Docs that are clearly superseded may be removed.** The proposal itself is a reference page, not a rule.
 
 No migration in this entry. The rules: [the deletion proposal](docs/DELETION-PROPOSAL.md).
+
+**N717 · Slide scoring is gone** (founder, 28 November 2026, 21:02 Warsaw: "remove slide scoring entirely"). Extends N716.
+
+1. **The claim ledger, the on-slide score and the coverage score are removed.** That is `services/slide_alignment.py`, its prompts, `SPEC_SLIDE_CLAIMS`, `SPEC_SLIDE_ENTAILMENT`, the coach coverage route, the blend `compute_overall_ranking`, and the fields that served those scores (`slide_stickiness`, `slide_coverage`, `overall_score`, `rank`). Nothing new is written. Stored numbers on old moments stay in the database and are not shown.
+2. **The tap timeline stays.** `slide_advances` is still recorded, and the Ideal Text still cuts a moment by which slide was on screen at that millisecond (`slide_index_for_offset` in `slide_word_split.py`). That is a clock, not a score.
+3. **No new words.**
+
+No migration in this entry. The rules: [the deletion proposal](docs/DELETION-PROPOSAL.md).

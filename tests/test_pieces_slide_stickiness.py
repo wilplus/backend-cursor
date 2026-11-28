@@ -5,11 +5,11 @@ STORY    As a speaker, I want slide-fit scores, overall scores and ranks never
 OUTCOME
   O1  The speaker readout JSON contains none of slide_stickiness,
       overall_score or rank.
-  O2  The coach packet carries all three.
+  O2  The coach packet no longer carries them either (N717).
   O3  A take still persists every piece when memorable-moment and slide
       scores are not run, and it does not write a slide score (N714).
 PROVES   O1 -> test_speaker_readout_carries_no_slide_scores
-         O2 -> test_coach_packet_carries_all_three
+         O2 -> test_the_coach_packet_carries_no_slide_scores
          O3 -> test_a_take_persists_every_piece_without_a_slide_score
 WHY      AC-9 fence (founder fix-pack BE-5, 2026-07-16).
 """
@@ -117,15 +117,13 @@ class UserReadoutFenceTests(unittest.TestCase):
         for key in ("slide_stickiness", "overall_score", '"rank"'):
             self.assertNotIn(key, wire)
 
-    def test_coach_packet_carries_all_three(self):
+    def test_the_coach_packet_carries_no_slide_scores(self):
         rows = [self._piece_row("a", 0)]
         out = self._build(rows, include_insights=False,
                           include_slide_scores=True)
-        snip = out["snippets"][0]
-        self.assertEqual(snip["slide_stickiness"]["composite"], 0.62)
-        self.assertTrue(snip["slide_stickiness"]["degraded"])
-        self.assertEqual(snip["overall_score"], 0.56)
-        self.assertEqual(snip["rank"], 1)
+        wire = json.dumps(out)
+        for key in ("slide_stickiness", "overall_score", '"rank"'):
+            self.assertNotIn(key, wire)
 
 
 def _words_and_advances(text_per_slide, word_dur=0.4, tap_gap_s=1.0):
@@ -156,9 +154,7 @@ class PipelineWiringTests(unittest.TestCase):
     run for real against the stubbed database."""
 
     def test_a_take_persists_every_piece_without_a_slide_score(self):
-        from services import slide_alignment as sa
         from services.db import db
-        sa._claims_cache.clear()
         db.reset_mock()
         persisted = {}
 

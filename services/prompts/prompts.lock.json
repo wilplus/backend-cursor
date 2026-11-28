@@ -451,16 +451,6 @@
       "module": "pending",
       "sha256": "8eab818f2866ebd9b4c6247e00eedbbd3ac3792e2e19999ded9832342ae5b34f"
     },
-    "slide_claims.system": {
-      "kind": "static",
-      "module": "slide_alignment",
-      "sha256": "0f48cde9311f583b26ab7742866c59d9a64209735ddbac97179e704ac9fe3749"
-    },
-    "slide_entailment.system": {
-      "kind": "static",
-      "module": "slide_alignment",
-      "sha256": "aa4ff982c6226e14201cbb476b5bee27a4af387d36e7c6d085715dd2a61c6627"
-    },
     "snippet_stickiness.system": {
       "kind": "builder",
       "module": "snippet_stickiness",

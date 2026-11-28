@@ -94,7 +94,7 @@ def _boundary_times(slide_advances: Any) -> list:
 
 def _assign(words_ms: list, advances: Any, n_slides: int) -> list:
     """Slide index per word, using the SAME rule the real bucketer uses."""
-    from services.slide_alignment import slide_index_for_offset
+    from services.slide_word_split import slide_index_for_offset
     out = []
     for start_ms, _tok in words_ms:
         si = slide_index_for_offset(start_ms, advances)

@@ -763,11 +763,6 @@ def _shape_coach_review_snippet(snip, cstate_map, owning_sid,
         # spoken (from the tap timeline), so the coach reviews delivery
         # against what the slide claimed. None when no deck.
         "slide": snip.get("slide"),
-        # Stickiness #2 (coach-only): per-snippet on-slide-ness +
-        # blended overall + rank (annotation, readout stays chronological).
-        "slide_stickiness": snip.get("slide_stickiness"),
-        "overall_score": snip.get("overall_score"),
-        "rank": snip.get("rank"),
         # Spoken vs read (founder 2026-07-14) — which delivery this
         # snippet is: the original spoken take or the re-read of the
         # corrected text. The coach labels each by it; the FE renders
@@ -855,8 +850,8 @@ def _claim_coach_review(session_id, session, attempt):
 def _coach_session_readout(session_id, snippet_rows, session_row, held_rows):
     """The coach's readout for one session, built from rows already in hand.
 
-    `include_slide_scores=True` gives the coach Stickiness #2: per-snippet
-    on-slide-ness plus the per-slide coverage ledger. Coach-only (AC-9).
+    Slide scores are not served (N717). The flag is kept so existing callers
+    do not change shape.
 
     The caller read the snippets for its language check and the session again
     after the review claim; `held_rows` are the session's transcript edits and
@@ -1104,9 +1099,6 @@ def _coach_get_session_media_fields(
         # arc-level delivery (founder 2026-09-30, B3 to B6; contract 65).
         "presentation_ref": refreshed_media_url(
             (ctx or {}).get("presentation_ref") or None),
-        # Per-slide coverage ledger (Stickiness #2 (i)) — coach audit.
-        "slide_coverage": (readout.get("slide_coverage") or [])
-        if _context_unlocked else [],
         "snippets": _served_snippets,
     }
 
@@ -1223,38 +1215,6 @@ def v2_coach_get_session(session_id):
         logger.error("coach/get-session failed sid=%s err=%s", session_id, e, exc_info=True)
         sentry_sdk.capture_exception(e)
         return jsonify({"code": "V2_ERROR", "error": "Failed to fetch coach session"}), 500
-
-
-@v2_bp.route("/coach/sessions/<session_id>/slide-alignment", methods=["GET"])
-@require_admin_or_coach
-def v2_coach_slide_alignment(session_id):
-    """willab slide↔delivery coverage ledger (UX Wave 4, claim-ledger).
-    COACH-REFERENCE ONLY (AC-9). Reads the PERSISTED per-slide ledger computed
-    at processing time (no live LLM call) — the structured "delivered N of M
-    points per slide" audit. Consolidated from the old prose verdict: the
-    ledger is the single source.
-
-      200 { slide_coverage:[{slide_index, covered, partial, total, ledger}] }
-      200 { available: false }   — no deck / not scored
-    """
-    if not _is_valid_uuid(session_id):
-        return jsonify({"code": "INVALID_INPUT", "error": "session_id must be a UUID"}), 400
-    try:
-        session = db.v2_get_session_by_id(session_id)
-        if not session:
-            return jsonify({"code": "SESSION_NOT_FOUND", "error": "Session not found"}), 404
-        from services.lab_recording import build_readout_from_session
-        # The session row is already in hand from the 404 check above.
-        readout = build_readout_from_session(
-            session_id, include_slide_scores=True, session_row=session)
-        coverage = readout.get("slide_coverage") or []
-        if not coverage:
-            return jsonify({"available": False}), 200
-        return jsonify({"slide_coverage": coverage}), 200
-    except Exception as e:
-        logger.error("coach/slide-alignment failed sid=%s err=%s", session_id, e, exc_info=True)
-        sentry_sdk.capture_exception(e)
-        return jsonify({"code": "V2_ERROR", "error": "Failed to compute slide alignment"}), 500
 
 
 @v2_bp.route("/coach/snippets/<snippet_id>/reference", methods=["PUT"])

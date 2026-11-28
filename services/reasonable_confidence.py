@@ -31,12 +31,11 @@ bypass. Two independent reasons this matters:
     validation this all eventually rests on needs a clean spread across
     confident, middling and not.
 
-NO NEW PARAMETER. There is no blend weight and no threshold. `on_slide_score`
-in services/slide_alignment.py returns `max(_STRENGTH)` over the slide's
-claims, and `_STRENGTH` is `{covered: 1.0, partial: 0.5, not: 0.0}` — so the
-stored composite IS the verdict, already categorical. This module reads it back
-as one of three names rather than cutting a continuum, which is why there is no
-number here for anyone to tune.
+NO NEW PARAMETER. There is no blend weight and no threshold. A stored
+composite, when an old moment still has one, is already one of
+`{covered: 1.0, partial: 0.5, not: 0.0}`. This module reads it back as one of
+three names. New takes do not write that score (N717), so `reason_tier` returns
+no tier and the ordering is unchanged.
 
 DEGRADED VERDICTS ARE CARRIED, NOT HIDDEN. Every piece is scored against its
 slide, but only the LLM-budget subset gets true entailment; the rest get
@@ -93,8 +92,9 @@ def reason_tier(metrics: Any) -> tuple[Optional[str], bool]:
     nothing of the point" are different facts and only one of them is a
     judgement.
 
-    Pure. Reads ``metrics["slide_stickiness"]``, written by
-    `services.recording_persistence` from `compute_piece_slide_scores`.
+    Pure. Reads a stored ``metrics["slide_stickiness"]`` when an old moment
+    still has one. New takes do not write it (N717), so this returns
+    ``(None, False)``.
     """
     read = metrics.get("slide_stickiness") if isinstance(metrics, dict) else None
     if not isinstance(read, dict):

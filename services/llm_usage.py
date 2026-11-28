@@ -22,7 +22,7 @@ KNOWN GAP — PER-TAKE ATTRIBUTION (Phase 0.1)
 ``session_id`` / ``arc_id`` are plumbed end-to-end (column, writer, and
 ``chat_complete`` parameter) but **no chat caller passes them yet**. The
 services on the take path — say_it_stronger, snippet_stickiness,
-moment_suggestions, slide_alignment — do not have ``session_id`` in scope at
+moment_suggestions — do not have ``session_id`` in scope at
 their ``chat_complete`` call, and threading it means signature changes across
 all of them. Whisper DOES carry it (``lab_recording`` has it right there).
 

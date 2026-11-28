@@ -391,12 +391,11 @@ stays true when a tier chose the clip.
 `max(_STRENGTH)` over the slide's claims and `_STRENGTH` is
 `{covered: 1.0, partial: 0.5, not: 0.0}`, so the stored composite already IS
 the verdict. There was no continuum to cut, no λ and no threshold — the module
-reads three names back out. If you are about to add a weight here, read
-`slide_alignment.py` first and check you are not calibrating something that is
-already categorical.
+reads three names back out. The module that wrote that score was removed
+(N717). New takes carry no slide score, so the tier is absent.
 
 **I told the founder change 1 needed a new measurement path. It did not.**
-`compute_piece_slide_scores` already scores EVERY piece against its slide; only
+The removed slide scorer used to score EVERY piece against its slide; only
 the `piece_llm_budget()` subset (16) gets true entailment, and the rest get
 `_lexical_verdict`, which is word overlap. So the tier exists for every
 candidate today. What remains is a QUALITY question, not an availability one,
