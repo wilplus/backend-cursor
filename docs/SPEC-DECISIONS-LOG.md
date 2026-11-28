@@ -18069,3 +18069,15 @@ No migration in this entry. The rules: [AI voice in practice](https://github.com
 6. **Nothing here reaches a speaker.**
 
 No migration in this entry. The chosen clip is kept on the acted marker the import already has. The rules: [AI voice in practice](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ai-voice-practice.md).
+
+**N712 · Intervention v0: the right way for a labelled corpus clip** (founder, the plan of 28 November 2026, phase 3 of the handoff on backend #2082: match the closest Act it pair, take directions, rewrite only when the words should change, guide the clip's own audio with Praat, and check that it moved). Extends N709 and N710. Follows N711.
+
+1. **Match.** The closest pair is the one whose error VV suite points most like the clip's deviation.
+2. **Directions** are the relative change from that pair's error to its right way: pace, pause share, pitch range, the sign of the ending, the loudness drop at the end, and the verbal hedges and fillers. The clip's score scales them from half strength at 0.35 to full strength at 1. Speed stays within 30 percent and pitch within 4 semitones.
+3. **Rewrite only when the verbal directions are not zero.** One language-model call, through the processing-authorization path. Up to three of the founder's pairs are the examples. A line that is longer than 1.3 times the original, or hedgier or more filled, is refused.
+4. **The guide is Praat on the clip's own audio.** Duration for the pace, a silence for the pause at the word boundary nearest the middle, and the pitch tier for the range and the ending. Overlap-add. When the words change, the new line is text and the guide is still made from the original audio.
+5. **A corpus speaker's voice may be cloned, and only when the founder clicks.** The founder (28 November 2026, 17:39 Warsaw time): "license allows it easily just i want that on the button click." The corpus licence permits it. The click is a separate button on a labelled corpus clip, not "Generate the right way". That click, and nothing else, makes a temporary voice from the clip's own audio and has it say the corrected version: the new line when the words changed, otherwise the guided delivery. The call goes through AuthorizedVoiceProvider. The temporary voice is deleted. Nothing is stored and nothing clones in the background. The founder then updated the app's ElevenLabs key so speech-to-speech is allowed. A refusal is the provider's own error, reported as it came back, and is not replaced by another method.
+6. **Check.** The generated audio is measured with the VV suite. It must move toward the right way on pace, pause share, range and ending. Otherwise there is no audio.
+7. **Nothing is stored, and nothing reaches a speaker.**
+
+No migration in this entry. The rules: [AI voice in practice](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ai-voice-practice.md).
