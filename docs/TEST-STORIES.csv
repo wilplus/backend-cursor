@@ -2022,6 +2022,9 @@ test_the_ceiling_is_the_shared_constant_not_a_local_number
 O7 -> test_flipping_the_flag_passes_the_arm_key_through,
 test_an_EMPTY_serve_still_reports_where_it_emptied,
 test_an_EMPTY_INPUT_still_writes_a_funnel_line","2026-08-07: manager_engine had no production caller, so the budget was enforced nowhere and every lane's marks reached the page."
+tests/test_intervention_review.py,Story,": The founder reviews the intervention of a labelled corpus clip, and the app keeps the chain from the moment to the right way (N713).",": Approve and correct keep the audio, its VV suite and the matched
+pair. Reject keeps the reason. An approved clip can be read as a pair.",": test_approve_keeps_the_chain_and_reject_keeps_the_reason,
+test_an_approved_intervention_can_be_read_as_a_pair.",
 tests/test_intervention_vv.py,Story,": The founder asks for the right way of a labelled corpus clip, and the app builds it from the closest acted pair (N712).",": Directions from a pair have the right signs. The Praat guide on a
 synthetic clip is slower and longer when asked. A longer, hedgier rewrite
 is refused.",": test_directions_from_a_pair_have_the_right_signs,
