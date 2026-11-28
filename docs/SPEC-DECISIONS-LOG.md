@@ -18127,3 +18127,17 @@ No migration in this entry. The rules: [the deletion proposal](docs/DELETION-PRO
 3. **No new words.**
 
 No migration in this entry. The rules: [the deletion proposal](docs/DELETION-PROPOSAL.md).
+
+**N718 · A warm-up chat builds the speaker's own VV baseline** (founder, 28 November 2026, 22:58 Warsaw: a new user goes through a friendly neutral warm-up, which saves their personal VV baseline; official recording then unlocks, and every take is matched to the admin Act it library against that user's own voice). Extends N710 and N716.
+
+1. **One baseline row per speaker.** Mean and spread of every VV-suite cue, and the seconds of neutral speech they came from. Empty columns wait for later energy and feeling clips. The old pilot (`experiment_baseline_steps`) stays as research data.
+2. **A context note before every reply.** The topic, or "none yet". The listener and the setting when they are known. A few words from earlier bubbles. Every mode reads it.
+3. **The mode is a state machine.** small_talk when there is no baseline or no recording in the session. appraisal after an intervention is shown or practice starts. evaluative when the speaker asks whether it is working or whether the listener would buy. The model does not choose.
+4. **The warm-up is one short question at a time**, under twenty words, from the last answer. A question can be skipped. At sixty seconds of neutral speech the suites are saved and the speaker is told they are ready. No number is spoken.
+5. **Official recording stays locked** until that baseline exists. Someone who already has a take is not locked. The line says why.
+6. **The matcher reads each moment against that baseline.** With no baseline it uses the take's own middle, as before. Library pairs keep their own signatures.
+7. **Evaluative mode asks one question first:** who is listening, and where, with two examples. One follow-up if the answer is vague. The answer is remembered per presentation.
+
+New words, English then Polish: "What's been on your mind lately?" / "Co Ci ostatnio chodzi po głowie?" "That's enough. You're ready to record." / "Wystarczy. Możesz nagrywać." "What happened next?" / "I co było dalej?" "A short chat comes first, so later takes are compared with your own voice." / "Najpierw krótka rozmowa, żeby późniejsze nagrania porównać z Twoim głosem." "Who will be listening, and where?" / "Kto będzie słuchał i gdzie?" "Can you name the person and the place?" / "Możesz nazwać osobę i miejsce?"
+
+The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).

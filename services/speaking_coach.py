@@ -1074,11 +1074,102 @@ def _finish_reflection(answer: str, question: str, language: str) -> str:
     return f"{answer} {follow_up}"
 
 
+def _with_mode(system: str, database: Any, user_id: Any, question: str, history: list, *,
+               topic: str | None, presentation_id: str | None,
+               session_has_recording: bool) -> str:
+    """Step 2. Every reply starts from the context note. Appraisal and
+    evaluative add their own short prompt."""
+    if getattr(database, "get_user_vv_baseline", None) is None or not user_id:
+        return system
+    from services.chat_context_note import build as context_note
+    from services.chat_mode import APPRAISAL_PROMPT, EVALUATIVE_PROMPT, resolve
+    from services.vv_baseline import has_earlier_takes, listener_for, load, ready as baseline_ready
+
+    record = load(database, str(user_id)) or {}
+    heard = listener_for(record, presentation_id or "default") or {}
+    note = context_note(topic, heard.get("listener"), heard.get("setting"), history)
+    mode = resolve(
+        has_baseline=baseline_ready(record), session_has_recording=session_has_recording,
+        appraisal=bool(record.get("appraisal")), question=question,
+        has_earlier_takes=has_earlier_takes(database, str(user_id)),
+    )
+    prefix = note
+    if mode == "appraisal":
+        prefix = APPRAISAL_PROMPT + "\n" + prefix
+    elif mode == "evaluative":
+        prefix = EVALUATIVE_PROMPT + "\n" + prefix
+    return prefix + "\n\n" + system
+
+
+def _mode_reply(database: Any, user_id: Any, question: str, history: list,
+                language: str, *, topic: str | None, presentation_id: str,
+                session_has_recording: bool):
+    """Steps 3, 4 and 7. Small talk or the listener question, or None."""
+    if getattr(database, "get_user_vv_baseline", None) is None or not user_id:
+        return None
+    from services.evaluative_chat import reply as evaluative_reply
+    from services.warmup_chat import reply as small_talk
+
+    spoken = small_talk(
+        database, str(user_id), question, history, language,
+        topic=topic, session_has_recording=session_has_recording,
+    )
+    if spoken is not None:
+        return spoken, {"route": "small_talk", "model_calls": 0}
+    from services.chat_mode import resolve
+    from services.vv_baseline import has_earlier_takes, load, ready as baseline_ready
+
+    record = load(database, str(user_id)) or {}
+    mode = resolve(
+        has_baseline=baseline_ready(record), session_has_recording=session_has_recording,
+        appraisal=bool(record.get("appraisal")), question=question,
+        has_earlier_takes=has_earlier_takes(database, str(user_id)),
+    )
+    if mode != "evaluative":
+        return None
+    asked = evaluative_reply(
+        database, str(user_id), question, history, language,
+        topic=topic, presentation_id=presentation_id,
+    )
+    if asked is None:
+        return None
+    return asked, {"route": "evaluative", "model_calls": 0}
+
+
 def answer(
     database: Any, user_id: Any, question: str, *,
     history: Optional[list[dict]] = None, app_config: Any = None,
+    topic: str | None = None, presentation_id: str | None = None,
+    session_has_recording: bool = False,
 ) -> Optional[tuple[dict[str, Any], dict[str, Any]]]:
-    """Answer ordinary conversation, or return ``None`` for legacy fallback."""
+    """Answer ordinary conversation, or return ``None`` for legacy fallback.
+
+    Steps 2 to 7. A new speaker is in small talk until their baseline
+    exists and this session has a recording. The mode is chosen in code.
+    """
+    from services.content_language import resolve_content_language
+
+    history = list(history or [])
+    handled = _mode_reply(
+        database, user_id, question, history,
+        resolve_content_language(typed_message=question), topic=topic,
+        presentation_id=presentation_id or "default",
+        session_has_recording=session_has_recording,
+    )
+    return handled or _answer_body(
+        database, user_id, question, history=history, app_config=app_config,
+        topic=topic, presentation_id=presentation_id,
+        session_has_recording=session_has_recording,
+    )
+
+
+def _answer_body(
+    database: Any, user_id: Any, question: str, *,
+    history: list[dict], app_config: Any = None,
+    topic: str | None = None, presentation_id: str | None = None,
+    session_has_recording: bool = False,
+) -> Optional[tuple[dict[str, Any], dict[str, Any]]]:
+    """The ordinary coach, after the mode machine has had its turn."""
     if not _bool_setting(app_config, "SPEAKING_COACH_ENABLED", False):
         return None
     route = classify_turn(question, history)
@@ -1111,6 +1202,8 @@ def answer(
         return pace, packet.debug(selected_evidence=len(selected))
     practice_prompt = _practice_prompt(packet, search_question, selected)
     system = _turn_system(packet, selected, question, practice_prompt)
+    system = _with_mode(system, database, user_id, question, history, topic=topic,
+                        presentation_id=presentation_id, session_has_recording=session_has_recording)
     messages = [{"role": "system", "content": system}]
     if not scoped:
         messages.extend(_prompt_history(history))

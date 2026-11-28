@@ -129,11 +129,15 @@ def _direct(suites: dict[str, dict], recordings: list[dict]) -> tuple[str, str, 
     return best[1], best[2], round(best[0], 3)
 
 
-def choose(suites: dict[str, dict], recordings: list[dict]) -> dict | None:
-    """Step 2. The moment and the error. ``close`` is false when it only comes close."""
+def choose(suites: dict[str, dict], recordings: list[dict],
+           baseline: dict | None = None) -> dict | None:
+    """Step 2. The moment and the error. ``close`` is false when it only comes close.
+
+    Step 6. ``baseline`` is the speaker's own VV baseline, when they have one.
+    """
     from services.moment_picker_vv import THRESHOLD, for_recording
 
-    report = for_recording(suites, recordings)
+    report = for_recording(suites, recordings, baseline)
     suggestions = report.get("suggestions") or {}
     if suggestions:
         clip, hit = max(suggestions.items(), key=lambda item: item[1]["score"])
@@ -182,11 +186,13 @@ def _announce(database: Any, user_id: str, session_id: str, arc_id: str) -> bool
     from services import acted_examples, intervention_review
     from services.chat_practice import META, sign_bot_metadata
 
+    from services.vv_baseline import load as load_baseline, mark_appraisal
+
     snippets = database.get_snippets_by_session(session_id) or []
     suites = _suites(snippets)
     pairs = acted_examples.listing(database, user_id)["recordings"]
     pairs = pairs + intervention_review.evidence(database, user_id)
-    chosen = choose(suites, pairs)
+    chosen = choose(suites, pairs, load_baseline(database, user_id))
     if not chosen:
         return False
     snippet = next((row for row in snippets if str(row.get("id")) == chosen["snippet_id"]), None)
@@ -218,4 +224,5 @@ def _announce(database: Any, user_id: str, session_id: str, arc_id: str) -> bool
         "metadata": metadata,
         "client_created_at": datetime.now(timezone.utc).isoformat(),
     }])
+    mark_appraisal(database, user_id)
     return True

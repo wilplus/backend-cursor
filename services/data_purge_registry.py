@@ -490,6 +490,8 @@ DEPENDENCIES: tuple[PurgeDependency, ...] = (
                     "delete", "database_row", 60),
     PurgeDependency("acoustic_baseline", "user_acoustic_baseline", "user_id",
                     "user", "delete", "database_row", 60),
+    PurgeDependency("vv_baseline", "user_vv_baseline", "user_id",
+                    "user", "delete", "database_row", 60),
     # voice_album has no user column (add_voice_album.sql: arc_id, snippet_id);
     # its rows belong to a project. Until 2026-09-26 this selected `user_id`,
     # which no migration creates, so the inventory would fail for every

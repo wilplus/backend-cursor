@@ -355,6 +355,12 @@ def _prepare_lab_upload(
             raise _intake_error(error) from error
         raise
     _seed_domain_vocabulary(session_context, user_id)
+    if lane.recording_kind == "spoken":
+        from services.vv_baseline import recording_locked
+        from services.warmup_chat import LOCK_LINE
+
+        if recording_locked(db, str(user_id) if user_id else None):
+            raise RecordingIntakeError("BASELINE_REQUIRED", LOCK_LINE["en"], 409)
     gate = require_analyzable_recording(
         recording_upload.audio_bytes,
         database=db,

@@ -82,11 +82,38 @@ def signatures(recordings: list[dict]) -> dict[str, list[dict[str, float]]]:
     return out
 
 
-def deviations(suites: dict[str, Any]) -> dict[str, dict[str, float]]:
-    """Each clip's cues as distance from its own recording's usual, in usual
-    steps of spread. Empty when the recording is too short to have a usual."""
+def _against_stored(flats: dict[str, dict[str, float]], baseline: dict) -> dict[str, dict[str, float]]:
+    """Step 6. Distance from the speaker's stored baseline, not this take's middle."""
+    cues = baseline.get("cues") if isinstance(baseline.get("cues"), dict) else baseline
+    out: dict[str, dict[str, float]] = {clip: {} for clip in flats}
+    for key, scale in SCALES.items():
+        slot = cues.get(key) if isinstance(cues, dict) else None
+        if not isinstance(slot, dict):
+            continue
+        mean, sd = slot.get("mean"), slot.get("sd")
+        if not isinstance(mean, (int, float)) or isinstance(mean, bool):
+            continue
+        spread = sd if isinstance(sd, (int, float)) and not isinstance(sd, bool) else 0.0
+        spread = max(float(spread), scale * 0.5)
+        for clip, heard in flats.items():
+            if key in heard:
+                out[clip][key] = (heard[key] - float(mean)) / spread
+    return out
+
+
+def deviations(suites: dict[str, Any], baseline: dict | None = None) -> dict[str, dict[str, float]]:
+    """Each clip's cues as distance from the speaker's usual, in steps of spread.
+
+    Step 6. A stored baseline is used when it is ready. Otherwise the
+    recording's own middle, which needs ``MIN_CLIPS`` measured clips.
+    Library pairs are not normalised here.
+    """
     flats = {clip: flat(s) for clip, s in suites.items()}
     flats = {clip: f for clip, f in flats.items() if f}
+    if isinstance(baseline, dict) and baseline.get("cues"):
+        from services.vv_baseline import ready
+        if ready(baseline):
+            return _against_stored(flats, baseline)
     if len(flats) < MIN_CLIPS:
         return {}
     out: dict[str, dict[str, float]] = {clip: {} for clip in flats}
@@ -128,10 +155,15 @@ def suggest(deviation: dict[str, float], sigs: dict[str, list[dict[str, float]]]
     return best
 
 
-def for_recording(suites: dict[str, Any], recordings: list[dict]) -> dict:
-    """Suggestions for every clip of one corpus recording."""
+def for_recording(suites: dict[str, Any], recordings: list[dict],
+                  baseline: dict | None = None) -> dict:
+    """Suggestions for every clip of one recording.
+
+    Step 6. ``baseline`` is the speaker's stored VV baseline. Library
+    pairs keep the signature they already have.
+    """
     sigs = signatures(recordings)
-    devs = deviations(suites)
+    devs = deviations(suites, baseline)
     return {
         "rules": RULES_VERSION,
         "errors": {name: len(pairs) for name, pairs in sigs.items()},
