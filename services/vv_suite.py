@@ -217,7 +217,6 @@ def verbal(transcript: str, language: str = "pl") -> dict:
     sentences = [s for s in re.split(r"[.!?…]+", text) if s.strip()]
     repeats = sum(1 for a, b in pairwise(words) if a == b)
     cut = len(re.findall(r"\b\w+-(?=\s|$)", text))
-    per100 = lambda n: _r(n * 100 / len(words), 1)
     out: dict = {"words": len(words), "sentences": len(sentences),
                  "words_per_sentence": _r(len(words) / max(len(sentences), 1), 1),
                  "lexical_variety": _r(len(set(words)) / len(words), 3),
@@ -226,7 +225,7 @@ def verbal(transcript: str, language: str = "pl") -> dict:
         out[name] = _count(text, phrases)
     out["self_repairs"] += cut
     for name in ("fillers", "hedges", "repetitions", "self_repairs", "tag_questions", "intensifiers", "politeness"):
-        out[f"{name}_per_100"] = per100(out[name])
+        out[f"{name}_per_100"] = _r(out[name] * 100 / len(words), 1)
     return out
 
 
