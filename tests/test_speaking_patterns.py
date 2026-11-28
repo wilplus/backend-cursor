@@ -8,7 +8,8 @@ PROVES: test_labels_stay_blind_until_saved, test_error_and_praise_can_coexist_wi
     test_an_acted_mistake_goes_through_the_import_lane_with_its_state_and_name,
     test_acted_clips_are_only_the_founders_and_never_a_coach_queue (N708 Act it),
     test_the_correct_version_is_paired_with_its_error (N709),
-    test_a_corpus_recording_gets_the_vv_pickers_suggestions (N710).
+    test_a_corpus_recording_gets_the_vv_pickers_suggestions (N710),
+    test_the_acted_poll_reads_the_stored_suite_and_does_not_measure.
 """
 from unittest.mock import Mock, patch
 
@@ -184,11 +185,13 @@ def test_acted_clips_are_only_the_founders_and_never_a_coach_queue(client):
     assert acted_examples.acted_clip(database, "someone-else", TAKE, SNIP) is None
     database.v2_get_session_by_id.return_value = {**ACTED, "intake_context": {"topic": "Talk", "language": "pl"}}
     assert acted_examples.acted_clip(database, "curator", TAKE, SNIP) is None
+    stored = {**database.get_snippet_by_id.return_value, "metrics": {"wpm": 176, "vv": {"version": "vv-1"}}}
     database.takes.list_training_import_sessions.return_value = [ACTED]
-    database.get_snippets_by_session.return_value = [database.get_snippet_by_id.return_value]
+    database.get_snippets_by_session.return_value = [stored]
     with (patch("services.corpus_coach_queue.playback_body", return_value={"url": "https://audio"}),
-          patch("services.vv_suite.for_clip", return_value={"version": "vv-1"})):
+          patch("services.vv_suite.for_clip") as measure):
         listed = acted_examples.listing(database, "curator")
+    assert measure.call_count == 0
     assert listed["names"] == ["Rushing"]
     assert listed["recordings"][0]["clips"] == [{"snippet_id": SNIP, "words": "We start in March.",
                                                  "duration_ms": 5000, "start_offset_ms": 0, "src": "https://audio",
@@ -200,6 +203,40 @@ def test_acted_clips_are_only_the_founders_and_never_a_coach_queue(client):
           patch.object(acted_examples, "acted_clip", return_value=MOMENT),
           patch.object(speaking_patterns, "clip_examples", return_value={"examples": [], "cues": {}})):
         assert client.get(PATH, headers=headers).status_code == 200
+
+
+def test_the_acted_poll_reads_the_stored_suite_and_does_not_measure():
+    """The poll that ends "Writing out your words…" must answer without Praat.
+    A recording still being written out comes back as processing, with no
+    clips and no measurement. The suite is measured in the import thread,
+    before ready, and a measure that fails does not stop the recording."""
+    from services import acted_examples, training_import
+    database = Mock()
+    processing = {**ACTED, "analysis_state": "processing"}
+    database.takes.list_training_import_sessions.return_value = [processing]
+    with patch("services.vv_suite.for_clip") as measure, \
+         patch("services.vv_suite.for_clips") as measured:
+        listed = acted_examples.listing(database, "curator")
+        assert measure.call_count == 0 and measured.call_count == 0
+        assert listed["recordings"][0]["status"] == "processing"
+        assert listed["recordings"][0]["clips"] == []
+        database.get_snippets_by_session.return_value = [{"id": SNIP, "duration_ms": 4000}]
+        acted_examples.remember_suite(database, TAKE, {"language": "en"})
+        assert measured.call_count == 0
+        measured.side_effect = RuntimeError("praat")
+        acted_examples.remember_suite(
+            database, TAKE, {"language": "pl", "acted": {"role": "error", "pattern": "Rushing"}})
+        assert measured.call_count == 1
+    order: list[str] = []
+    database.takes.set_session_analysis_state.side_effect = lambda _sid, state, error=None: order.append(state)
+    prepared = {"session_id": TAKE, "arc_id": TAKE, "recording_id": TAKE, "stages": ["confidence"],
+                "user_id": "curator", "session_context": {"language": "pl", "acted": {"role": "error"}}}
+    with (patch("services.lab_recording.process_lab_recording", return_value={"snippets": [{"id": SNIP}]}),
+          patch("services.acted_examples.remember_suite", side_effect=lambda *_a, **_k: order.append("measure"))):
+        out = training_import.run_training_import_analysis(
+            prepared=prepared, audio_bytes=b"x", filename="m.webm", database=database, queue_per_band=1)
+    assert out["ok"] is True
+    assert order.index("measure") < order.index("ready")
 
 
 def test_the_correct_version_is_paired_with_its_error(client):

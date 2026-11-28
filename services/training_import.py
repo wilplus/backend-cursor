@@ -672,6 +672,17 @@ def run_training_import_analysis(
     #    it; a failed write is assigned again by the speaker's next import.
     _assign_split(database, session_context, session_id)
 
+    # An acted recording's VV suite is measured HERE, before ready, so the
+    # founder's poll (GET /acted) only reads what was stored. Measuring on
+    # that poll ran Praat for every clip of every acted recording, outlived
+    # the proxy, and the "Writing out your words…" screen never moved on.
+    try:
+        from services.acted_examples import remember_suite
+        remember_suite(database, session_id, session_context)
+    except Exception:
+        logger.warning("training_import: acted suite was not measured for %s",
+                       session_id, exc_info=True)
+
     try:
         database.takes.set_session_analysis_state(session_id, "ready")
     except Exception:
