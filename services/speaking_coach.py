@@ -1074,6 +1074,16 @@ def _finish_reflection(answer: str, question: str, language: str) -> str:
     return f"{answer} {follow_up}"
 
 
+def _with_appraisal_tip(clean: str, question: str, language: str, system: str) -> str:
+    """N721. Add the breathing and pacing line when appraisal heard nerves."""
+    from services.chat_mode import APPRAISAL_PROMPT, appraisal_tip
+
+    tip = appraisal_tip(question, language)
+    if not tip or APPRAISAL_PROMPT not in system or tip in clean:
+        return clean
+    return f"{clean} {tip}"
+
+
 def _with_mode(system: str, database: Any, user_id: Any, question: str, history: list, *,
                topic: str | None, presentation_id: str | None,
                session_has_recording: bool) -> str:
@@ -1291,6 +1301,7 @@ def _answer_body(
     )
     clean = _finish_reflection(clean, question, target_language)
     clean = _finish_catalogue_practice(clean, question, target_language, practice_prompt)
+    clean = _with_appraisal_tip(clean, question, target_language, system)
     reply = _practisable_payload(clean, parsed, question=question, language=target_language, selected=selected)
     if scoped and (focus := _recording_focus(parsed, selected, packet.exact_snippet)):
         from services.chat_practice import RECORDING_FOCUS
