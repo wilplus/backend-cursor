@@ -219,22 +219,6 @@ def _voice_metrics_diagnostic(
     return voiced, "ok"
 
 
-def _full_transcript_text(segments: list, words_all: list) -> str:
-    """Prefer Whisper segment text, falling back to its word stream."""
-    segment_text = " ".join(
-        (segment.get("text") or "").strip()
-        for segment in (segments or [])
-        if isinstance(segment, dict) and (segment.get("text") or "").strip()
-    ).strip()
-    if segment_text:
-        return segment_text
-    return " ".join(
-        (word.get("word") or "").strip()
-        for word in (words_all or [])
-        if isinstance(word, dict) and (word.get("word") or "").strip()
-    ).strip()
-
-
 def _playable(ref):
     """One storage ref → a playable URL. Healthy public URLs pass through;
     the s3:// fallbacks a mis-configured writer leaves behind get signed
@@ -251,12 +235,6 @@ def _coach_prefill_enabled() -> bool:
     system learns from that. Set COACH_PREFILL_ENABLED=1 to restore the
     machine pre-fill without a redeploy."""
     return bool(config.COACH_PREFILL_ENABLED)
-
-
-class _SkipAnalytics(Exception):
-    """Internal: skip an optional LLM block when its stage is unticked. Rides
-    the block's existing best-effort try/except, so no new control flow is
-    introduced on the live path (where stages is None and this never fires)."""
 
 
 def _process_lab_recording_impl(
@@ -384,11 +362,6 @@ def _process_lab_recording_impl(
         dict(segment) if isinstance(segment, dict) else segment
         for segment in state.segments
     ]
-    words_all = [
-        dict(word) if isinstance(word, dict) else word
-        for word in state.words_all
-    ]
-
     # Stage 2 — exact pieces and cheap metrics establish the shared immutable
     # prerequisite for the next two branches. Rich acoustic enrichment and
     # text/slide scoring do not consume one another, so they run as one ready
@@ -465,50 +438,8 @@ def _process_lab_recording_impl(
                 "sid=%s: %s", session_id, _draft_err,
             )
 
-    # "Say It Stronger" (founder 2026-07-07) — per-snippet rewrite suggestions
-    # for the user readout, replacing the raw acoustic numbers there. Same
-    # fire-and-forget daemon pattern as the drafter above; the suggestions
-    # appear on the readout RE-READ once generated (the 201 below carries
-    # null). Best-effort: never blocks or breaks the recording.
-    try:
-        if not _run_analytics:
-            raise _SkipAnalytics()   # import lane: no advice layers
-        from services.say_it_stronger import dispatch_say_it_stronger
-        from services.audio_metrics import SAMPLE_RATE
-        _ctx = session_context or {}
-        _content_context = {
-            **_ctx,
-            "target_language": state.transcription_language,
-            "transcription_language": state.transcription_language,
-        }
-        _full_tx = _full_transcript_text(segments, words_all)
-        # Cards only for the LLM-budget pieces (cost cap) —
-        # the instant view's suggestions ride the most salient moments;
-        # the other pieces still carry text/audio/auto-comment.
-        _sis_snips = [
-            snippets_data[i] for i in sorted(_llm_budget_idx)
-            if i < len(snippets_data)
-        ]
-        # "your average" must be the WHOLE take's, not the budget subset's
-        # (the budget set is the most-activated extremes → biased mean).
-        from services.say_it_stronger import aggregate_session_means
-        _sis_means = aggregate_session_means(snippets_data)
-        dispatch_say_it_stronger(session_id, _sis_snips, context={
-            "topic": _ctx.get("topic"),
-            "audience": _ctx.get("audience"),
-            "strategic_context": _ctx.get("strategic_context"),
-            "target_length_seconds": _ctx.get("target_length_seconds"),
-            "duration_sec": (len(sig) / float(SAMPLE_RATE)) if sig is not None else None,
-            "full_transcript": _full_tx,
-            "target_language": _content_context.get("target_language"),
-            "transcription_language": _content_context.get("transcription_language"),
-        }, means=_sis_means)
-    except Exception as _sis_err:
-        logger.warning(
-            "process_lab_recording: say-it-stronger dispatch failed sid=%s: %s",
-            session_id, _sis_err,
-        )
-
+    # Say-it-stronger cards are not generated (N715). The moments keep their
+    # words, their pace and pitch, and their VV suite.
     return build_readout_payload(snippets_data, stickiness_list)
 
 

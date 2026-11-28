@@ -1,4 +1,6 @@
-"""The VV moment picker, v0: which corpus moment looks like which error (N710).
+"""The VV moment picker, v0: which moment looks like which error (N710).
+
+Flow step 2. A finished take uses this against the user's error and right-way pairs.
 
 An ERROR SIGNATURE comes from each of the founder's Act it pairs (N709): the
 error's VV suite minus the right way's, cue by cue, for the same line in the

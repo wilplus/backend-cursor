@@ -538,9 +538,8 @@ def _run_full_analysis_impl(
     # (spoken take, the flag, a real document, the broker for the queue):
     # whether a bake is worth making is the bake's own question, and this
     # function is grandfathered against the complexity ratchet.
-    from services.ideal_text_feedback_bake import bake_after_ready
-    bake_after_ready(arc_id, _document_actor(session_id, user_id),
-                     recording_kind, flipped=on_ready is not None)
+    # The walk's marks and the say-it-stronger cards are not made (N715).
+    # The Ideal Text is already stored above, and the take is already ready.
     # Training copies (SPEC-training-corpus P3). Same shape as the bake: one
     # unbranched call that cannot raise, every condition inside it. A code
     # constant keeps it a no-op until P5.
@@ -550,7 +549,7 @@ def _run_full_analysis_impl(
     # Work the speaker is not waiting on, still inside the job (so the
     # heartbeat covers it and a retry sees it done): the shadow logs, the
     # coach email, and the wait for the Say-It-Stronger cards.
-    _after_ready(session_id=session_id, user_id=user_id,
+    _after_ready(session_id=session_id, user_id=user_id, arc_id=arc_id,
                  send_result=_send_res, deg=_deg, later=_later)
     return readout_local, sent_local
 
@@ -585,10 +584,8 @@ def _verbal_read_lands(handle: Any, session_id: str, arc_id: Any,
         return
     try:
         from services import verbal_read
-        from services.ideal_text_feedback_bake import hold_for_bake
         verbal_read.finish(handle, db, session_id=session_id, arc_id=arc_id,
-                           wait=verbal_read.JOIN_SECONDS if flipped else 0.0,
-                           on_wait=lambda: hold_for_bake(arc_id, user_id))
+                           wait=verbal_read.JOIN_SECONDS if flipped else 0.0)
     except Exception:
         logger.warning("lab: verbal read not landed sid=%s", session_id,
                        exc_info=True)
@@ -650,7 +647,7 @@ def _shadow_stages(session_id: str, deg: Any) -> None:
     deg.run("exercise_held_next_take", _exercise_held_next_take)
 
 
-def _after_ready(*, session_id: str, user_id: Optional[str],
+def _after_ready(*, session_id: str, user_id: Optional[str], arc_id: Any = None,
                  send_result: Dict[str, Any], deg: Any,
                  later: Sequence[tuple[str, Callable[[], None]]] = ()) -> None:
     """Work no speaker-facing read depends on, run after the ready flip.
@@ -663,6 +660,8 @@ def _after_ready(*, session_id: str, user_id: Optional[str],
     this moment (the user-edit signal).
     """
     try:
+        from services.take_error_match import announce
+        announce(db, user_id, session_id, arc_id)
         _shadow_stages(session_id, deg)
         for stage, log in later:
             deg.run(stage, log)
@@ -673,10 +672,6 @@ def _after_ready(*, session_id: str, user_id: Optional[str],
                 from services.lab_send import notify_coach_of_take
                 notify_coach_of_take(session_id, str(user_id))
             deg.run("coach_notification", _coach_notice)
-        # The Say-It-Stronger cards generate on a thread the work horse
-        # would otherwise kill at return (services/say_it_stronger.py).
-        from services.say_it_stronger import wait_for_cards
-        wait_for_cards(session_id)
     except Exception as error:
         import sentry_sdk
         sentry_sdk.capture_exception(error)

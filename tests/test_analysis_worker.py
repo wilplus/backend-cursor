@@ -174,28 +174,28 @@ class ReadyBeforeTrailingWorkTests(unittest.TestCase):
             )
         return order, readout, log
 
-    def test_ready_comes_first_and_the_cards_are_waited_for(self):
+    def test_ready_comes_first_and_the_cards_are_not_waited_for(self):
         order, readout, _ = self._run()
         self.assertEqual(readout, {"snippets": [1]})
         self.assertEqual(order[0], "ready")
-        self.assertEqual(set(order[3:-1]), {
+        self.assertNotIn("cards", order)
+        self.assertNotIn(("bake", True), order)
+        self.assertEqual(set(order[2:]), {
             "verbal_cue_shadow", "acoustic_cue_shadow",
             "detector_rollout_shadow"})
-        self.assertEqual(order[-1], "cards")
 
-    def test_the_marks_are_baked_right_after_ready_in_the_run(self):
-        # Founder 2026-10-20 (A2): the walk is the marks, so they are made
-        # the moment the Take is ready, in this job, before any trailing
-        # work -- and the bake is told the run itself flipped ready. The
-        # verbal read is waited for between the two (N350 item 2).
+    def test_the_marks_are_not_baked_after_ready(self):
+        # N715: the walk's marks are not made. The verbal read may still
+        # land, and then the trailing logs. Nothing bakes.
         order, _, _ = self._run()
-        self.assertEqual(order[:3], ["ready", ("verbal_read", True), ("bake", True)])
+        self.assertEqual(order[:2], ["ready", ("verbal_read", True)])
+        self.assertNotIn(("bake", True), order)
 
     def test_trailing_work_failing_never_reaches_the_speaker(self):
         order, readout, log = self._run(shadow_raises=True)
         self.assertEqual(readout, {"snippets": [1]})
         self.assertEqual(order[0], "ready")
-        self.assertEqual(order[-1], "cards")
+        self.assertNotIn("cards", order)
         self.assertIn({"stage": "take_analysis.verbal_cue_shadow",
                        "kind": "RuntimeError"},
                       log.payload()["degraded"])

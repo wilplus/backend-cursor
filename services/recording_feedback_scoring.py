@@ -112,7 +112,7 @@ def _score_slides(
 
 
 def _moment_suites(state: RecordingState) -> tuple:
-    """One VV suite per moment, from the PCM already decoded for this take."""
+    """Step 1. One VV suite per moment, from the audio already decoded."""
     from services.vv_suite import SAMPLE_RATE, measure
 
     signal = state.signal
@@ -134,7 +134,7 @@ def score_recording_feedback(
     *,
     log: logging.Logger = logger,
 ) -> RecordingState:
-    """The VV suite of every moment. Memorable-moment and slide scores are gone (N714)."""
+    """Step 1. Store a VV suite on every moment. No memorable-moment score (N714)."""
     started = time.monotonic()
     suites = _moment_suites(state) if state.run_analytics else ()
     if state.run_analytics:
