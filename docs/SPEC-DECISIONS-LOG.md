@@ -18047,3 +18047,14 @@ No migration in this entry. The rules: [AI voice in practice](https://github.com
 6. **Nothing here reaches a speaker,** and nothing yet trains either function: the pairs are kept and measured for that.
 
 No migration in this entry. The rules: [AI voice in practice](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ai-voice-practice.md).
+
+**N710 · The VV moment picker, v0, and corpus labels by error name** (founder, the Claude Code chat, 28 November 2026: "the moment picker uses the vvsuite for identification of the erroneous moment", then "now we have to build it that way and build the interface that will connect it all the training corpus, the labels etc."). Extends N709.
+
+1. **An error's signature is one Act it pair:** the error's VV suite minus the right way's, cue by cue, each cue in its usual step, so voice and words cancel out.
+2. **A corpus moment is read against its own speaker:** each cue as its distance from that recording's other clips. A recording with fewer than six measured clips has no usual and gets no suggestions; longer corpus files are better.
+3. **A moment looks like an error** when its distance points the way one of that error's signatures does and is large enough; the closest wins, shown with the cues that pulled it there. Otherwise it looks like nothing.
+4. **Nothing is trained yet.** Each new pair is one more signature; each corpus moment the founder confirms or corrects in Training is labelled with the error's name, the examples for the next stage. About twenty pairs per error before suggestions are worth trusting.
+5. **On the corpus in Training, the label is the error's name,** suggested by the picker and confirmed or changed by the founder. App Takes keep their questions.
+6. **Nothing here reaches a speaker.** Generating the right way (the intervention, N709 item 1) comes next.
+
+No migration in this entry. The rules: [AI voice in practice](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ai-voice-practice.md).

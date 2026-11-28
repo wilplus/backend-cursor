@@ -238,18 +238,19 @@ def measure(sig: np.ndarray, transcript: str = "", language: str = "pl") -> dict
 # ── a stored clip ────────────────────────────────────────────────────────
 
 
-def _clip_pcm(snippet: dict) -> np.ndarray | None:
-    """The clip's own window of its recording, 16 kHz mono, or None."""
+def _recording_pcm(ref: Any) -> np.ndarray | None:
+    """A recording's whole audio, 16 kHz mono, or None."""
     import httpx
 
     from services.audio_metrics import decode_audio_to_pcm
     from services.audio_ref_resolver import resolve_playable_ref
-    url = resolve_playable_ref(snippet.get("audio_segment_path") or snippet.get("storage_path"),
-                               expires_in=300)
+    url = resolve_playable_ref(ref, expires_in=300)
     if not isinstance(url, str) or not url.startswith(("https://", "http://")):
         return None
-    audio = httpx.get(url, timeout=30, follow_redirects=True).content
-    sig = decode_audio_to_pcm(audio)
+    return decode_audio_to_pcm(httpx.get(url, timeout=60, follow_redirects=True).content)
+
+
+def _window(sig: np.ndarray | None, snippet: dict) -> np.ndarray | None:
     if sig is None:
         return None
     start = int((snippet.get("start_offset_ms") or 0) * SAMPLE_RATE / 1000)
@@ -257,16 +258,32 @@ def _clip_pcm(snippet: dict) -> np.ndarray | None:
     return sig[start:start + length] if length > 0 else sig[start:]
 
 
-def for_clip(database: Any, snippet: dict, language: str = "pl") -> dict | None:
-    """The clip's suite: the one kept in its metrics, else measured now and
-    kept there. None when its audio cannot be read."""
+def _clip_pcm(snippet: dict, cache: dict | None = None) -> np.ndarray | None:
+    """The clip's own window of its recording, 16 kHz mono, or None. Clips
+    of one recording share its download through ``cache``."""
+    ref = snippet.get("audio_segment_path") or snippet.get("storage_path")
+    if cache is None:
+        return _window(_recording_pcm(ref), snippet)
+    if ref not in cache:
+        cache[ref] = _recording_pcm(ref)
+    return _window(cache[ref], snippet)
+
+
+def _kept(snippet: dict) -> tuple[dict, dict | None]:
     raw = snippet.get("metrics")
     metrics: dict = raw if isinstance(raw, dict) else {}
     kept = metrics.get("vv")
-    if isinstance(kept, dict) and kept.get("version") == VERSION:
+    return metrics, kept if isinstance(kept, dict) and kept.get("version") == VERSION else None
+
+
+def for_clip(database: Any, snippet: dict, language: str = "pl", cache: dict | None = None) -> dict | None:
+    """The clip's suite: the one kept in its metrics, else measured now and
+    kept there. None when its audio cannot be read."""
+    metrics, kept = _kept(snippet)
+    if kept:
         return kept
     try:
-        sig = _clip_pcm(snippet)
+        sig = _clip_pcm(snippet, cache)
     except Exception:
         logger.warning("vv suite: clip %s audio was not read", snippet.get("id"), exc_info=True)
         return None
@@ -276,3 +293,14 @@ def for_clip(database: Any, snippet: dict, language: str = "pl") -> dict | None:
     suite = measure(sig, clip_words(snippet), language)
     database.update_snippet_metrics_blob(str(snippet["id"]), {**metrics, "vv": suite})
     return suite
+
+
+def for_clips(database: Any, snippets: list[dict], language: str = "pl") -> dict[str, dict]:
+    """Every clip's suite, one recording download shared by its clips."""
+    cache: dict = {}
+    out: dict[str, dict] = {}
+    for snippet in snippets:
+        suite = for_clip(database, snippet, language, cache)
+        if suite:
+            out[str(snippet["id"])] = suite
+    return out

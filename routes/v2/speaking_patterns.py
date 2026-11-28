@@ -85,6 +85,25 @@ def v2_speaking_pattern_acted_record():
         return _json(error.body, error.status)
 
 
+@v2_bp.route(_ROOT + "/corpus/<session>/suggestions", methods=["GET"])
+@require_founder
+def v2_speaking_pattern_suggestions(session):
+    """The VV moment picker on one corpus recording (N710): which clip looks
+    like which of the founder's acted errors, and why. Measures the clips
+    it has not measured yet (once; kept on each clip)."""
+    from services import moment_picker_vv, vv_suite
+    from services.corpus_coach_queue import is_corpus_import
+    imported = db.v2_get_session_by_id(session) if _is_valid_uuid(session) else None
+    ctx = (imported or {}).get("intake_context") or {}
+    if not is_corpus_import(imported) or ctx.get("archived_at") or ctx.get("acted"):
+        return _json(_unavailable().body, 404)
+    snippets = [s for s in db.get_snippets_by_session(session) or []
+                if type(s.get("duration_ms")) is int and s["duration_ms"] > 0]
+    suites = vv_suite.for_clips(db, snippets, str(ctx.get("language") or "pl"))
+    recordings = acted_examples.listing(db, str(request.user_id))["recordings"]
+    return _json(moment_picker_vv.for_recording(suites, recordings))
+
+
 @v2_bp.route(_ROOT + "/golden", methods=["GET"])
 @require_founder
 def v2_speaking_pattern_golden():

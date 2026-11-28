@@ -1,0 +1,48 @@
+"""
+STORY: The founder's Act it pairs teach the moment picker what each error
+    looks like, and it suggests which corpus moment shows which error (N710).
+OUTCOME: A pair's signature is the error minus the right way; a corpus clip is
+    read against its own speaker; a clip that deviates the way a signature
+    points is suggested as that error with the cues that pulled it there; an
+    ordinary clip, or a recording too short to have a usual, gets nothing.
+PROVES: test_a_moment_that_deviates_like_a_pair_is_suggested_as_its_error,
+    test_ordinary_moments_and_short_recordings_get_nothing.
+"""
+from services import moment_picker_vv as picker
+
+
+def _suite(pace, pauses, hedges=1.0, pitch_range=4.0):
+    return {"vocal": {"articulation_rate_wpm": pace, "speech_rate_wpm": pace * 0.8, "pause_share": pauses,
+                      "pitch_range_st": pitch_range},
+            "verbal": {"hedges_per_100": hedges}}
+
+
+PAIR = [
+    {"session_id": "e1", "role": "error", "pattern": "Rushing", "clips": [{"vv": _suite(210, 0.02, pitch_range=2.5)}]},
+    {"session_id": "c1", "role": "correct", "pair_of": "e1", "pattern": "Rushing",
+     "clips": [{"vv": _suite(150, 0.15, pitch_range=5.0)}]},
+]
+
+
+def _recording(extra):
+    usual = {f"u{n}": _suite(150 + n * 2, 0.12 + n * 0.005, hedges=1.0 + n * 0.1) for n in range(7)}
+    return {**usual, **extra}
+
+
+def test_a_moment_that_deviates_like_a_pair_is_suggested_as_its_error():
+    sigs = picker.signatures(PAIR)
+    assert list(sigs) == ["Rushing"]
+    assert sigs["Rushing"][0]["articulation_rate_wpm"] > 0 > sigs["Rushing"][0]["pause_share"]
+    found = picker.for_recording(_recording({"fast": _suite(215, 0.01, pitch_range=2.0)}), PAIR)
+    assert found["baseline"] is True and found["errors"] == {"Rushing": 1}
+    rushed = found["suggestions"]["fast"]
+    assert rushed["pattern"] == "Rushing" and rushed["score"] >= picker.THRESHOLD
+    assert "articulation_rate_wpm" in rushed["cues"]
+
+
+def test_ordinary_moments_and_short_recordings_get_nothing():
+    found = picker.for_recording(_recording({}), PAIR)
+    assert found["suggestions"] == {}
+    short = picker.for_recording({"a": _suite(215, 0.01), "b": _suite(150, 0.12)}, PAIR)
+    assert short["baseline"] is False and short["suggestions"] == {}
+    assert picker.for_recording(_recording({"fast": _suite(215, 0.01)}), [])["suggestions"] == {}

@@ -7,7 +7,8 @@ PROVES: test_labels_stay_blind_until_saved, test_error_and_praise_can_coexist_wi
     test_a_shaped_fix_keeps_its_words_pace_and_pauses, test_the_rewrite_is_the_kept_one_else_made_once,
     test_an_acted_mistake_goes_through_the_import_lane_with_its_state_and_name,
     test_acted_clips_are_only_the_founders_and_never_a_coach_queue (N708 Act it),
-    test_the_correct_version_is_paired_with_its_error (N709).
+    test_the_correct_version_is_paired_with_its_error (N709),
+    test_a_corpus_recording_gets_the_vv_pickers_suggestions (N710).
 """
 from unittest.mock import Mock, patch
 
@@ -221,3 +222,21 @@ def test_the_correct_version_is_paired_with_its_error(client):
         form["audio_file"] = (BytesIO(b"voice"), "right.webm")
         assert client_post(headers, form).status_code == 400
         assert start.call_count == 1
+
+
+def test_a_corpus_recording_gets_the_vv_pickers_suggestions(client):
+    headers = {"Authorization": "Bearer test"}
+    database = Mock()
+    corpus = {"id": TAKE, "source": "training_import", "intake_context": {"topic": "Talk", "language": "pl"}}
+    database.v2_get_session_by_id.return_value = corpus
+    database.get_snippets_by_session.return_value = [{"id": SNIP, "duration_ms": 4000}]
+    path = f"/v2/user/speaking-patterns/corpus/{TAKE}/suggestions"
+    with (patch("routes.v2.speaking_patterns.db", database),
+          patch("services.vv_suite.for_clips", return_value={SNIP: {"version": "vv-1"}}) as measured,
+          patch("services.acted_examples.listing", return_value={"recordings": []}),
+          patch("services.moment_picker_vv.for_recording", return_value={"suggestions": {}}) as picked):
+        assert client.get(path, headers=headers).status_code == 200
+        assert measured.call_args.args[2] == "pl"
+        assert picked.call_args.args[0] == {SNIP: {"version": "vv-1"}}
+        database.v2_get_session_by_id.return_value = ACTED
+        assert client.get(path, headers=headers).status_code == 404
