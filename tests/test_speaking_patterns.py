@@ -210,8 +210,8 @@ def test_acted_clips_are_only_the_founders_and_never_a_coach_queue(client):
 def test_the_acted_poll_reads_the_stored_suite_and_does_not_measure():
     """The poll that ends "Writing out your words…" must answer without Praat.
     A recording still being written out comes back as processing, with no
-    clips and no measurement. The suite is measured in the import thread,
-    before ready, and a measure that fails does not stop the recording."""
+    clips and no measurement. The words are marked ready first; the suite is
+    measured after, and a measure that fails does not stop the recording."""
     from services import acted_examples, training_import
     database = Mock()
     processing = {**ACTED, "analysis_state": "processing"}
@@ -238,7 +238,7 @@ def test_the_acted_poll_reads_the_stored_suite_and_does_not_measure():
         out = training_import.run_training_import_analysis(
             prepared=prepared, audio_bytes=b"x", filename="m.webm", database=database, queue_per_band=1)
     assert out["ok"] is True
-    assert order.index("measure") < order.index("ready")
+    assert order.index("ready") < order.index("measure")
 
 
 def test_the_founder_keeps_one_moment_of_a_longer_acted_take(client):

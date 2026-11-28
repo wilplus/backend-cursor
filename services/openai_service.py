@@ -316,10 +316,18 @@ class OpenAIService:
             # Whisper on a long take legitimately runs minutes — give
             # transcription its own (larger, still bounded) timeout instead
             # of the client-wide LLM one.
+            import time
+            _started = time.monotonic()
             _tclient = self.client.with_options(
                 timeout=config.OPENAI_TRANSCRIBE_TIMEOUT_SECONDS,
+                max_retries=0,
             )
             transcript_response = _create_transcription(_tclient, create_kwargs)
+            logger.info(
+                "transcribe_audio: done filename=%s model=%s ms=%d bytes=%d",
+                filename, create_kwargs.get("model"),
+                int((time.monotonic() - _started) * 1000), len(audio_data),
+            )
             duration, segments = _segments_and_duration(transcript_response)
             words = _word_timestamps(transcript_response)
             text, segments, words = _said(transcript_response, segments, words)

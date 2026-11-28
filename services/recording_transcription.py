@@ -241,7 +241,9 @@ def transcribe_take_audio(
     the Take is long enough (N418), else, and whenever the parts fail, the
     one whole-file call it always was. ``parallel`` overrides the setting
     (the measurement script compares both)."""
-    if parallel_transcription_enabled() if parallel is None else parallel:
+    use_parts = parallel_transcription_enabled() if parallel is None else parallel
+    log.info("transcription path=%s", "parts" if use_parts else "one_call")
+    if use_parts:
         from services.processing_authorization import ProcessingAuthorizationError
         from services.parallel_transcription import transcribe_in_parts
         try:
@@ -285,6 +287,7 @@ def transcribe_recording(
             recording_id=state.recording_id,
             user_id=str(state.user_id) if state.user_id else None,
         )
+        once = bool((state.session_context or {}).get("one_transcription"))
         transcription = transcribe_take_audio(
             adapter,
             state.audio_bytes,
@@ -295,6 +298,7 @@ def transcribe_recording(
             usage_surface=f"whisper_{state.recording_kind or 'spoken'}",
             usage_user_id=state.user_id,
             usage_session_id=state.session_id,
+            parallel=False if once else None,
             log=log,
         )
         if transcription is None:
