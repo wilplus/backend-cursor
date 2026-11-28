@@ -9,7 +9,8 @@ PROVES: test_labels_stay_blind_until_saved, test_error_and_praise_can_coexist_wi
     test_acted_clips_are_only_the_founders_and_never_a_coach_queue (N708 Act it),
     test_the_correct_version_is_paired_with_its_error (N709),
     test_a_corpus_recording_gets_the_vv_pickers_suggestions (N710),
-    test_the_acted_poll_reads_the_stored_suite_and_does_not_measure.
+    test_the_acted_poll_reads_the_stored_suite_and_does_not_measure,
+    test_the_founder_keeps_one_moment_of_a_longer_acted_take (N711).
 """
 from unittest.mock import Mock, patch
 
@@ -237,6 +238,32 @@ def test_the_acted_poll_reads_the_stored_suite_and_does_not_measure():
             prepared=prepared, audio_bytes=b"x", filename="m.webm", database=database, queue_per_band=1)
     assert out["ok"] is True
     assert order.index("measure") < order.index("ready")
+
+
+def test_the_founder_keeps_one_moment_of_a_longer_acted_take(client):
+    from services import acted_examples
+    database = Mock()
+    database.v2_get_session_by_id.return_value = ACTED
+    database.get_snippet_by_id.return_value = {**MOMENT, "session_id": TAKE}
+    database.takes.set_session_intake_context.return_value = True
+    headers = {"Authorization": "Bearer test"}
+    with patch("routes.v2.speaking_patterns.db", database):
+        kept = client.post("/v2/user/speaking-patterns/acted/choice", headers=headers,
+                           json={"session_id": TAKE, "snippet_id": SNIP})
+        assert kept.status_code == 200
+        assert kept.get_json()["snippet_id"] == SNIP
+        stored = database.takes.set_session_intake_context.call_args.args[1]["acted"]["snippet_id"]
+        assert stored == SNIP
+        missing = client.post("/v2/user/speaking-patterns/acted/choice", headers=headers,
+                              json={"session_id": "nope", "snippet_id": SNIP})
+        assert missing.status_code == 400
+    database.v2_get_session_by_id.return_value = {**ACTED, "user_id": "someone-else"}
+    try:
+        acted_examples.choose(database, "curator", TAKE, SNIP)
+    except Exception as error:
+        assert getattr(error, "status", None) == 404
+    else:
+        raise AssertionError("another founder's moment was kept")
 
 
 def test_the_correct_version_is_paired_with_its_error(client):

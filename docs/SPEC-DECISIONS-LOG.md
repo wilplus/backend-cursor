@@ -18058,3 +18058,14 @@ No migration in this entry. The rules: [AI voice in practice](https://github.com
 6. **Nothing here reaches a speaker.** Generating the right way (the intervention, N709 item 1) comes next.
 
 No migration in this entry. The rules: [AI voice in practice](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ai-voice-practice.md).
+
+**N711 · A longer acted take is cut into moments, and one is kept** (founder, 28 November 2026: "make it possible to record longer takes and cut it into several moments from which I can choose the most suitable for that mistake and also make it possible to upload the acted recording of an error"). Extends N708 and N709.
+
+1. **A longer recording is allowed.** Act it no longer stops at one short sentence. The same import lane writes it out and cuts it into the same moments a Take is cut into, about 200 characters, at a sentence where one falls, from the words' timings.
+2. **The founder picks one moment.** That clip is the acted example: labelled with the mistake's name, measured with the VV suite, and the clip a pair and the moment picker use. The other moments stay on the recording and are not the example.
+3. **One moment needs no pick.** A recording that comes back as one clip is kept as it is today.
+4. **The right way is cut the same way.** A longer correct recording is cut into moments, and the founder picks the one that answers the error. The pair is those two clips.
+5. **An existing audio file can be the recording.** It goes through the same import, the same cut, and the same pick.
+6. **Nothing here reaches a speaker.**
+
+No migration in this entry. The chosen clip is kept on the acted marker the import already has. The rules: [AI voice in practice](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ai-voice-practice.md).

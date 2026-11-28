@@ -59,11 +59,15 @@ def signature(error: Any, correct: Any) -> dict[str, float]:
 
 
 def signatures(recordings: list[dict]) -> dict[str, list[dict[str, float]]]:
-    """Every error's signatures, from the Act it listing (each recording's
-    first clip carries its ``vv``)."""
+    """Every error's signatures, from the Act it listing. The clip the
+    founder kept (N711) carries the suite; otherwise the first clip."""
     def suite(recording: dict) -> Any:
         clips = recording.get("clips") or []
-        return clips[0].get("vv") if clips else None
+        chosen = str(recording.get("snippet_id") or "")
+        clip = next((item for item in clips if str(item.get("snippet_id")) == chosen), None)
+        if clip is None and clips:
+            clip = clips[0]
+        return (clip or {}).get("vv")
     errors = {r["session_id"]: r for r in recordings if r.get("role", "error") == "error"}
     out: dict[str, list[dict[str, float]]] = {}
     for right in recordings:
