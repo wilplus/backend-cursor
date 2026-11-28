@@ -10,7 +10,8 @@ PROVES: test_labels_stay_blind_until_saved, test_error_and_praise_can_coexist_wi
     test_the_correct_version_is_paired_with_its_error (N709),
     test_a_corpus_recording_gets_the_vv_pickers_suggestions (N710),
     test_the_acted_poll_reads_the_stored_suite_and_does_not_measure,
-    test_the_founder_keeps_one_moment_of_a_longer_acted_take (N711).
+    test_the_founder_keeps_one_moment_of_a_longer_acted_take (N711),
+    test_a_cached_read_does_not_measure.
 """
 from unittest.mock import Mock, patch
 
@@ -304,3 +305,22 @@ def test_a_corpus_recording_gets_the_vv_pickers_suggestions(client):
         assert picked.call_args.args[0] == {SNIP: {"version": "vv-1"}}
         database.v2_get_session_by_id.return_value = ACTED
         assert client.get(path, headers=headers).status_code == 404
+
+
+def test_a_cached_read_does_not_measure(client):
+    headers = {"Authorization": "Bearer test"}
+    database = Mock()
+    corpus = {"id": TAKE, "source": "training_import", "intake_context": {"language": "pl"}}
+    database.v2_get_session_by_id.return_value = corpus
+    database.get_snippets_by_session.return_value = [
+        {"id": SNIP, "duration_ms": 4000, "metrics": {"vv": {"version": "vv-1"}}}]
+    path = f"/v2/user/speaking-patterns/corpus/{TAKE}/suggestions?cached=1"
+    with (patch("routes.v2.speaking_patterns.db", database),
+          patch("services.vv_suite.for_clips") as measured,
+          patch("services.acted_examples.listing", return_value={"recordings": []}),
+          patch("services.moment_picker_vv.for_recording", return_value={"suggestions": {}}) as picked):
+        response = client.get(path, headers=headers)
+        assert response.status_code == 200
+        assert response.get_json()["cached"] is True
+        assert measured.call_count == 0
+        assert picked.call_args.args[0] == {SNIP: {"version": "vv-1"}}

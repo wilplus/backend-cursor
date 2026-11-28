@@ -4133,7 +4133,8 @@ test_acted_clips_are_only_the_founders_and_never_a_coach_queue (N708 Act it),
 test_the_correct_version_is_paired_with_its_error (N709),
 test_a_corpus_recording_gets_the_vv_pickers_suggestions (N710),
 test_the_acted_poll_reads_the_stored_suite_and_does_not_measure,
-test_the_founder_keeps_one_moment_of_a_longer_acted_take (N711).",
+test_the_founder_keeps_one_moment_of_a_longer_acted_take (N711),
+test_a_cached_read_does_not_measure.",
 tests/test_state_ratings.py,Story,"As a coach, I want my rating stored exactly as I gave it, blind by default, so that the training data holds only real, independent human judgements.","O1  Never-2: a rating is stored as given and marked blind unless the route
 says the rater saw the machine's read.
 O2  A wrong-typed value (a truthy string, a bool) is refused, never coerced.
