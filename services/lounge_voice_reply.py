@@ -50,10 +50,12 @@ def _fold_baseline(database, user: str, raw: bytes, payload: dict | None) -> Non
         from services.vv_baseline import absorb_answer
 
         seconds = float(payload.get("duration_ms") or 0) / 1000.0
-        absorb_answer(
-            database, user, raw, str(payload.get("transcript") or ""),
-            str(payload.get("language") or "pl"), seconds,
-        )
+        transcript = str(payload.get("transcript") or "")
+        language = str(payload.get("language") or "pl")
+        absorb_answer(database, user, raw, transcript, language, seconds)
+        from services.baseline_clips import absorb_later
+
+        absorb_later(database, user, raw, transcript, language, seconds)
     except Exception:
         logger.warning("vv baseline: this answer was not folded", exc_info=True)
         return

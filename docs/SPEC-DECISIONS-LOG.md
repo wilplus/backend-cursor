@@ -18150,3 +18150,13 @@ The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/b
 4. **The words.** "Couldn’t finish writing out that recording." and "Try again". In Polish: "Nie udało się spisać tego nagrania." and "Spróbuj ponownie." The owner asked for them in this task.
 
 No migration in this entry. The rules: [AI voice in practice](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ai-voice-practice.md) and [the recording screens](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/recording-screens.md).
+
+**N720 · Later sessions add energy and feeling clips to the same baseline** (founder, 28 November 2026, 22:58 Warsaw: one light, well-timed question when it fits; low energy is picked up from natural moments, and nobody is asked to sound drained). Extends N718.
+
+1. **The same row.** Energy and feeling clips land in the columns N718 left empty. Nothing new is stored as audio.
+2. **One question, and only when it fits.** The baseline already exists, the speaker has recorded a take before, and their message is not a question. The questions, in order, are the switched-on moment, what felt good, and whether a moment felt uncomfortable. A question is asked once.
+3. **Low energy is not asked.** A moment that is slower and lower than the speaker's own usual is kept as the low-energy clip. Nobody is asked to sound drained.
+
+New words, English then Polish: "When you felt most switched on just now, what was that?" / "Kiedy przed chwilą czułeś się najbardziej rozbudzony, co to było?" "What felt good in that?" / "Co w tym było przyjemne?" "Was there a moment that felt uncomfortable?" / "Czy był moment, który był nieprzyjemny?"
+
+No migration in this entry. The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
