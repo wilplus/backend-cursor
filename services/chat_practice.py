@@ -38,6 +38,14 @@ _PACE_DONE = (
     "Świetnie, tempo jest w porządku.",
     "Great, the pace is steady now.",
 )
+_SITS_WITH_RIGHT = (
+    "To jest bliżej właściwego sposobu.",
+    "That sits with the right way.",
+)
+_SITS_WITH_MOMENT = (
+    "To nadal brzmi jak ten pierwotny moment.",
+    "That still sounds like the original moment.",
+)
 
 
 def asks_how(question: str) -> bool:
@@ -339,8 +347,54 @@ def retry_reply(database, user: str, turn: str, project: str | None, language: s
     return _hearing_reply(database, user, source["id"], project, language, moment, plan, original[1], heard)
 
 
+def suite_place(attempt: dict, moment: dict, right: dict) -> str | None:
+    """Which stored suite the attempt sits nearer, or None. No number leaves here."""
+    from services.moment_picker_vv import flat
+
+    heard, was, target = flat(attempt), flat(moment), flat(right)
+    keys = heard.keys() & was.keys() & target.keys()
+    if len(keys) < 3:
+        return None
+    def gap(other: dict) -> float:
+        return sum((heard[key] - other[key]) ** 2 for key in keys)
+    return "right" if gap(target) <= gap(was) else "moment"
+
+
+def _suite_sentence(heard: dict, original: dict, language: str) -> str | None:
+    metrics = original.get("metrics") if isinstance(original.get("metrics"), dict) else {}
+    moment = metrics.get("vv") if isinstance(metrics, dict) else None
+    review = metrics.get("intervention") if isinstance(metrics, dict) else None
+    right = review.get("vv") if isinstance(review, dict) else None
+    attempt = (heard.get("metrics") or {}).get("vv") if isinstance(heard, dict) else None
+    place = None
+    if isinstance(attempt, dict) and isinstance(moment, dict) and isinstance(right, dict):
+        place = suite_place(attempt, moment, right)
+    if place == "right":
+        return _copy(_SITS_WITH_RIGHT, language)
+    if place == "moment":
+        return _copy(_SITS_WITH_MOMENT, language)
+    return None
+
+
+def _with_line(answer: tuple[str, dict] | str, line: str | None):
+    if not line:
+        return answer
+    if isinstance(answer, tuple):
+        text, meta = answer
+        return f"{text} {line}", meta
+    return f"{answer} {line}"
+
+
 def _hearing_reply(database, user: str, message_id: str, project: str | None, language: str,
                    moment: dict, plan: dict, original: dict, heard: dict) -> tuple[str, dict]:
+    return _with_line(
+        _practice_result(database, user, message_id, project, language, moment, plan, original, heard),
+        _suite_sentence(heard, original, language),
+    )
+
+
+def _practice_result(database, user: str, message_id: str, project: str | None, language: str,
+                     moment: dict, plan: dict, original: dict, heard: dict) -> tuple[str, dict] | str:
     retry = heard.get("metrics") or {}
     arc, take = moment["arc_id"], moment["take_session_id"]
     if not retry or not _same_point(plan["words"], heard.get("transcript") or "", user, arc, take):

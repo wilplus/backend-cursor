@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 import logging
+import time
 
 from services.recording_state import RecordingState
 
@@ -110,38 +111,47 @@ def _score_slides(
     return slide_scores, slide_coverage
 
 
+def _moment_suites(state: RecordingState) -> tuple:
+    """One VV suite per moment, from the PCM already decoded for this take."""
+    from services.vv_suite import SAMPLE_RATE, measure
+
+    signal = state.signal
+    language = state.transcription_language or "en"
+    suites: list[dict | None] = []
+    for piece in state.analyzed_pieces:
+        start = int((piece.get("start_ms") or 0) * SAMPLE_RATE / 1000)
+        length = int((piece.get("dur_ms") or 0) * SAMPLE_RATE / 1000)
+        window = signal[start:start + length] if signal is not None and length else None
+        if window is None or len(window) < SAMPLE_RATE // 2:
+            suites.append(None)
+            continue
+        suites.append(measure(window, piece.get("transcript") or "", language))
+    return tuple(suites)
+
+
 def score_recording_feedback(
     state: RecordingState,
     *,
     log: logging.Logger = logger,
 ) -> RecordingState:
-    """Run independent feedback units together and return their ranked result."""
-    pieces = [dict(piece) for piece in state.analyzed_pieces]
-
-    def _unit_stickiness() -> list[dict]:
-        return _score_stickiness(state, pieces)
-
-    def _unit_slide_scores() -> tuple[list[dict], list[dict]]:
-        return _score_slides(state, pieces, log=log)
-
-    from services.parallel import run_in_parallel
-
-    sticky, (slide_scores, slide_coverage) = run_in_parallel(
-        _unit_stickiness, _unit_slide_scores
-    )
-    overall, ranks = compute_overall_ranking(
-        pieces,
-        sticky,
-        slide_scores,
-        set(state.llm_budget_indices),
-    )
+    """The VV suite of every moment. Memorable-moment and slide scores are gone (N714)."""
+    started = time.monotonic()
+    suites = _moment_suites(state) if state.run_analytics else ()
+    if state.run_analytics:
+        measured = sum(isinstance(suite, dict) for suite in suites)
+        log.info(
+            "presentation_take timing sid=%s stage=vv_suite ms=%d moments=%d measured=%d",
+            state.session_id, int((time.monotonic() - started) * 1000),
+            len(state.analyzed_pieces), measured,
+        )
     return replace(
         state,
-        stickiness=tuple(sticky),
-        slide_scores=tuple(slide_scores),
-        slide_coverage=tuple(slide_coverage),
-        overall_by_index=overall,
-        rank_by_index=ranks,
+        stickiness=(),
+        slide_scores=(),
+        slide_coverage=(),
+        overall_by_index={},
+        rank_by_index={},
+        vv_suites=suites,
     )
 
 
@@ -168,11 +178,20 @@ def join_recording_feedback(
     ):
         raise ValueError("recording analysis branches do not share identity")
 
+    pieces = []
+    for index, piece in enumerate(enriched.analyzed_pieces):
+        metrics = dict(piece.get("metrics") or {})
+        suite = scored.vv_suites[index] if index < len(scored.vv_suites) else None
+        if isinstance(suite, dict):
+            metrics["vv"] = suite
+        pieces.append({**piece, "metrics": metrics})
     return replace(
         enriched,
-        stickiness=scored.stickiness,
-        slide_scores=scored.slide_scores,
-        slide_coverage=scored.slide_coverage,
-        overall_by_index=dict(scored.overall_by_index),
-        rank_by_index=dict(scored.rank_by_index),
+        analyzed_pieces=tuple(pieces),
+        stickiness=(),
+        slide_scores=(),
+        slide_coverage=(),
+        overall_by_index={},
+        rank_by_index={},
+        vv_suites=scored.vv_suites,
     )

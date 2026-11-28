@@ -11,29 +11,10 @@ from services.recording_state import RecordingState
 logger = logging.getLogger(__name__)
 
 
-def _piece_stickiness(state: RecordingState, index: int) -> dict:
-    return state.stickiness[index] if index < len(state.stickiness) else {}
-
-
 def _piece_metrics(state: RecordingState, index: int, piece: dict) -> dict:
+    del index
     metrics = dict(piece["metrics"])
     metrics["recording_kind"] = state.persisted_recording_kind
-    stickiness = _piece_stickiness(state, index)
-    metrics["stickiness"] = {
-        "composite": stickiness.get("composite"),
-        "comment": stickiness.get("comment"),
-    }
-
-    slide_score = (
-        state.slide_scores[index] if index < len(state.slide_scores) else None
-    )
-    if isinstance(slide_score, dict) and slide_score.get("composite") is not None:
-        metrics["slide_stickiness"] = slide_score
-    if index in state.overall_by_index:
-        metrics["overall_score"] = round(state.overall_by_index[index], 3)
-        metrics["rank"] = state.rank_by_index.get(index)
-    if index == 0 and state.slide_coverage:
-        metrics["slide_coverage"] = list(state.slide_coverage)
     return metrics
 
 
@@ -89,14 +70,9 @@ def _persisted_snippets(
 
 
 def _stickiness_payload(state: RecordingState, snippets: list[dict]) -> list[dict]:
-    return [
-        {
-            "snippet_id": snippet["id"],
-            "composite": _piece_stickiness(state, index).get("composite"),
-            "comment": _piece_stickiness(state, index).get("comment"),
-        }
-        for index, snippet in enumerate(snippets)
-    ]
+    """Memorable-moment scores are no longer written (N714)."""
+    del state, snippets
+    return []
 
 
 def _raw_candidate_rows(state: RecordingState, snippets: list[dict]) -> list[dict]:

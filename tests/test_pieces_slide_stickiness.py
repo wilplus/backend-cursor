@@ -6,11 +6,11 @@ OUTCOME
   O1  The speaker readout JSON contains none of slide_stickiness,
       overall_score or rank.
   O2  The coach packet carries all three.
-  O3  With the LLM down, a take still persists every piece, each with a
-      lexical (degraded) slide-fit score, so the coach still gets one.
+  O3  A take still persists every piece when memorable-moment and slide
+      scores are not run, and it does not write a slide score (N714).
 PROVES   O1 -> test_speaker_readout_carries_no_slide_scores
          O2 -> test_coach_packet_carries_all_three
-         O3 -> test_llm_outage_still_persists_every_piece_with_lexical_slide_fit
+         O3 -> test_a_take_persists_every_piece_without_a_slide_score
 WHY      AC-9 fence (founder fix-pack BE-5, 2026-07-16).
 """
 from __future__ import annotations
@@ -155,7 +155,7 @@ class PipelineWiringTests(unittest.TestCase):
     and the LLM itself are faked; slide alignment, scoring and persistence
     run for real against the stubbed database."""
 
-    def test_llm_outage_still_persists_every_piece_with_lexical_slide_fit(self):
+    def test_a_take_persists_every_piece_without_a_slide_score(self):
         from services import slide_alignment as sa
         from services.db import db
         sa._claims_cache.clear()
@@ -202,9 +202,8 @@ class PipelineWiringTests(unittest.TestCase):
         rows = persisted.get("rows") or []
         self.assertEqual(len(rows), 2)          # live loop intact
         for r in rows:
-            ss = r["metrics"]["slide_stickiness"]
-            self.assertIsNotNone(ss["composite"])
-            self.assertTrue(ss["degraded"])
+            self.assertNotIn("slide_stickiness", r["metrics"])
+            self.assertNotIn("overall_score", r["metrics"])
 
 
 if __name__ == "__main__":

@@ -18091,3 +18091,12 @@ No migration in this entry. The rules: [AI voice in practice](https://github.com
 5. **Nothing here reaches a speaker.**
 
 No migration in this entry. The rules: [AI voice in practice](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ai-voice-practice.md).
+
+**N714 · A presentation take keeps a VV suite, not a memorable-moment score** (founder, 28 November 2026, 20:20 Warsaw: "Get rid of the scoring of which moments are memorable, the slide scores and the feedback suggestions. The only thing we have is vocal and verbal cues. All we need is a VV suite for whatever recording in the app; all the rest should be gone."). Extends N709. The Ideal Text, the walk's marks, and the say-it-stronger cards stay until he says otherwise.
+
+1. **A presentation take no longer scores which moment is memorable.** Topic stickiness, slide scores, and the feedback-moment suggestions are not run, and nothing new is written for them. Transcription, the cut into moments, and the pace and pitch measures stay, because other reads still use them.
+2. **Every moment of that take gets a VV suite** (`vv-1`) in the same pass, from the audio already in memory, before the take is marked ready. The time is logged. Act it is unchanged: its suite is still measured after the words are ready. Corpus Measure is unchanged.
+3. **A chat try-it is the same chain.** When the chat has asked him to try an intervention, the small mic is the one already used for that ask. The attempt is measured with the VV suite and, when the moment and that intervention's right-way suite are both stored, the reply says in words which one the attempt sits with. No number is shown. An ordinary discussion message does not change the mic.
+4. **The words are covered.** The standing OK of 28 November 2026, 18:00 Warsaw, "No need to ask just do it all you have my ok either way," covers the new sentences: "That sits with the right way." and "That still sounds like the original moment."
+
+No migration in this entry. The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
