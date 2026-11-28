@@ -72,7 +72,8 @@ def receipt_payload(raw: object) -> dict | None:
     return payload if isinstance(payload, dict) else None
 
 
-def _measure(audio: bytes, transcript: str, *, practice_words: list[dict] | None = None) -> dict:
+def _measure(audio: bytes, transcript: str, *, practice_words: list[dict] | None = None,
+             language: str = "en") -> dict:
     from services.audio_metrics import SAMPLE_RATE, analyze_pcm_window, decode_audio_to_pcm
     from services.plan_flow import MIN_VOICED_SEC
 
@@ -88,9 +89,11 @@ def _measure(audio: bytes, transcript: str, *, practice_words: list[dict] | None
             return {}
         if practice_words:
             from services.ai_voice_validator import opening_contrast
+            from services.vv_suite import measure
 
             metrics["opening_contrast_db"] = opening_contrast(pcm, SAMPLE_RATE, practice_words)
             metrics["recorded_duration_ms"] = round(len(pcm) * 1000 / SAMPLE_RATE)
+            metrics["vv"] = measure(pcm, transcript, language)
         return metrics
     except (OSError, ValueError, RuntimeError) as error:
         log.warning("chat voice measurement unavailable: %s", type(error).__name__)
@@ -107,7 +110,7 @@ def analyze(database, user: str, audio: bytes, receipt: dict) -> dict:
     transcript = receipt["transcript"]
     language = resolve_content_language(recording_language=receipt.get("language"), typed_message=transcript)
     if receipt.get(REPLY_ID):
-        metrics = _measure(audio, transcript, practice_words=receipt["words"])
+        metrics = _measure(audio, transcript, practice_words=receipt["words"], language=language)
     else:
         metrics = _measure(audio, transcript)
     if metrics and voice_confidence.enabled():
