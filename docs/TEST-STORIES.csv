@@ -4116,7 +4116,8 @@ test_pattern_routes_require_founder, test_source_gate_rechecks_exact_cohort_and_
 test_removed_sources_are_hidden_from_the_library, test_corpus_observation_cannot_store_a_retry,
 test_a_shaped_fix_keeps_its_words_pace_and_pauses, test_the_rewrite_is_the_kept_one_else_made_once,
 test_an_acted_mistake_goes_through_the_import_lane_with_its_state_and_name,
-test_acted_clips_are_only_the_founders_and_never_a_coach_queue (N708 Act it).",
+test_acted_clips_are_only_the_founders_and_never_a_coach_queue (N708 Act it),
+test_the_correct_version_is_paired_with_its_error (N709).",
 tests/test_state_ratings.py,Story,"As a coach, I want my rating stored exactly as I gave it, blind by default, so that the training data holds only real, independent human judgements.","O1  Never-2: a rating is stored as given and marked blind unless the route
 says the rater saw the machine's read.
 O2  A wrong-typed value (a truthy string, a bool) is refused, never coerced.
@@ -5129,6 +5130,11 @@ O10 -> test_every_fifth_note_with_a_name_gets_the_privacy_line
 O11 -> test_a_strength_in_the_takes_opens_the_notebook
 O12 -> test_a_yes_on_the_dump_screen_asks_nothing
 O13 -> test_the_opening_state_reads_side_by_side_and_writes_a_new_zone_only","Will learning plan, step 1 (founder 2026-10-20, ""approved, start step 1""; words signed the same day)."
+tests/test_vv_suite.py,Story,": The founder records an acted error and the same line said correctly, and each utterance is measured with the same vocal and verbal cues (N709).",": Every utterance gets the VV suite: pitch, voice quality, loudness,
+voice colour and fluency from the audio; fillers, hedges, repairs and the
+other powerless-language cues from the words. A clip is measured once.",": test_one_utterance_gets_both_halves_of_the_suite,
+test_a_pause_and_a_fading_ending_are_read_as_such,
+test_a_clip_is_measured_once_and_kept.",
 tests/test_walk_quote.py,Story,"As a speaker who just said a better try of a sentence that doubted me, I want Will to show me my own words that prove otherwise, so that the better sentence feels true, and I want to be able to say ""Not here"".","O1  A sentence that doubted me gets one quote: the signed line and my own
 kept words, word for word with their date; the same sentence gets the
 same quote again, and any other sentence in that Take gets none (N268

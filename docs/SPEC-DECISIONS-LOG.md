@@ -18036,3 +18036,14 @@ No rules page.
 6. **Fixes:** AI Audio (their own voice, so N706 item 3 does not apply), Rephrase, Sniper and Coach video, each kept as a Pattern Library label on the acted clip. Recording the Coach video itself, and keeping the founder's AI Audio recording, come next.
 
 No migration in this entry. The rules: [AI voice in practice](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ai-voice-practice.md).
+
+**N709 · The VV suite, and Act it as error and correct pairs** (founder, the Claude Code chat, 28 November 2026: the drawing "manually recorded error utterance, clothed in a pattern suite, feeds the moment function; manually recorded correct utterance, clothed in a pattern suite, feeds the intervention function"; "the set of vocal and verbal cues that are the pattern suite (VV suite) … one touches upon the vocalum and the other on the verbum"; "ok, I accept" to the research-grounded set). Extends N708.
+
+1. **Two functions.** The moment function finds where a corpus recording has an error and which one. The intervention function generates the correct utterance: its vocal side (the colour of the voice) and its verbal side (the phrasing). The corpus is audio licensed to be modified, not real speakers.
+2. **The VV suite v1 (`vv-1`)** is the same set of cues for every utterance. Vocal: the eGeMAPS families (Eyben et al. 2016), pitch level, spread, range, rising and falling slopes and the end of the line; jitter, shimmer, harmonics-to-noise; formants F1 to F3; loudness, its slope and a fading ending; alpha ratio, Hammarberg index, spectral slopes, MFCC 1 to 4; and fluency: speech rate, articulation rate, pauses, words per run. Verbal: fillers, hedges, repetitions, self-repairs, tag questions, intensifiers, politeness (powerless language and disfluency research), sentence length and lexical variety, Polish and English lists.
+3. **Measured with Praat (parselmouth, GPLv3, server-side) and librosa,** not openSMILE: openSMILE's licence allows non-commercial use only.
+4. **Act it is a pair:** the founder records the error, then the same line said correctly. Both are written out and measured; the correct one points to its error. Picking Sniper, Rephrase, AI Audio or Coach video for an acted mistake leaves Act it; AI Audio is not needed to keep a correct recording.
+5. **Where the pauses fall** (inside a phrase or between ideas) needs word timings and comes later. Odyssey is set aside here.
+6. **Nothing here reaches a speaker,** and nothing yet trains either function: the pairs are kept and measured for that.
+
+No migration in this entry. The rules: [AI voice in practice](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ai-voice-practice.md).
