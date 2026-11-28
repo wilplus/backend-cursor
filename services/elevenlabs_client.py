@@ -16,6 +16,7 @@ Endpoints (official Python SDK 2.71, 2026-10-05; docs/AI-VOICE-PRACTICE.md):
 """
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from typing import Any, Optional
 
@@ -67,7 +68,7 @@ def _provider_detail(response: httpx.Response) -> tuple[Optional[str], Optional[
     """The provider's own code and message. A body that isn't JSON still has a status."""
     try:
         detail = (response.json() or {}).get("detail")
-    except Exception:  # noqa: BLE001
+    except json.JSONDecodeError:
         return None, None
     if isinstance(detail, str):
         return None, detail.strip() or None
