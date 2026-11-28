@@ -6,7 +6,8 @@ OUTCOME: Every utterance gets the VV suite: pitch, voice quality, loudness,
     other powerless-language cues from the words. A clip is measured once.
 PROVES: test_one_utterance_gets_both_halves_of_the_suite,
     test_a_pause_and_a_fading_ending_are_read_as_such,
-    test_a_clip_is_measured_once_and_kept.
+    test_a_clip_is_measured_once_and_kept,
+    test_an_acted_moment_stores_the_suite_with_its_words.
 """
 from unittest.mock import Mock, patch
 
@@ -57,3 +58,20 @@ def test_a_clip_is_measured_once_and_kept():
         assert kept["wpm"] == 120 and kept["vv"] == suite
         assert vv_suite.for_clip(database, {**snippet, "metrics": kept}, "en") == suite
         assert read.call_count == 1
+
+
+def test_an_acted_moment_stores_the_suite_with_its_words():
+    """An acted moment, mistake or right way, keeps its transcript and a VV
+    suite on the clip the moment picker reads. The audio is the one already
+    decoded. Nothing is downloaded."""
+    database = Mock()
+    snippet = {"id": "clip", "transcript": "We start in March.", "start_offset_ms": 0,
+               "duration_ms": 2000, "metrics": {"wpm": 120}}
+    with patch.object(vv_suite, "_recording_pcm") as downloaded:
+        vv_suite.store_signal(database, [snippet], _voice(2.0), "en")
+    assert downloaded.call_count == 0
+    blob = database.update_snippet_metrics_blob.call_args.args[1]
+    assert blob["wpm"] == 120
+    assert blob["vv"]["version"] == "vv-1"
+    assert blob["vv"]["vocal"] and blob["vv"]["verbal"]["words"]
+    assert snippet["transcript"] == "We start in March."

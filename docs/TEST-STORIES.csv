@@ -3407,6 +3407,8 @@ O3 -> PresentationExtractValidationTests::test_oversize_pdf_413_contract",
 tests/test_presentation_vv_suite.py,Story,": A presentation take keeps a VV suite on every moment, and a chat try-it says which suite the attempt sits with.",": The take's scoring pass measures the suite from the audio it
 already has and does not score memorable moments. The reply names the
 nearer suite in words.",": test_a_presentation_take_measures_every_moment,
+test_a_presentation_moment_keeps_its_words_and_suite,
+test_a_chat_try_keeps_the_suite_the_match_reads,
 test_a_try_it_says_which_suite_it_sits_with.",
 tests/test_pricing_v4.py,Story,"As a speaker, I want one currency for my practice and my coach's time, so that any package can pay for a call and a bigger one simply lasts longer. (Critical path: payments.)","O1  While pricing v4 is off, nothing changes: the shop, the prices and the
 unit are today's.
@@ -4146,6 +4148,7 @@ test_acted_clips_are_only_the_founders_and_never_a_coach_queue (N708 Act it),
 test_the_correct_version_is_paired_with_its_error (N709),
 test_a_corpus_recording_gets_the_vv_pickers_suggestions (N710),
 test_the_acted_poll_reads_the_stored_suite_and_does_not_measure,
+test_one_acted_recording_answers_with_its_words_and_suite,
 test_the_founder_keeps_one_moment_of_a_longer_acted_take (N711),
 test_a_cached_read_does_not_measure.",
 tests/test_state_ratings.py,Story,"As a coach, I want my rating stored exactly as I gave it, blind by default, so that the training data holds only real, independent human judgements.","O1  Never-2: a rating is stored as given and marked blind unless the route
@@ -5176,7 +5179,8 @@ tests/test_vv_suite.py,Story,": The founder records an acted error and the same 
 voice colour and fluency from the audio; fillers, hedges, repairs and the
 other powerless-language cues from the words. A clip is measured once.",": test_one_utterance_gets_both_halves_of_the_suite,
 test_a_pause_and_a_fading_ending_are_read_as_such,
-test_a_clip_is_measured_once_and_kept.",
+test_a_clip_is_measured_once_and_kept,
+test_an_acted_moment_stores_the_suite_with_its_words.",
 tests/test_walk_quote.py,Story,"As a speaker who just said a better try of a sentence that doubted me, I want Will to show me my own words that prove otherwise, so that the better sentence feels true, and I want to be able to say ""Not here"".","O1  A sentence that doubted me gets one quote: the signed line and my own
 kept words, word for word with their date; the same sentence gets the
 same quote again, and any other sentence in that Take gets none (N268

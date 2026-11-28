@@ -73,8 +73,10 @@ def receipt_payload(raw: object) -> dict | None:
 
 
 def _measure(audio: bytes, transcript: str, *, practice_words: list[dict] | None = None,
-             language: str = "en") -> dict:
-    """Step 4, when this recording is a try: also store a VV suite on the attempt."""
+             language: str = "en", suite: bool = False) -> dict:
+    """Measure a chat recording. A try after an intervention (``suite``)
+    keeps a VV suite on the attempt, which is what the reply compares. An
+    ordinary message is not given one."""
     from services.audio_metrics import SAMPLE_RATE, analyze_pcm_window, decode_audio_to_pcm
     from services.plan_flow import MIN_VOICED_SEC
 
@@ -86,15 +88,22 @@ def _measure(audio: bytes, transcript: str, *, practice_words: list[dict] | None
             pcm, start_offset_ms=0, duration_ms=math.ceil(len(pcm) * 1000 / SAMPLE_RATE),
             transcript=transcript, include_librosa=False,
         ) or {}
+        kept: dict | None = None
+        if suite:
+            try:
+                from services.vv_suite import measure
+                kept = measure(pcm, transcript, language)
+            except Exception:
+                log.warning("chat try suite was not measured", exc_info=True)
         if metrics.get("voiced_duration_sec", 0) < MIN_VOICED_SEC:
-            return {}
+            return {"vv": kept} if kept else {}
         if practice_words:
             from services.ai_voice_validator import opening_contrast
-            from services.vv_suite import measure
 
             metrics["opening_contrast_db"] = opening_contrast(pcm, SAMPLE_RATE, practice_words)
             metrics["recorded_duration_ms"] = round(len(pcm) * 1000 / SAMPLE_RATE)
-            metrics["vv"] = measure(pcm, transcript, language)
+        if kept:
+            metrics["vv"] = kept
         return metrics
     except (OSError, ValueError, RuntimeError) as error:
         log.warning("chat voice measurement unavailable: %s", type(error).__name__)
@@ -102,7 +111,9 @@ def _measure(audio: bytes, transcript: str, *, practice_words: list[dict] | None
 
 
 def analyze(database, user: str, audio: bytes, receipt: dict) -> dict:
-    """Keep the Take's measurements private and preserve the original spoken words."""
+    """Keep the Take's measurements private and preserve the original spoken
+    words. A try after an intervention also keeps its VV suite on
+    ``metrics``, which is the attempt the reply compares."""
     from services import verbal_cues, voice_confidence
     from services.chat_practice import REPLY_ID
     from services.content_language import resolve_content_language
@@ -111,7 +122,11 @@ def analyze(database, user: str, audio: bytes, receipt: dict) -> dict:
     transcript = receipt["transcript"]
     language = resolve_content_language(recording_language=receipt.get("language"), typed_message=transcript)
     if receipt.get(REPLY_ID):
-        metrics = _measure(audio, transcript, practice_words=receipt["words"], language=language)
+        # The try after an intervention: its suite is stored with the attempt
+        # the reply reads. An ordinary message takes the other branch.
+        metrics = _measure(
+            audio, transcript, practice_words=receipt.get("words") or [],
+            language=language, suite=True)
     else:
         metrics = _measure(audio, transcript)
     if metrics and voice_confidence.enabled():

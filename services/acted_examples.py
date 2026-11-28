@@ -130,10 +130,12 @@ def _clip(snippet: dict) -> dict | None:
     }
 
 
-def remember_suite(database: Any, session_id: str, session_context: dict | None) -> None:
-    """Measure an acted recording's clips once, in the import thread, before
-    it is marked ready. The poll only reads the stored suite. A failure is
-    logged and swallowed: the recording still becomes ready, and the pair
+def remember_suite(database: Any, session_id: str, session_context: dict | None,
+                   audio: bytes | None = None) -> None:
+    """Measure an acted recording's moments once, after the words are ready,
+    so the writing-out screen is not waiting on Praat. ``audio`` is the
+    upload already in memory; otherwise the clips are read back from storage.
+    A failure is logged and swallowed: the words stay ready, and the pair
     screen says the cues could not be measured."""
     context = session_context or {}
     if not isinstance(context.get("acted"), dict):
@@ -141,9 +143,40 @@ def remember_suite(database: Any, session_id: str, session_context: dict | None)
     try:
         from services import vv_suite
         language = str(context.get("language") or "pl")
-        vv_suite.for_clips(database, database.get_snippets_by_session(session_id) or [], language)
+        snippets = database.get_snippets_by_session(session_id) or []
+        signal = None
+        if audio:
+            from services.audio_metrics import decode_audio_to_pcm
+            signal = decode_audio_to_pcm(audio)
+        if signal is not None:
+            vv_suite.store_signal(database, snippets, signal, language)
+        else:
+            vv_suite.for_clips(database, snippets, language)
     except Exception:
         logger.warning("acted suite was not measured for %s", session_id, exc_info=True)
+
+
+def one(database: Any, curator: str, session_id: str) -> dict:
+    """One acted recording, for the screen that waits while its words are
+    written out. The stored words and any suite already measured. It does
+    not measure, and it does not open the other recordings. The mistake and
+    the right way are the same shape."""
+    session = database.v2_get_session_by_id(str(session_id))
+    if not _owned(session, curator):
+        raise Refusal("NOT_FOUND", "Couldn’t open that recording. Try again.", 404)
+    acted = acted_of(session) or {}
+    status = session.get("analysis_state") or "ready"
+    clips: list[dict] = []
+    if status == "ready":
+        snippets = database.get_snippets_by_session(str(session_id)) or []
+        clips = [clip for clip in (_clip(s) for s in snippets) if clip]
+    return {
+        "session_id": str(session_id), "state": acted.get("state"),
+        "pattern": str(acted.get("pattern") or ""),
+        "role": acted.get("role", "error"), "pair_of": acted.get("pair_of"),
+        "snippet_id": acted.get("snippet_id"), "status": status,
+        "created_at": session.get("created_at"), "clips": clips,
+    }
 
 
 def choose(database: Any, curator: str, session_id: Any, snippet_id: Any) -> dict:

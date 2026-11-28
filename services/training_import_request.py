@@ -76,20 +76,39 @@ def _start_analysis(prepared: dict, audio_bytes: bytes, filename: str,
     proxy caps far below that. Returning the request before the work
     removes the dangerous shape entirely: a gateway timeout on a request
     whose BE work then succeeded, which the coach reads as "failed" and
-    retries into a duplicate. The FE polls
-    GET /v2/coach/training-imports/<session_id> for the outcome; the
-    session's analysis_state carries it (the same processing → ready |
-    failed lane the live async path already uses)."""
+    retries into a duplicate. The screen asks after this one recording;
+    the session's analysis_state carries it (processing → ready | failed)."""
     import threading
 
     from services.training_import import run_training_import_analysis
-    thread = threading.Thread(
-        target=run_training_import_analysis,
-        kwargs={"prepared": prepared, "audio_bytes": audio_bytes,
-                "filename": filename, "queue_per_band": queue_per_band},
-        daemon=True,
-    )
+
+    def _run() -> None:
+        try:
+            run_training_import_analysis(
+                prepared=prepared, audio_bytes=audio_bytes, filename=filename,
+                queue_per_band=queue_per_band)
+        except Exception:
+            logger.exception("training import stopped sid=%s", prepared.get("session_id"))
+            _mark_stopped(prepared.get("session_id"))
+
+    thread = threading.Thread(target=_run, daemon=True)
     thread.start()
+
+
+def _mark_stopped(session_id: Any) -> None:
+    """A thread that dies before ready or failed must not leave the screen
+    waiting. A recording already ready is left ready."""
+    if not session_id:
+        return
+    try:
+        from services.db import db
+        session = db.v2_get_session_by_id(str(session_id)) or {}
+        if session.get("analysis_state") in ("ready", "failed"):
+            return
+        db.takes.set_session_analysis_state(
+            str(session_id), "failed", error="THE_RECORDING_STOPPED")
+    except Exception:
+        logger.warning("could not mark the stopped import failed", exc_info=True)
 
 
 def start_training_import(database, audio_file: Any, form: Any, *,
