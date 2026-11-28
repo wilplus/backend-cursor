@@ -18161,6 +18161,16 @@ New words, English then Polish: "When you felt most switched on just now, what w
 
 No migration in this entry. The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
 
+**N721 · Appraisal coaching is supportive, and nerves are energy** (founder, 28 November 2026, 22:58 Warsaw: fuller mode 2 coaching, supportive and coach-like, with fewer questions, reframing nerves as energy, and short breathing and pacing tips). Extends N718.
+
+1. **Appraisal stays a mode, not a new screen.** It is still switched on when an intervention is shown or practice starts.
+2. **The prompt is the coaching.** Supportive, one question at most, and none when a short tip is enough. Nerves, tension, and anxiety are energy for the line, not a threat.
+3. **One spoken tip.** When they name that feeling, the reply adds one line: breathe out once, then start a little slower. No number is spoken.
+
+New words, English then Polish: "That feeling is energy. Breathe out slowly once, then start the line a little slower." / "To uczucie to energia. Wydychaj powoli raz, i zacznij zdanie trochę wolniej."
+
+No migration in this entry. The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
+
 **N722 · The Corpus tab is gone. Act it is a waiting room and a library** (founder, 28 November 2026, 23:43: skip corpus moments entirely and delete the Corpus tab; the library grows only from Act it and app moments. The same hour: one admin place with a waiting room, recording a moment, the before and after, and a library of accepted moments). Extends N708, N710 and N712. The warm-up baseline (N718), the writing-out path (N719), and the energy and feeling clips (N720) stay as they are.
 
 1. **The Corpus tab and its labelling are gone.** Corpus batches are not listed. The questions “Which one needs feedback?”, “This one” and “None needs it” are not asked of a corpus clip. The corpus suggestion route is gone. “Your mistakes” no longer counts corpus labels. The import rows stay in the database. Nothing is dropped.
