@@ -2767,6 +2767,11 @@ O6 -> test_a_sentence_with_my_helper_words_gives_way_to_the_next
 O7 -> test_my_level_takes_its_slot_never_the_strongest
 O8 -> test_a_worked_slide_gives_way_unless_its_moment_stands_out
 O9 -> test_my_praise_and_my_fix_spread_over_my_talk","Founder 2026-10-30 (N289: ""the praise clips just get the praise"", ""a negative [word] has been spotted, or it was too fast, that's the second moment"", ""the third moment, the weakest one, is where we display the AI audio""); 2026-10-28 (N246, ""go for the next confident moment""); 2026-10-30 (N284, three moments); 2026-11-03 (N425, ""go for A, B and C"": the AI clip only where the voice shows the problem); 2026-11-06 (N546, ""I also don't want to skip the great and very poor moments"", ""if I had already the ending praised I should have the beginning corrected""; was N543, ""Untouched first""); 2026-11-09 (N548, ""it shouldn't be decided based on the weakness of the moment but type of the weakness"")."
+tests/test_moment_picker_vv.py,Story,": The founder's Act it pairs teach the moment picker what each error looks like, and it suggests which corpus moment shows which error (N710).",": A pair's signature is the error minus the right way; a corpus clip is
+read against its own speaker; a clip that deviates the way a signature
+points is suggested as that error with the cues that pulled it there; an
+ordinary clip, or a recording too short to have a usual, gets nothing.",": test_a_moment_that_deviates_like_a_pair_is_suggested_as_its_error,
+test_ordinary_moments_and_short_recordings_get_nothing.",
 tests/test_moment_suggestions.py,Story,"As a speaker, I want my Ideal Text read to carry no star or suggestion outside the gated changes lane and no scores, so that I see only words and the latest text.","O1  Whatever lane a stored moment suggestion came from (replace,
 emphasize, structure), the GET serves the moment with its anchor and
 playback identity but no star and no suggestion.
@@ -4118,7 +4123,8 @@ test_removed_sources_are_hidden_from_the_library, test_corpus_observation_cannot
 test_a_shaped_fix_keeps_its_words_pace_and_pauses, test_the_rewrite_is_the_kept_one_else_made_once,
 test_an_acted_mistake_goes_through_the_import_lane_with_its_state_and_name,
 test_acted_clips_are_only_the_founders_and_never_a_coach_queue (N708 Act it),
-test_the_correct_version_is_paired_with_its_error (N709).",
+test_the_correct_version_is_paired_with_its_error (N709),
+test_a_corpus_recording_gets_the_vv_pickers_suggestions (N710).",
 tests/test_state_ratings.py,Story,"As a coach, I want my rating stored exactly as I gave it, blind by default, so that the training data holds only real, independent human judgements.","O1  Never-2: a rating is stored as given and marked blind unless the route
 says the rater saw the machine's read.
 O2  A wrong-typed value (a truthy string, a bool) is refused, never coerced.

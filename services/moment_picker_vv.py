@@ -1,0 +1,134 @@
+"""The VV moment picker, v0: which corpus moment looks like which error (N710).
+
+An ERROR SIGNATURE comes from each of the founder's Act it pairs (N709): the
+error's VV suite minus the right way's, cue by cue, for the same line in the
+same voice, so voice and words cancel out and only the mistake is left. Each
+cue is divided by its usual step (``SCALES``) so the cues can be compared.
+
+A CORPUS MOMENT is read against its own speaker: each cue of each clip
+becomes how far it is from that recording's other clips (median and spread),
+so "much faster than this speaker usually is" means the same for everyone.
+A recording with fewer than ``MIN_CLIPS`` measured clips has no usual, and
+gets no suggestions.
+
+A moment LOOKS LIKE an error when its deviation points the same way as one
+of that error's signatures (cosine) and is large enough; the closest wins,
+with the cues that pulled it there. Below ``THRESHOLD`` it looks like
+nothing. Nothing is trained: every new pair is one more signature, and every
+corpus label the founder confirms or corrects in Training is a labelled
+example for the next stage. Nothing here reaches a speaker.
+"""
+from __future__ import annotations
+
+import logging
+import math
+from statistics import median, pstdev
+from typing import Any
+
+logger = logging.getLogger(__name__)
+
+RULES_VERSION = "vv-picker-0"
+#: A recording's usual needs this many measured clips.
+MIN_CLIPS = 6
+#: The score a moment must reach to look like an error.
+THRESHOLD = 0.35
+#: The usual size of one meaningful step of each compared cue.
+SCALES: dict[str, float] = {
+    "pitch_mean_st": 2.0, "pitch_sd_st": 1.0, "pitch_range_st": 2.0, "pitch_end_slope": 10.0,
+    "jitter_local": 0.005, "shimmer_local": 0.02, "hnr_db": 3.0,
+    "loudness_sd_db": 2.0, "loudness_end_drop_db": 3.0, "alpha_ratio_db": 3.0, "hammarberg_db": 3.0,
+    "speech_rate_wpm": 25.0, "articulation_rate_wpm": 25.0, "pause_share": 0.08, "words_per_run": 3.0,
+    "fillers_per_100": 3.0, "hedges_per_100": 3.0, "repetitions_per_100": 2.0,
+    "self_repairs_per_100": 2.0, "tag_questions_per_100": 2.0, "words_per_sentence": 5.0,
+}
+
+
+def flat(suite: Any) -> dict[str, float]:
+    """The compared cues of one VV suite, numbers only."""
+    if not isinstance(suite, dict):
+        return {}
+    cues = {**(suite.get("vocal") or {}), **(suite.get("verbal") or {})}
+    return {key: float(cues[key]) for key in SCALES
+            if isinstance(cues.get(key), (int, float)) and math.isfinite(cues[key])}
+
+
+def signature(error: Any, correct: Any) -> dict[str, float]:
+    """One pair's signature: error minus right way, in usual steps."""
+    a, b = flat(error), flat(correct)
+    return {key: (a[key] - b[key]) / SCALES[key] for key in a.keys() & b.keys()}
+
+
+def signatures(recordings: list[dict]) -> dict[str, list[dict[str, float]]]:
+    """Every error's signatures, from the Act it listing (each recording's
+    first clip carries its ``vv``)."""
+    def suite(recording: dict) -> Any:
+        clips = recording.get("clips") or []
+        return clips[0].get("vv") if clips else None
+    errors = {r["session_id"]: r for r in recordings if r.get("role", "error") == "error"}
+    out: dict[str, list[dict[str, float]]] = {}
+    for right in recordings:
+        error = errors.get(str(right.get("pair_of") or "")) if right.get("role") == "correct" else None
+        if not error or not error.get("pattern"):
+            continue
+        sig = signature(suite(error), suite(right))
+        if any(abs(v) > 0.1 for v in sig.values()):
+            out.setdefault(str(error["pattern"]), []).append(sig)
+    return out
+
+
+def deviations(suites: dict[str, Any]) -> dict[str, dict[str, float]]:
+    """Each clip's cues as distance from its own recording's usual, in usual
+    steps of spread. Empty when the recording is too short to have a usual."""
+    flats = {clip: flat(s) for clip, s in suites.items()}
+    flats = {clip: f for clip, f in flats.items() if f}
+    if len(flats) < MIN_CLIPS:
+        return {}
+    out: dict[str, dict[str, float]] = {clip: {} for clip in flats}
+    for key, scale in SCALES.items():
+        values = [f[key] for f in flats.values() if key in f]
+        if len(values) < MIN_CLIPS:
+            continue
+        middle = median(values)
+        spread = max(pstdev(values), scale * 0.5)
+        for clip, f in flats.items():
+            if key in f:
+                out[clip][key] = (f[key] - middle) / spread
+    return out
+
+
+def _cosine(a: dict[str, float], b: dict[str, float]) -> tuple[float, list[str]]:
+    keys = a.keys() & b.keys()
+    dot = sum(a[k] * b[k] for k in keys)
+    na = math.sqrt(sum(a[k] ** 2 for k in keys))
+    nb = math.sqrt(sum(b[k] ** 2 for k in keys))
+    if not keys or not na or not nb:
+        return 0.0, []
+    pulls = sorted((k for k in keys if a[k] * b[k] > 0), key=lambda k: -(a[k] * b[k]))
+    return dot / (na * nb), pulls[:3]
+
+
+def suggest(deviation: dict[str, float], sigs: dict[str, list[dict[str, float]]]) -> dict | None:
+    """What one moment looks like, or None."""
+    if not deviation:
+        return None
+    size = min(1.0, math.sqrt(sum(v * v for v in deviation.values()) / len(deviation)))
+    best: dict | None = None
+    for name, pairs in sigs.items():
+        for sig in pairs:
+            cosine, cues = _cosine(deviation, sig)
+            score = max(cosine, 0.0) * size
+            if score >= THRESHOLD and (best is None or score > best["score"]):
+                best = {"pattern": name, "score": round(score, 2), "cues": cues}
+    return best
+
+
+def for_recording(suites: dict[str, Any], recordings: list[dict]) -> dict:
+    """Suggestions for every clip of one corpus recording."""
+    sigs = signatures(recordings)
+    devs = deviations(suites)
+    return {
+        "rules": RULES_VERSION,
+        "errors": {name: len(pairs) for name, pairs in sigs.items()},
+        "baseline": bool(devs),
+        "suggestions": {clip: s for clip, d in devs.items() if (s := suggest(d, sigs))},
+    }
