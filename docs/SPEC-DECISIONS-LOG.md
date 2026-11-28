@@ -18141,3 +18141,12 @@ No migration in this entry. The rules: [the deletion proposal](docs/DELETION-PRO
 New words, English then Polish: "What's been on your mind lately?" / "Co Ci ostatnio chodzi po głowie?" "That's enough. You're ready to record." / "Wystarczy. Możesz nagrywać." "What happened next?" / "I co było dalej?" "A short chat comes first, so later takes are compared with your own voice." / "Najpierw krótka rozmowa, żeby późniejsze nagrania porównać z Twoim głosem." "Who will be listening, and where?" / "Kto będzie słuchał i gdzie?" "Can you name the person and the place?" / "Możesz nazwać osobę i miejsce?"
 
 The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
+
+**N719 · A recording’s words show even when the live connection drops** (founder, 28 November 2026, 23:04 Warsaw: after an 18-second Act it mistake clip the screen sat on "Writing out your words…", and Safari showed the Supabase realtime socket had dropped). Extends N711 and N714.
+
+1. **The writing-out screen asks after that one recording.** It does not load every acted recording to decide the words are ready. The words are marked ready as soon as the moments exist, before the spotting and before the VV suite. The suite is then measured from the audio already in memory and stored on each moment, for the mistake and for the right way.
+2. **A check that cannot get through says so, and Try again asks after the same recording.** A take the server marks failed still says to record it again. The readout’s own live connection is the same: when it drops, the poll is what the screen hears.
+3. **The same three paths store a transcript and a VV suite on each moment.** Act it, an official presentation take, and the small chat mic’s try after an intervention. A moment stays the cut a take already uses, about 200 characters. The suite is what the moment picker and the intervention match read.
+4. **The words.** "Couldn’t finish writing out that recording." and "Try again". In Polish: "Nie udało się spisać tego nagrania." and "Spróbuj ponownie." The owner asked for them in this task.
+
+No migration in this entry. The rules: [AI voice in practice](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ai-voice-practice.md) and [the recording screens](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/recording-screens.md).

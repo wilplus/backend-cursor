@@ -304,10 +304,14 @@ class TrainingImportContract(unittest.TestCase):
             user_id=COACH, topic="Board", speaker_label="Ann", source_note=None,
             stages=None, idempotency_key="k1", language="pl")
         reg.assert_called_once_with(db, session_id=SID, recording_id="rec-1")
-        thread.assert_called_once_with(
-            target=run, kwargs={"prepared": prepared, "audio_bytes": b"aud",
-                                "filename": "talk.webm", "queue_per_band": 5},
-            daemon=True)
+        started = thread.call_args
+        self.assertTrue(started.kwargs["daemon"])
+        # The thread wraps the analysis so a crash marks the recording failed
+        # instead of leaving the screen waiting. Calling it runs the same work.
+        started.kwargs["target"]()
+        run.assert_called_once_with(
+            prepared=prepared, audio_bytes=b"aud", filename="talk.webm",
+            queue_per_band=5)
         thread.return_value.start.assert_called_once_with()
         self.assertEqual(body, {
             "ok": True, "status": "processing", "session_id": SID,

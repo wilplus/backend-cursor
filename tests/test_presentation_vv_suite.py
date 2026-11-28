@@ -5,12 +5,17 @@ OUTCOME: The take's scoring pass measures the suite from the audio it
     already has and does not score memorable moments. The reply names the
     nearer suite in words.
 PROVES: test_a_presentation_take_measures_every_moment,
+    test_a_presentation_moment_keeps_its_words_and_suite,
+    test_a_chat_try_keeps_the_suite_the_match_reads,
     test_a_try_it_says_which_suite_it_sits_with.
 """
+from unittest.mock import Mock, patch
+
 import numpy as np
 
 from services.chat_practice import suite_place, _suite_sentence
-from services.recording_feedback_scoring import score_recording_feedback
+from services.recording_feedback_scoring import join_recording_feedback, score_recording_feedback
+from services.recording_persistence import _piece_metrics
 from services.recording_state import RecordingState
 
 
@@ -33,6 +38,40 @@ def test_a_presentation_take_measures_every_moment():
     assert suite["vocal"] and suite["verbal"]["words"]
     assert scored.stickiness == ()
     assert scored.slide_scores == ()
+
+
+def test_a_presentation_moment_keeps_its_words_and_suite():
+    """The suite is written onto the moment the picker and the intervention
+    match read, with the words Whisper returned."""
+    state = _state()
+    scored = score_recording_feedback(state)
+    joined = join_recording_feedback(state, scored)
+    piece = joined.analyzed_pieces[0]
+    stored = _piece_metrics(joined, 0, piece)
+    assert piece["transcript"] == "We start in March."
+    assert stored["vv"]["version"] == "vv-1"
+    assert stored["vv"]["verbal"]["words"]
+    assert stored["recording_kind"] == "spoken"
+
+
+def test_a_chat_try_keeps_the_suite_the_match_reads():
+    """The small mic's try after an intervention keeps a transcript and a VV
+    suite on the attempt the reply compares."""
+    from services.chat_practice import REPLY_ID
+    from services.chat_voice_attempt import analyze
+
+    tone = _state().signal
+    with (patch("services.audio_metrics.decode_audio_to_pcm", return_value=tone),
+          patch("services.audio_metrics.analyze_pcm_window", return_value={"voiced_duration_sec": 2, "wpm": 120}),
+          patch("services.voice_confidence.enabled", return_value=False)):
+        heard = analyze(Mock(), "speaker", b"audio", {
+            "transcript": "We start in March.", "duration_ms": 2000, "language": "en",
+            "words": [{"word": "We", "start": 0.1, "end": 0.4}],
+            REPLY_ID: "00000000-0000-4000-8000-000000000099",
+        })
+    assert heard["transcript"] == "We start in March."
+    assert heard["metrics"]["vv"]["version"] == "vv-1"
+    assert heard["metrics"]["vv"]["verbal"]["words"]
 
 
 def test_a_try_it_says_which_suite_it_sits_with():

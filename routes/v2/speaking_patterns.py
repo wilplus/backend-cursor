@@ -83,6 +83,19 @@ def v2_speaking_pattern_acted_choice():
         return _json(error.body, error.status)
 
 
+@v2_bp.route(_ROOT + "/acted/<session_id>", methods=["GET"])
+@require_founder
+def v2_speaking_pattern_acted_one(session_id):
+    """The writing-out screen asks after this one recording (the mistake or
+    the right way). The full acted list is not what ends that wait."""
+    if not _is_valid_uuid(str(session_id)):
+        return _json({"code": "NOT_FOUND", "error": "Couldn’t open that recording. Try again."}, 404)
+    try:
+        return _json(acted_examples.one(db, str(request.user_id), session_id))
+    except Refusal as error:
+        return _json(error.body, error.status)
+
+
 @v2_bp.route(_ROOT + "/acted", methods=["POST"])
 @require_founder
 @whisper_limit

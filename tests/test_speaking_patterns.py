@@ -10,6 +10,7 @@ PROVES: test_labels_stay_blind_until_saved, test_error_and_praise_can_coexist_wi
     test_the_correct_version_is_paired_with_its_error (N709),
     test_a_corpus_recording_gets_the_vv_pickers_suggestions (N710),
     test_the_acted_poll_reads_the_stored_suite_and_does_not_measure,
+    test_one_acted_recording_answers_with_its_words_and_suite,
     test_the_founder_keeps_one_moment_of_a_longer_acted_take (N711),
     test_a_cached_read_does_not_measure.
 """
@@ -233,12 +234,71 @@ def test_the_acted_poll_reads_the_stored_suite_and_does_not_measure():
     database.takes.set_session_analysis_state.side_effect = lambda _sid, state, error=None: order.append(state)
     prepared = {"session_id": TAKE, "arc_id": TAKE, "recording_id": TAKE, "stages": ["confidence"],
                 "user_id": "curator", "session_context": {"language": "pl", "acted": {"role": "error"}}}
+    seen: dict = {}
+
+    def _measure(*_a, **kwargs):
+        order.append("measure")
+        seen["audio"] = kwargs.get("audio")
+
+    def _spot(*_a, **_k):
+        order.append("spot")
+        return None
+
     with (patch("services.lab_recording.process_lab_recording", return_value={"snippets": [{"id": SNIP}]}),
-          patch("services.acted_examples.remember_suite", side_effect=lambda *_a, **_k: order.append("measure"))):
+          patch("services.acted_examples.remember_suite", side_effect=_measure),
+          patch("services.training_import._spot", side_effect=_spot)):
         out = training_import.run_training_import_analysis(
             prepared=prepared, audio_bytes=b"x", filename="m.webm", database=database, queue_per_band=1)
     assert out["ok"] is True
     assert order.index("ready") < order.index("measure")
+    assert order.index("ready") < order.index("spot")
+    assert seen["audio"] == b"x"
+
+
+def test_one_acted_recording_answers_with_its_words_and_suite(client):
+    """The writing-out screen asks after this recording only. Both the
+    mistake and the right way come back with the stored words and suite,
+    and nothing is measured to answer."""
+    from services import acted_examples
+    database = Mock()
+    stored = {**MOMENT, "session_id": TAKE, "transcript": "We start in March.",
+              "metrics": {"vv": {"version": "vv-1", "verbal": {"words": 4}}}}
+    headers = {"Authorization": "Bearer test"}
+
+    def answer(role):
+        database.v2_get_session_by_id.return_value = {
+            **ACTED, "analysis_state": "ready",
+            "intake_context": {"acted": {"state": "tense", "pattern": "Rushing", "role": role,
+                                         **({"pair_of": TAKE} if role == "correct" else {})}},
+        }
+        database.get_snippets_by_session.return_value = [stored]
+        with (patch("routes.v2.speaking_patterns.db", database),
+              patch("services.corpus_coach_queue.playback_body", return_value={"url": "https://audio"}),
+              patch("services.vv_suite.for_clip") as measure,
+              patch("services.vv_suite.for_clips") as measured,
+              patch("services.vv_suite.store_signal") as stored_now):
+            body = client.get(f"/v2/user/speaking-patterns/acted/{TAKE}", headers=headers)
+        assert measure.call_count == measured.call_count == stored_now.call_count == 0
+        assert database.takes.list_training_import_sessions.call_count == 0
+        got = body.get_json()
+        assert body.status_code == 200
+        assert got["role"] == role
+        assert got["status"] == "ready"
+        assert got["clips"] == [{"snippet_id": SNIP, "words": "We start in March.",
+                                 "duration_ms": 5000, "start_offset_ms": 0, "src": "https://audio",
+                                 "vv": {"version": "vv-1", "verbal": {"words": 4}}}]
+        return got
+
+    answer("error")
+    correct = answer("correct")
+    assert correct["pair_of"] == TAKE
+    database.v2_get_session_by_id.return_value = {**ACTED, "user_id": "someone-else"}
+    try:
+        acted_examples.one(database, "curator", TAKE)
+    except Exception as error:
+        assert getattr(error, "status", None) == 404
+    else:
+        raise AssertionError("another founder's recording was read")
 
 
 def test_the_founder_keeps_one_moment_of_a_longer_acted_take(client):

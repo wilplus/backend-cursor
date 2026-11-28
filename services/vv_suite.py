@@ -304,3 +304,25 @@ def for_clips(database: Any, snippets: list[dict], language: str = "pl") -> dict
         if suite:
             out[str(snippet["id"])] = suite
     return out
+
+
+def store_signal(database: Any, snippets: list[dict], signal: np.ndarray,
+                 language: str = "pl") -> dict[str, dict]:
+    """Write each moment's VV suite from this recording's PCM, already
+    decoded. The moment picker and the intervention match read that stored
+    suite. A suite already on the clip is kept. Nothing is downloaded."""
+    from services.speaking_patterns import clip_words
+
+    out: dict[str, dict] = {}
+    for snippet in snippets:
+        metrics, kept = _kept(snippet)
+        if kept:
+            out[str(snippet["id"])] = kept
+            continue
+        window = _window(signal, snippet)
+        if window is None or len(window) < SAMPLE_RATE // 2:
+            continue
+        suite = measure(window, clip_words(snippet), language)
+        database.update_snippet_metrics_blob(str(snippet["id"]), {**metrics, "vv": suite})
+        out[str(snippet["id"])] = suite
+    return out

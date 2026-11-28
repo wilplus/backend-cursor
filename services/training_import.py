@@ -574,7 +574,9 @@ def run_training_import_analysis(
 ) -> dict:
     """The expensive half: analysis + the label queue. Safe to run in a
     background thread (it touches no request state) and stamps the session's
-    analysis_state so the FE's poll has an answer either way."""
+    analysis_state so the one-recording check has an answer either way.
+    The words are marked ready as soon as the moments exist. Spotting and
+    the VV suite follow, and neither holds that check."""
     if database is None:
         from services.db import db as database
 
@@ -619,44 +621,9 @@ def run_training_import_analysis(
         return {"ok": False, "reason": "analysis_failed", "detail": str(e),
                 "session_id": session_id, "arc_id": arc_id}
 
-    # 6. The V3 spotting (founder 2026-10-06, CO1 A, N56.4): the Take's own
-    #    75-word blocks and the machine's pick per block, over this import's
-    #    words. Stored on the session, never shown (BLIND COACH).
-    spotting = _spot(database, prepared, filename)
-
-    # 7. The label queue — each V3 block's pick and one rival from the same
-    #    block, then the mixed boundary/balance/random selection over the
-    #    rest. Persisted with auditable reason/probability metadata so the
-    #    blind payload can remain clean while later evaluation can identify
-    #    its random slice.
-    queue_ids = _store_queue(database, session_id, session_context,
-                             spotting, queue_per_band, filename)
-
-    if STAGE_IDEAL_TEXT in picked_stages:
-        try:
-            from services.ideal_text_block import maybe_assemble_ideal_text
-            # Pinned to THIS import's recording (founder 2026-10-05, N48.3
-            # Q13 A): the pinned source is the deterministic transcript
-            # document, never the legacy Best Presentation compose, which
-            # this raw thread used to reach with no permit.
-            maybe_assemble_ideal_text(arc_id, database=database,
-                                      require_target=False,
-                                      source_session_id=session_id)
-        except Exception as e:
-            logger.warning("training_import: ideal text failed for %s: %s",
-                           filename, e)
-
-    # A zero-piece import is a FAILURE of the thing the coach asked for, and
-    # must not read as success (FE 2026-07-29: "worked perfectly" and
-    # "silently did nothing" were identical on the wire). The audio decoded —
-    # the gate measured its duration — so the loss is downstream, and the
-    # reason narrows it to one line of code:
-    #   NO_SPEECH_DETECTED  a transcript came back empty. On a talk that
-    #                       plainly contains speech this is almost always
-    #                       LANGUAGE: our Whisper prompt is English and biases
-    #                       detection, so a non-English file needs `language`.
-    #   NO_CANDIDATES       there WAS a transcript but the cutter kept
-    #                       nothing — real, and a tuning question, not a bug.
+    # The words are marked ready before spotting, the label queue and the
+    # VV suite. Those are the same recording measured or indexed again, and
+    # none of them may hold the "writing out" screen.
     snippet_count = len(readout.get("snippets") or [])
     if snippet_count == 0:
         _had_text = bool((readout.get("transcript") or "").strip()) or bool(
@@ -686,21 +653,49 @@ def run_training_import_analysis(
             "filename": filename,
         }
 
-    # 8. The speaker's learn/test split (N56.4): assigned once per speaker
-    #    and never re-shuffled (services/corpus_split.py). Nothing trains on
-    #    it; a failed write is assigned again by the speaker's next import.
-    _assign_split(database, session_context, session_id)
-
-    # Ready as soon as the words are cut. The VV suite is the same audio
-    # measured again; it must not hold the "writing out" screen.
     try:
         database.takes.set_session_analysis_state(session_id, "ready")
         stage = _timed("ready", stage)
     except Exception:
         pass
+
+    # 6. The V3 spotting (founder 2026-10-06, CO1 A, N56.4): the Take's own
+    #    75-word blocks and the machine's pick per block, over this import's
+    #    words. Stored on the session, never shown (BLIND COACH).
+    spotting = _spot(database, prepared, filename)
+
+    # 7. The label queue — each V3 block's pick and one rival from the same
+    #    block, then the mixed boundary/balance/random selection over the
+    #    rest. Persisted with auditable reason/probability metadata so the
+    #    blind payload can remain clean while later evaluation can identify
+    #    its random slice.
+    queue_ids = _store_queue(database, session_id, session_context,
+                             spotting, queue_per_band, filename)
+
+    if STAGE_IDEAL_TEXT in picked_stages:
+        try:
+            from services.ideal_text_block import maybe_assemble_ideal_text
+            # Pinned to THIS import's recording (founder 2026-10-05, N48.3
+            # Q13 A): the pinned source is the deterministic transcript
+            # document, never the legacy Best Presentation compose, which
+            # this raw thread used to reach with no permit.
+            maybe_assemble_ideal_text(arc_id, database=database,
+                                      require_target=False,
+                                      source_session_id=session_id)
+        except Exception as e:
+            logger.warning("training_import: ideal text failed for %s: %s",
+                           filename, e)
+
+    # 8. The speaker's learn/test split (N56.4): assigned once per speaker
+    #    and never re-shuffled (services/corpus_split.py). Nothing trains on
+    #    it; a failed write is assigned again by the speaker's next import.
+    _assign_split(database, session_context, session_id)
+
+    # The suite uses the upload already in memory. It runs after ready, so a
+    # slow measure cannot put the writing-out screen back to waiting.
     try:
         from services.acted_examples import remember_suite
-        remember_suite(database, session_id, session_context)
+        remember_suite(database, session_id, session_context, audio=audio_bytes)
         _timed("vv_suite", stage)
     except Exception:
         logger.warning("training_import: acted suite was not measured for %s",
