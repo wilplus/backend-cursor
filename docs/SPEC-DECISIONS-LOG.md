@@ -18081,3 +18081,13 @@ No migration in this entry. The chosen clip is kept on the acted marker the impo
 7. **Nothing is stored, and nothing reaches a speaker.**
 
 No migration in this entry. The rules: [AI voice in practice](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ai-voice-practice.md).
+
+**N713 · The founder reviews a clip's intervention, and the chain is kept** (founder, 28 November 2026: approve, reject, or correct the generated audio, so that a moment's VV suite, the intervention's VV suite, and the closest pair stay in one line). Extends N712.
+
+1. **After Generate the right way or In their voice, he reviews that result.** Approve keeps the audio he heard, measured with the VV suite, as that clip's approved intervention, linked to the matched pair: the error moment and its right way. Reject records the rejection and his reason when he gives one. Correct lets him record or upload his own version; that audio is measured and stored as the approved intervention.
+2. **The chain is on the clip.** Its own VV suite is already in its metrics. The review adds the intervention's VV suite, the line, where the audio was stored, and the matched pair's sessions and clips. An approved one, including a correction, can be read later as another right-way example: the clip is the moment and the kept audio is the intervention.
+3. **No new table.** The review is `metrics.intervention` on the snippet. The audio is stored under the import's prefix, `willab_lab/<session>/intervention_<snippet>`.
+4. **The words are approved.** At 17:58 Warsaw time the founder approved "Generate the right way" and "In their voice". At 18:00 Warsaw time: "No need to ask just do it all you have my ok either way." That standing OK covers the new words of this Training work: Measure, Generate the right way, In their voice, Approve, Reject, Correct, and Reason.
+5. **Nothing here reaches a speaker.**
+
+No migration in this entry. The rules: [AI voice in practice](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ai-voice-practice.md).

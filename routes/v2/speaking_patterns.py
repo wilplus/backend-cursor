@@ -169,8 +169,14 @@ def v2_speaking_pattern_right_way(session, snippet):
 
     return _json(intervention_vv.for_clip(
         vv_suite._clip_pcm(clip), speaking_patterns.clip_words(clip), pattern.strip(),
-        deviation, float(score), acted_examples.listing(db, str(request.user_id))["recordings"],
+        deviation, float(score), _pairs(str(request.user_id), str(clip.get("id") or snippet)),
         language, clip.get("words") if isinstance(clip.get("words"), list) else None, complete))
+
+
+def _pairs(owner: str, skip: str = "") -> list:
+    from services import intervention_review
+    rows = acted_examples.listing(db, owner)["recordings"]
+    return rows + intervention_review.evidence(db, owner, skip=skip)
 
 
 def _voice_refused(made: dict):
@@ -223,11 +229,60 @@ def v2_speaking_pattern_in_their_voice(session, snippet):
     owner = str(request.user_id)
     made = intervention_vv.voice_for_clip(
         vv_suite._clip_pcm(clip), speaking_patterns.clip_words(clip), pattern.strip(),
-        deviation, float(score), acted_examples.listing(db, owner)["recordings"],
+        deviation, float(score), _pairs(owner, str(clip.get("id") or snippet)),
         language, clip.get("words") if isinstance(clip.get("words"), list) else None, complete,
         AuthorizedVoiceProvider(db, ProviderCoordinates(owner, session, None)), owner)
     refused = _voice_refused(made)
     return refused if refused is not None else _json(made)
+
+
+def _review_audio(body: dict) -> tuple:
+    import base64
+    import binascii
+    raw = body.get("audio")
+    if not isinstance(raw, str) or not raw.strip():
+        return None, ""
+    try:
+        data = base64.b64decode(raw)
+    except (binascii.Error, ValueError):
+        raise Refusal("INVALID_PATTERN", "Couldn’t open or save the pattern library. Try again.", 400)
+    kind = body.get("content_type") if isinstance(body.get("content_type"), str) else "audio/wav"
+    return data, kind
+
+
+@v2_bp.route(_ROOT + "/corpus/<session>/<snippet>/intervention", methods=["POST"])
+@require_founder
+@phase1_provider_route
+def v2_speaking_pattern_intervention(session, snippet):
+    """Approve, reject or correct this clip's intervention (N713)."""
+    from services import intervention_review, moment_picker_vv
+    body = request.get_json(silent=True) or {}
+    pattern = body.get("pattern") if isinstance(body.get("pattern"), str) else ""
+    if not pattern.strip():
+        return _json({"code": "INVALID_PATTERN", "error": "Choose what you heard."}, 400)
+    try:
+        clip = _source_moment("corpus", session, snippet)
+        audio, content_type = _review_audio(body)
+    except Refusal as error:
+        return _json(error.body, error.status)
+    imported = db.v2_get_session_by_id(session)
+    language = str((imported or {}).get("intake_context", {}).get("language") or "pl")
+    snippets = [s for s in db.get_snippets_by_session(session) or []
+                if type(s.get("duration_ms")) is int and s["duration_ms"] > 0]
+    deviation = moment_picker_vv.deviations(_stored_suites(snippets)).get(str(clip.get("id") or snippet), {})
+    owner = str(request.user_id)
+    reason = body.get("reason") if isinstance(body.get("reason"), str) else ""
+    line = body.get("line") if isinstance(body.get("line"), str) else speaking_patterns.clip_words(clip)
+    kept_by = body.get("kept_by") if body.get("kept_by") in ("generated", "voice", "corrected") else "generated"
+    try:
+        made = intervention_review.keep(
+            db, clip, session=session, pattern=pattern.strip(), deviation=deviation,
+            recordings=_pairs(owner, str(clip.get("id") or snippet)), language=language,
+            decision=str(body.get("decision") or ""), line=line, reason=reason,
+            audio=audio, content_type=content_type, kept_by=kept_by)
+    except Refusal as error:
+        return _json(error.body, error.status)
+    return _json(made)
 
 
 @v2_bp.route(_ROOT + "/golden", methods=["GET"])
