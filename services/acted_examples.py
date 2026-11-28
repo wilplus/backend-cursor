@@ -105,8 +105,15 @@ def start(database: Any, curator: str, upload: Any, form: Any) -> tuple[dict, in
     )
 
 
-def _clip(snippet: dict, database: Any = None, language: str = "pl") -> dict | None:
-    from services import vv_suite
+def _kept_vv(snippet: dict) -> dict | None:
+    """The suite already stored on the clip. The poll never measures: Praat
+    on this request is what left "Writing out your words…" waiting forever."""
+    metrics = snippet.get("metrics")
+    vv = metrics.get("vv") if isinstance(metrics, dict) else None
+    return vv if isinstance(vv, dict) else None
+
+
+def _clip(snippet: dict) -> dict | None:
     from services.corpus_coach_queue import playback_body
     from services.speaking_patterns import clip_words
     if type(snippet.get("duration_ms")) is not int or snippet["duration_ms"] <= 0:
@@ -118,9 +125,25 @@ def _clip(snippet: dict, database: Any = None, language: str = "pl") -> dict | N
         "duration_ms": snippet["duration_ms"],
         "start_offset_ms": snippet.get("start_offset_ms") or 0,
         "src": playback["url"] if playback else None,
-        # The clip's vocal and verbal cues (N709), measured once and kept.
-        "vv": vv_suite.for_clip(database, snippet, language) if database is not None else None,
+        # The suite the import thread stored. Never measured here.
+        "vv": _kept_vv(snippet),
     }
+
+
+def remember_suite(database: Any, session_id: str, session_context: dict | None) -> None:
+    """Measure an acted recording's clips once, in the import thread, before
+    it is marked ready. The poll only reads the stored suite. A failure is
+    logged and swallowed: the recording still becomes ready, and the pair
+    screen says the cues could not be measured."""
+    context = session_context or {}
+    if not isinstance(context.get("acted"), dict):
+        return
+    try:
+        from services import vv_suite
+        language = str(context.get("language") or "pl")
+        vv_suite.for_clips(database, database.get_snippets_by_session(session_id) or [], language)
+    except Exception:
+        logger.warning("acted suite was not measured for %s", session_id, exc_info=True)
 
 
 def listing(database: Any, curator: str) -> dict:
@@ -140,8 +163,7 @@ def listing(database: Any, curator: str) -> dict:
         clips = []
         if status == "ready":
             snippets = database.get_snippets_by_session(str(row["id"])) or []
-            language = str((row.get("intake_context") or {}).get("language") or "pl")
-            clips = [clip for clip in (_clip(s, database, language) for s in snippets) if clip]
+            clips = [clip for clip in (_clip(s) for s in snippets) if clip]
         recordings.append({
             "session_id": str(row["id"]), "state": acted.get("state"), "pattern": name,
             "role": acted.get("role", "error"), "pair_of": acted.get("pair_of"),
