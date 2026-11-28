@@ -111,9 +111,21 @@ def v2_speaking_pattern_suggestions(session):
         return _json(_unavailable().body, 404)
     snippets = [s for s in db.get_snippets_by_session(session) or []
                 if type(s.get("duration_ms")) is int and s["duration_ms"] > 0]
-    suites = vv_suite.for_clips(db, snippets, str(ctx.get("language") or "pl"))
+    language = str(ctx.get("language") or "pl")
+    # cached=1 answers from suites already stored. The founder starts a
+    # fresh measure with the ordinary call, from a button.
+    if request.args.get("cached") == "1":
+        suites = {str(s["id"]): s["metrics"]["vv"] for s in snippets
+                  if isinstance(s.get("metrics"), dict) and isinstance((s["metrics"]).get("vv"), dict)}
+        body = moment_picker_vv.for_recording(suites, acted_examples.listing(
+            db, str(request.user_id))["recordings"])
+        body["cached"] = bool(snippets) and len(suites) == len(snippets)
+        return _json(body)
+    suites = vv_suite.for_clips(db, snippets, language)
     recordings = acted_examples.listing(db, str(request.user_id))["recordings"]
-    return _json(moment_picker_vv.for_recording(suites, recordings))
+    body = moment_picker_vv.for_recording(suites, recordings)
+    body["cached"] = True
+    return _json(body)
 
 
 def _stored_suites(snippets: list) -> dict:
