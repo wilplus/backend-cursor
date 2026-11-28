@@ -2771,7 +2771,8 @@ tests/test_moment_picker_vv.py,Story,": The founder's Act it pairs teach the mom
 read against its own speaker; a clip that deviates the way a signature
 points is suggested as that error with the cues that pulled it there; an
 ordinary clip, or a recording too short to have a usual, gets nothing.",": test_a_moment_that_deviates_like_a_pair_is_suggested_as_its_error,
-test_ordinary_moments_and_short_recordings_get_nothing.",
+test_ordinary_moments_and_short_recordings_get_nothing,
+test_the_kept_moment_is_the_one_the_pair_uses.",
 tests/test_moment_suggestions.py,Story,"As a speaker, I want my Ideal Text read to carry no star or suggestion outside the gated changes lane and no scores, so that I see only words and the latest text.","O1  Whatever lane a stored moment suggestion came from (replace,
 emphasize, structure), the GET serves the moment with its anchor and
 playback identity but no star and no suggestion.
@@ -4125,7 +4126,8 @@ test_an_acted_mistake_goes_through_the_import_lane_with_its_state_and_name,
 test_acted_clips_are_only_the_founders_and_never_a_coach_queue (N708 Act it),
 test_the_correct_version_is_paired_with_its_error (N709),
 test_a_corpus_recording_gets_the_vv_pickers_suggestions (N710),
-test_the_acted_poll_reads_the_stored_suite_and_does_not_measure.",
+test_the_acted_poll_reads_the_stored_suite_and_does_not_measure,
+test_the_founder_keeps_one_moment_of_a_longer_acted_take (N711).",
 tests/test_state_ratings.py,Story,"As a coach, I want my rating stored exactly as I gave it, blind by default, so that the training data holds only real, independent human judgements.","O1  Never-2: a rating is stored as given and marked blind unless the route
 says the rater saw the machine's read.
 O2  A wrong-typed value (a truthy string, a bool) is refused, never coerced.

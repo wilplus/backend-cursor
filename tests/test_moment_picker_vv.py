@@ -6,7 +6,8 @@ OUTCOME: A pair's signature is the error minus the right way; a corpus clip is
     points is suggested as that error with the cues that pulled it there; an
     ordinary clip, or a recording too short to have a usual, gets nothing.
 PROVES: test_a_moment_that_deviates_like_a_pair_is_suggested_as_its_error,
-    test_ordinary_moments_and_short_recordings_get_nothing.
+    test_ordinary_moments_and_short_recordings_get_nothing,
+    test_the_kept_moment_is_the_one_the_pair_uses.
 """
 from services import moment_picker_vv as picker
 
@@ -38,6 +39,19 @@ def test_a_moment_that_deviates_like_a_pair_is_suggested_as_its_error():
     rushed = found["suggestions"]["fast"]
     assert rushed["pattern"] == "Rushing" and rushed["score"] >= picker.THRESHOLD
     assert "articulation_rate_wpm" in rushed["cues"]
+
+
+def test_the_kept_moment_is_the_one_the_pair_uses():
+    slow = {"snippet_id": "a", "vv": _suite(120, 0.2)}
+    fast = {"snippet_id": "b", "vv": _suite(220, 0.01)}
+    recordings = [
+        {"session_id": "e1", "role": "error", "pattern": "Rushing", "snippet_id": "b",
+         "clips": [slow, fast]},
+        {"session_id": "c1", "role": "correct", "pair_of": "e1", "pattern": "Rushing",
+         "clips": [{"snippet_id": "c", "vv": _suite(150, 0.15)}]},
+    ]
+    sig = picker.signatures(recordings)["Rushing"][0]
+    assert sig["articulation_rate_wpm"] > 0
 
 
 def test_ordinary_moments_and_short_recordings_get_nothing():

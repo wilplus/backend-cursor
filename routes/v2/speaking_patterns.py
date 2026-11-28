@@ -71,6 +71,18 @@ def v2_speaking_pattern_acted_list():
     return _json(acted_examples.listing(db, str(request.user_id)))
 
 
+@v2_bp.route(_ROOT + "/acted/choice", methods=["POST"])
+@require_founder
+def v2_speaking_pattern_acted_choice():
+    """The moment kept from a longer acted take (N711)."""
+    body = request.get_json(silent=True) or {}
+    try:
+        return _json(acted_examples.choose(
+            db, str(request.user_id), body.get("session_id"), body.get("snippet_id")))
+    except Refusal as error:
+        return _json(error.body, error.status)
+
+
 @v2_bp.route(_ROOT + "/acted", methods=["POST"])
 @require_founder
 @whisper_limit

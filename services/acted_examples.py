@@ -146,6 +146,25 @@ def remember_suite(database: Any, session_id: str, session_context: dict | None)
         logger.warning("acted suite was not measured for %s", session_id, exc_info=True)
 
 
+def choose(database: Any, curator: str, session_id: Any, snippet_id: Any) -> dict:
+    """The moment kept from a longer acted recording (N711). Stored on the
+    acted marker the import already has. No new table."""
+    from routes.v2.common import _is_valid_uuid
+    kept = "Couldn’t open or save the pattern library. Try again."
+    if not all(_is_valid_uuid(str(value or "")) for value in (session_id, snippet_id)):
+        raise Refusal("INVALID_ACTED", kept, 400)
+    session = database.v2_get_session_by_id(str(session_id))
+    if not _owned(session, curator) or not acted_clip(database, curator, str(session_id), str(snippet_id)):
+        raise Refusal("NOT_FOUND", kept, 404)
+    acted = dict(acted_of(session) or {})
+    acted["snippet_id"] = str(snippet_id)
+    context = dict((session or {}).get("intake_context") or {})
+    context["acted"] = acted
+    if not database.takes.set_session_intake_context(str(session_id), context):
+        raise Refusal("SERVER_ERROR", kept, 500)
+    return {"session_id": str(session_id), "snippet_id": str(snippet_id)}
+
+
 def listing(database: Any, curator: str) -> dict:
     """GET: the founder's acted recordings, newest first, with their clips
     once written out, and every mistake name they have used."""
@@ -167,6 +186,7 @@ def listing(database: Any, curator: str) -> dict:
         recordings.append({
             "session_id": str(row["id"]), "state": acted.get("state"), "pattern": name,
             "role": acted.get("role", "error"), "pair_of": acted.get("pair_of"),
+            "snippet_id": acted.get("snippet_id"),
             "status": status, "created_at": row.get("created_at"), "clips": clips,
         })
     return {"recordings": recordings, "names": names, "states": list(STATES)}
