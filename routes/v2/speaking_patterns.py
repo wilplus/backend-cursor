@@ -131,8 +131,10 @@ def _acted_after(session_id: str, owner: str, body: dict) -> dict:
     recordings = _pairs(owner, str(clip.get("id") or ""))
     suites = _stored_suites(snippets)
     devs = moment_picker_vv.deviations(suites) or moment_picker_vv._from_library(suites, recordings)
-    direction = body.get("direction") if isinstance(body.get("direction"), str) else ""
-    forced = body.get("line") if isinstance(body.get("line"), str) else None
+    raw_direction = body.get("direction")
+    direction = raw_direction if isinstance(raw_direction, str) else ""
+    raw_line = body.get("line")
+    forced = raw_line if isinstance(raw_line, str) else None
 
     def complete(messages):
         system = next((item["content"] for item in messages if item.get("role") == "system"), "")
