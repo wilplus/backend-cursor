@@ -1,5 +1,8 @@
 """Private audio and delivery analysis for a sent chat recording."""
+import logging
 from hashlib import sha256
+
+logger = logging.getLogger(__name__)
 
 from services.chats import _bytes
 from services.refusal import Refusal
@@ -39,6 +42,23 @@ def _scope(row: dict, user: str, turn: str) -> dict:
     }
 
 
+def _fold_baseline(database, user: str, raw: bytes, payload: dict | None) -> None:
+    """Step 4. Add this neutral answer to the baseline when it is still open."""
+    if not payload:
+        return
+    try:
+        from services.vv_baseline import absorb_answer
+
+        seconds = float(payload.get("duration_ms") or 0) / 1000.0
+        absorb_answer(
+            database, user, raw, str(payload.get("transcript") or ""),
+            str(payload.get("language") or "pl"), seconds,
+        )
+    except Exception:
+        logger.warning("vv baseline: this answer was not folded", exc_info=True)
+        return
+
+
 def save(database, user: str, turn: str, raw: bytes, content_type: str, receipt: str) -> dict:
     from services.chat_voice_attempt import analyze, receipt_payload
 
@@ -55,6 +75,7 @@ def save(database, user: str, turn: str, raw: bytes, content_type: str, receipt:
     if (not payload or payload.get("audio_hash") != digest
             or any(payload.get(key) != value for key, value in _scope(row, user, turn).items())):
         raise Refusal("VOICE_RECEIPT_INVALID", "This recording could not be verified.", 422)
+    _fold_baseline(database, user, raw, payload)
     created = (database.client.table(TABLE).upsert({
         "message_id": row["id"], "content_type": content_type,
         "audio": "\\x" + raw.hex(), "sha256": digest,

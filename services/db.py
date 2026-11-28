@@ -7247,6 +7247,34 @@ class DatabaseService:
     # baseline / no history", which is the cold-start state the readers are
     # already written for and is exactly the pre-migration behaviour.
 
+    def get_user_vv_baseline(self, user_id: str):
+        """The one VV baseline row, or None when this speaker has none yet."""
+        if not user_id:
+            return None
+        res = (self.client.table("user_vv_baseline")
+               .select("*").eq("user_id", str(user_id)).limit(1).execute())
+        rows = res.data or []
+        return rows[0] if rows else None
+
+    def upsert_user_vv_baseline(self, user_id: str, record: dict) -> bool:
+        """Write the one VV baseline row."""
+        if not user_id or not isinstance(record, dict):
+            return False
+        self.client.table("user_vv_baseline").upsert({
+            "user_id": str(user_id),
+            "version": record.get("version") or "vv-1",
+            "speech_seconds": float(record.get("speech_seconds") or 0.0),
+            "cues": record.get("cues") if isinstance(record.get("cues"), dict) else {},
+            "energy_low": record.get("energy_low"),
+            "energy_high": record.get("energy_high"),
+            "feeling_positive": record.get("feeling_positive"),
+            "feeling_negative": record.get("feeling_negative"),
+            "listeners": record.get("listeners") if isinstance(record.get("listeners"), dict) else {},
+            "appraisal": bool(record.get("appraisal")),
+            "ready_announced": bool(record.get("ready_announced")),
+        }).execute()
+        return True
+
     def insert_user_acoustic_baseline(
         self, user_id: str, features: dict, *,
         n_sessions: int = 0, n_samples: int = 0,

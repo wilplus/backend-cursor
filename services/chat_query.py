@@ -1113,7 +1113,8 @@ def _failure_from_debug(debug: Any) -> Optional[dict]:
 
 
 def _librarian(database, user_id, question, history, app_config,
-               context=None, *, coach=True) -> tuple[dict, str]:
+               context=None, *, coach=True, topic=None,
+               presentation_id=None, session_has_recording=False) -> tuple[dict, str]:
     """Path A — the librarian's answer. S1: the one contextual button the FE
     renders is kept only when it is a known value.
 
@@ -1132,6 +1133,8 @@ def _librarian(database, user_id, question, history, app_config,
     from services import speaking_coach
     coach_reply = coach and speaking_coach.answer(
         database, user_id, question, history=history, app_config=app_config,
+        topic=topic, presentation_id=presentation_id,
+        session_has_recording=session_has_recording,
     )
     if coach_reply:
         payload, debug = coach_reply
@@ -1311,6 +1314,14 @@ def screen_history(history: Any) -> list:
     return turns[-_SCREEN_ROWS:]
 
 
+def _chat_topic(context) -> str | None:
+    """Step 2. The presentation topic on this turn, when the client sent one."""
+    if not isinstance(context, dict):
+        return None
+    topic = context.get("topic") or context.get("presentation_topic")
+    return str(topic) if topic else None
+
+
 def answer_chat(database, *, user_id, question: str, history, context,
                 app_config, finalize: Callable[[dict, str], Any],
                 user_client_id=None, screen: bool = False,
@@ -1378,8 +1389,11 @@ def answer_chat(database, *, user_id, question: str, history, context,
         except Exception as error:
             args = (user_id, error) if "user=%s" in failure else (error,)
             logger.warning("chat/query: " + failure, *args)
-    return finalize(*_librarian(database, user_id, question, history,
-                                app_config, context, coach=ordinary_coach))
+    return finalize(*_librarian(
+        database, user_id, question, history, app_config, context,
+        coach=ordinary_coach, topic=_chat_topic(context), presentation_id=project_id or "default",
+        session_has_recording=bool(take_id),
+    ))
 
 
 def _coach_intercept(database, user_id, question, context, history, app_config, project_id=None, take_id=None):

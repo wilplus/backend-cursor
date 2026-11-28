@@ -432,6 +432,19 @@ def v2_chat_voice_attach(turn):
         return jsonify({"code": "VOICE_ATTACHMENT_FAILED"}), 503
 
 
+@v2_bp.route("/user/vv-baseline", methods=["GET"])
+@require_auth
+def v2_user_vv_baseline():
+    """Step 4 and 5. Whether this speaker may record, and how full the warm-up is.
+
+    Cue means and spreads stay on the row. The screen gets ready and progress.
+    """
+    from services.vv_baseline import screen
+
+    user_id = str(getattr(request, "user_id", "") or "")
+    return jsonify(screen(db, user_id)), 200
+
+
 @v2_bp.route("/chat/query", methods=["POST"])
 @phase1_provider_route
 @llm_limit

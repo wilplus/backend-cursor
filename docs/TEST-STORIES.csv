@@ -5163,6 +5163,15 @@ O10 -> test_every_fifth_note_with_a_name_gets_the_privacy_line
 O11 -> test_a_strength_in_the_takes_opens_the_notebook
 O12 -> test_a_yes_on_the_dump_screen_asks_nothing
 O13 -> test_the_opening_state_reads_side_by_side_and_writes_a_new_zone_only","Will learning plan, step 1 (founder 2026-10-20, ""approved, start step 1""; words signed the same day)."
+tests/test_vv_baseline.py,Story,"As a new speaker, I want a baseline of my own voice from a short neutral chat, so that later takes are compared with me.","O1  Sixty seconds of speech with a few cues is ready. Less is not.
+O2  Each new answer updates the mean, and a skip is not speech.
+O3  A moment is read against that baseline. Without one, the take's own
+middle is used, and a library pair is not rewritten.
+O4  Small talk is the mode until a baseline and a recording both exist.
+Asking whether it is working switches to evaluative.","O1 -> test_sixty_seconds_with_cues_is_ready
+O2 -> test_a_second_answer_moves_the_mean
+O3 -> test_a_moment_is_read_against_the_stored_baseline
+O4 -> test_the_mode_follows_the_event","N718. The warm-up is the speaker's own voice, not a score."
 tests/test_vv_suite.py,Story,": The founder records an acted error and the same line said correctly, and each utterance is measured with the same vocal and verbal cues (N709).",": Every utterance gets the VV suite: pitch, voice quality, loudness,
 voice colour and fluency from the audio; fillers, hedges, repairs and the
 other powerless-language cues from the words. A clip is measured once.",": test_one_utterance_gets_both_halves_of_the_suite,
