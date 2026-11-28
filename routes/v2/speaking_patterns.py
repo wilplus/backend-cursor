@@ -116,6 +116,51 @@ def v2_speaking_pattern_suggestions(session):
     return _json(moment_picker_vv.for_recording(suites, recordings))
 
 
+def _stored_suites(snippets: list) -> dict:
+    suites = {}
+    for snippet in snippets:
+        metrics = snippet.get("metrics") if isinstance(snippet.get("metrics"), dict) else {}
+        suite = metrics.get("vv") if isinstance(metrics, dict) else None
+        if isinstance(suite, dict):
+            suites[str(snippet["id"])] = suite
+    return suites
+
+
+@v2_bp.route(_ROOT + "/corpus/<session>/<snippet>/right-way", methods=["POST"])
+@require_founder
+@phase1_provider_route
+def v2_speaking_pattern_right_way(session, snippet):
+    """The right way for one labelled corpus clip (N712). Nothing is stored."""
+    from services import intervention_vv, moment_picker_vv, vv_suite
+    from services.llm import chat_complete
+    from services.llm_config import SPEC_SAY_IT_STRONGER
+    body = request.get_json(silent=True) or {}
+    pattern = body.get("pattern") if isinstance(body.get("pattern"), str) else ""
+    if not pattern.strip():
+        return _json({"code": "INVALID_PATTERN", "error": "Choose what you heard."}, 400)
+    try:
+        clip = _source_moment("corpus", session, snippet)
+    except Refusal as error:
+        return _json(error.body, error.status)
+    imported = db.v2_get_session_by_id(session)
+    language = str((imported or {}).get("intake_context", {}).get("language") or "pl")
+    snippets = [s for s in db.get_snippets_by_session(session) or []
+                if type(s.get("duration_ms")) is int and s["duration_ms"] > 0]
+    deviation = moment_picker_vv.deviations(_stored_suites(snippets)).get(str(clip.get("id") or snippet), {})
+    score = body.get("score") if isinstance(body.get("score"), (int, float)) else 1.0
+
+    def complete(messages):
+        system = next((m["content"] for m in messages if m.get("role") == "system"), "")
+        user = next((m["content"] for m in messages if m.get("role") == "user"), "")
+        result = chat_complete(spec=SPEC_SAY_IT_STRONGER, system=system, user=user, surface="intervention_rewrite")
+        return result.text if result is not None else None
+
+    return _json(intervention_vv.for_clip(
+        vv_suite._clip_pcm(clip), speaking_patterns.clip_words(clip), pattern.strip(),
+        deviation, float(score), acted_examples.listing(db, str(request.user_id))["recordings"],
+        language, clip.get("words") if isinstance(clip.get("words"), list) else None, complete))
+
+
 @v2_bp.route(_ROOT + "/golden", methods=["GET"])
 @require_founder
 def v2_speaking_pattern_golden():
