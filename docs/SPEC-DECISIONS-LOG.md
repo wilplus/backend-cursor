@@ -18182,7 +18182,7 @@ No migration in this entry. The rules: [AI voice in practice](https://github.com
 
 **N723 · Training keeps the accepted After and applies spoken delivery directions** (founder, 29 November 2026, Training chat). Extends N722.
 
-1. **Tell the voice how** interprets English or Polish delivery directions as bounded changes to the clip's existing voice, such as pace, pitch, energy, and pauses. The spoken words stay the same. The existing server-side guide applies the changes without voice cloning.
+1. **Tell the voice how** interprets English or Polish delivery directions as bounded changes to the clip's existing voice, such as pace, pitch, energy, and pauses. The spoken words stay the same. The server makes a delivery guide and ElevenLabs Voice Changer produces the preview in a demonstration voice. It uses the import’s existing processing permit and creates no voice clone.
 2. **Accept** keeps the exact After audio and displayed words that were reviewed. The Library reopens that version without generating it again. Older approvals with no saved audio may still open a fresh preview. Saved audio is private, owned by the moment, and erased with its recording.
 3. **Better take / Lepsze ujęcie** plays the human correction separately on the same Library moment with its transcript. A generated After must never replace that player.
 4. **Measure / Zmierz** appears only for a processed recording with a missing VV suite. Automatic measurement after transcription remains the normal path.
