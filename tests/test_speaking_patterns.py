@@ -188,7 +188,23 @@ def test_acted_clips_are_only_the_founders_and_never_a_coach_queue(client):
     database.v2_get_session_by_id.return_value = {**ACTED, "intake_context": {"topic": "Talk", "language": "pl"}}
     assert acted_examples.acted_clip(database, "curator", TAKE, SNIP) is None
     stored = {**database.get_snippet_by_id.return_value, "metrics": {"wpm": 176, "vv": {"version": "vv-1"}}}
-    database.takes.list_training_import_sessions.return_value = [ACTED]
+    # Exercise the real list projection: PostgREST returns only selected
+    # fields. The acted ownership check needs source even on a filtered list.
+    from services.take_repository import TakeRepository
+
+    database.takes = TakeRepository(database)
+    query = Mock()
+    database.client.table.return_value = query
+
+    def select(columns):
+        selected = (column.strip() for column in columns.split(","))
+        query.execute.return_value.data = [{key: ACTED[key] for key in selected if key in ACTED}]
+        return query
+
+    query.select.side_effect = select
+    query.eq.return_value = query
+    query.order.return_value = query
+    query.range.return_value = query
     database.get_snippets_by_session.return_value = [stored]
     with (patch("services.corpus_coach_queue.playback_body", return_value={"url": "https://audio"}),
           patch("services.vv_suite.for_clip") as measure):
@@ -199,6 +215,7 @@ def test_acted_clips_are_only_the_founders_and_never_a_coach_queue(client):
                                                  "duration_ms": 5000, "start_offset_ms": 0, "src": "https://audio",
                                                  "vv": {"version": "vv-1"}}]
     assert listed["recordings"][0]["role"] == "error"
+    assert listed["recordings"][0]["vv"] is True
     headers = {"Authorization": "Bearer test"}
     from routes.v2 import speaking_patterns as routes
     with (patch.object(routes, "queued_corpus_clip", return_value=(None, None)),
