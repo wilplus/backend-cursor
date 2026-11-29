@@ -2032,7 +2032,8 @@ synthetic clip is slower and longer when asked. A longer, hedgier rewrite
 is refused.",": test_directions_from_a_pair_have_the_right_signs,
 test_the_praat_guide_is_slower_and_longer_when_asked,
 test_a_longer_hedgier_line_is_refused,
-test_their_voice_is_cloned_only_for_the_call_and_a_refusal_is_not_replaced.",
+test_their_voice_is_cloned_only_for_the_call_and_a_refusal_is_not_replaced,
+test_delivery_directions_change_the_audio_without_rewriting (N723).",
 tests/test_iphone_m4a_take.py,Story,"As a speaker recording in the iPhone app, I want my Take (an m4a the phone writes itself, N655, N662) to be heard like a web Take, so that it reaches the Ideal Text and the feedback. (Critical path: record.)","O1  An iPhone m4a, whose index sits at the END of the file as iOS writes
 it, passes the no-speech gate and decodes in full: before, ffmpeg read
 it from stdin, found nothing, and the gate refused it as ""no_audio"".
@@ -4149,7 +4150,9 @@ test_the_correct_version_is_paired_with_its_error (N709),
 test_the_corpus_batch_picker_is_gone_and_a_moment_is_accepted_only_after_it_is_played (N722),
 test_the_acted_poll_reads_the_stored_suite_and_does_not_measure,
 test_one_acted_recording_answers_with_its_words_and_suite,
-test_the_founder_keeps_one_moment_of_a_longer_acted_take (N711).",
+test_the_founder_keeps_one_moment_of_a_longer_acted_take (N711),
+test_the_exact_played_after_can_be_reopened_without_generation,
+test_a_voice_direction_uses_the_acted_recordings_authorized_elevenlabs_playback (N723).",
 tests/test_state_ratings.py,Story,"As a coach, I want my rating stored exactly as I gave it, blind by default, so that the training data holds only real, independent human judgements.","O1  Never-2: a rating is stored as given and marked blind unless the route
 says the rater saw the machine's read.
 O2  A wrong-typed value (a truthy string, a bool) is refused, never coerced.

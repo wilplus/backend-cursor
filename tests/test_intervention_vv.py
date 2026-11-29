@@ -7,8 +7,13 @@ OUTCOME: Directions from a pair have the right signs. The Praat guide on a
 PROVES: test_directions_from_a_pair_have_the_right_signs,
     test_the_praat_guide_is_slower_and_longer_when_asked,
     test_a_longer_hedgier_line_is_refused,
-    test_their_voice_is_cloned_only_for_the_call_and_a_refusal_is_not_replaced.
+    test_their_voice_is_cloned_only_for_the_call_and_a_refusal_is_not_replaced,
+    test_delivery_directions_change_the_audio_without_rewriting (N723).
 """
+import base64
+import io
+import wave
+
 import numpy as np
 
 from services import intervention_vv as iv
@@ -134,3 +139,23 @@ def test_a_longer_hedgier_line_is_refused():
     assert iv.line_ok(original, "I think we kind of start in March, and maybe later too, perhaps.", "en") is False
     assert iv.rewrite_line(original, "Rushing", [("Um we start.", "We start.")], "en",
                            lambda _messages: "I think we kind of start in March, perhaps, maybe, sort of later.") is None
+
+
+def test_delivery_directions_change_the_audio_without_rewriting():
+    signal = _voice()
+    original = "We start in March."
+    reference = vocal(signal, words=4)
+    bright = iv.parse_delivery('{"pace_ratio":1.13,"pitch_shift_st":2,"gain_db":3}')
+    serious = iv.parse_delivery('{"pace_ratio":0.82,"pitch_shift_st":-2,"pitch_range_st":-2}')
+    for plan, pace_sign, pitch_sign in ((bright, 1, 1), (serious, -1, -1)):
+        made = iv.build(signal, original, "Opening", {}, 1.0, [], "en", None, None, delivery=plan)
+        assert made["line"] == original and made["guided"] == "direction"
+        with wave.open(io.BytesIO(base64.b64decode(made["audio"]))) as audio:
+            pcm = np.frombuffer(audio.readframes(audio.getnframes()), dtype="<i2") / 32768.0
+        cues = vocal(pcm, words=4)
+        assert (cues["articulation_rate_wpm"] - reference["articulation_rate_wpm"]) * pace_sign > 0
+        assert (cues["pitch_mean_st"] - reference["pitch_mean_st"]) * pitch_sign > 0
+        if plan is bright:
+            assert cues["loudness_mean_db"] > reference["loudness_mean_db"]
+    assert iv.parse_delivery('{"pace_ratio":19,"gain_db":NaN,"unsupported":1}') == {"pace_ratio": 1.25}
+    assert iv.parse_delivery('{"pace_ratio":1,"gain_db":0}') == {}

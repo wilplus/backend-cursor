@@ -6,7 +6,7 @@ from routes.v2.blueprint import v2_bp
 from routes.v2.common import _is_valid_uuid
 from routes.v2.processing_authorization import phase1_provider_route
 from routes.v2.speaking_calibration import _json, _moment
-from services import acted_examples, speaking_patterns
+from services import acted_after, acted_examples, speaking_patterns
 from services.rate_limits import whisper_limit
 from services.corpus_coach_queue import queued_corpus_clip
 from services.db import db
@@ -110,19 +110,40 @@ def v2_speaking_pattern_acted_record():
         return _json(error.body, error.status)
 
 
+def _acted_delivery(direction, owner: str, session_id: str) -> dict[str, float] | None:
+    from services.intervention_vv import DELIVERY_PROMPT, parse_delivery
+    from services.llm import chat_complete
+    from services.llm_config import SPEC_TRAINING_DELIVERY
+
+    if not isinstance(direction, str) or not direction.strip():
+        return None
+    interpreted = chat_complete(
+        spec=SPEC_TRAINING_DELIVERY, system=DELIVERY_PROMPT,
+        user=direction.strip()[:500], surface="intervention_delivery", user_id=owner, session_id=session_id,
+    )
+    delivery = parse_delivery(interpreted.text if interpreted else None)
+    if not delivery:
+        raise Refusal("INVALID_ACTED", "Couldn’t open or save the pattern library. Try again.", 422)
+    return delivery
+
+
 def _acted_after(session_id: str, owner: str, body: dict) -> dict:
     """The generated after for one acted moment: the rewrite and the guided voice."""
     from services import intervention_vv, moment_picker_vv, vv_suite
     from services.llm import chat_complete
     from services.llm_config import SPEC_SAY_IT_STRONGER
     snippet_id = str(body.get("snippet_id") or "")
-    clip = acted_examples.acted_clip(db, owner, session_id, snippet_id) if snippet_id else None
+    clip = acted_examples.acted_clip(db, owner, session_id, snippet_id)
     if clip is None:
         opened = acted_examples.one(db, owner, session_id)
         snippet_id = str(opened.get("snippet_id") or "")
-        clip = acted_examples.acted_clip(db, owner, session_id, snippet_id) if snippet_id else None
+        clip = acted_examples.acted_clip(db, owner, session_id, snippet_id)
     if clip is None:
         raise Refusal("NOT_FOUND", "Couldn’t open that recording. Try again.", 404)
+    snippet_id = str(clip["id"])
+    if body.get("use_saved") is True and (saved := acted_after.read(db, owner, session_id, snippet_id)):
+        return saved
+    revision = acted_after.revision(db, owner, session_id)
     imported = db.v2_get_session_by_id(session_id) or {}
     language = str((imported.get("intake_context") or {}).get("language") or "pl")
     pattern = str((acted_examples.acted_of(imported) or {}).get("pattern") or "")
@@ -131,8 +152,7 @@ def _acted_after(session_id: str, owner: str, body: dict) -> dict:
     recordings = _pairs(owner, str(clip.get("id") or ""))
     suites = _stored_suites(snippets)
     devs = moment_picker_vv.deviations(suites) or moment_picker_vv._from_library(suites, recordings)
-    raw_direction = body.get("direction")
-    direction = raw_direction if isinstance(raw_direction, str) else ""
+    delivery = _acted_delivery(body.get("direction"), owner, session_id)
     raw_line = body.get("line")
     forced = raw_line if isinstance(raw_line, str) else None
 
@@ -146,9 +166,11 @@ def _acted_after(session_id: str, owner: str, body: dict) -> dict:
         vv_suite._clip_pcm(clip), speaking_patterns.clip_words(clip), pattern,
         devs.get(str(clip.get("id") or ""), {}), 1.0, recordings, language,
         clip.get("words") if isinstance(clip.get("words"), list) else None, complete,
-        direction, forced)
+        delivery=delivery, forced_line=forced if not delivery else None)
+    if delivery:
+        made["audio"] = acted_after.revoice(db, owner, session_id, imported.get("recording_id"), made.get("audio"))
     made["session_id"] = session_id
-    return made
+    return acted_after.preview(made, owner, session_id, snippet_id, revision) if made.get("audio") else made
 
 
 @v2_bp.route(_ROOT + "/acted/<session_id>/moment", methods=["POST"])

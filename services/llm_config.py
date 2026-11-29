@@ -378,6 +378,16 @@ SPEC_V4_TAKE_TAGS = LLMSpec(
 reads whether its sentences hold together (S-B1 A). Internal only (AC-9)."""
 
 
+SPEC_TRAINING_DELIVERY = LLMSpec(
+    model=CHEAP_MODEL,
+    temperature=0.0,
+    max_tokens=120,
+    response_format={"type": "json_object"},
+    timeout_seconds=12.0,
+)
+"""Translate a founder's delivery direction into bounded acoustic controls."""
+
+
 SPEC_SAY_IT_STRONGER = LLMSpec(
     model=CHEAP_MODEL,
     # Founder spec 2026-07-07: deterministic enough to be consistent,

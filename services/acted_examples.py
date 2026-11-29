@@ -216,8 +216,8 @@ def moment(database: Any, curator: str, session_id: str, action: str, body: dict
     if action == "accept":
         if not (body or {}).get("played"):
             raise Refusal("INVALID_ACTED", "Play the after before you accept it.", 400)
-        acted["accepted_at"] = datetime.now(timezone.utc).isoformat()
-        _write_acted(database, session, acted)
+        from services import acted_after
+        acted_after.accept(database, curator, str(session_id), (body or {}).get("preview"))
         return one(database, curator, session_id)
     if action == "remove":
         acted["removed_at"] = datetime.now(timezone.utc).isoformat()

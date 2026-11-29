@@ -574,3 +574,4 @@
 0536	a_person_s_own_chats_are_one_kind.sql
 0537	a_volunteer_keeps_their_baseline_pilot_answers.sql
 0538	a_speaker_keeps_their_vv_baseline.sql
+0539	a_training_moment_keeps_its_exact_after.sql
