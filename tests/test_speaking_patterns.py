@@ -11,7 +11,9 @@ PROVES: test_labels_stay_blind_until_saved, test_error_and_praise_can_coexist_wi
     test_the_corpus_batch_picker_is_gone_and_a_moment_is_accepted_only_after_it_is_played (N722),
     test_the_acted_poll_reads_the_stored_suite_and_does_not_measure,
     test_one_acted_recording_answers_with_its_words_and_suite,
-    test_the_founder_keeps_one_moment_of_a_longer_acted_take (N711).
+    test_the_founder_keeps_one_moment_of_a_longer_acted_take (N711),
+    test_the_exact_played_after_can_be_reopened_without_generation,
+    test_a_voice_direction_uses_the_acted_recordings_authorized_elevenlabs_playback (N723).
 """
 from unittest.mock import Mock, patch
 
@@ -377,6 +379,84 @@ def test_the_corpus_batch_picker_is_gone_and_a_moment_is_accepted_only_after_it_
         early = client.post(path, headers=headers, json={"action": "accept"})
         assert early.status_code == 400
         kept = client.post(path, headers=headers, json={"action": "accept", "played": True})
-        assert kept.status_code == 200
-        stored = database.takes.set_session_intake_context.call_args.args[1]["acted"]
-        assert stored.get("accepted_at")
+        assert kept.status_code == 400
+        database.takes.set_session_intake_context.assert_not_called()
+
+
+def test_the_exact_played_after_can_be_reopened_without_generation(client):
+    from hashlib import sha256
+    from services import acted_after
+
+    headers = {"Authorization": "Bearer test"}
+    database = Mock()
+    database.v2_get_session_by_id.return_value = ACTED
+    database.get_snippet_by_id.return_value = {**MOMENT, "session_id": TAKE}
+    database.client.rpc.return_value.execute.return_value.data = True
+    query = database.client.table.return_value.select.return_value
+    query.eq.return_value = query
+    query.limit.return_value = query
+    query.execute.return_value.data = [{"training_after": {
+        "snippet_id": SNIP, "line": "We start.", "audio": "AQID",
+    }}]
+    path = f"/v2/user/speaking-patterns/acted/{TAKE}/moment"
+
+    with (patch("routes.v2.speaking_patterns.db", database),
+          patch("services.acted_after.Config.SUPABASE_JWT_SECRET", "test-secret"),
+          patch("services.acted_examples.one", return_value={"session_id": TAKE, "accepted": True}),
+          patch("services.intervention_vv.for_clip") as generate):
+        reviewed = acted_after.preview({"line": "We start.", "audio": "AQID"}, "curator", TAKE, SNIP, 0)
+        body = {"action": "accept", "played": True, "preview": reviewed}
+        tampered = client.post(path, headers=headers, json={
+            **body, "preview": {**reviewed, "audio": "AAAA"},
+        })
+        assert tampered.status_code == 400
+        database.client.rpc.assert_not_called()
+        assert client.post(path, headers=headers, json=body).status_code == 200
+        database.client.rpc.assert_called_once_with("save_training_accepted_after", {
+            "p_session": TAKE, "p_owner": "curator", "p_snippet": SNIP,
+            "p_line": "We start.", "p_audio": "AQID", "p_revision": 0,
+            "p_receipt_sha256": sha256(reviewed["receipt"].encode()).hexdigest(),
+        })
+        loaded = client.post(path, headers=headers, json={
+            "action": "after", "snippet_id": SNIP, "use_saved": True,
+        })
+        assert loaded.get_json() == {"session_id": TAKE, "line": "We start.", "audio": "AQID", "saved": True}
+        generate.assert_not_called()
+
+
+def test_a_voice_direction_uses_the_acted_recordings_authorized_elevenlabs_playback(client):
+    from types import SimpleNamespace
+    from services.authorized_provider import ProviderCoordinates
+
+    headers = {"Authorization": "Bearer test"}
+    database = Mock()
+    database.v2_get_session_by_id.return_value = {**ACTED, "recording_id": "registered-source"}
+    database.get_snippets_by_session.return_value = []
+    database.get_snippet_by_id.return_value = {**MOMENT, "session_id": TAKE}
+    path = f"/v2/user/speaking-patterns/acted/{TAKE}/moment"
+
+    with (patch("routes.v2.speaking_patterns.db", database),
+          patch("routes.v2.speaking_patterns._pairs", return_value=[]),
+          patch("services.acted_after.Config.SUPABASE_JWT_SECRET", "test-secret"),
+          patch("services.acted_after.revision", return_value=0),
+          patch("services.ai_voice_clone.available_to", return_value=True),
+          patch("services.llm.chat_complete", return_value=SimpleNamespace(text='{"pace_ratio":0.8,"pitch_shift_st":-2}')),
+          patch("services.vv_suite._clip_pcm"),
+          patch("services.intervention_vv.for_clip", return_value={
+              "line": "We start.", "audio": "AQID", "guided": "direction",
+          }) as guide,
+          patch("services.authorized_voice_provider.AuthorizedVoiceProvider") as provider,
+          patch("services.audio_metrics.decode_audio_to_pcm", return_value=[0.1, 0.2]),
+          patch("services.intervention_vv._wav", return_value="BAUG")):
+        provider.return_value.convert.return_value.audio = b"rendered-by-elevenlabs"
+        got = client.post(path, headers=headers, json={
+            "action": "after", "snippet_id": SNIP, "direction": "More serious and slower",
+        })
+        assert got.status_code == 200
+        assert got.get_json()["audio"] == "BAUG"
+        assert got.get_json()["receipt"]
+        assert guide.call_args.kwargs["delivery"] == {"pace_ratio": 0.8, "pitch_shift_st": -2}
+        assert provider.call_args.args[1] == ProviderCoordinates("", TAKE, "registered-source")
+        provider.return_value.convert.assert_called_once()
+        assert provider.return_value.convert.call_args.kwargs["audio"] == b"\x01\x02\x03"
+        provider.return_value.create_voice.assert_not_called()

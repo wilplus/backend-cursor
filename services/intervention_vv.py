@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import base64
 import io
+import json
 import logging
 import math
 import wave
@@ -136,22 +137,54 @@ def _examples(recordings: list[dict], pattern: str) -> list[tuple[str, str]]:
 
 
 def rewrite_line(words: str, pattern: str, examples: list[tuple[str, str]], language: str,
-                 complete: Callable[[list[dict[str, str]]], str | None], direction: str = "") -> str | None:
-    """One new line. None when the model gives nothing usable.
-
-    ``direction`` is the founder's own instruction, such as slower or warmer.
-    """
+                 complete: Callable[[list[dict[str, str]]], str | None]) -> str | None:
+    """One new line. None when the model gives nothing usable."""
     shots = "\n".join(f"Error: {old}\nRight way: {new}" for old, new in examples)
-    steer = f"\nHow to say it: {direction.strip()}" if direction.strip() else ""
     messages = [
         {"role": "system", "content": "Rewrite the line with fewer hedges and fillers. Keep the meaning. One line only."},
-        {"role": "user", "content": f"Mistake: {pattern}\nLanguage: {language}\n{shots}\nError: {words}{steer}\nRight way:"},
+        {"role": "user", "content": f"Mistake: {pattern}\nLanguage: {language}\n{shots}\nError: {words}\nRight way:"},
     ]
     text = complete(messages)
     if not isinstance(text, str):
         return None
     line = text.strip().splitlines()[0].strip() if text.strip() else ""
     return line if line_ok(words, line, language) else None
+
+
+_DELIVERY_BOUNDS = {
+    "pace_ratio": (0.75, 1.25), "pause_share": (0.0, 0.10),
+    "pitch_shift_st": (-3.0, 3.0), "pitch_range_st": (-4.0, 4.0),
+    "pitch_end_sign": (-1.0, 1.0), "gain_db": (-5.0, 4.0),
+}
+DELIVERY_PROMPT = (
+    "Translate this English or Polish speaking direction into acoustic changes on the existing recording. "
+    "Return a JSON object with only the relevant numeric keys. pace_ratio 0.75–1.25 (1 is unchanged, "
+    "lower is slower), pause_share 0–0.10 (extra pause as fraction of original length), "
+    "pitch_shift_st -3 to 3 (semitones), pitch_range_st -4 to 4 (negative is narrower), "
+    "pitch_end_sign -1 to 1 (down, flat, or up), gain_db -5 to 4 (softer or louder). "
+    "Happier and more energetic usually means brighter pitch, more variation, a little faster and stronger. "
+    "More serious and slower means lower and less varied pitch, with pace_ratio clearly below 1. "
+    "Prioritize explicit requests about pace, loudness or pitch over implied ones. "
+    "Return {} when there is no usable speaking direction. Never rewrite words."
+)
+
+
+def parse_delivery(text: str | None) -> dict[str, float]:
+    """Keep only supported controls and bound every model-proposed change."""
+    try:
+        values = json.loads(text or "{}")
+    except ValueError:
+        return {}
+    if not isinstance(values, dict):
+        return {}
+    controls = {}
+    for key, (low, high) in _DELIVERY_BOUNDS.items():
+        value = values.get(key)
+        if (isinstance(value, (int, float)) and not isinstance(value, bool)
+                and value not in (float("inf"), float("-inf")) and value == value):
+            controls[key] = min(high, max(low, value))
+    return controls if any(value != (1.0 if key == "pace_ratio" else 0.0)
+                           for key, value in controls.items()) else {}
 
 
 def _pitch_points(tier: Any) -> list[tuple[float, float]]:
@@ -174,7 +207,8 @@ def _retier(tier: Any, points: list[tuple[float, float]]) -> None:
         call(tier, "Add point", time, freq)
 
 
-def _shaped_pitch(points: list[tuple[float, float]], range_st: float, end_sign: float, duration: float) -> list[tuple[float, float]]:
+def _shaped_pitch(points: list[tuple[float, float]], range_st: float, end_sign: float,
+                  duration: float, shift_st: float = 0.0) -> list[tuple[float, float]]:
     if not points:
         return []
     median = float(np.median([freq for _, freq in points]))
@@ -185,7 +219,7 @@ def _shaped_pitch(points: list[tuple[float, float]], range_st: float, end_sign: 
         bent = distance * expand
         if duration and time > duration * 0.8:
             bent += end_sign * min(2.0, abs(range_st) or 1.0) * ((time / duration) - 0.8) / 0.2
-        shaped.append((time, median * 2 ** (bent / 12.0)))
+        shaped.append((time, median * 2 ** ((bent + shift_st) / 12.0)))
     return shaped
 
 
@@ -219,7 +253,8 @@ def guide(sig: np.ndarray, plan: dict[str, float], words: list[dict] | None = No
     call([manipulation, duration_tier], "Replace duration tier")
     pitch = call(manipulation, "Extract pitch tier")
     _retier(pitch, _shaped_pitch(
-        _pitch_points(pitch), plan.get("pitch_range_st", 0.0), plan.get("pitch_end_sign", -1.0), sound.duration))
+        _pitch_points(pitch), plan.get("pitch_range_st", 0.0), plan.get("pitch_end_sign", -1.0),
+        sound.duration, plan.get("pitch_shift_st", 0.0)))
     call([manipulation, pitch], "Replace pitch tier")
     spoken = call(manipulation, "Get resynthesis (overlap-add)")
     audio = np.asarray(spoken.values[0], dtype=np.float32)
@@ -228,7 +263,8 @@ def guide(sig: np.ndarray, plan: dict[str, float], words: list[dict] | None = No
         at = int(_silence_at(sound.duration, words, plan.get("pause_share", 0.0)) * SAMPLE_RATE * factor)
         at = min(max(at, 0), len(audio))
         audio = np.concatenate([audio[:at], np.zeros(extra, dtype=np.float32), audio[at:]])
-    return audio
+    gain = plan.get("gain_db", 0.0)
+    return np.clip(audio * (10 ** (gain / 20.0)), -1.0, 1.0) if gain else audio
 
 
 def _wav(sig: np.ndarray) -> str:
@@ -249,7 +285,7 @@ def _moved(before: dict, after: dict, plan: dict[str, float]) -> dict[str, bool]
             return True
         return (after.get(key, 0.0) - before.get(key, 0.0)) * want > 0
 
-    pace_want = 1.0 - plan.get("pace_ratio", 1.0)
+    pace_want = plan.get("pace_ratio", 1.0) - 1.0
     return {
         "pace": went("articulation_rate_wpm", pace_want),
         "pause_share": went("pause_share", plan.get("pause_share", 0.0)),
@@ -328,27 +364,30 @@ _DEFAULT_PLAN: dict[str, float] = {
 def for_clip(sig: np.ndarray | None, words: str, pattern: str, deviation: dict[str, float], score: float,
             recordings: list[dict], language: str, timed: list[dict] | None,
             complete: Callable[[list[dict[str, str]]], str | None] | None,
-            direction: str = "", forced_line: str | None = None) -> dict:
+            *, delivery: dict[str, float] | None = None, forced_line: str | None = None) -> dict:
     """The right way for one clip. A missing or tiny clip says so and stops."""
     if sig is None or len(sig) < SAMPLE_RATE // 2:
         return {"line": words, "line_changed": False, "directions": {}, "audio": None,
                 "generated": None, "guided": None, "reason": "no_audio", "check": {"moved": False, "cues": {}}}
     return build(sig, words, pattern, deviation, score, recordings, language, timed, complete,
-                 direction, forced_line)
+                 delivery=delivery, forced_line=forced_line)
 
 
 def build(sig: np.ndarray, words: str, pattern: str, deviation: dict[str, float], score: float,
           recordings: list[dict], language: str, timed: list[dict] | None,
           complete: Callable[[list[dict[str, str]]], str | None] | None,
-          direction: str = "", forced_line: str | None = None) -> dict:
+          *, delivery: dict[str, float] | None = None, forced_line: str | None = None) -> dict:
     """The right way for one clip.
 
     A pair sets the guide. With no pair, a small default guide still runs so
     the after can be heard. ``forced_line`` keeps the founder's own words.
-    ``direction`` is passed to the rewrite. The audio is returned with the check.
+    A delivery request changes the spoken performance with the original words.
     """
     pair = closest_pair(deviation, recordings, pattern)
-    if pair:
+    if delivery:
+        plan = {"pitch_end_sign": 0.0, **delivery}
+        guided = "direction"
+    elif pair:
         plan = directions(_clip_vv(pair["error"]) or {}, _clip_vv(pair["correct"]) or {}, score)
         guided = "pair"
     else:
@@ -357,8 +396,8 @@ def build(sig: np.ndarray, words: str, pattern: str, deviation: dict[str, float]
     line, changed = words, False
     if isinstance(forced_line, str) and forced_line.strip() and line_ok(words, forced_line.strip(), language):
         line, changed = forced_line.strip(), forced_line.strip() != words
-    elif complete is not None and (verbal_moves(plan) or bool(direction.strip()) or guided == "default"):
-        rewritten = rewrite_line(words, pattern, _examples(recordings, pattern), language, complete, direction)
+    elif complete is not None and (verbal_moves(plan) or guided == "default"):
+        rewritten = rewrite_line(words, pattern, _examples(recordings, pattern), language, complete)
         if rewritten and rewritten != words:
             line, changed = rewritten, True
     audio = guide(sig, plan, timed)
