@@ -1800,10 +1800,11 @@ class TakeRepository(TableRepository):
         rather than betting the whole list on it: a DB without that column
         would otherwise return an EMPTY corpus index, which reads exactly
         like "nothing imported" — the failure this list exists to rule out."""
+        # Acted recordings recheck the returned source for corpus isolation.
         _cols_full = ("id, arc_id, take_index, intake_context, created_at, "
-                      "status, user_id, recording_id, analysis_state")
+                      "status, user_id, source, recording_id, analysis_state")
         _cols_base = ("id, arc_id, take_index, intake_context, created_at, "
-                      "status, user_id, recording_id")
+                      "status, user_id, source, recording_id")
         for _cols in (_cols_full, _cols_base):
             try:
                 q = (
