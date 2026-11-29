@@ -18179,3 +18179,12 @@ No migration in this entry. The rules: [Feedback walk and chat](https://github.c
 4. **The words,** English then Polish. Waiting room / Poczekalnia. Library / Biblioteka. Errors / Błędy. Praises / Pochwały. Record a moment / Nagraj moment. Error or praise? / Błąd czy pochwała? Name it yourself / Nazwij to sam. Record / Nagraj. Import audio / Wgraj nagranie. Keep / Zatrzymaj. Measure / Zmierz. Open / Otwórz. Recorded / Nagrane. VV suite off / Zestaw VV wyłączony. VV suite active / Zestaw VV włączony. Accepted / Przyjęte. Before / Przed. After / Po. Accept / Przyjmij. Record a better take / Nagraj lepsze ujęcie. Rewrite the text / Przepisz tekst. Tell the voice how / Powiedz głosowi jak. Play the after before you accept it. / Odtwórz wersję „po”, zanim ją przyjmiesz. Remove / Usuń. The guided voice moved toward the right way. / Prowadzony głos przesunął się w stronę właściwego sposobu. The guided voice did not move toward the right way. / Prowadzony głos nie przesunął się w stronę właściwego sposobu. No acted pair yet. The voice was guided from a default. / Nie ma jeszcze pary. Głos poprowadzono z ustawienia domyślnego.
 
 No migration in this entry. The rules: [AI voice in practice](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ai-voice-practice.md).
+
+**N723 · Training keeps the accepted After and applies spoken delivery directions** (founder, 29 November 2026, Training chat). Extends N722.
+
+1. **Tell the voice how** interprets English or Polish delivery directions as bounded changes to the clip's existing voice, such as pace, pitch, energy, and pauses. The spoken words stay the same. The existing server-side guide applies the changes without voice cloning.
+2. **Accept** keeps the exact After audio and displayed words that were reviewed. The Library reopens that version without generating it again. Older approvals with no saved audio may still open a fresh preview. Saved audio is private, owned by the moment, and erased with its recording.
+3. **Better take / Lepsze ujęcie** plays the human correction separately on the same Library moment with its transcript. A generated After must never replace that player.
+4. **Measure / Zmierz** appears only for a processed recording with a missing VV suite. Automatic measurement after transcription remains the normal path.
+
+No migration in this entry. The rules: [AI voice in practice](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ai-voice-practice.md).
