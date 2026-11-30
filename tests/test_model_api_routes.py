@@ -304,6 +304,9 @@ class ModelApiTest(unittest.TestCase):
                          "training passes its final exam.")
 
     def test_a_test_key_is_shown_once_and_answers_100_times(self):
+        # The in-memory store advances its clock per insert. Allow all 100
+        # calls to stay within the current month even late on its final day.
+        self.store.clock = self.store.clock.replace(day=1)
         with self.assertLogs(level=logging.DEBUG) as logs:
             logging.getLogger("probe").debug("start")
             made = self._key()
