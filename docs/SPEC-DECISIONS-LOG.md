@@ -18223,3 +18223,9 @@ The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AN
 A correction or AI Audio request that refers to the displayed clip uses the same saved recording and exact fragment, including after reload. An explicit reference switches the source. Ambiguous or unavailable clips prompt a clarification inside the current chat. Both chats show the current reference above the shared composer. AI Audio uses the exact supported Take fragment. Advice about a small-mic recording stays with that recording when AI Audio is unavailable there.
 
 The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
+
+**N729 · Review and correct exact fragments from real Takes in the Waiting Room** (founder, Speaking Coach design chat, 30 November 2026). Extends N722 and N727. Implementation awaits the founder's green light.
+
+The admin Waiting Room receives candidates from eligible, completed real Takes. The founder can narrow a candidate to the part they hear, or open the original Take and mark an exact fragment the Picker missed. The review keeps the source Take, selected time range, and the founder's own words about what they heard. The founder records that observation before seeing the machine's suggestion and can then correct the coaching for that exact fragment. Keep the independent observation, the original suggestion when present, and the approved correction as distinct records. The review runs outside the recording and Ideal Text loop, under the existing access and training authorization.
+
+The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md#waiting-room-review-of-real-takes).

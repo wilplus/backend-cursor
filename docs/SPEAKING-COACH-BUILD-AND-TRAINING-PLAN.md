@@ -1,6 +1,6 @@
 # Speaking Coach build and training plan
 
-> **Label: Reference** · working build plan and data scientist handoff, 2026-11-30. Confirmed decisions are recorded as N727 in the [decision log](SPEC-DECISIONS-LOG.md). The starter rubric, sample targets and release tests below are working proposals.
+> **Label: Reference** · working build plan and data scientist handoff, 2026-11-30. Confirmed decisions are recorded as N727 and N729 in the [decision log](SPEC-DECISIONS-LOG.md). Implementation of real Take review in the Waiting Room awaits the founder's green light. The starter rubric, sample targets and release tests below are working proposals.
 
 ## Build plan
 
@@ -9,6 +9,7 @@
 | Decision | Product behavior |
 | --- | --- |
 | Real Takes supply the examples | Start with ordinary Takes from early testers. The system proposes useful fragments from eligible recordings for the admin Waiting Room. A genuine retry can supply the human After. An optional demonstration can fill a gap in the Library. |
+| The Waiting Room supports missed moments and exact boundaries | Open an eligible Take in the Waiting Room. Narrow a nominated clip or select a missed fragment from the original Take. Replay the selection and describe what you heard before seeing the machine's suggestion. Correct the coaching for those same words and time range. |
 | Review is the source of labels | The founder reviews the exact Before and separately approves or edits the rephrase, the vocal direction and the appraisal coaching when each is appropriate. Keep the approved audio and any human better take in the Library. |
 | Mistral Small 4 writes the coaching | Start with hosted inference and preserve the option to serve the same base and trained adapter on infrastructure we control. |
 | Voxtral TTS 3 is the first choice for generated chat audio | Test that it follows the required delivery instructions and starts playing promptly in the same chat bubble. Keep the manual demonstration as a separate recording. Faithful conversion of that recording into the speaker's voice needs its own capability test. |
@@ -23,6 +24,14 @@
 5. **Serve short examples in the chat.** Keep the corrected words and action available as the audio streams into the same bubble. For a finished line, try the streamed speech endpoint first so the browser can play audio before the whole file is ready. Test Polish and English on a fresh and a warm connection, with the same words and different directions. Measure elapsed time from the speaker's completed turn to playable audio and from the finished corrected line to the first playable chunk. The proposed playback target is within three seconds after the corrected line is ready. Record median and slow-case latency before choosing a release target.
 
 [Voxtral streaming](https://docs.mistral.ai/studio/audio/text-to-speech/stream-speech) · [Emotion and pace controls](https://docs.mistral.ai/studio/audio/text-to-speech/emotion-tags)
+
+### Waiting Room review of real Takes
+
+1. Once an eligible Take is ready, put its proposed clips in the Waiting Room. From the same screen the reviewer can open the original Take, even when it has no Picker nomination.
+2. Let the reviewer select a start and end on the original timeline or narrow a candidate. Play those bounds and show the corresponding transcript. Save the original Take, the exact selection, where the candidate came from, and the original nomination when it exists. Keep the recording itself intact.
+3. Before showing any machine suggestion or measurements, save the reviewer's decision and their own description of what they heard. For example, select the last four words and write “The key phrase speeds up and gets hard to follow.” The reviewer can also say the clip needs no correction.
+4. Open the coaching proposal for the selected fragment when available. Let the reviewer approve, correct, or supply the relevant wording, vocal guidance, or appraisal. Use the existing Before and After review and Library for accepted examples. Keep the independent observation, original proposal and exact approved outputs linked to the selection.
+5. In the first end-to-end check, verify a nominated clip, a narrower correction inside it, and a missed fragment added directly from the Take. Confirm the saved review and replay still refer to the same words after reload, and that an ineligible Take cannot enter this flow.
 
 ## Starter coaching rules for founder approval
 
@@ -49,7 +58,7 @@ Start with 20–30 clips across several speakers. Include good delivery, plausib
 
 **Example staff review.** On a 12-second clip from a real Take, mark Improve and write “The last sentence rushed the main point.” Keep the original wording, approve the direction to land the key phrase with a short break, and listen before accepting the render. Leave the appraisal field empty if the speaker has given no concern to address. If the retry exists, link it so a reviewer can check that the change occurred.
 
-One review means one annotated candidate. A single clip can also supply one approved rewrite and one delivery example if both outputs were reviewed. Ordinary clips and rejected candidates are useful for Picker training. Candidate labels and approved text have different training purposes.
+One review means one annotated selection. A single clip can also supply one approved rewrite and one delivery example if both outputs were reviewed. Record whether the Picker nominated the selection, picked an overlapping window, or missed it entirely. A reviewer-nominated fragment the Picker missed is a positive example for candidate coverage. A rejected nomination is evidence for ranking, and a narrower human selection is evidence for window boundaries. Judge coverage on reviewed Takes before judging how well the Picker ranks the candidates it found. Keep relative times on the original recording and compute features on the final selection when its bounds change. Candidate labels and approved text have different training purposes.
 
 ### When each run begins
 
@@ -65,9 +74,17 @@ These counts are pilot estimates. Count reviewed, eligible training items after 
 
 ### Odyssey experiment
 
-Run the pinned published Odyssey scorer on the exact authorized clip used for VV Suite and attach its version and results to that clip. Use the same scoring version for Library examples and candidate clips. Measure the baseline Picker on fixed candidates and reviewed references, then run the same comparison with Odyssey as an added feature. Tune agreement thresholds on development data. Present top-pick agreement, reference fit and unnecessary-coaching rate on unseen speakers. Inspect Polish and English separately. Start with the published Odyssey weights fixed. Human decisions about delivery, a speaker's felt report, and acoustic model outputs are distinct evidence.
+The repository has a separate CPU runner for the published Odyssey WavLM checkpoint. Real Take intake, comparison and use by the Waiting Room Picker are implementation work. The runner estimates how energized, positive or negative, and strong the voice sounds to listeners. These acoustic estimates and the model version belong to the exact authorized clip. Use the same bounds and scorer version for the VV Suite comparison on Take clips and Library references. Keep the reviewer's delivery judgment and the speaker's felt report distinct from these measurements. Use the same-version personal reference where available and applicable under N707. A missing or unsuitable score leaves the existing Picker available.
 
-[Odyssey benchmark](https://www.isca-archive.org/odyssey_2024/goncalves24_odyssey.pdf)
+Start with the Odyssey weights fixed. On the same candidates and approved Library references, compare the current Picker against a version that adds the Odyssey features. Learn how much weight to give those features, and when to abstain, with a small ranker or calibration model on CPU. Fit on training reviews and tune thresholds on development reviews. Keep held-out speakers out of fitting and the reference Library used for evaluation. Track retrieval of human-nominated clips, correct top picks, reference fit and unnecessary coaching. Inspect Polish and English separately. Keep the added signal only where held-out results support it.
+
+### Improvements before GPU training
+
+1. Add approved Before and After examples to the Library. Where an eligible match exists, the Picker can retrieve the reviewed example and the coach can reuse its approved guidance. An updated Library can improve coverage as soon as the retrieval path uses it.
+2. Use reviews to update candidate rules, version the coaching prompt, and fit or recalibrate the small Picker model on CPU. Compare each update with the current version on held-out reviews before using it. Save new judgments for these updates and evaluation. Individual reviews leave model weights unchanged.
+3. Consider a GPU run only if a repeated gap survives the Library, prompt and CPU Picker updates. A Mistral adapter is for recurring coaching-output errors. A change to Odyssey's weights would be a separate experiment that needs suitable acoustic labels and evidence that recalibrating its existing outputs is insufficient. CPU scoring and hosted text and audio generation still have runtime costs.
+
+[Odyssey runner](../README.md#odyssey-runner) · [Odyssey benchmark](https://www.isca-archive.org/odyssey_2024/goncalves24_odyssey.pdf)
 
 ### Run and review a first fine-tune
 
