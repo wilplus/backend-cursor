@@ -56,10 +56,12 @@ def source(db, policy, training_policy):
         VALUES (gen_random_uuid(), %s, 'N729 quality check') RETURNING id
     """, (principal,))
     take = _take(db, principal, project, user, 1)
+    curator_principal = _principal(db)
+    curator = _one(db, "SELECT user_id FROM public.owner_principals WHERE id = %s", (curator_principal,))
     return {
         "principal": principal, "grant": grant, "take": take,
         "retry": _take(db, principal, project, user, 2),
-        "project": project, "user": user, "curator": str(uuid.uuid4()),
+        "project": project, "user": user, "curator": curator, "curator_principal": curator_principal,
         "review": str(uuid.uuid4()), "command": str(uuid.uuid4()), "version": 0,
         "observation": {"kind": "error", "description": "The last words run together.", "words": "we decide today."},
         "nomination": {"id": "window-1", "start_ms": 200, "end_ms": 2500, "relation": "narrowed"},
@@ -190,14 +192,15 @@ def test_erasing_one_project_removes_its_reviews_and_keeps_other_projects(db, so
                 (other_id,)) == 1
 
 
-def test_pending_direct_purge_wins_against_a_waiting_save(db, source):
+@pytest.mark.parametrize("erasing", ["principal", "curator_principal"])
+def test_pending_direct_purge_wins_against_a_waiting_save(db, source, erasing):
     pending = psycopg2.connect(DSN)
     try:
         _one(pending, """
             INSERT INTO public.data_purge_requests
                 (acquisition_principal_id, trigger_kind, idempotency_key)
             VALUES (%s, 'lawful_deletion', %s) RETURNING id
-        """, (source["principal"], str(uuid.uuid4())))
+        """, (source[erasing], str(uuid.uuid4())))
         # The request holds the same per-principal lock as the review.
         with db.cursor() as cursor:
             cursor.execute("SET lock_timeout = '100ms'")

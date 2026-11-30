@@ -117,14 +117,24 @@ DECLARE
     retry public.v2_sessions;
     v_project_id text;
     owner_user uuid;
+    curator_principal uuid;
+    lock_owner uuid;
 BEGIN
     IF pg_catalog.current_setting('transaction_isolation') <> 'read committed' THEN
         RETURN NULL;
     END IF;
-    -- Account and project deletion requests take these same row locks.
-    SELECT user_id INTO owner_user FROM public.owner_principals
-    WHERE id = p_principal FOR SHARE;
-    IF owner_user IS NULL OR public.phase1_learning_stopped_v1(p_principal) THEN
+    -- Account deletion takes the same principal row lock. Both the
+    -- speaker and the curator can have review rows in their purge inventory.
+    SELECT id INTO curator_principal FROM public.owner_principals WHERE user_id = p_curator;
+    IF curator_principal IS NULL THEN
+        RETURN NULL;
+    END IF;
+    PERFORM id FROM public.owner_principals
+    WHERE id IN (p_principal, curator_principal) ORDER BY id FOR SHARE;
+    SELECT user_id INTO owner_user FROM public.owner_principals WHERE id = p_principal;
+    IF owner_user IS NULL OR NOT EXISTS (
+        SELECT 1 FROM public.owner_principals WHERE id = curator_principal AND user_id = p_curator
+    ) THEN
         RETURN NULL;
     END IF;
     SELECT arc_id::text INTO v_project_id FROM public.v2_sessions WHERE id = p_take;
@@ -138,12 +148,18 @@ BEGIN
     ) THEN
         RETURN NULL;
     END IF;
-    PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_principal::text, 729));
-    IF public.phase1_learning_stopped_v1(p_principal) OR EXISTS (
-        SELECT 1 FROM public.data_purge_requests d
-        WHERE d.acquisition_principal_id = p_principal AND d.trigger_kind <> 'project_deletion'
-          AND d.state <> 'done'
-    ) THEN
+    FOR lock_owner IN
+        SELECT id FROM public.owner_principals WHERE id IN (p_principal, curator_principal) ORDER BY id
+    LOOP
+        PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(lock_owner::text, 729));
+    END LOOP;
+    IF public.phase1_learning_stopped_v1(p_principal)
+       OR public.phase1_learning_stopped_v1(curator_principal)
+       OR EXISTS (
+           SELECT 1 FROM public.data_purge_requests d
+           WHERE d.acquisition_principal_id IN (p_principal, curator_principal)
+             AND d.trigger_kind <> 'project_deletion' AND d.state <> 'done'
+       ) THEN
         RETURN NULL;
     END IF;
     SELECT public.get_mlc2_training_consent_status_v2(p_principal) INTO consent;
