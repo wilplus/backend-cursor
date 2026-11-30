@@ -22,7 +22,7 @@ from types import SimpleNamespace
 import pytest
 
 from services import warmup_chat
-from services.vv_baseline import blank, normalise, progress, ready, warmup_evidence
+from services.vv_baseline import SETUP_REFS, blank, normalise, progress, ready, setup_can_record, setup_ready, warmup_evidence
 from services.warmup_chat import one_question
 
 
@@ -43,7 +43,12 @@ def test_sixty_seconds_with_cues_is_ready():
     missed = {**_record(60), "cues": {}}
     assert ready(missed) is False
     assert progress(missed) < 1
-    assert progress(_record(60)) == 1
+    assert progress(_record(60)) == .2
+    assert not setup_ready(_record(300))
+    full = {**_record(300), **{key: {"cues": {"pitch_mean_st": 12}} for key in SETUP_REFS}}
+    assert setup_ready(full) and progress(full) == 1
+    assert setup_ready({**_record(60), "version": "vv-1"})
+    assert setup_can_record({**_record(25), "setup_continued": True})
 
 
 @pytest.mark.parametrize("transcript", ["I spoke to the team", "Rozmawiałem z zespołem"])
@@ -88,7 +93,7 @@ def test_a_skip_keeps_the_current_question(monkeypatch, language, word):
     history = [{"role": "assistant", "content": question}]
     reply = warmup_chat.for_turn(store, "owner", None, word, history, language, topic=None)
     assert reply["answer"] == question
-    assert reply["row_metadata"]["vv_warmup"] == {"ready": False, "progress": 0.5}
+    assert reply["row_metadata"]["vv_warmup"] == {"ready": False, "progress": 0.1}
 
 
 @pytest.mark.parametrize("language", ["pl", "en"])
@@ -96,7 +101,11 @@ def test_saved_speech_advances_and_final_answer_announces_ready(monkeypatch, lan
     from services import lounge_voice_reply
 
     seconds = 40
-    store = SimpleNamespace(get_user_vv_baseline=lambda _: _record(seconds))
+    def sample():
+        refs = {key: {"cues": {"pitch_mean_st": 12}} for key in SETUP_REFS} if seconds >= 300 else {}
+        return {**_record(seconds), **refs}
+
+    store = SimpleNamespace(get_user_vv_baseline=lambda _: sample())
     monkeypatch.setattr(warmup_chat, "has_earlier_takes", lambda *_: False)
     monkeypatch.setattr(warmup_chat, "announce_ready", lambda *_: None)
     transcript = "Rozmawiałem z zespołem" if language == "pl" else "I spoke to the team"
@@ -107,7 +116,7 @@ def test_saved_speech_advances_and_final_answer_announces_ready(monkeypatch, lan
     reply = warmup_chat.for_turn(store, "owner", "turn", "edited words", [], language, topic=None)
     assert reply["answer"] == f"{language}: {transcript}?"
     assert reply["row_metadata"]["vv_warmup"]["ready"] is False
-    seconds = 60
+    seconds = 300
     reply = warmup_chat.for_turn(store, "owner", "turn", transcript, [], language, topic=None)
     assert reply["answer"] == warmup_chat.READY[language]
     assert reply["row_metadata"]["vv_warmup"] == {"ready": True, "progress": 1.0}

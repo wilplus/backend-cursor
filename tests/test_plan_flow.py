@@ -267,9 +267,7 @@ def test_with_no_first_take_row_a_new_speaker_meets_the_first_take(db, monkeypat
     _rings(monkeypatch, calls=False, first_take_row=False)
     out = F.state(db, USER, tz="Europe/Warsaw", first_name="Tester")
     assert out["plan"]["first_take"] is True
-    assert bodies(db) == [  # Will's welcome, signed (N492)
-        "Hi Tester, and welcome. We'd like to learn what you know and what you could teach others.",
-        P.COPY["first_take"], P.COPY["first_take_why"], P.COPY["first_take_where"]]
+    assert bodies(db) == []  # Voice setup introduces the chat (N725).
 
 
 def test_nobody_is_asked_a_deadline_and_no_date_gives_no_two_months(db):
@@ -801,8 +799,7 @@ def test_with_the_first_take_on_the_questions_are_its_slides(db, monkeypatch):
     out, kept = _first_take(db, monkeypatch, {"facts": {
         "event": "the newsroom conference", "topic": "My newsroom conference talk",
         "audience": "about two hundred journalists"}, "deadline": day})
-    assert bodies(db)[1:] == [P.COPY["first_take"], P.COPY["first_take_why"],
-                              P.COPY["first_take_where"]]  # no question in the chat
+    assert bodies(db) == []  # Voice setup owns the conversation opening.
     assert out["plan"]["first_take"] is True
     assert [s["title"] for s in out["plan"]["first_take_slides"]] == [q for _k, q, _h, _x in P.FIRST_TAKE_SLIDES]
 

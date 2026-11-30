@@ -7263,7 +7263,7 @@ class DatabaseService:
         # Warm-up cues and seconds are updated atomically by the audio insert.
         # Ancillary writes cannot overwrite them with values from an older read.
         fields = {"energy_low", "energy_high", "feeling_positive", "feeling_negative",
-                  "listeners", "appraisal", "ready_announced"}
+                  "listeners", "appraisal", "ready_announced", "setup_continued", "setup_attempted"}
         patch = {key: value for key, value in record.items() if key in fields}
         self.client.table("user_vv_baseline").upsert(
             {"user_id": str(user_id), **patch}, default_to_null=False,

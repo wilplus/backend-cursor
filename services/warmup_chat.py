@@ -12,13 +12,13 @@ from typing import Any
 
 from services.chat_context_note import build as context_note
 from services.chat_mode import SMALL_TALK_PROMPT, is_skip
-from services.vv_baseline import announce_ready, has_earlier_takes, load, public, ready
+from services.vv_baseline import announce_ready, has_earlier_takes, load, public, ready, setup_can_record, setup_ready
 
 logger = logging.getLogger(__name__)
 
 OPENER = {
-    "en": "What's been on your mind lately?",
-    "pl": "Co Ci ostatnio chodzi po głowie?",
+    "en": "Tell me about an ordinary part of your day.",
+    "pl": "Opowiedz mi o zwykłej części swojego dnia.",
 }
 READY = {
     "en": "That's enough. You're ready to record.",
@@ -29,8 +29,8 @@ FALLBACK = {
     "pl": "I co było dalej?",
 }
 LOCK_LINE = {
-    "en": "A short chat comes first, so later takes are compared with your own voice.",
-    "pl": "Najpierw krótka rozmowa, żeby późniejsze nagrania porównać z Twoim głosem.",
+    "en": "Let’s establish your voice baseline.",
+    "pl": "Ustalmy punkt odniesienia dla Twojego głosu.",
 }
 
 
@@ -92,13 +92,13 @@ def for_turn(database: Any, user_id: str, turn_id: str | None, question: str,
         return None
     attempt = read_attempt(database, user_id, turn_id, (None,)) if turn_id else None
     evidence = attempt[1] if attempt and attempt[1].get("warmup") else None
-    if ready(record) and not evidence:
+    if setup_can_record(record) and not evidence:
         return None
     if evidence:
         language = evidence.get("language") or language
         question = evidence["transcript"]
     note = context_note(topic, None, None, history)
-    if ready(record):
+    if setup_ready(record):
         announce_ready(database, user_id)
         text = READY.get(language, READY["en"])
     elif evidence:
@@ -119,6 +119,8 @@ def reply(database: Any, user_id: str, question: str, history: list,
     record = load(database, user_id)
     if record is None:
         record = {"speech_seconds": 0.0, "cues": {}, "appraisal": False, "ready_announced": False, "listeners": {}}
+    if record.get("setup_continued") and not has_earlier_takes(database, user_id):
+        return None
     mode = resolve(
         has_baseline=ready(record),
         session_has_recording=session_has_recording,
