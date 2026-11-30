@@ -5,14 +5,24 @@ PROVES: test_one_exact_observation_and_immutable_approved_versions,
     test_wrong_owner_and_a_project_pending_erasure_cannot_be_reviewed,
     test_a_transaction_started_before_withdrawal_cannot_recreate_a_review,
     test_erasing_one_project_removes_its_reviews_and_keeps_other_projects,
-    test_pending_direct_purge_wins_against_a_waiting_save.
+    test_pending_direct_purge_wins_against_a_waiting_save,
+    test_old_seal_keeps_its_catalog_and_cannot_gain_review_rows,
+    test_unrelated_catalog_change_and_review_rows_keep_old_seals_closed,
+    test_old_freezer_waiting_on_the_migration_cannot_seal_afterward,
+    test_old_freeze_holding_a_manifest_can_finish_during_migration.
 """
 from concurrent.futures import ThreadPoolExecutor
+import hashlib
+from pathlib import Path
+import time
 import uuid
 
 import psycopg2
 import psycopg2.extras
 import pytest
+
+from services.data_purge import DataPurgeOrchestrator, _REAL_TAKE_REVIEW_CONTRACTS
+from services.data_purge_project_scope import ProjectPurgeOrchestrator
 
 from tests import test_phase1_processing_postgres as processing
 from tests import test_project_purge_postgres as purge
@@ -181,7 +191,9 @@ def test_erasing_one_project_removes_its_reviews_and_keeps_other_projects(db, so
     other_id = str(uuid.uuid4())
     assert _save(db, source, take=other_take, review=other_id, command=str(uuid.uuid4()))
     _, request = purge._confirmed_project_deletion(db, source)
-    purge.ProjectPurgeOrchestrator(purge._Database(db)).run(request)
+    worker = purge.ProjectPurgeOrchestrator(purge._Database(db))
+    worker.run(request)
+    assert worker._manifest(request)["dependency_manifest_sha256"] == _REAL_TAKE_REVIEW_CONTRACTS["project"][1]
     assert _one(db, """
         SELECT state FROM public.data_purge_targets
         WHERE purge_request_id = %s AND target_ref = 'dependency:real_take_reviews_by_take'
@@ -214,3 +226,181 @@ def test_pending_direct_purge_wins_against_a_waiting_save(db, source, erasing):
         assert _save(db, source) is None
     finally:
         pending.close()
+
+
+def _pre_rollout_seal(db, source, scope):
+    if scope == "project":
+        _, request = purge._confirmed_project_deletion(db, source)
+        worker = ProjectPurgeOrchestrator(purge._Database(db))
+    else:
+        request = _one(db, """
+            INSERT INTO public.data_purge_requests
+                (acquisition_principal_id, trigger_kind, idempotency_key)
+            VALUES (%s, 'retention_expiry', %s) RETURNING id
+        """, (source["principal"], str(uuid.uuid4())))
+        worker = DataPurgeOrchestrator(purge._Database(db))
+    row = worker._request(request)
+    catalog = worker._catalog()
+    prior_catalog = [name for name in catalog["candidate_relations"] if name != "real_take_reviews"]
+    catalog_hash = hashlib.sha256("\n".join(prior_catalog).encode()).hexdigest()
+    prior, current = _REAL_TAKE_REVIEW_CONTRACTS[scope]
+    assert worker._dependency_manifest_sha() == current
+    graph = worker.build_subject_graph(str(row["acquisition_principal_id"]),
+                                       frozenset(catalog["existing_allowlisted_relations"])).payload()
+    statement = """
+        INSERT INTO public.data_purge_inventory_manifests (
+            purge_request_id, resolver_version, dependency_manifest_sha256,
+            subject_graph, subject_graph_sha256, target_manifest_sha256, catalog_sha256
+        ) VALUES (%s,%s,%s,%s,repeat('b',64),repeat('c',64),%s) RETURNING id
+    """
+    args = (request, worker.resolver_version, prior, psycopg2.extras.Json(graph), catalog_hash)
+    # A worker with the old hash may still be in flight after deployment.
+    with pytest.raises(psycopg2.errors.RaiseException, match="PURGE_REAL_TAKE_REVIEW_CATALOG_UPGRADED"):
+        _one(db, statement, args)
+    # Only the disposable fixture seeds a seal that predates the new trigger.
+    db.autocommit = False
+    try:
+        with db, db.cursor() as cursor:
+            cursor.execute("ALTER TABLE public.data_purge_inventory_manifests "
+                           "DISABLE TRIGGER guard_pre_real_take_purge_manifest")
+            _one(db, statement, args)
+            cursor.execute("ALTER TABLE public.data_purge_inventory_manifests "
+                           "ENABLE TRIGGER guard_pre_real_take_purge_manifest")
+    finally:
+        db.autocommit = True
+    return worker, request
+
+
+@pytest.mark.parametrize("scope", ["account", "project"])
+def test_old_seal_keeps_its_catalog_and_cannot_gain_review_rows(db, source, scope):
+    worker, request = _pre_rollout_seal(db, source, scope)
+    before = worker._manifest(request)
+    assert worker.freeze_inventory(request)["inventory_sha256"] == before["target_manifest_sha256"]
+    assert _save(db, source) is None
+    assert worker._manifest(request) == before
+
+
+def test_unrelated_catalog_change_and_review_rows_keep_old_seals_closed(db, source, monkeypatch):
+    worker, request = _pre_rollout_seal(db, source, "account")
+    manifest = worker._manifest(request)
+    catalog = worker._catalog()
+    changed = sorted([*catalog["candidate_relations"], "other_subject_table"])
+    monkeypatch.setattr(worker, "_catalog", lambda: {
+        **catalog, "candidate_relations": changed,
+        "catalog_sha256": hashlib.sha256("\n".join(changed).encode()).hexdigest(),
+    })
+    with pytest.raises(RuntimeError, match="PURGE_CATALOG_CHANGED_AFTER_FREEZE"):
+        worker._assert_frozen_contract(manifest, request)
+    monkeypatch.undo()
+    # A faulty pre-release writer would make the absence proof fail even
+    # when both pinned dependency hashes and the reconstructed catalog match.
+    _one(db, """
+        INSERT INTO public.real_take_reviews (
+            review_id, version, command_id, curator_id, principal_id, grant_id,
+            take_id, recording_id, start_ms, end_ms, observation
+        )
+        SELECT %(review)s, 0, %(command)s, %(curator)s, %(principal)s, %(grant)s,
+               id, recording_id, 900, 2500, %(observation)s
+        FROM public.v2_sessions WHERE id = %(take)s RETURNING review_id
+    """, {**source, "observation": psycopg2.extras.Json(source["observation"])})
+    with pytest.raises(RuntimeError, match="PURGE_REAL_TAKE_REVIEW_SCOPE_NOT_EMPTY"):
+        worker.freeze_inventory(request)
+
+
+def test_old_freezer_waiting_on_the_migration_cannot_seal_afterward(db, source):
+    request = _one(db, """
+        INSERT INTO public.data_purge_requests
+            (acquisition_principal_id, trigger_kind, idempotency_key)
+        VALUES (%s, 'retention_expiry', %s) RETURNING id
+    """, (source["principal"], str(uuid.uuid4())))
+    writer = psycopg2.connect(DSN)
+    migration = psycopg2.connect(DSN)
+    try:
+        writer.set_session(isolation_level="REPEATABLE READ")
+        assert _one(writer, "SELECT count(*) FROM public.data_purge_inventory_manifests WHERE purge_request_id=%s",
+                    (request,)) == 0
+        with migration.cursor() as cursor:
+            cursor.execute("ALTER TABLE public.data_purge_inventory_manifests "
+                           "ENABLE TRIGGER guard_pre_real_take_purge_manifest")
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            future = pool.submit(_one, writer, """
+                INSERT INTO public.data_purge_inventory_manifests (
+                    purge_request_id,resolver_version,dependency_manifest_sha256,subject_graph,
+                    subject_graph_sha256,target_manifest_sha256,catalog_sha256
+                ) VALUES (%s,%s,%s,'{}',repeat('a',64),repeat('b',64),repeat('c',64))
+                RETURNING id
+            """, (request, DataPurgeOrchestrator.resolver_version, _REAL_TAKE_REVIEW_CONTRACTS["account"][0]))
+            deadline = time.monotonic() + 3
+            blocked = []
+            try:
+                while not blocked and time.monotonic() < deadline:
+                    blocked = _one(db, "SELECT pg_blocking_pids(%s)", (writer.get_backend_pid(),))
+                    if not blocked:
+                        time.sleep(.01)
+                assert migration.get_backend_pid() in blocked
+            finally:
+                migration.commit()
+            with pytest.raises(psycopg2.errors.RaiseException, match="PURGE_REAL_TAKE_REVIEW_CATALOG_UPGRADED"):
+                future.result(timeout=3)
+    finally:
+        writer.close()
+        migration.close()
+
+
+def test_old_freeze_holding_a_manifest_can_finish_during_migration(db, source):
+    worker, existing = _pre_rollout_seal(db, source, "account")
+    frozen = worker._manifest(existing)
+    request = _one(db, """
+        INSERT INTO public.data_purge_requests
+            (acquisition_principal_id, trigger_kind, idempotency_key)
+        VALUES (%s, 'retention_expiry', %s) RETURNING id
+    """, (source["principal"], str(uuid.uuid4())))
+    migration_sql = (
+        Path(__file__).resolve().parents[1]
+        / "migrations/a_real_take_keeps_an_exact_blind_review.sql"
+    ).read_text()
+    legacy = psycopg2.connect(DSN)
+    migration = psycopg2.connect(DSN)
+    try:
+        # Seed the interval before the compatibility trigger is installed.
+        with db.cursor() as cursor:
+            cursor.execute("ALTER TABLE public.data_purge_inventory_manifests "
+                           "DISABLE TRIGGER guard_pre_real_take_purge_manifest")
+        with legacy.cursor() as cursor:
+            cursor.execute("SELECT id FROM public.data_purge_requests WHERE id=%s FOR UPDATE", (request,))
+            cursor.execute("""
+                INSERT INTO public.data_purge_inventory_manifests (
+                    purge_request_id,resolver_version,dependency_manifest_sha256,subject_graph,
+                    subject_graph_sha256,target_manifest_sha256,catalog_sha256
+                ) VALUES (%s,%s,%s,%s,%s,%s,%s)
+            """, (request, frozen["resolver_version"], frozen["dependency_manifest_sha256"],
+                  psycopg2.extras.Json(frozen["subject_graph"]), frozen["subject_graph_sha256"],
+                  frozen["target_manifest_sha256"], frozen["catalog_sha256"]))
+        with ThreadPoolExecutor(max_workers=1) as pool, migration.cursor() as cursor:
+            future = pool.submit(cursor.execute, migration_sql)
+            deadline = time.monotonic() + 3
+            blocked = []
+            try:
+                while not blocked and time.monotonic() < deadline:
+                    blocked = _one(db, "SELECT pg_blocking_pids(%s)", (migration.get_backend_pid(),))
+                    if not blocked:
+                        time.sleep(.01)
+                assert legacy.get_backend_pid() in blocked
+                with legacy.cursor() as old:
+                    old.execute("SET LOCAL lock_timeout='500ms'")
+                    old.execute("UPDATE public.data_purge_requests SET state='in_progress' WHERE id=%s",
+                                (request,))
+            except Exception:
+                legacy.rollback()
+                raise
+            else:
+                legacy.commit()
+            future.result(timeout=6)
+        migration.commit()
+        assert worker.freeze_inventory(request)["inventory_sha256"] == frozen["target_manifest_sha256"]
+    finally:
+        legacy.close()
+        migration.close()
+        with db.cursor() as cursor:
+            cursor.execute("ALTER TABLE public.data_purge_inventory_manifests "
+                           "ENABLE TRIGGER guard_pre_real_take_purge_manifest")

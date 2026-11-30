@@ -64,6 +64,42 @@ CREATE OR REPLACE TRIGGER clear_real_take_review_retry
     BEFORE UPDATE OF better_take_id ON public.real_take_reviews
     FOR EACH ROW EXECUTE FUNCTION public.clear_real_take_review_retry();
 
+-- Old worker snapshots can arrive after this DDL commits. The manifest
+-- trigger shares DDL/INSERT locking on the same table: old inserts either
+-- committed before the review table existed, or are refused after rollout.
+CREATE OR REPLACE FUNCTION public.is_pre_real_take_purge_manifest(
+    p_resolver text, p_dependency_hash text
+) RETURNS boolean
+LANGUAGE sql IMMUTABLE SET search_path = ''
+AS $$
+    SELECT (p_resolver, p_dependency_hash) IN (
+        ('phase1-purge-resolver-v4',
+         '81f8f9407f68e12dadc6aa491666f58a37f1f70fe02bc89c5403731f161e37e6'),
+        ('phase1-project-purge-resolver-v1',
+         '1880f99ec6fc023a6f491dea5f240094575bda03fd25dd1f493ba5db52a57f8e')
+    )
+$$;
+REVOKE ALL ON FUNCTION public.is_pre_real_take_purge_manifest(text, text)
+    FROM PUBLIC, anon, authenticated, service_role;
+
+CREATE OR REPLACE FUNCTION public.guard_pre_real_take_purge_manifest()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
+AS $$
+BEGIN
+    IF public.is_pre_real_take_purge_manifest(NEW.resolver_version, NEW.dependency_manifest_sha256) THEN
+        RAISE EXCEPTION 'PURGE_REAL_TAKE_REVIEW_CATALOG_UPGRADED';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.guard_pre_real_take_purge_manifest() FROM PUBLIC, anon, authenticated;
+CREATE OR REPLACE TRIGGER guard_pre_real_take_purge_manifest
+    BEFORE INSERT ON public.data_purge_inventory_manifests
+    FOR EACH ROW EXECUTE FUNCTION public.guard_pre_real_take_purge_manifest();
+
+-- A legacy freeze inserts its manifest before its final request UPDATE.
+-- Install the manifest trigger first so that freeze can still finish
+-- while this migration waits on the manifest table.
 -- Source reviews must serialize with an account purge even when it was
 -- requested directly, without the account-deletion request's owner lock.
 CREATE OR REPLACE FUNCTION public.lock_real_take_review_purge()
@@ -81,6 +117,55 @@ REVOKE ALL ON FUNCTION public.lock_real_take_review_purge() FROM PUBLIC, anon, a
 CREATE OR REPLACE TRIGGER lock_real_take_review_purge
     BEFORE INSERT ON public.data_purge_requests FOR EACH ROW
     EXECUTE FUNCTION public.lock_real_take_review_purge();
+
+-- Include the four new dependency coordinates plus the enclosing project
+-- and pinned recordings. Frozen attribution is broader than a request's
+-- current principal (for example after an account/guest claim).
+CREATE OR REPLACE FUNCTION public.frozen_scope_covers_real_take_review(
+    p_graph jsonb, p_principal uuid, p_curator uuid, p_project text,
+    p_take uuid, p_recording uuid, p_better_take uuid, p_better_recording uuid
+) RETURNS boolean
+LANGUAGE sql IMMUTABLE SET search_path = ''
+AS $$
+    SELECT coalesce(
+        (p_graph->'principal_ids') ? p_principal::text
+        OR (p_graph->'user_ids') ? p_curator::text
+        OR (p_graph->'project_ids') ? p_project
+        OR (p_graph->'take_ids') ? p_take::text
+        OR (p_graph->'take_ids') ? p_better_take::text
+        OR (p_graph->'recording_ids') ? p_recording::text
+        OR (p_graph->'recording_ids') ? p_better_recording::text,
+        false
+    )
+$$;
+REVOKE ALL ON FUNCTION public.frozen_scope_covers_real_take_review(
+    jsonb, uuid, uuid, text, uuid, uuid, uuid, uuid
+) FROM PUBLIC, anon, authenticated, service_role;
+
+-- Read-only proof against the exact immutable manifest. Includes withdrawn
+-- rows pending removal. Only the draft-independent database proof can attest
+-- that a pre-N729 seal has no new review data to resolve.
+CREATE OR REPLACE FUNCTION public.prove_real_take_reviews_absent_v1(p_purge_request_id uuid)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
+AS $$
+    SELECT EXISTS (
+        SELECT 1 FROM public.data_purge_inventory_manifests m
+        WHERE m.purge_request_id = p_purge_request_id
+          AND public.is_pre_real_take_purge_manifest(m.resolver_version, m.dependency_manifest_sha256)
+          AND NOT EXISTS (
+              SELECT 1 FROM public.real_take_reviews r
+              LEFT JOIN public.v2_sessions t ON t.id = r.take_id
+              WHERE public.frozen_scope_covers_real_take_review(
+                  m.subject_graph, r.principal_id, r.curator_id, coalesce(t.project_id::text, t.arc_id::text),
+                  r.take_id, r.recording_id, r.better_take_id, r.better_recording_id
+              )
+          )
+    )
+$$;
+REVOKE ALL ON FUNCTION public.prove_real_take_reviews_absent_v1(uuid)
+    FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.prove_real_take_reviews_absent_v1(uuid) TO service_role;
 
 -- Check the exact capture's owner and its current processing receipt.
 CREATE OR REPLACE FUNCTION public.real_take_review_source_authorized(
@@ -160,6 +245,18 @@ BEGIN
            WHERE d.acquisition_principal_id IN (p_principal, curator_principal)
              AND d.trigger_kind <> 'project_deletion' AND d.state <> 'done'
        ) THEN
+        RETURN NULL;
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM public.data_purge_inventory_manifests m
+        JOIN public.data_purge_requests d ON d.id = m.purge_request_id
+        WHERE d.state <> 'done'
+          AND public.is_pre_real_take_purge_manifest(m.resolver_version, m.dependency_manifest_sha256)
+          AND public.frozen_scope_covers_real_take_review(
+              m.subject_graph, p_principal, p_curator, v_project_id,
+              p_take, p_recording, p_better_take, p_better_recording
+          )
+    ) THEN
         RETURN NULL;
     END IF;
     SELECT public.get_mlc2_training_consent_status_v2(p_principal) INTO consent;

@@ -34,7 +34,7 @@
 4. Open the coaching proposal for the selected fragment when available. Let the reviewer approve, correct, or supply the relevant wording, vocal guidance, or appraisal. Use the existing Before and After review and Library for accepted examples. Keep the independent observation, original proposal and exact approved outputs linked to the selection.
 5. In the first end-to-end check, verify a nominated clip, a narrower correction inside it, and a missed fragment added directly from the Take. Confirm the saved review and replay still refer to the same words after reload, and that an ineligible Take cannot enter this flow.
 
-The first Waiting Room slice uses saved Picker evidence and saved wording when available. It keeps approved wording, delivery guidance and appraisal by version, and can link a later Take from the same project and speaker. Playable generated After revisions belong to the separate audio integration.
+The first Waiting Room slice uses saved Picker evidence and saved wording when available. It keeps approved wording, delivery guidance and appraisal by version, and can link a later Take from the same project and speaker. Playable generated After revisions belong to the separate audio integration. Frozen purges from the exact predecessor can resume when the catalog differs only by the new review table and their sealed scope contains no reviews. New writes cannot enter such a scope, and new seals include the review table.
 
 ### Appraisal practice in the chat
 
