@@ -48,9 +48,17 @@ def offer(value, language: str, *, source: dict | None = None) -> dict | None:
     return result
 
 
-def with_words(answer: str, sample: dict | None) -> str:
+def with_words(answer: str, sample: dict | None, language: str) -> str:
     words = (sample or {}).get("words")
-    return f"{answer}\n\n{words}" if words and words.casefold() not in answer.casefold() else answer
+    if not words:
+        return answer
+    if words.casefold() not in answer.casefold():
+        answer = f"{answer}\n\n{words}"
+    if language == "pl":
+        return answer if "swoimi słowami" in answer.casefold() or "własnymi słowami" in answer.casefold() else (
+            f"{answer}\n\nSpróbuj teraz powiedzieć to własnymi słowami."
+        )
+    return answer if "own words" in answer.casefold() else f"{answer}\n\nNow try it in your own words."
 
 
 def _coordinates(database, adapter: AuthorizedProviderAdapter, user: str, meta: dict,

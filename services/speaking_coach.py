@@ -38,7 +38,7 @@ from services.speaking_coach_passages import (
     Evidence, Source, comparison_evidence, delivery_evidence, excerpts, ideal_document_text, practice_tags,
     rank_evidence, transcript_evidence,
 )
-from services.speaking_coach_scope import TalkScope, asks_to_reframe_worry, resolve_scope, select_takes
+from services.speaking_coach_scope import TalkScope, asks_to_reframe_worry, reframe_question, resolve_scope, select_takes
 
 logger = logging.getLogger(__name__)
 
@@ -1024,17 +1024,18 @@ def _pre_speech_payload(answer: str, parsed: dict, language: str, packet: Contex
 
     response = {"answer": answer, "show_record_ui": False, "suggested_action": None}
     source = _recording_focus(parsed, selected, packet.exact_snippet) if packet.scope_status == "resolved" else None
+    sample = appraisal_audio.offer(parsed.get("wording"), language, source=source)
+    if not sample:
+        return response
+    response["answer"] = appraisal_audio.with_words(answer, sample, language)
     if packet.scope_status == "resolved" and not source:
         return response
-    if sample := appraisal_audio.offer(parsed.get("wording"), language, source=source):
-        from services.chat_practice import RECORDING_FOCUS
+    from services.chat_practice import RECORDING_FOCUS
 
-        metadata = {appraisal_audio.META: sample}
-        if source:
-            metadata[RECORDING_FOCUS] = source
-        return {**response, "answer": appraisal_audio.with_words(answer, sample),
-                "row_metadata": metadata}
-    return response
+    metadata = {appraisal_audio.META: sample}
+    if source:
+        metadata[RECORDING_FOCUS] = source
+    return {**response, "row_metadata": metadata}
 
 
 def _practisable_payload(answer: str, parsed: dict, *, question: str, language: str,
@@ -1067,11 +1068,12 @@ def _turn_system(packet: ContextPacket, selected: tuple[Evidence, ...], question
     if packet.scope_status == "resolved" and preference:
         preference += "Use the private note for coaching preferences only. The selected evidence supports talk-specific claims."
     context = _render_context(packet, selected)
+    if reframe:
+        return REFRAME_RULES + "\n\n" + context
     system = (_SYSTEM + "\n" + coach_wording.WORDING_RULES + "\n\n" + context + "\n" + preference
               + practice_prompt)
     transcripts = [item.text for item in selected if item.source_type == "take_transcript" and not item.spoken_text]
-    system += support_evidence(stated_support(question, transcripts))
-    return system + "\n\n" + REFRAME_RULES if reframe else system
+    return system + support_evidence(stated_support(question, transcripts))
 
 
 def _turn_messages(system: str, history: list, question: str, search_question: str, *,
@@ -1203,6 +1205,10 @@ def answer(
     history = list(history or [])
     language = resolve_content_language(typed_message=question)
     if asks_to_reframe_worry(question, history):
+        if not _bool_setting(app_config, "SPEAKING_COACH_ENABLED", False):
+            return None
+        if clarify := reframe_question(question, language):
+            return {"answer": clarify}, {"route": "general", "model_calls": 0}
         return _answer_body(
             database, user_id, question, history=history, app_config=app_config,
             topic=topic, presentation_id=presentation_id, session_has_recording=session_has_recording,
@@ -1248,7 +1254,7 @@ def _answer_body(
 
     ranking_started = time.perf_counter()
     scoped = packet.scope_status == "resolved"
-    spec = SPEC_SPEAKING_COACH_TAKE if scoped else SPEC_SPEAKING_COACH
+    spec = SPEC_SPEAKING_COACH_TAKE if scoped and not reframe else SPEC_SPEAKING_COACH
     selected, semantic = rank_evidence(
         packet.evidence, search_question,
         _int_setting(app_config, "SPEAKING_COACH_MAX_EVIDENCE", DEFAULT_MAX_EVIDENCE),

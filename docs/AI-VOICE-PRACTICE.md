@@ -14,6 +14,8 @@ The small mic links the saved retry to that reply. The coach can report a marked
 
 `MISTRAL_API_KEY` and the matching `VOXTRAL_APPRAISAL_VOICE_EN` or `VOXTRAL_APPRAISAL_VOICE_PL` enable examples for that language. Use an approved preset voice for each language. English can use the documented Voxtral tags. Polish uses natural reading until the tags have been tested. This playback route does not change the existing voice clone or text provider settings.
 
+Pre-speech replies use the shared text transport, including when a Take is in scope. To use Mistral Small 4 for configured chat surfaces, set `MISTRAL_MODEL=mistral-small-2603` and include `speaking_coach` or `project_chat` in the existing `MISTRAL_TEXT_SURFACES` list.
+
 ## The user flow
 
 1. A speaker records a Take. As it is stored, beside its processing (founder

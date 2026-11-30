@@ -53,7 +53,7 @@ from services.speaking_coach_passages import (
     rank_evidence,
     recorded_delivery_cues,
 )
-from services.speaking_coach_scope import asks_to_reframe_worry, normalize
+from services.speaking_coach_scope import asks_to_reframe_worry, normalize, reframe_question
 
 logger = logging.getLogger(__name__)
 
@@ -1755,8 +1755,10 @@ def _model_turn(
         system += "\n\n" + _LIVE_FEEDBACK
     if later_only:
         system += "\n\n" + _LATER_FEEDBACK
-    if asks_to_reframe_worry(question, prompt["project_chat_history"]):
-        system += "\n\n" + REFRAME_RULES
+    reframe = asks_to_reframe_worry(question, prompt["project_chat_history"])
+    if reframe:
+        system = REFRAME_RULES + (" If you use an exact passage, return only its supplied reference in moment "
+                                  "and wording.source. Return null for either when no exact passage is needed.")
     elif _asks_about_an_unsure_moment(question):
         system += ("\n\nFor this turn, start by acknowledging that the speaker felt unsure in the passage. "
                    "If the speaker has not given a reason, end `answer` with a direct question "
@@ -1773,7 +1775,7 @@ def _model_turn(
             target_language=target_language,
             system=system,
             user=user_prompt,
-            spec=SPEC_PROJECT_CHAT_TAKE if review or context.current_take.get("transcript") else SPEC_PROJECT_CHAT,
+            spec=SPEC_PROJECT_CHAT_TAKE if not reframe and (review or context.current_take.get("transcript")) else SPEC_PROJECT_CHAT,
             surface="project_chat",
             user_id=user_id,
             session_id=context.take_session_id,
@@ -1985,6 +1987,8 @@ def _answer_general(
 ) -> tuple[dict, str]:
     captured_slots: dict[str, str] = {}
     reframe = asks_to_reframe_worry(question, _project_history(context.project_rows))
+    if reframe and (clarify := reframe_question(question, target_language)):
+        return _reply(context, state, clarify, fast_path=True)
     later = _later_passages(context, question, review)
     slot = (_pending_conversation_slot(context)
             if not reframe and not review and later is None and _meaningful_slot_answer(question) else None)
@@ -2095,7 +2099,7 @@ def _add_appraisal_example(answer: str, metadata: dict, language: str) -> str:
         metadata[appraisal_audio.META] = sample
         if "coach_moment" in metadata:
             metadata["coach_moment"] = {**metadata["coach_moment"], "playback": False, "practise": False}
-    return appraisal_audio.with_words(answer, sample)
+    return appraisal_audio.with_words(answer, sample, language)
 
 
 def _answer_metadata(context: ProjectChatContext, question: str, passages: dict[str, Evidence],

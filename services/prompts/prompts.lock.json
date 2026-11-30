@@ -384,7 +384,7 @@
     "project_chat.prompt_builder": {
       "kind": "source_ref",
       "module": "pending",
-      "sha256": "cab0bd2a1e6e6c76215a287fb5dfe8ddf07acd4c58d68f92f7c6ecab8009e83a"
+      "sha256": "8aa7cd7a7d36d4b63b7391d3f102e4eb20f83b7fdfbe0f796c7079d3b3c235b3"
     },
     "project_chat.reflection": {
       "kind": "static",
@@ -394,7 +394,7 @@
     "project_chat.reframe": {
       "kind": "static",
       "module": "coaching_evidence",
-      "sha256": "b488a592e8b91e2c141a3c77bf78fc443197bc7a9811b4e56dcd177a4660225d"
+      "sha256": "1032be25eb9f52116a3f2acec70688e911129555970324e26b54753cdcbcbe3f"
     },
     "project_chat.review": {
       "kind": "source_ref",
@@ -494,7 +494,7 @@
     "speaking_coach.reframe": {
       "kind": "static",
       "module": "coaching_evidence",
-      "sha256": "b488a592e8b91e2c141a3c77bf78fc443197bc7a9811b4e56dcd177a4660225d"
+      "sha256": "1032be25eb9f52116a3f2acec70688e911129555970324e26b54753cdcbcbe3f"
     },
     "speaking_coach.response": {
       "kind": "source_ref",

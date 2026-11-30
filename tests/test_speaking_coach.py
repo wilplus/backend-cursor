@@ -772,28 +772,40 @@ def test_missing_audio_can_offer_the_words_and_an_example_delivery():
     ]
 
 
-def test_pre_speech_reframe_continues_without_a_recording_or_setup_question(monkeypatch):
+@pytest.mark.parametrize(("worry", "clarifier", "concern", "reframe", "line", "invitation"), [
+    ("I'm nervous about my presentation in a few minutes.", "Which exact moment feels hardest right now?",
+     "When they ask why we need the pilot. I know a case where we caught the problem early.",
+     "You already have a case you can explain. Try this.", "The pilot helped us catch the problem early.",
+     "Now try it in your own words."),
+    ("Za kilka minut mam prezentację i bardzo się stresuję.", "Który moment martwi Cię najbardziej?",
+     "Boję się pytania, po co nam pilotaż. Mam przykład, kiedy wcześnie wykryliśmy problem.",
+     "Masz już konkretny przykład. Spróbuj tak.", "Pilotaż pomógł nam wcześnie wykryć problem.",
+     "Spróbuj teraz powiedzieć to własnymi słowami."),
+])
+def test_pre_speech_reframe_continues_without_a_recording_or_setup_question(
+    monkeypatch, worry, clarifier, concern, reframe, line, invitation,
+):
+    from services.appraisal_audio import Config
+
+    monkeypatch.setattr(Config, "MISTRAL_API_KEY", "")
     database = FakeDB(rich=False)
-    worry = "I'm nervous about my presentation in a few minutes."
-    clarifier = "Which exact moment feels hardest right now?"
-    concern = "When they ask why we need the pilot. I know a case where we caught the problem early."
-    example = "You already have a case you can explain. Try: ‘The pilot helped us catch the problem early.’ Say it in your own words."
 
     def generate(**kwargs):
         assert "If they have not identified the moment they fear" in kwargs["system"]
         assert "breathing or pacing tip" not in kwargs["system"]
-        if kwargs["user"] == worry:
-            return _result(clarifier)
         assert kwargs["user"] == concern
         assert kwargs["messages_override"][-3:-1] == history
-        return _result(example)
+        return _result(reframe, wording={"words": line, "delivery": "[emotion=warm]"})
 
     monkeypatch.setattr("services.llm.chat_complete", generate)
     monkeypatch.setattr("services.llm.embed", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(speaking_coach, "_mode_reply", lambda *_args, **_kwargs: pytest.fail("reframe reached voice setup"))
     first = speaking_coach.answer(database, USER, worry, app_config=_config())
     assert first[0]["answer"] == clarifier
+    assert first[1]["model_calls"] == 0
     history = [{"role": "user", "content": worry}, {"role": "assistant", "content": clarifier}]
     followup = speaking_coach.answer(database, USER, concern, history=history, app_config=_config())
-    assert followup[0]["answer"] == example
-    assert not followup[0].get("row_metadata")
+    assert followup[0]["answer"] == "\n\n".join((reframe, line, invitation))
+    sample = followup[0]["row_metadata"]["appraisal_audio"]
+    assert sample["words"] == line
+    assert sample["playable"] is False

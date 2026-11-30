@@ -59,11 +59,17 @@ _WORRY = re.compile(
 )
 _IMMINENT = re.compile(
     r"\b(?:about to|in a moment|starts soon|in (?:a few |a couple of |\w+ )?(?:minutes?|mins?)|"
-    r"zaraz|za chwile|za \w+ minut\w*)\b"
+    r"zaraz|za chwile|za minute|za \w+ minut\w*)\b"
 )
 _SPEAKING_EVENT = re.compile(
     r"\b(?:present(?:ing|ation)?|speak(?:ing)?|speech|talk|pitch|call|on stage|"
     r"wystap\w*|prezent\w*|rozmow\w*|spotkan\w*|na scene)\b"
+)
+_FEARED_MOMENT = re.compile(
+    r"\b(?:when|what if|they ask|questions?|opening|ending|first (?:line|slide|question)|"
+    r"freeze|blank|stumble|forget|los(?:e|ing) my place|"
+    r"kiedy|gdy|jak zapytaj\w*|pytan\w*|poczatek|zakonczen\w*|"
+    r"pierwsz\w* (?:zdani\w*|slajd\w*)|zatn\w*|zablokuj\w*|zapomn\w*)\b"
 )
 
 
@@ -97,6 +103,13 @@ def _reframe_request(question: str) -> bool:
     ))
 
 
+def reframe_question(question: str, language: str) -> str | None:
+    if not _reframe_request(question) or _FEARED_MOMENT.search(normalize(question)):
+        return None
+    return ("Który moment martwi Cię najbardziej?" if language == "pl"
+            else "Which exact moment feels hardest right now?")
+
+
 def asks_to_reframe_worry(question: str, history: list[dict] | None = None) -> bool:
     if _reframe_request(question):
         return True
@@ -108,7 +121,7 @@ def asks_to_reframe_worry(question: str, history: list[dict] | None = None) -> b
     return bool(len(recent) == 2 and recent[0][0] == "user" and recent[1][0] == "assistant"
                 and isinstance(recent[0][1], str) and _reframe_request(recent[0][1])
                 and isinstance(recent[1][1], str) and recent[1][1].rstrip().endswith("?")
-                and question.strip() and "?" not in question)
+                and question.strip() and ("?" not in question or _FEARED_MOMENT.search(normalize(question))))
 
 
 def requested_passage(question: str) -> tuple[int | None, str]:
