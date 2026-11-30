@@ -49,12 +49,19 @@ def ready(record: Any) -> bool:
     return float(seconds) >= READY_SECONDS
 
 
+def _pending_setup_report(record: dict) -> dict | None:
+    sample = record.get("setup_sample")
+    if not isinstance(sample, dict) or not sample.get("turn") or "feeling" in sample:
+        return None
+    return {"turn": sample["turn"], "kind": "feeling" if "energy" in sample else "energy"}
+
+
 def setup_ready(record: Any) -> bool:
     if not ready(record):
         return False
     if record.get("version") != VERSION:
         return True
-    return (record["speech_seconds"] >= SETUP_SECONDS
+    return (record["speech_seconds"] >= SETUP_SECONDS and not _pending_setup_report(record)
             and all(isinstance(record.get(key), dict) and record[key].get("cues") for key in SETUP_REFS))
 
 
@@ -85,14 +92,11 @@ def screen(database: Any, user_id: str) -> dict:
     first_take = not has_earlier_takes(database, user_id)
     seconds = float((record or {}).get("speech_seconds") or 0)
     complete = setup_can_record(record)
-    sample = (record or {}).get("setup_sample")
-    report = {"turn": sample["turn"], "kind": "feeling" if "energy" in sample else "energy"} if (
-        first_take and not complete and isinstance(sample, dict) and sample.get("turn") and "feeling" not in sample
-    ) else None
+    report = _pending_setup_report(record or {}) if first_take and not complete else None
     return {
         **view, "first_take": first_take, "recording_locked": first_take and not complete,
         "remaining_s": max(0, int(math.ceil(SETUP_SECONDS - seconds))),
-        "can_continue": first_take and not complete and (seconds > 0 or bool((record or {}).get("setup_attempted"))),
+        "can_continue": first_take and not complete and not report and (seconds > 0 or bool((record or {}).get("setup_attempted"))),
         "report": report,
     }
 
