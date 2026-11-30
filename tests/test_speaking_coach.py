@@ -21,8 +21,10 @@ O5  A source change, explicit invalidation or TTL expiry refreshes the derived
   O10 Saved vocal observations reach the coach with the exact spoken passage from the selected Take.
   O11 A comparison uses the two requested recent Takes and gives its example in the reply text.
   O12 A missing clip can receive a speakable example with a delivery direction from words alone.
+  O13 The coach can identify one feared moment before speaking and continue the reframe when the speaker names it.
 PROVES   O11 -> test_last_two_recordings_get_one_sayable_line_in_speaking_coach_text
          O12 -> test_missing_audio_can_offer_the_words_and_an_example_delivery
+         O13 -> test_pre_speech_reframe_continues_without_a_recording_or_setup_question
          O1 -> test_routes_without_an_llm_classifier
          O2 -> test_sparse_and_rich_contexts_are_explicit
          O3 -> test_rich_context_is_owner_scoped_and_has_no_project_chat
@@ -768,3 +770,30 @@ def test_missing_audio_can_offer_the_words_and_an_example_delivery():
     assert result[0]["answer"].split("\n\n")[1:] == [
         "Zacznijmy w piątek.", "Zrób krótką pauzę przed „w piątek”.",
     ]
+
+
+def test_pre_speech_reframe_continues_without_a_recording_or_setup_question(monkeypatch):
+    database = FakeDB(rich=False)
+    worry = "I'm nervous about my presentation in a few minutes."
+    clarifier = "Which exact moment feels hardest right now?"
+    concern = "When they ask why we need the pilot. I know a case where we caught the problem early."
+    example = "You already have a case you can explain. Try: ‘The pilot helped us catch the problem early.’ Say it in your own words."
+
+    def generate(**kwargs):
+        assert "If they have not identified the moment they fear" in kwargs["system"]
+        assert "breathing or pacing tip" not in kwargs["system"]
+        if kwargs["user"] == worry:
+            return _result(clarifier)
+        assert kwargs["user"] == concern
+        assert kwargs["messages_override"][-3:-1] == history
+        return _result(example)
+
+    monkeypatch.setattr("services.llm.chat_complete", generate)
+    monkeypatch.setattr("services.llm.embed", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(speaking_coach, "_mode_reply", lambda *_args, **_kwargs: pytest.fail("reframe reached voice setup"))
+    first = speaking_coach.answer(database, USER, worry, app_config=_config())
+    assert first[0]["answer"] == clarifier
+    history = [{"role": "user", "content": worry}, {"role": "assistant", "content": clarifier}]
+    followup = speaking_coach.answer(database, USER, concern, history=history, app_config=_config())
+    assert followup[0]["answer"] == example
+    assert not followup[0].get("row_metadata")

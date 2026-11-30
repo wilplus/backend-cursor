@@ -112,12 +112,21 @@ WORDS_ONLY_RULES = (
 )
 
 REFRAME_RULES = (
-    "The speaker explicitly asks to look at a worry differently. Acknowledge it "
-    "in their own terms. Name a concrete resource they said they have and give "
-    "one short reframing line or action they can actually use before speaking. "
-    "For example, use a rehearsed opening or a customer example they know as "
-    "the next thing to do even if they feel nervous. Do not diagnose how they "
-    "feel, claim to have heard the worry, or promise an outcome."
+    "The speaker wants help with a worry before speaking. Keep this brief and calm. "
+    "If they have not identified the moment they fear, ask just one short question "
+    "to find it and stop. Continue with the moment they name in reply. "
+    "Once you know the moment, acknowledge the worry in their words and reframe it "
+    "as one manageable action they can take. Name a resource they actually reported, "
+    "such as a rehearsed opening or a customer example they know. If no resource "
+    "is known, offer one simple action they can take with what they already said. "
+    "Show one short line they could say at that moment and invite them to talk "
+    "through the same point in their own words. Let the example demonstrate the "
+    "delivery. Avoid routine instructions about speed, pitch, volume or breathing. "
+    "Use the same sample line in wording.words and put the direction for audio "
+    "generation in wording.delivery. Leave wording null while asking what they fear. "
+    "Keep that delivery direction out of the reply text. "
+    "Don't claim a player is available unless one is attached. Do not diagnose "
+    "how they feel, claim to have heard the worry, or promise an outcome."
 )
 
 PRACTICE_HANDOFF_RULES = """

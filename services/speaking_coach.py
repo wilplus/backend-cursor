@@ -38,7 +38,7 @@ from services.speaking_coach_passages import (
     Evidence, Source, comparison_evidence, delivery_evidence, excerpts, ideal_document_text, practice_tags,
     rank_evidence, transcript_evidence,
 )
-from services.speaking_coach_scope import TalkScope, resolve_scope, select_takes
+from services.speaking_coach_scope import TalkScope, asks_to_reframe_worry, resolve_scope, select_takes
 
 logger = logging.getLogger(__name__)
 
@@ -1041,9 +1041,8 @@ def _brief_general_turn(route: str, question: str, history: Optional[list[dict]]
 
 
 def _turn_system(packet: ContextPacket, selected: tuple[Evidence, ...], question: str,
-                 practice_prompt: str) -> str:
+                 practice_prompt: str, *, reframe: bool) -> str:
     from services import speaker_memory
-    from services.speaking_coach_scope import asks_to_reframe_worry
 
     preference = speaker_memory.prompt_block(packet.private_memory)
     if packet.scope_status == "resolved" and preference:
@@ -1053,7 +1052,18 @@ def _turn_system(packet: ContextPacket, selected: tuple[Evidence, ...], question
               + practice_prompt)
     transcripts = [item.text for item in selected if item.source_type == "take_transcript" and not item.spoken_text]
     system += support_evidence(stated_support(question, transcripts))
-    return system + "\n\n" + REFRAME_RULES if asks_to_reframe_worry(question) else system
+    return system + "\n\n" + REFRAME_RULES if reframe else system
+
+
+def _turn_messages(system: str, history: list, question: str, search_question: str, *,
+                   scoped: bool, reframe: bool) -> list[dict[str, str]]:
+    messages = [{"role": "system", "content": system}]
+    if not scoped or reframe:
+        messages.extend(_prompt_history(history))
+    elif search_question != question:
+        messages.append({"role": "user", "content": search_question[:1400]})
+    messages.append({"role": "user", "content": (question or "").strip()})
+    return messages
 
 
 def _finish_catalogue_practice(answer: str, question: str, language: str, practice_prompt: str) -> str:
@@ -1173,6 +1183,11 @@ def answer(
 
     history = list(history or [])
     language = resolve_content_language(typed_message=question)
+    if asks_to_reframe_worry(question, history):
+        return _answer_body(
+            database, user_id, question, history=history, app_config=app_config,
+            topic=topic, presentation_id=presentation_id, session_has_recording=session_has_recording,
+        )
     handled = _mode_reply(
         database, user_id, question, history, language, topic=topic,
         presentation_id=presentation_id or "default",
@@ -1198,6 +1213,7 @@ def _answer_body(
     route = classify_turn(question, history)
     if route == "product_faq":
         return None
+    reframe = asks_to_reframe_worry(question, history)
 
     from services.content_language import complete_in_language, resolve_content_language
     from services.llm_config import SPEC_SPEAKING_COACH, SPEC_SPEAKING_COACH_TAKE
@@ -1220,19 +1236,15 @@ def _answer_body(
         scoped=scoped, user_id=str(user_id) if user_id else None,
         comparison_takes=packet.comparison_takes,
     )
-    if pace := _chat_pace_offer(database, user_id, search_question, target_language, selected,
-                                exact_snippet=packet.exact_snippet):
+    if not reframe and (pace := _chat_pace_offer(database, user_id, search_question, target_language, selected,
+                                               exact_snippet=packet.exact_snippet)):
         return pace, packet.debug(selected_evidence=len(selected))
-    practice_prompt = _practice_prompt(packet, search_question, selected)
-    system = _turn_system(packet, selected, question, practice_prompt)
-    system = _with_mode(system, database, user_id, question, history, topic=topic,
-                        presentation_id=presentation_id, session_has_recording=session_has_recording)
-    messages = [{"role": "system", "content": system}]
-    if not scoped:
-        messages.extend(_prompt_history(history))
-    elif search_question != question:
-        messages.append({"role": "user", "content": search_question[:1400]})
-    messages.append({"role": "user", "content": (question or "").strip()})
+    practice_prompt = "" if reframe else _practice_prompt(packet, search_question, selected)
+    system = _turn_system(packet, selected, question, practice_prompt, reframe=reframe)
+    if not reframe:
+        system = _with_mode(system, database, user_id, question, history, topic=topic,
+                            presentation_id=presentation_id, session_has_recording=session_has_recording)
+    messages = _turn_messages(system, history, question, search_question, scoped=scoped, reframe=reframe)
     retrieval_ms = packet.retrieval_ms + int((time.perf_counter() - ranking_started) * 1000)
 
     call_count = 0
@@ -1299,6 +1311,8 @@ def _answer_body(
         route, packet.cache_hit, packet.db_reads, len(selected), call_count,
         debug["model_duration_ms"], retrieval_ms,
     )
+    if reframe:
+        return {"answer": clean, "show_record_ui": False, "suggested_action": None}, debug
     clean = _finish_reflection(clean, question, target_language)
     clean = _finish_catalogue_practice(clean, question, target_language, practice_prompt)
     clean = _with_appraisal_tip(clean, question, target_language, system)
