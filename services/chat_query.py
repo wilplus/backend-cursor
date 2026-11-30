@@ -1363,34 +1363,9 @@ def answer_chat(database, *, user_id, question: str, history, context,
         stop = _coach_intercept(database, user_id, question, context, history, app_config)
         if stop:
             return finalize(*stop)
-        if user_id:
-            from services.content_language import resolve_content_language
-            from services.warmup_chat import for_turn as warmup_turn
-
-            warmup = warmup_turn(
-                database, str(user_id), user_client_id, question, history,
-                resolve_content_language(typed_message=question), topic=_chat_topic(context),
-            )
-            if warmup is not None:
-                return finalize(_reply(warmup["answer"], row_metadata=warmup["row_metadata"]), "speaking_coach")
-        if user_id and user_client_id:
-            from services import chat_practice
-            from services import chat_voice_reference
-            from services.content_language import resolve_content_language
-
-            if practice := chat_practice.main_chat_continuation(database, str(user_id), user_client_id, question):
-                text, metadata = practice
-                return finalize(_reply(text, debug={}, row_metadata=metadata), "speaking_coach")
-            reference = chat_voice_reference.resolve(database, str(user_id), user_client_id, question)
-            if reference is not None:
-                language = resolve_content_language(
-                    typed_message=question, fallback=(reference.evidence or {}).get("language"),
-                )
-                text, metadata = chat_voice_reference.feedback(reference, language, str(user_id))
-                return finalize({
-                    "answer": text, "bubbles": [text], "show_record_ui": False,
-                    "row_metadata": metadata,
-                }, "speaking_coach")
+        voice = _coach_recorded_turn(database, user_id, user_client_id, question, history, context)
+        if voice is not None:
+            return finalize(voice, "speaking_coach")
     for failure, intercept in _intercepts(user_id, app_config, ordinary_coach=ordinary_coach):
         try:
             claimed = intercept(user_id, question, context, history)
@@ -1404,6 +1379,38 @@ def answer_chat(database, *, user_id, question: str, history, context,
         coach=ordinary_coach, topic=_chat_topic(context), presentation_id=project_id or "default",
         session_has_recording=bool(take_id),
     ))
+
+
+def _coach_recorded_turn(database, user_id, user_client_id, question, history, context):
+    """Answer warm-up first, then a guided practice or cited chat clip."""
+    from services import chat_practice, chat_voice_reference
+    from services.content_language import resolve_content_language
+    from services.warmup_chat import for_turn as warmup_turn
+
+    if not user_id:
+        return None
+    user = str(user_id)
+    warmup = warmup_turn(
+        database, user, user_client_id, question, history,
+        resolve_content_language(typed_message=question), topic=_chat_topic(context),
+    )
+    if warmup is not None:
+        return _reply(warmup["answer"], row_metadata=warmup["row_metadata"])
+    if not user_client_id:
+        return None
+    if practice := chat_practice.main_chat_continuation(database, user, user_client_id, question):
+        text, metadata = practice
+        return _reply(text, debug={}, row_metadata=metadata)
+    reference = chat_voice_reference.resolve(database, user, user_client_id, question)
+    if reference is None:
+        return None
+    language = resolve_content_language(
+        typed_message=question, fallback=(reference.evidence or {}).get("language"),
+    )
+    text, metadata = chat_voice_reference.feedback(reference, language, user)
+    return {
+        "answer": text, "bubbles": [text], "show_record_ui": False, "row_metadata": metadata,
+    }
 
 
 def _coach_intercept(database, user_id, question, context, history, app_config, project_id=None, take_id=None):
