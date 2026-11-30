@@ -7260,19 +7260,14 @@ class DatabaseService:
         """Write the one VV baseline row."""
         if not user_id or not isinstance(record, dict):
             return False
-        self.client.table("user_vv_baseline").upsert({
-            "user_id": str(user_id),
-            "version": record.get("version") or "vv-1",
-            "speech_seconds": float(record.get("speech_seconds") or 0.0),
-            "cues": record.get("cues") if isinstance(record.get("cues"), dict) else {},
-            "energy_low": record.get("energy_low"),
-            "energy_high": record.get("energy_high"),
-            "feeling_positive": record.get("feeling_positive"),
-            "feeling_negative": record.get("feeling_negative"),
-            "listeners": record.get("listeners") if isinstance(record.get("listeners"), dict) else {},
-            "appraisal": bool(record.get("appraisal")),
-            "ready_announced": bool(record.get("ready_announced")),
-        }).execute()
+        # Warm-up cues and seconds are updated atomically by the audio insert.
+        # Ancillary writes cannot overwrite them with values from an older read.
+        fields = {"energy_low", "energy_high", "feeling_positive", "feeling_negative",
+                  "listeners", "appraisal", "ready_announced"}
+        patch = {key: value for key, value in record.items() if key in fields}
+        self.client.table("user_vv_baseline").upsert(
+            {"user_id": str(user_id), **patch}, default_to_null=False,
+        ).execute()
         return True
 
     def insert_user_acoustic_baseline(

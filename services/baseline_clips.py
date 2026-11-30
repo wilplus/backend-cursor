@@ -46,8 +46,7 @@ def mark_asked(database: Any, user_id: str, key: str) -> None:
     record = load(database, user_id)
     if not isinstance(record, dict):
         return
-    record[key] = {"asked": True}
-    save(database, user_id, record)
+    save(database, user_id, {key: {"asked": True}})
 
 
 def question(database: Any, user_id: str, text: str, language: str) -> dict | None:
@@ -119,9 +118,7 @@ def absorb_later(database: Any, user_id: str, audio: bytes, transcript: str,
     clip = {"cues": cues, "seconds": float(seconds)}
     waiting = _waiting_key(record)
     if waiting:
-        record[waiting] = clip
-        save(database, user_id, record)
+        save(database, user_id, {waiting: clip})
         return
     if record.get("energy_low") is None and quieter_than_usual(suite, record):
-        record["energy_low"] = clip
-        save(database, user_id, record)
+        save(database, user_id, {"energy_low": clip})

@@ -42,23 +42,25 @@ def _scope(row: dict, user: str, turn: str) -> dict:
     }
 
 
-def _fold_baseline(database, user: str, raw: bytes, payload: dict | None) -> None:
-    """Step 4. Add this neutral answer to the baseline when it is still open."""
-    if not payload:
-        return
+def _is_warmup(database, user: str, row: dict) -> bool:
+    from services.vv_baseline import recording_locked
+
+    meta = row.get("metadata") or {}
+    return (
+        meta.get("place") == "speaking"
+        and not any(meta.get(key) for key in ("arc_id", "take_session_id", "chat", "chat_id", "chat_practice_reply_id"))
+        and recording_locked(database, user)
+    )
+
+
+def _collect_later(database, user: str, audio: bytes, payload: dict) -> None:
+    from services.baseline_clips import absorb_later
+
     try:
-        from services.vv_baseline import absorb_answer
-
-        seconds = float(payload.get("duration_ms") or 0) / 1000.0
-        transcript = str(payload.get("transcript") or "")
-        language = str(payload.get("language") or "pl")
-        absorb_answer(database, user, raw, transcript, language, seconds)
-        from services.baseline_clips import absorb_later
-
-        absorb_later(database, user, raw, transcript, language, seconds)
+        absorb_later(database, user, audio, str(payload.get("transcript") or ""),
+                     str(payload.get("language") or "pl"), float(payload.get("duration_ms") or 0) / 1000.0)
     except Exception:
-        logger.warning("vv baseline: this answer was not folded", exc_info=True)
-        return
+        logger.warning("vv baseline: later answer was not folded", exc_info=True)
 
 
 def save(database, user: str, turn: str, raw: bytes, content_type: str, receipt: str) -> dict:
@@ -77,12 +79,21 @@ def save(database, user: str, turn: str, raw: bytes, content_type: str, receipt:
     if (not payload or payload.get("audio_hash") != digest
             or any(payload.get(key) != value for key, value in _scope(row, user, turn).items())):
         raise Refusal("VOICE_RECEIPT_INVALID", "This recording could not be verified.", 422)
-    _fold_baseline(database, user, raw, payload)
+    warmup = _is_warmup(database, user, row)
+    analysis = analyze(database, user, raw, payload, warmup=warmup)
+    if warmup:
+        from services.vv_baseline import warmup_evidence
+
+        evidence = warmup_evidence(analysis)
+        if evidence:
+            analysis["warmup"] = evidence
     created = (database.client.table(TABLE).upsert({
         "message_id": row["id"], "content_type": content_type,
         "audio": "\\x" + raw.hex(), "sha256": digest,
-        "analysis": analyze(database, user, raw, payload),
+        "analysis": analysis,
     }, on_conflict="message_id", ignore_duplicates=True).execute().data or [])
+    if created and not warmup:
+        _collect_later(database, user, raw, payload)
     if not created:
         winner = _attachment(database, row["id"], "sha256")
         if not winner or winner.get("sha256") != digest:

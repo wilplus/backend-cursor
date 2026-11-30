@@ -110,7 +110,7 @@ def _measure(audio: bytes, transcript: str, *, practice_words: list[dict] | None
         return {}
 
 
-def analyze(database, user: str, audio: bytes, receipt: dict) -> dict:
+def analyze(database, user: str, audio: bytes, receipt: dict, *, warmup: bool = False) -> dict:
     """Keep the Take's measurements private and preserve the original spoken
     words. A try after an intervention also keeps its VV suite on
     ``metrics``, which is the attempt the reply compares."""
@@ -127,6 +127,8 @@ def analyze(database, user: str, audio: bytes, receipt: dict) -> dict:
         metrics = _measure(
             audio, transcript, practice_words=receipt.get("words") or [],
             language=language, suite=True)
+    elif warmup:
+        metrics = _measure(audio, transcript, language=language, suite=True)
     else:
         metrics = _measure(audio, transcript)
     if metrics and voice_confidence.enabled():

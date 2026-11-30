@@ -52,7 +52,7 @@ def progress(record: Any) -> float:
     seconds = record.get("speech_seconds")
     if not isinstance(seconds, (int, float)) or isinstance(seconds, bool):
         return 0.0
-    return max(0.0, min(1.0, float(seconds) / READY_SECONDS))
+    return 1.0 if ready(record) else max(0.0, min(0.99, float(seconds) / READY_SECONDS))
 
 
 def public(record: Any) -> dict:
@@ -67,24 +67,36 @@ def screen(database: Any, user_id: str) -> dict:
     return view
 
 
-def fold(record: dict, suite: dict, seconds: float) -> dict:
-    """Step 1. Add one answer's cues. Mean and spread update in place."""
-    from services.moment_picker_vv import flat
+def _timed_speech(words: list[dict], limit: float) -> float:
+    """Sum signed transcript word spans, merging overlaps and excluding gaps."""
+    total = end = 0.0
+    for word in sorted(words, key=lambda item: item["start"]):
+        start, stop = max(end, word["start"]), min(limit, word["end"])
+        if stop > start:
+            total += stop - start
+            end = stop
+    return total
 
-    nxt = dict(record)
-    cues = dict(nxt.get("cues") or {})
-    heard = flat(suite)
-    for key, value in heard.items():
-        slot = dict(cues.get(key) or {"mean": 0.0, "m2": 0.0, "n": 0})
-        n = int(slot.get("n") or 0) + 1
-        delta = value - float(slot.get("mean") or 0.0)
-        mean = float(slot.get("mean") or 0.0) + delta / n
-        m2 = float(slot.get("m2") or 0.0) + delta * (value - mean)
-        slot.update(mean=mean, m2=m2, n=n, sd=(m2 / n) ** 0.5 if n else 0.0)
-        cues[key] = slot
-    nxt["cues"] = cues
-    nxt["speech_seconds"] = float(nxt.get("speech_seconds") or 0.0) + max(0.0, float(seconds))
-    return nxt
+
+def warmup_evidence(analysis: dict) -> dict | None:
+    """Private, measured contribution consumed when the audio row is saved."""
+    from services.chat_mode import is_skip
+    from services.chat_voice_attempt import _words
+    from services.moment_picker_vv import flat
+    from services.plan_flow import MIN_VOICED_SEC
+
+    transcript = str(analysis.get("transcript") or "").strip()
+    if not transcript or is_skip(transcript):
+        return None
+    metrics = analysis.get("metrics") or {}
+    voiced = metrics.get("voiced_duration_sec", 0)
+    duration = (metrics.get("vv") or {}).get("vocal", {}).get("duration_s", 0)
+    cues = flat(metrics.get("vv"))
+    if not voiced or not duration or not cues:
+        return None
+    words = _words((analysis.get("verbal_cues") or {}).get("words"))
+    seconds = round(min(120.0, voiced, _timed_speech(words, duration)), 3)
+    return {"seconds": seconds, "cues": cues} if seconds >= MIN_VOICED_SEC else None
 
 
 def normalise(suite: Any, record: Any) -> dict[str, float] | None:
@@ -166,34 +178,7 @@ def mark_appraisal(database: Any, user_id: str) -> None:
     record = load(database, user_id) or blank()
     if record.get("appraisal"):
         return
-    record["appraisal"] = True
-    save(database, user_id, record)
-
-
-def absorb_answer(database: Any, user_id: str, audio: bytes, transcript: str,
-                   language: str, seconds: float) -> dict:
-    """Step 4. Measure this neutral answer and add it, unless it is a skip.
-
-    A ready baseline is left as it is. The returned view is what a screen
-    may see, plus ``just_ready`` when this answer crossed the line.
-    """
-    from services.chat_mode import is_skip
-
-    record = load(database, user_id) or blank()
-    view = public(record)
-    if ready(record) or is_skip(transcript) or seconds <= 0 or not audio:
-        view["just_ready"] = False
-        return view
-    suite = _measure(audio, transcript, language)
-    if suite is None:
-        view["just_ready"] = False
-        return view
-    folded = fold(record, suite, seconds)
-    was = ready(record)
-    save(database, user_id, folded)
-    view = public(folded)
-    view["just_ready"] = ready(folded) and not was
-    return view
+    save(database, user_id, {"appraisal": True})
 
 
 def _measure(audio: bytes, transcript: str, language: str) -> dict | None:
@@ -221,8 +206,7 @@ def remember_listener(database: Any, user_id: str, presentation_id: str,
     listeners[presentation_id or "default"] = {
         "listener": listener.strip(), "setting": setting.strip(), "followup": followup,
     }
-    record["listeners"] = listeners
-    save(database, user_id, record)
+    save(database, user_id, {"listeners": listeners})
 
 
 def listener_for(record: Any, presentation_id: str) -> dict | None:
@@ -272,6 +256,4 @@ def recording_locked(database: Any, user_id: str | None) -> bool:
 
 def announce_ready(database: Any, user_id: str) -> None:
     """Step 4. The ready line has been said, so it is not said again."""
-    record = load(database, user_id) or blank()
-    record["ready_announced"] = True
-    save(database, user_id, record)
+    save(database, user_id, {"ready_announced": True})
