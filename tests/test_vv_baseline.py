@@ -22,7 +22,7 @@ from types import SimpleNamespace
 import pytest
 
 from services import warmup_chat
-from services.vv_baseline import blank, normalise, progress, ready, warmup_evidence
+from services.vv_baseline import SETUP_REFS, blank, normalise, progress, ready, setup_can_record, setup_ready, warmup_evidence
 from services.warmup_chat import one_question
 
 
@@ -43,7 +43,12 @@ def test_sixty_seconds_with_cues_is_ready():
     missed = {**_record(60), "cues": {}}
     assert ready(missed) is False
     assert progress(missed) < 1
-    assert progress(_record(60)) == 1
+    assert progress(_record(60)) == .2
+    assert not setup_ready(_record(300))
+    full = {**_record(300), **{key: {"cues": {"pitch_mean_st": 12}} for key in SETUP_REFS}}
+    assert setup_ready(full) and progress(full) == 1
+    assert setup_ready({**_record(60), "version": "vv-1"})
+    assert setup_can_record({**_record(25), "setup_continued": True})
 
 
 @pytest.mark.parametrize("transcript", ["I spoke to the team", "Rozmawiałem z zespołem"])
@@ -88,7 +93,7 @@ def test_a_skip_keeps_the_current_question(monkeypatch, language, word):
     history = [{"role": "assistant", "content": question}]
     reply = warmup_chat.for_turn(store, "owner", None, word, history, language, topic=None)
     assert reply["answer"] == question
-    assert reply["row_metadata"]["vv_warmup"] == {"ready": False, "progress": 0.5}
+    assert reply["row_metadata"]["vv_warmup"] == {"ready": False, "progress": 0.1}
 
 
 @pytest.mark.parametrize("language", ["pl", "en"])
@@ -96,7 +101,11 @@ def test_saved_speech_advances_and_final_answer_announces_ready(monkeypatch, lan
     from services import lounge_voice_reply
 
     seconds = 40
-    store = SimpleNamespace(get_user_vv_baseline=lambda _: _record(seconds))
+    def sample():
+        refs = {key: {"cues": {"pitch_mean_st": 12}} for key in SETUP_REFS} if seconds >= 300 else {}
+        return {**_record(seconds), **refs}
+
+    store = SimpleNamespace(get_user_vv_baseline=lambda _: sample())
     monkeypatch.setattr(warmup_chat, "has_earlier_takes", lambda *_: False)
     monkeypatch.setattr(warmup_chat, "announce_ready", lambda *_: None)
     transcript = "Rozmawiałem z zespołem" if language == "pl" else "I spoke to the team"
@@ -107,7 +116,7 @@ def test_saved_speech_advances_and_final_answer_announces_ready(monkeypatch, lan
     reply = warmup_chat.for_turn(store, "owner", "turn", "edited words", [], language, topic=None)
     assert reply["answer"] == f"{language}: {transcript}?"
     assert reply["row_metadata"]["vv_warmup"]["ready"] is False
-    seconds = 60
+    seconds = 300
     reply = warmup_chat.for_turn(store, "owner", "turn", transcript, [], language, topic=None)
     assert reply["answer"] == warmup_chat.READY[language]
     assert reply["row_metadata"]["vv_warmup"] == {"ready": True, "progress": 1.0}
@@ -134,3 +143,37 @@ def test_the_mode_follows_the_event():
     assert resolve(has_baseline=True, session_has_recording=True,
                    appraisal=False, question="Is it working?") == "evaluative"
     assert one_question("One two three? And another?") == "One two three?"
+
+
+def test_a_corrupt_file_cannot_unlock_partial_setup(monkeypatch):
+    from services import audio_metrics, lounge_voice_reply, vv_baseline
+    from services.refusal import Refusal
+
+    monkeypatch.setattr(vv_baseline, "recording_locked", lambda *_: True)
+    monkeypatch.setattr(lounge_voice_reply, "read_attempt", lambda *_: None)
+    monkeypatch.setattr(audio_metrics, "decode_audio_to_pcm", lambda *_, **__: None)
+    monkeypatch.setattr(vv_baseline, "save", lambda *_, **__: pytest.fail("a corrupt upload counted as an attempt"))
+    with pytest.raises(Refusal) as invalid:
+        lounge_voice_reply.save_setup_upload(object(), object(), "owner", b"broken", "audio/mpeg", "bad.mp3", "en")
+    assert invalid.value.body["code"] == "INVALID_AUDIO"
+
+
+def test_uploaded_voice_keeps_only_distinct_relative_energy_windows(monkeypatch):
+    import numpy as np
+
+    from services import audio_metrics, vv_suite
+    from services.vv_baseline import upload_energy_references
+
+    rate = audio_metrics.SAMPLE_RATE
+    monkeypatch.setattr(audio_metrics, "decode_audio_to_pcm", lambda *_, **__: np.zeros(rate * 80))
+    levels = iter([(-4, 34, 90), (0, 40, 120), (0, 40, 120), (4, 46, 150)])
+
+    def measure(*_):
+        pitch, loudness, pace = next(levels)
+        return {"vocal": {"pitch_mean_st": pitch, "loudness_mean_db": loudness, "speech_rate_wpm": pace}}
+
+    monkeypatch.setattr(vv_suite, "measure", measure)
+    words = [{"word": "sample", "start": start, "end": start + .8} for start in range(80)]
+    references = upload_energy_references(b"fixture", {"language": "en", "verbal_cues": {"words": words}}, "source")
+    assert {name: data["start_s"] for name, data in references.items()} == {"energy_low": 0, "energy_high": 60}
+    assert all(data["message_id"] == "source" for data in references.values())

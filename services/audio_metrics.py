@@ -96,7 +96,7 @@ def ffmpeg_input(audio_bytes: bytes) -> Iterator[Tuple[str, Optional[bytes]]]:
             pass
 
 
-def decode_audio_to_pcm(audio_bytes: bytes) -> Optional[np.ndarray]:
+def decode_audio_to_pcm(audio_bytes: bytes, *, max_seconds: int | None = None) -> Optional[np.ndarray]:
     """Decode webm/m4a/any audio → 16kHz mono float32 PCM via ffmpeg."""
     ffmpeg_exe = _resolve_ffmpeg_executable()
     if not ffmpeg_exe:
@@ -107,6 +107,7 @@ def decode_audio_to_pcm(audio_bytes: bytes) -> Optional[np.ndarray]:
             proc = subprocess.run(
                 [
                     ffmpeg_exe, "-i", source,
+                    *(["-t", str(max_seconds)] if max_seconds is not None else []),
                     "-f", "s16le", "-acodec", "pcm_s16le",
                     "-ar", str(SAMPLE_RATE), "-ac", "1",
                     "pipe:1",

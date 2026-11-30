@@ -13,7 +13,11 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 READY_SECONDS = 60.0
-VERSION = "vv-1"
+VERSION = "vv-2"
+SETUP_SECONDS = 300.0
+SETUP_REFS = ("energy_low", "energy_high", "feeling_positive", "feeling_negative")
+SETUP_ENERGY = {"low", "medium", "high", "unsure"}
+SETUP_FEELING = {"pleasant", "neutral", "unpleasant", "mixed", "unsure"}
 
 
 def blank() -> dict:
@@ -45,6 +49,19 @@ def ready(record: Any) -> bool:
     return float(seconds) >= READY_SECONDS
 
 
+def setup_ready(record: Any) -> bool:
+    if not ready(record):
+        return False
+    if record.get("version") != VERSION:
+        return True
+    return (record["speech_seconds"] >= SETUP_SECONDS
+            and all(isinstance(record.get(key), dict) and record[key].get("cues") for key in SETUP_REFS))
+
+
+def setup_can_record(record: Any) -> bool:
+    return bool(isinstance(record, dict) and (record.get("setup_continued") or setup_ready(record)))
+
+
 def progress(record: Any) -> float:
     """Step 4. How full the warm-up is, from 0 to 1. Not a score."""
     if not isinstance(record, dict):
@@ -52,7 +69,8 @@ def progress(record: Any) -> float:
     seconds = record.get("speech_seconds")
     if not isinstance(seconds, (int, float)) or isinstance(seconds, bool):
         return 0.0
-    return 1.0 if ready(record) else max(0.0, min(0.99, float(seconds) / READY_SECONDS))
+    duration = SETUP_SECONDS if record.get("version") == VERSION else READY_SECONDS
+    return min(1.0, max(0.0, float(seconds) / duration))
 
 
 def public(record: Any) -> dict:
@@ -62,9 +80,21 @@ def public(record: Any) -> dict:
 
 def screen(database: Any, user_id: str) -> dict:
     """Steps 4 and 5. The bar, and whether official recording is still locked."""
-    view = public(load(database, user_id))
-    view["recording_locked"] = recording_locked(database, user_id)
-    return view
+    record = load(database, user_id)
+    view = public(record)
+    first_take = not has_earlier_takes(database, user_id)
+    seconds = float((record or {}).get("speech_seconds") or 0)
+    complete = setup_can_record(record)
+    sample = (record or {}).get("setup_sample")
+    report = {"turn": sample["turn"], "kind": "feeling" if "energy" in sample else "energy"} if (
+        first_take and not complete and isinstance(sample, dict) and sample.get("turn") and "feeling" not in sample
+    ) else None
+    return {
+        **view, "first_take": first_take, "recording_locked": first_take and not complete,
+        "remaining_s": max(0, int(math.ceil(SETUP_SECONDS - seconds))),
+        "can_continue": first_take and not complete and (seconds > 0 or bool((record or {}).get("setup_attempted"))),
+        "report": report,
+    }
 
 
 def _timed_speech(words: list[dict], limit: float) -> float:
@@ -78,7 +108,7 @@ def _timed_speech(words: list[dict], limit: float) -> float:
     return total
 
 
-def warmup_evidence(analysis: dict) -> dict | None:
+def warmup_evidence(analysis: dict, *, max_seconds: float = 120.0) -> dict | None:
     """Private, measured contribution consumed when the audio row is saved."""
     from services.chat_mode import is_skip
     from services.chat_voice_attempt import _words
@@ -102,7 +132,7 @@ def warmup_evidence(analysis: dict) -> dict | None:
         # A segment is coarser than a word span. Bound it by the amount of
         # recognized speech so a long background gap cannot fill the meter.
         speech = min(speech, 1.5 * sum(len(segment["word"].split()) for segment in segments))
-    seconds = round(min(120.0, voiced, speech), 3)
+    seconds = round(min(max_seconds, voiced, speech), 3)
     return {"seconds": seconds, "cues": cues} if seconds >= MIN_VOICED_SEC else None
 
 
@@ -149,6 +179,9 @@ def _row_to_record(row: dict) -> dict:
         "listeners": row.get("listeners") if isinstance(row.get("listeners"), dict) else {},
         "appraisal": bool(row.get("appraisal")),
         "ready_announced": bool(row.get("ready_announced")),
+        "setup_continued": bool(row.get("setup_continued")),
+        "setup_attempted": bool(row.get("setup_attempted")),
+        "setup_sample": row.get("setup_sample"),
     })
     return record
 
@@ -256,7 +289,7 @@ def recording_locked(database: Any, user_id: str | None) -> bool:
     except Exception:
         logger.warning("vv baseline: the lock could not be read", exc_info=True)
         return False
-    if ready(record):
+    if setup_can_record(record):
         return False
     return not has_earlier_takes(database, user_id)
 
@@ -264,3 +297,64 @@ def recording_locked(database: Any, user_id: str | None) -> bool:
 def announce_ready(database: Any, user_id: str) -> None:
     """Step 4. The ready line has been said, so it is not said again."""
     save(database, user_id, {"ready_announced": True})
+
+
+def upload_energy_references(audio: bytes, analysis: dict, message_id: str) -> dict:
+    """Relative delivery within verified speech windows of one uploaded source."""
+    from statistics import median
+    import numpy as np
+
+    from services.audio_metrics import SAMPLE_RATE, decode_audio_to_pcm
+    from services.moment_picker_vv import flat
+    from services.vv_suite import measure
+
+    timing = (analysis.get("verbal_cues") or {}).get("words") or []
+    if not timing:
+        return {}
+    pcm = decode_audio_to_pcm(audio, max_seconds=901)
+    if pcm is None or len(pcm) > 900 * SAMPLE_RATE:
+        return {}
+    windows = []
+    for start in range(0, len(pcm) // SAMPLE_RATE, 20):
+        end = min(start + 20, len(pcm) / SAMPLE_RATE)
+        words = [word for word in timing if start <= word["start"] < word["end"] <= end]
+        voiced = _timed_speech(words, end)
+        samples = pcm[start * SAMPLE_RATE:int(end * SAMPLE_RATE)]
+        if voiced < 8 or np.mean(np.abs(samples) >= .995) > .01:
+            continue
+        suite = measure(samples, " ".join(word["word"] for word in words), analysis["language"])
+        cues = flat(suite)
+        loudness = (suite.get("vocal") or {}).get("loudness_mean_db")
+        if isinstance(loudness, (int, float)) and math.isfinite(loudness):
+            cues["loudness_mean_db"] = float(loudness)
+        if all(key in cues for key in ("pitch_mean_st", "loudness_mean_db", "speech_rate_wpm")):
+            windows.append({"cues": cues, "seconds": voiced, "start_s": start, "end_s": end,
+                            "message_id": message_id, "source": "acoustic_within_recording"})
+    return _separated_energy(windows, median) if len(windows) >= 4 else {}
+
+
+def _separated_energy(windows: list[dict], median: Any) -> dict:
+    scales = {"pitch_mean_st": 2, "loudness_mean_db": 3, "speech_rate_wpm": 24}
+    middle = {key: median(window["cues"][key] for window in windows) for key in scales}
+
+    def shifts(window):
+        return {key: (window["cues"][key] - middle[key]) / scale for key, scale in scales.items()}
+
+    ranked = sorted(windows, key=lambda window: sum(shifts(window).values()))
+    found = {}
+    if sum(value <= -.75 for value in shifts(ranked[0]).values()) >= 2:
+        found["energy_low"] = ranked[0]
+    if sum(value >= .75 for value in shifts(ranked[-1]).values()) >= 2:
+        found["energy_high"] = ranked[-1]
+    return found
+
+
+def setup_report(database: Any, user: str, turn: str, kind: str, value: str) -> bool:
+    """Save a self-report on the saved clip that the current question refers to."""
+    options = {"energy": SETUP_ENERGY, "feeling": SETUP_FEELING}
+    if value not in options.get(kind, set()):
+        return False
+    result = database.client.rpc("save_voice_setup_report_v1", {
+        "p_owner": user, "p_turn": turn, "p_kind": kind, "p_value": value,
+    }).execute()
+    return result.data is True

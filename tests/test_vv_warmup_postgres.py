@@ -44,6 +44,7 @@ def apply_migrations():
         names = (
             "add_lounge_messages_table", "a_speaker_keeps_their_vv_baseline",
             "a_spoken_lounge_reply_keeps_its_recording", "a_saved_voice_answer_counts_toward_warmup_once",
+            "voice_setup_accepts_a_recording_or_saved_answers",
         )
         cursor.execute("ALTER DEFAULT PRIVILEGES GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO service_role")
         for name in names:
@@ -69,10 +70,12 @@ def _new_turns(count):
     return owner, turns
 
 
-def _attach(turn, seconds, rate, *, commit=True, measured=True):
+def _attach(turn, seconds, rate, *, commit=True, measured=True, sample=False):
     analysis = {"warmup": {"seconds": seconds, "cues": {
         "speech_rate_wpm": rate, "pitch_mean_st": 11, "pause_share": 0.2,
     }}} if measured else {}
+    if sample:
+        analysis["setup_sample"] = {"turn": turn, "message_id": turn}
     with psycopg2.connect(DSN) as conn, conn.cursor() as cursor:
         cursor.execute("SET LOCAL ROLE service_role")
         cursor.execute("""
@@ -103,10 +106,10 @@ def test_distinct_warmup_uploads_are_merged_and_retries_count_once():
     seconds, cues = _baseline(owner)
     assert seconds == 50
     assert cues["speech_rate_wpm"] == {"n": 2, "mean": 120, "m2": 800, "sd": 20}
-    _attach(final, 10, 130)
+    _attach(final, 250, 130)
     _attach(after, 20, 170)
     seconds, cues = _baseline(owner)
-    assert seconds == 60
+    assert seconds == 300
     assert cues["speech_rate_wpm"]["n"] == 3
 
 
@@ -188,3 +191,84 @@ def test_voice_append_waits_for_clear_to_release_the_owner_lock():
                     VALUES (%s, %s, 'user', 'text', now(), '{"voice_clip":true}'::jsonb)
                 """, (owner, str(uuid4())))
             retry.rollback()
+
+
+def test_voice_setup_reports_energy_first_and_erases_derived_references():
+    owner, (clip,) = _new_turns(1)
+    other, _ = _new_turns(0)
+    _attach(clip, 40, 120, sample=True)
+    with psycopg2.connect(DSN) as conn, conn.cursor() as cursor:
+        def answer(kind, value, user=owner):
+            cursor.execute("SELECT public.save_voice_setup_report_v1(%s,%s,%s,%s)", (user, clip, kind, value))
+            return cursor.fetchone()[0]
+
+        assert not answer("feeling", "pleasant")
+        assert not answer("energy", "high", other)
+        assert answer("energy", "high")
+        assert answer("energy", "high")  # Retried acknowledgement.
+        assert not answer("energy", "low")
+        assert answer("feeling", "pleasant")
+        cursor.execute("SELECT energy_high, feeling_positive FROM public.user_vv_baseline WHERE user_id=%s", (owner,))
+        assert all(reference["message_id"] == clip for reference in cursor.fetchone())
+        cursor.execute("UPDATE public.lounge_messages SET chat_erased = true WHERE id=%s", (clip,))
+        cursor.execute(
+            "SELECT speech_seconds, setup_sample, energy_high, feeling_positive FROM public.user_vv_baseline WHERE user_id=%s",
+            (owner,),
+        )
+        assert cursor.fetchone() == (0, None, None, None)
+
+
+def test_uploaded_audio_and_source_message_commit_together_and_retry_once():
+    owner, _ = _new_turns(0)
+    clip, invalid = str(uuid4()), str(uuid4())
+    evidence = Json({"warmup": {"seconds": 305, "cues": {"pitch_mean_st": 11, "speech_rate_wpm": 90, "pause_share": .2}},
+                     "setup_refs": {}})
+    with psycopg2.connect(DSN) as conn, conn.cursor() as cursor:
+        stmt = "SELECT public.save_vv_setup_upload_v1(%s,%s,'Uploaded recording',now(),%s,%s,%s,%s,%s)"
+        media = psycopg2.Binary(b"source" * 750000)
+        params = (owner, clip, 340000, media, "audio/mpeg", "a" * 64, evidence)
+        cursor.execute("SELECT public.continue_vv_setup_v1(%s)", (owner,))
+        assert cursor.fetchone() == (False,)
+        for _ in range(2):
+            cursor.execute(stmt, params)
+            assert cursor.fetchone() == (True,)
+        cursor.execute("SELECT speech_seconds FROM public.user_vv_baseline WHERE user_id=%s", (owner,))
+        assert cursor.fetchone() == (305,)
+        cursor.execute("SAVEPOINT invalid_audio")
+        with pytest.raises(psycopg2.errors.CheckViolation):
+            cursor.execute(stmt, (owner, invalid, 340000, media, "video/mp4", "b" * 64, evidence))
+        cursor.execute("ROLLBACK TO invalid_audio")
+        cursor.execute("SELECT count(*) FROM public.lounge_messages WHERE id=%s", (invalid,))
+        assert cursor.fetchone() == (0,)
+        cursor.execute("SELECT public.continue_vv_setup_v1(%s)", (owner,))
+        assert cursor.fetchone() == (True,)
+
+
+def test_reports_on_concurrent_samples_stay_bound_through_hard_deletion():
+    owner, (upload, earlier, later) = _new_turns(3)
+    _attach(upload, 305, 120)
+    _attach(earlier, 20, 120, sample=True)
+    with psycopg2.connect(DSN) as conn, conn.cursor() as cursor:
+        query = "SELECT public.save_voice_setup_report_v1(%s,%s,%s,%s)"
+        cursor.execute(query, (owner, earlier, "energy", "high"))
+        assert cursor.fetchone() == (True,)
+    _attach(later, 20, 120, sample=True)
+    with psycopg2.connect(DSN) as conn, conn.cursor() as cursor:
+        cursor.execute(query, (owner, earlier, "feeling", "pleasant"))
+        assert cursor.fetchone() == (True,)
+        cursor.execute("DELETE FROM public.lounge_messages WHERE id=%s", (earlier,))
+        cursor.execute("SELECT speech_seconds, energy_high, feeling_positive, setup_sample FROM public.user_vv_baseline WHERE user_id=%s",
+                       (owner,))
+        seconds, energy, feeling, sample = cursor.fetchone()
+        assert (seconds, energy, feeling, sample["turn"]) == (305, None, None, later)
+
+
+def test_replaying_upgrade_does_not_reclassify_an_existing_legacy_voice_reference():
+    owner, (clip,) = _new_turns(1)
+    _attach(clip, 80, 120)
+    with psycopg2.connect(DSN) as conn, conn.cursor() as cursor:
+        cursor.execute("UPDATE public.user_vv_baseline SET version='vv-1' WHERE user_id=%s", (owner,))
+        cursor.execute("UPDATE public.lounge_messages SET chat_erased = true WHERE id=%s", (clip,))
+        cursor.execute((MIGRATIONS / "voice_setup_accepts_a_recording_or_saved_answers.sql").read_text())
+        cursor.execute("SELECT version, speech_seconds FROM public.user_vv_baseline WHERE user_id=%s", (owner,))
+        assert cursor.fetchone() == ("vv-1", 0)

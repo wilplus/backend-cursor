@@ -548,59 +548,56 @@
  {
   "id": "FT-01",
   "area": "The first Take",
-  "title": "Will's welcome, then one button",
+  "title": "Voice setup opens in the Speaking Coach conversation",
   "status": "built",
   "screen": "will.hi",
   "prototype": null,
-  "given": "a new member who has just agreed",
-  "when": "Will's chat opens for the first time",
+  "given": "a new member who has agreed and has no official Take",
+  "when": "Speaking Coach opens",
   "then": [
-   "four grey bubbles: \"Hi {name}, and welcome. We'd like to learn what you know and what you could teach others.\"; \"Your first Take is a short introduction: five questions, one slide each. Answer out loud, as you'd explain it to a friend. At the end, you'll get a few words on how you came across.\"; the Wozniak line; \"Record somewhere quiet, …\"",
-   "the right-hand mic action is \"Start your first recording\"",
-   "nothing of the notebook, the Sunday note or life goals shows while onboarded"
+   "one plain opening with equal Upload a recording and Answer a few questions actions",
+   "questions and any speaking hint use separate ordinary coach bubbles, with the small mic in the shared composer",
+   "the composer counts down from five minutes of measured speech; a partial result offers more questions or continuation"
   ],
   "rules": [
-   "N492",
-   "N401 item 1",
-   "N483 item 2",
-   "the-plan.md A1, A5"
+   "N725",
+   "feedback-walk-and-chat.md: First Speaking Coach voice setup"
   ],
   "code": [
-   "be:services/plan.py::first_take_hi",
-   "be:services/plan_flow.py::first_take_hello",
-   "fe:src/components/willab/Lounge.tsx::\"Start your first recording\": the plan's first Take"
+   "be:services/vv_baseline.py::def screen",
+   "fe:src/components/willab/WarmupBubble.tsx::VoiceSetupThread"
   ],
   "tests": [
-   "src/lib/willab/firstTake.test.ts",
-   "tests/test_plan_flow.py"
+   "tests/test_vv_baseline.py",
+   "src/components/willab/LoungeTypedAnswer.test.tsx"
   ],
   "evals": []
  },
  {
   "id": "FT-02",
   "area": "The first Take",
-  "title": "\"Start your first recording\" opens the five questions at once",
+  "title": "The first Take records inside the conversation",
   "status": "built",
   "screen": "first.slide",
   "prototype": null,
-  "given": "Will's welcome with \"Start your first recording\" in the bar",
-  "when": "the speaker taps it",
+  "given": "a speaker who has completed voice setup or accepted a partial result",
+  "when": "they start the first Take and set up the recording",
   "then": [
-   "the recording screens open at once on the five questions: no set-up, no \"How do you feel?\"",
-   "the strip's clock counts up, with no length chosen",
-   "Back, Next slide, and Finish take on the fifth slide"
+   "the chat pane shows the current slide and slide navigation when a deck is present",
+   "the shared composer starts and finishes the recording",
+   "Finish hands the Take to processing and returns to its project conversation"
   ],
   "rules": [
-   "N401 item 2",
-   "N449",
-   "the-plan.md §2 \"The first Take is the onboarding\""
+   "N725",
+   "recording-screens.md: A Take in the conversation"
   ],
   "code": [
-   "fe:src/lib/willab/firstTake.ts",
-   "fe:src/components/willab/Lounge.tsx::\"Start your first recording\": the plan's first Take"
+   "be:services/vv_baseline.py::def recording_locked",
+   "fe:src/components/willab/LabOverlay.tsx::captureInPane"
   ],
   "tests": [
-   "src/lib/willab/firstTake.test.ts"
+   "tests/test_vv_baseline.py",
+   "src/components/willab/chats/ChatComposer.test.tsx"
   ],
   "evals": []
  },
