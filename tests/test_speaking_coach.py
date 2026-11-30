@@ -786,11 +786,17 @@ def test_pre_speech_reframe_continues_without_a_recording_or_setup_question(
     monkeypatch, worry, clarifier, concern, reframe, line, invitation,
 ):
     from services.appraisal_audio import Config
+    from services.llm_config import SPEC_APPRAISAL_GROUNDING
 
     monkeypatch.setattr(Config, "MISTRAL_API_KEY", "")
     database = FakeDB(rich=False)
 
     def generate(**kwargs):
+        if kwargs["spec"] == SPEC_APPRAISAL_GROUNDING:
+            packet = json.loads(kwargs["user"])
+            assert packet["speaker_statements"] == [worry, concern]
+            assert packet["draft_answer"] == reframe and packet["draft_words"] == line
+            return SimpleNamespace(text='{"answer_supported":true,"words_supported":true}')
         assert "If they have not identified the moment they fear" in kwargs["system"]
         assert "breathing or pacing tip" not in kwargs["system"]
         assert kwargs["user"] == concern
@@ -809,3 +815,18 @@ def test_pre_speech_reframe_continues_without_a_recording_or_setup_question(
     sample = followup[0]["row_metadata"]["appraisal_audio"]
     assert sample["words"] == line
     assert sample["playable"] is False
+
+
+def test_appraisal_replaces_an_unsupported_example_before_playback(monkeypatch):
+    from services import appraisal_audio
+
+    review = SimpleNamespace(text='{"answer_supported":true,"words_supported":false}')
+    monkeypatch.setattr("services.llm.chat_complete", lambda **_: review)
+    sample = {"words": "The pilot saved us two weeks.", "style": {"emotion": "warm"}, "playable": True}
+    answer, verified = appraisal_audio.grounded_reply(
+        "You have a pilot example to start with.", sample, "en", ["I have a pilot example."],
+        surface="speaking_coach", user=USER, source=None,
+    )
+    assert answer == "You have a pilot example to start with."
+    assert verified == {**sample, "words": "I’ll start with what matters most here."}
+    assert "two weeks" not in appraisal_audio.with_words(answer, verified, "en")

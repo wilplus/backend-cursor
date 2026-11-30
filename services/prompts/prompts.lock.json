@@ -384,7 +384,7 @@
     "project_chat.prompt_builder": {
       "kind": "source_ref",
       "module": "pending",
-      "sha256": "8aa7cd7a7d36d4b63b7391d3f102e4eb20f83b7fdfbe0f796c7079d3b3c235b3"
+      "sha256": "14df627de463b9ec86860fcfb10f16fe0e7805d08f27059abf482be6daac2a22"
     },
     "project_chat.reflection": {
       "kind": "static",
@@ -465,6 +465,11 @@
       "kind": "source_ref",
       "module": "pending",
       "sha256": "0ed70e325034250a108d1361090f77abfb885f7963af986248de9f042c570a51"
+    },
+    "speaking_coach.appraisal_grounding": {
+      "kind": "static",
+      "module": "coaching_evidence",
+      "sha256": "68c3333b8911e6c6ac6a90e0cef14d5d2f6e4d69ef357b261769e78ba5d65d6d"
     },
     "speaking_coach.chat_attempt": {
       "kind": "source_ref",

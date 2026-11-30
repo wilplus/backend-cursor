@@ -43,7 +43,7 @@ from services.prompts.coaching_evidence import (
     support_evidence,
 )
 from services.lounge_clips import chat_moment_reference, requested_chat_intervention
-from services.speaking_coach import wants_practice
+from services.speaking_coach import appraisal_response_format, wants_practice
 from services.speaking_coach_passages import (
     Evidence,
     Source,
@@ -1776,6 +1776,7 @@ def _model_turn(
             system=system,
             user=user_prompt,
             spec=SPEC_PROJECT_CHAT_TAKE if not reframe and (review or context.current_take.get("transcript")) else SPEC_PROJECT_CHAT,
+            response_format_override=appraisal_response_format() if reframe else None,
             surface="project_chat",
             user_id=user_id,
             session_id=context.take_session_id,
@@ -1986,7 +1987,8 @@ def _answer_general(
     review: Optional[dict] = None,
 ) -> tuple[dict, str]:
     captured_slots: dict[str, str] = {}
-    reframe = asks_to_reframe_worry(question, _project_history(context.project_rows))
+    history = _project_history(context.project_rows)
+    reframe = asks_to_reframe_worry(question, history)
     if reframe and (clarify := reframe_question(question, target_language)):
         return _reply(context, state, clarify, fast_path=True)
     later = _later_passages(context, question, review)
@@ -2020,17 +2022,20 @@ def _answer_general(
         captured_slots[slot] = value
         context = build_context(database, user_id, arc_id, take_session_id=context.take_session_id)
         state = derive_state(context, context.project_rows, None)
-    model_answer, parsed = _select_model_answer(context, state, question, target_language, review, parsed,
-                                               reflect=bool(practice_referent) and not reframe)
+    if reframe:
+        model_answer = _model_answer(parsed)
+    else:
+        model_answer, parsed = _select_model_answer(context, state, question, target_language, review, parsed,
+                                                   reflect=bool(practice_referent))
     metadata = _answer_metadata(
         context, question, passages, parsed if model_answer else None, review, practice_referent,
         later_only=later is not None,
     )
-    answer = model_answer or _project_fallback(context, state, target_language)
     if reframe:
-        answer = _add_appraisal_example(answer, metadata, target_language)
+        answer = _add_appraisal_example(model_answer, metadata, target_language, context, review, history, question)
     else:
-        answer = _make_correction_practisable(context, question, target_language, answer, metadata)
+        answer = _make_correction_practisable(context, question, target_language,
+                                               model_answer or _project_fallback(context, state, target_language), metadata)
     return _reply(
         context,
         state,
@@ -2090,16 +2095,26 @@ def _resolved_reply_moment(context: ProjectChatContext, question: str, passages:
     return snippet, take
 
 
-def _add_appraisal_example(answer: str, metadata: dict, language: str) -> str:
+def _add_appraisal_example(answer: str, metadata: dict, language: str, context: ProjectChatContext,
+                           review: dict | None, history: list[dict], question: str) -> str:
     from services import appraisal_audio
 
     wording = metadata.pop(coach_wording.META, None)
-    sample = appraisal_audio.offer(wording, language, source=metadata.get("coach_moment"))
+    moment = metadata.get("coach_moment")
+    if not moment and review and (snippet := review["anchor"].get("snippet_id")):
+        moment = chat_moment_reference(context.arc_id, context.take_session_id, snippet)
+    statements = [turn["content"] for turn in history if turn.get("role") == "user"]
+    if review and review.get("exact_take_words"):
+        statements.insert(0, review["exact_take_words"])
+    answer, sample = appraisal_audio.prepare_reply(
+        answer, wording, language, statements + [question], surface="project_chat", user=context.user_id, source=moment,
+        scope={"arc_id": context.arc_id, "take_session_id": context.take_session_id},
+    )
     if sample:
         metadata[appraisal_audio.META] = sample
-        if "coach_moment" in metadata:
-            metadata["coach_moment"] = {**metadata["coach_moment"], "playback": False, "practise": False}
-    return appraisal_audio.with_words(answer, sample, language)
+        if moment:
+            metadata["coach_moment"] = {**moment, "playback": False, "practise": False}
+    return answer
 
 
 def _answer_metadata(context: ProjectChatContext, question: str, passages: dict[str, Evidence],

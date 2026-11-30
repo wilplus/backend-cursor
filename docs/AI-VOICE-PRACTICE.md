@@ -8,11 +8,11 @@ The lock (flow, words, rules) is
 
 ## Pre-speech example in chat (N730)
 
-The coach supplies one short line in the speaker's language. The saved reply carries its words and any verified source fragment. On play, the server rechecks ownership, the signed reply and the linked fragment, then obtains the existing processing permit. Voxtral receives the example words and supported delivery tags. The browser fetches the short clip once and replays it from memory so media range requests do not start extra generations. A failed or unavailable example leaves the written words visible.
+The coach supplies one short line in the speaker's language. A grounding check compares the coaching text and example against the speaker's words. When a draft introduces unsupported facts, the coach uses a short lead-in with no factual claims. The saved reply carries the example and any verified source fragment. On play, the server rechecks ownership, the signed reply and the linked fragment, then obtains the existing processing permit. Voxtral receives the example words and supported delivery tags. The browser fetches the short clip once and replays it from memory so media range requests do not start extra generations. A failed or unavailable example leaves the written words visible.
 
 The small mic links the saved retry to that reply. The coach can report a marked change in pace or pitch variation when the intended cue, authorized before clip, same point and both VV suites support it. If that evidence is missing, the coach asks whether the speaker feels better equipped. Odyssey awaits validation on matched clips.
 
-`MISTRAL_API_KEY` and the matching `VOXTRAL_APPRAISAL_VOICE_EN` or `VOXTRAL_APPRAISAL_VOICE_PL` enable examples for that language. Use an approved preset voice for each language. English can use the documented Voxtral tags. Polish uses natural reading until the tags have been tested. This playback route does not change the existing voice clone or text provider settings.
+`MISTRAL_API_KEY` and the matching `VOXTRAL_APPRAISAL_VOICE_EN` or `VOXTRAL_APPRAISAL_VOICE_PL` enable examples for that language. Use an approved preset voice for each language. English can use the documented Voxtral tags. Polish uses natural reading until the tags have been tested.
 
 Pre-speech replies use the shared text transport, including when a Take is in scope. To use Mistral Small 4 for configured chat surfaces, set `MISTRAL_MODEL=mistral-small-2603` and include `speaking_coach` or `project_chat` in the existing `MISTRAL_TEXT_SURFACES` list.
 

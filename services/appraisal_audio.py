@@ -61,6 +61,51 @@ def with_words(answer: str, sample: dict | None, language: str) -> str:
     return answer if "own words" in answer.casefold() else f"{answer}\n\nNow try it in your own words."
 
 
+def _fallback(language: str) -> tuple[str, str]:
+    if language == "pl":
+        return "Zacznij od jednej myśli, którą chcesz przekazać w tej chwili.", "Zacznę od tego, co tutaj najważniejsze."
+    return "Start with the one point you want them to hear in that moment.", "I’ll start with what matters most here."
+
+
+def grounded_reply(answer: str, sample: dict, language: str, statements: list[str], *,
+                   surface: str, user: str | None, source: dict | None) -> tuple[str, dict]:
+    from services.llm import chat_complete
+    from services.llm_config import SPEC_APPRAISAL_GROUNDING
+    from services.prompts.coaching_evidence import APPRAISAL_GROUNDING
+
+    evidence = {"speaker_statements": [line[:1200] for line in statements[-6:]],
+                "draft_answer": answer, "draft_words": sample["words"]}
+    coordinates = source or {}
+    result = chat_complete(
+        spec=SPEC_APPRAISAL_GROUNDING, surface=surface, user_id=user,
+        arc_id=coordinates.get("arc_id"), session_id=coordinates.get("take_session_id"),
+        system=APPRAISAL_GROUNDING, user=json.dumps(evidence, ensure_ascii=False),
+    )
+    try:
+        review = json.loads(getattr(result, "text", "") or "{}")
+    except (TypeError, ValueError):
+        review = {}
+    fallback_answer, fallback_words = _fallback(language)
+    if not isinstance(review, dict) or review.get("answer_supported") is not True:
+        answer = fallback_answer
+    if not isinstance(review, dict) or review.get("words_supported") is not True:
+        sample = {**sample, "words": fallback_words}
+    return answer, sample
+
+
+def prepare_reply(answer: str, wording, language: str, statements: list[str], *,
+                  surface: str, user: str | None, source: dict | None,
+                  scope: dict | None = None) -> tuple[str, dict | None]:
+    sample = offer(wording, language, source=source)
+    if sample and answer:
+        answer, sample = grounded_reply(answer, sample, language, statements, surface=surface,
+                                       user=user, source=source or scope)
+    else:
+        answer, words = _fallback(language)
+        sample = offer({"words": words}, language, source=source)
+    return with_words(answer, sample, language), sample
+
+
 def _coordinates(database, adapter: AuthorizedProviderAdapter, user: str, meta: dict,
                  sample: dict) -> ProviderCoordinates:
     from services.lounge_clips import owned_chat_moment

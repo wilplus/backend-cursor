@@ -946,7 +946,13 @@ def wants_practice(question: str) -> bool:
     return bool(_PRACTICE_REQUEST.search(question or ""))
 
 
-def _response_format(packet: ContextPacket, evidence: tuple[Evidence, ...], question: str) -> dict:
+def appraisal_response_format() -> dict:
+    return {"type": "json_schema", "json_schema": _RESPONSE_SCHEMA}
+
+
+def _response_format(packet: ContextPacket, evidence: tuple[Evidence, ...], question: str, *, reframe: bool = False) -> dict:
+    if reframe:
+        return appraisal_response_format()
     schema = _RESPONSE_SCHEMA
     references = [f"E{index}" for index, item in enumerate(evidence)
                   if item.source_type in ("take_transcript", "delivery_cues") and len(item.sources) == 1]
@@ -1019,16 +1025,19 @@ def _recording_focus(parsed: dict, evidence: tuple[Evidence, ...], exact_snippet
 
 
 def _pre_speech_payload(answer: str, parsed: dict, language: str, packet: ContextPacket,
-                        selected: tuple[Evidence, ...]) -> dict:
+                        selected: tuple[Evidence, ...], *, user_id: Any, history: list[dict],
+                        question: str) -> dict:
     from services import appraisal_audio
 
     response = {"answer": answer, "show_record_ui": False, "suggested_action": None}
     source = _recording_focus(parsed, selected, packet.exact_snippet) if packet.scope_status == "resolved" else None
-    sample = appraisal_audio.offer(parsed.get("wording"), language, source=source)
-    if not sample:
-        return response
-    response["answer"] = appraisal_audio.with_words(answer, sample, language)
-    if packet.scope_status == "resolved" and not source:
+    statements = [item.spoken_text for item in selected if item.source_type == "take_transcript" and item.spoken_text]
+    statements += [turn["content"] for turn in _prompt_history(history) if turn["role"] == "user"]
+    response["answer"], sample = appraisal_audio.prepare_reply(
+        answer, parsed.get("wording"), language, statements + [question], surface="speaking_coach",
+        user=str(user_id) if user_id else None, source=source,
+    )
+    if not sample or (packet.scope_status == "resolved" and not source):
         return response
     from services.chat_practice import RECORDING_FOCUS
 
@@ -1291,7 +1300,7 @@ def _answer_body(
             user_id=str(user_id) if user_id else None,
             messages_override=messages,
             return_last_on_failure=True,
-            response_format_override=_response_format(packet, selected, search_question),
+            response_format_override=_response_format(packet, selected, search_question, reframe=reframe),
         )
     except Exception as error:  # noqa: BLE001 - preserve auth hard failures
         from services.processing_authorization import rethrow_processing_authorization
@@ -1337,7 +1346,8 @@ def _answer_body(
         debug["model_duration_ms"], retrieval_ms,
     )
     if reframe:
-        return _pre_speech_payload(clean, parsed, target_language, packet, selected), debug
+        return _pre_speech_payload(clean, parsed, target_language, packet, selected,
+                                   user_id=user_id, history=history, question=question), debug
     clean = _finish_reflection(clean, question, target_language)
     clean = _finish_catalogue_practice(clean, question, target_language, practice_prompt)
     clean = _with_appraisal_tip(clean, question, target_language, system)
