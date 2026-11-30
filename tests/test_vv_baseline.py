@@ -22,7 +22,7 @@ from types import SimpleNamespace
 import pytest
 
 from services import warmup_chat
-from services.vv_baseline import SETUP_REFS, blank, normalise, progress, ready, setup_can_record, setup_ready, warmup_evidence
+from services.vv_baseline import SETUP_REFS, blank, normalise, progress, ready, screen, setup_can_record, setup_ready, warmup_evidence
 from services.warmup_chat import one_question
 
 
@@ -97,29 +97,46 @@ def test_a_skip_keeps_the_current_question(monkeypatch, language, word):
 
 
 @pytest.mark.parametrize("language", ["pl", "en"])
-def test_saved_speech_advances_and_final_answer_announces_ready(monkeypatch, language):
+def test_saved_speech_opens_private_reports_before_any_next_question(monkeypatch, language):
     from services import lounge_voice_reply
 
     seconds = 40
+    report = {"turn": "turn"}
+
     def sample():
         refs = {key: {"cues": {"pitch_mean_st": 12}} for key in SETUP_REFS} if seconds >= 300 else {}
-        return {**_record(seconds), **refs}
+        return {**_record(seconds), **refs, "setup_sample": report}
 
-    store = SimpleNamespace(get_user_vv_baseline=lambda _: sample())
-    monkeypatch.setattr(warmup_chat, "has_earlier_takes", lambda *_: False)
+    store = SimpleNamespace(get_user_vv_baseline=lambda _: sample(),
+                            takes=SimpleNamespace(v2_list_user_lab_sessions=lambda *_args, **_kwargs: []))
     monkeypatch.setattr(warmup_chat, "announce_ready", lambda *_: None)
     transcript = "Rozmawiałem z zespołem" if language == "pl" else "I spoke to the team"
     monkeypatch.setattr(lounge_voice_reply, "read_attempt", lambda *_: ({}, {
         "transcript": transcript, "language": language, "warmup": {"seconds": 30},
     }))
-    monkeypatch.setattr(warmup_chat, "_ask", lambda words, _, _note, lang: f"{lang}: {words}?")
+    monkeypatch.setattr(warmup_chat, "_ask", lambda *_: pytest.fail("the recording should not prompt a story follow-up"))
     reply = warmup_chat.for_turn(store, "owner", "turn", "edited words", [], language, topic=None)
-    assert reply["answer"] == f"{language}: {transcript}?"
+    assert reply["answer"] == warmup_chat.FELT_ENERGY[language]
+    assert reply["row_metadata"]["vv_setup_receipt"] is True
     assert reply["row_metadata"]["vv_warmup"]["ready"] is False
+    assert screen(store, "owner")["report"] == {"turn": "turn", "kind": "energy"}
+    assert not screen(store, "owner")["can_continue"]
+
     seconds = 300
+    report["energy"] = "high"
+    pending = screen(store, "owner")
+    assert pending["report"] == {"turn": "turn", "kind": "feeling"}
+    assert pending["recording_locked"] and not pending["can_continue"]
+
+    report["feeling"] = "mixed"
+    assert screen(store, "owner")["report"] is None
+    assert not screen(store, "owner")["recording_locked"]
     reply = warmup_chat.for_turn(store, "owner", "turn", transcript, [], language, topic=None)
     assert reply["answer"] == warmup_chat.READY[language]
     assert reply["row_metadata"]["vv_warmup"] == {"ready": True, "progress": 1.0}
+
+    seconds = 40
+    assert screen(store, "owner")["can_continue"]
 
 
 def test_a_moment_is_read_against_the_stored_baseline():

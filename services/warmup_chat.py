@@ -1,10 +1,4 @@
-"""The warm-up chat, mode small_talk (N718, step 4).
-
-One short, open, curious question at a time, from a concrete noun or a
-feeling in the last answer. Under twenty words. Required warm-up questions
-advance on saved, measured spoken answers. At sixty seconds they are
-told they are ready. No number is spoken.
-"""
+"""First-Take voice setup and ordinary small talk."""
 from __future__ import annotations
 
 import logging
@@ -31,6 +25,10 @@ FALLBACK = {
 LOCK_LINE = {
     "en": "Let’s establish your voice baseline.",
     "pl": "Ustalmy punkt odniesienia dla Twojego głosu.",
+}
+FELT_ENERGY = {
+    "en": "How much energy did you feel while speaking?",
+    "pl": "Ile energii czułeś podczas mówienia?",
 }
 
 
@@ -76,7 +74,7 @@ def _result(text: str, note: str, record: dict) -> dict:
 
 def for_turn(database: Any, user_id: str, turn_id: str | None, question: str,
              history: list, language: str, *, topic: str | None) -> dict | None:
-    """Answer the required first warm-up before ordinary recording feedback."""
+    """Confirm the saved turn while voice setup owns the report prompts."""
     from services.lounge_voice_reply import read_attempt
 
     getter = getattr(database, "get_user_vv_baseline", None)
@@ -96,13 +94,16 @@ def for_turn(database: Any, user_id: str, turn_id: str | None, question: str,
         return None
     if evidence:
         language = evidence.get("language") or language
-        question = evidence["transcript"]
     note = context_note(topic, None, None, history)
     if setup_ready(record):
         announce_ready(database, user_id)
         text = READY.get(language, READY["en"])
     elif evidence:
-        text = _ask(question, history, note, language)
+        # Keep a durable reply for this turn. The screen reads the current
+        # energy/feeling stage from the saved sample and supplies its choices.
+        receipt = _result(FELT_ENERGY.get(language, FELT_ENERGY["en"]), note, record)
+        receipt["row_metadata"]["vv_setup_receipt"] = True
+        return receipt
     else:
         previous = next((row["content"] for row in reversed(history)
                          if row.get("role") == "assistant" and row["content"].endswith("?")), None)
