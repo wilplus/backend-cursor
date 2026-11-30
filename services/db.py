@@ -12174,10 +12174,9 @@ class DatabaseService:
             return False
 
     def delete_lounge_messages_for_user(self, user_id: str) -> bool:
-        """Delete the entire Lounge thread for a user (BE contract
-        §3.14 — user-deletable privacy commitment). Account deletion
-        is covered separately by the ON DELETE CASCADE FK; this is the
-        explicit user-initiated 'clear my Lounge' path.
+        """Erase the Lounge thread contents and keep turn tombstones.
+
+        Whole-account erasure separately removes the remaining identity rows.
         """
         if not user_id:
             return False
