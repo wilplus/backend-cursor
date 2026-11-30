@@ -375,6 +375,7 @@ def v2_chat_voice():
             filename=upload.filename or "answer.webm", duration=duration,
             turn=request.form.get("voice_turn_id"), project=project,
             practice_reply=request.form.get("chat_practice_reply_id"),
+            warmup=not project and request.form.get("warmup") == "1",
         )
         return jsonify(response), 200
     except QuestionError as error:

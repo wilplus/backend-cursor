@@ -1,8 +1,8 @@
 """The warm-up chat, mode small_talk (N718, step 4).
 
 One short, open, curious question at a time, from a concrete noun or a
-feeling in the last answer. Under twenty words. The speaker can skip.
-At sixty seconds of neutral speech the baseline is saved and they are
+feeling in the last answer. Under twenty words. Required warm-up questions
+advance on saved, measured spoken answers. At sixty seconds they are
 told they are ready. No number is spoken.
 """
 from __future__ import annotations
@@ -12,7 +12,7 @@ from typing import Any
 
 from services.chat_context_note import build as context_note
 from services.chat_mode import SMALL_TALK_PROMPT, is_skip
-from services.vv_baseline import announce_ready, load, public, ready
+from services.vv_baseline import announce_ready, has_earlier_takes, load, public, ready
 
 logger = logging.getLogger(__name__)
 
@@ -67,11 +67,54 @@ def _ask(question: str, history: list, note: str, language: str) -> str:
     return FALLBACK.get(language, FALLBACK["en"])
 
 
+def _result(text: str, note: str, record: dict) -> dict:
+    return {
+        "answer": text,
+        "row_metadata": {"chat_mode": "small_talk", "vv_warmup": public(record), "context_note": note},
+    }
+
+
+def for_turn(database: Any, user_id: str, turn_id: str | None, question: str,
+             history: list, language: str, *, topic: str | None) -> dict | None:
+    """Answer the required first warm-up before ordinary recording feedback."""
+    from services.lounge_voice_reply import read_attempt
+
+    getter = getattr(database, "get_user_vv_baseline", None)
+    if getter is None:
+        return None
+    try:
+        record = getter(user_id) or {}
+    except Exception:
+        logger.warning("warm-up: baseline status unavailable", exc_info=True)
+        return None
+    history = history or []
+    if not ready(record) and has_earlier_takes(database, user_id):
+        return None
+    attempt = read_attempt(database, user_id, turn_id, (None,)) if turn_id else None
+    evidence = attempt[1] if attempt and attempt[1].get("warmup") else None
+    if ready(record) and not evidence:
+        return None
+    if evidence:
+        language = evidence.get("language") or language
+        question = evidence["transcript"]
+    note = context_note(topic, None, None, history)
+    if ready(record):
+        announce_ready(database, user_id)
+        text = READY.get(language, READY["en"])
+    elif evidence:
+        text = _ask(question, history, note, language)
+    else:
+        previous = next((row["content"] for row in reversed(history)
+                         if row.get("role") == "assistant" and row["content"].endswith("?")), None)
+        text = previous or OPENER.get(language, OPENER["en"])
+    return _result(text, note, record)
+
+
 def reply(database: Any, user_id: str, question: str, history: list,
           language: str, *, topic: str | None, session_has_recording: bool) -> dict | None:
     """Step 4. The small-talk reply, or None when this turn is not small talk."""
     from services.chat_mode import resolve
-    from services.vv_baseline import has_earlier_takes, listener_for
+    from services.vv_baseline import listener_for
 
     record = load(database, user_id)
     if record is None:
@@ -85,7 +128,6 @@ def reply(database: Any, user_id: str, question: str, history: list,
     )
     if mode != "small_talk":
         return None
-    view = public(record)
     heard = listener_for(record, "default") or {}
     note = context_note(topic, heard.get("listener"), heard.get("setting"), history or [])
     if ready(record) and not record.get("ready_announced"):
@@ -97,7 +139,4 @@ def reply(database: Any, user_id: str, question: str, history: list,
         text = FALLBACK.get(language, FALLBACK["en"])
     else:
         text = _ask(question, history, note, language)
-    return {
-        "answer": text,
-        "row_metadata": {"chat_mode": "small_talk", "vv_warmup": view, "context_note": note},
-    }
+    return _result(text, note, record)

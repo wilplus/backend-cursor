@@ -118,3 +118,42 @@ def test_prepared_clip_is_attached_once_with_its_own_private_analysis(monkeypatc
     assert lounge_voice_reply.read_analysis(database, USER, TURN, ARC) is None
     with pytest.raises(Refusal):
         lounge_voice_reply.read(database, USER, TURN)
+
+
+def test_warmup_uses_segment_timings_or_refuses_before_a_turn_is_created(monkeypatch):
+    from services.will_question import QuestionError
+
+    monkeypatch.setattr(Config, "SUPABASE_JWT_SECRET", "test-voice-signing-key")
+    adapter = SimpleNamespace(authorization=Mock(), coordinates=SimpleNamespace(acquisition_principal_id=USER))
+    timed_segment = {"text": SPOKEN, "start": 0.1, "end": 1.5}
+    transcribe = Mock(return_value=(SPOKEN, 1800, {"language": "en", "segments": [timed_segment]}))
+    monkeypatch.setattr(will_question, "hear_answer_transcription", transcribe)
+    warmup = chat_voice_attempt.hear(adapter, RAW, user=USER, filename="test.webm",
+                                     duration=1800, turn=TURN, warmup=True)
+    body = chat_voice_attempt.receipt_payload(warmup["voice_receipt"])
+    assert body["words"] == []
+    assert body["speech_segments"] == [{"word": SPOKEN, "start": 0.1, "end": 1.5}]
+    transcribe.return_value = (SPOKEN, 1800, {"language": "en"})
+    with pytest.raises(QuestionError) as error:
+        chat_voice_attempt.hear(adapter, RAW, user=USER, filename="test.webm",
+                                duration=1800, turn=TURN, warmup=True)
+    assert error.value.code == "NO_WORDS"
+
+
+def test_warmup_attachment_requires_timing_without_a_client_hint(monkeypatch):
+    monkeypatch.setattr(Config, "SUPABASE_JWT_SECRET", "test-voice-signing-key")
+    adapter = SimpleNamespace(authorization=Mock(), coordinates=SimpleNamespace(acquisition_principal_id=USER))
+    monkeypatch.setattr(will_question, "hear_answer_transcription",
+                        Mock(return_value=(SPOKEN, 1800, {"language": "en"})))
+    prepared = chat_voice_attempt.hear(adapter, RAW, user=USER, filename="test.webm", duration=1800, turn=TURN)
+    table = _AttachmentTable()
+    message = {"id": "message-id", "role": "user", "metadata": {"voice_clip": True, "place": "speaking"}}
+    database = SimpleNamespace(
+        client=SimpleNamespace(table=lambda _name: table),
+        get_lounge_message_by_client_id=lambda _user, _turn: message,
+    )
+    monkeypatch.setattr(lounge_voice_reply, "_is_warmup", lambda *_: True)
+    with pytest.raises(Refusal) as error:
+        lounge_voice_reply.save(database, USER, TURN, RAW, "audio/webm", prepared["voice_receipt"])
+    assert error.value.status == 422
+    assert table.rows == {}

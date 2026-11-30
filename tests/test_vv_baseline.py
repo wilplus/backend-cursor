@@ -3,20 +3,26 @@ STORY    As a new speaker, I want a baseline of my own voice from a short
          neutral chat, so that later takes are compared with me.
 OUTCOME
   O1  Sixty seconds of speech with a few cues is ready. Less is not.
-  O2  Each new answer updates the mean, and a skip is not speech.
+  O2  Only an authorized, measured spoken answer can advance the warm-up.
   O3  A moment is read against that baseline. Without one, the take's own
       middle is used, and a library pair is not rewritten.
   O4  Small talk is the mode until a baseline and a recording both exist.
       Asking whether it is working switches to evaluative.
 PROVES   O1 -> test_sixty_seconds_with_cues_is_ready
-         O2 -> test_a_second_answer_moves_the_mean
+         O2 -> test_warmup_counts_measured_voice_only, test_a_skip_keeps_the_current_question,
+               test_segment_only_fallback_is_speech_with_a_conservative_cap
          O3 -> test_a_moment_is_read_against_the_stored_baseline
          O4 -> test_the_mode_follows_the_event
 WHY      N718. The warm-up is the speaker's own voice, not a score.
 """
-from services.chat_mode import is_skip, resolve
+from services.chat_mode import resolve
 from services.moment_picker_vv import deviations
-from services.vv_baseline import blank, fold, normalise, ready
+from types import SimpleNamespace
+
+import pytest
+
+from services import warmup_chat
+from services.vv_baseline import blank, normalise, progress, ready, warmup_evidence
 from services.warmup_chat import one_question
 
 
@@ -25,22 +31,90 @@ def _suite(rate):
             "verbal": {"fillers_per_100": 1}}
 
 
+def _record(seconds, rate=120):
+    return {**blank(), "speech_seconds": seconds, "cues": {
+        key: {"mean": mean, "sd": 1} for key, mean in _suite(rate)["vocal"].items()
+    }}
+
+
 def test_sixty_seconds_with_cues_is_ready():
-    record = fold(blank(), _suite(120), 30)
-    assert ready(record) is False
-    record = fold(record, _suite(140), 30)
-    assert ready(record) is True
+    assert ready(_record(59.9)) is False
+    assert ready(_record(60)) is True
+    missed = {**_record(60), "cues": {}}
+    assert ready(missed) is False
+    assert progress(missed) < 1
+    assert progress(_record(60)) == 1
 
 
-def test_a_second_answer_moves_the_mean():
-    record = fold(fold(blank(), _suite(100), 10), _suite(200), 10)
-    assert record["cues"]["speech_rate_wpm"]["n"] == 2
-    assert record["cues"]["speech_rate_wpm"]["mean"] == 150
-    assert is_skip("Pomiń") is True
+@pytest.mark.parametrize("transcript", ["I spoke to the team", "Rozmawiałem z zespołem"])
+def test_warmup_counts_measured_voice_only(transcript):
+    suite = _suite(120)
+    suite["vocal"]["duration_s"] = 35
+    analysis = {
+        "transcript": transcript, "duration_ms": 35_000,
+        "metrics": {"voiced_duration_sec": 25, "vv": suite},
+        "verbal_cues": {"words": [
+            {"word": "first", "start": 1, "end": 2},
+            {"word": "overlap", "start": 1.9, "end": 2.5},
+            {"word": "last", "start": 8, "end": 8.75},
+        ]},
+    }
+    evidence = warmup_evidence(analysis)
+    assert evidence["seconds"] == 2.25
+    assert evidence["cues"]["speech_rate_wpm"] == 120
+    assert warmup_evidence({**analysis, "transcript": "Pomiń"}) is None
+    assert warmup_evidence({**analysis, "transcript": ""}) is None
+    assert warmup_evidence({**analysis, "verbal_cues": {}}) is None
+    assert warmup_evidence({**analysis, "metrics": {"vv": _suite(120)}}) is None
+
+
+def test_segment_only_fallback_is_speech_with_a_conservative_cap():
+    suite = _suite(120)
+    suite["vocal"]["duration_s"] = 35
+    result = warmup_evidence({
+        "transcript": "Hello team",
+        "metrics": {"voiced_duration_sec": 25, "vv": suite},
+        "verbal_cues": {"speech_segments": [{"word": "Hello team", "start": 0, "end": 20}]},
+    })
+    assert result["seconds"] == 3.0
+
+
+@pytest.mark.parametrize(("language", "word"), [("en", "Skip"), ("pl", "Pomiń")])
+def test_a_skip_keeps_the_current_question(monkeypatch, language, word):
+    store = SimpleNamespace(get_user_vv_baseline=lambda _: _record(30))
+    monkeypatch.setattr(warmup_chat, "has_earlier_takes", lambda *_: False)
+    monkeypatch.setattr(warmup_chat, "_ask", lambda *_: pytest.fail("this answer did not advance"))
+    question = warmup_chat.OPENER[language]
+    history = [{"role": "assistant", "content": question}]
+    reply = warmup_chat.for_turn(store, "owner", None, word, history, language, topic=None)
+    assert reply["answer"] == question
+    assert reply["row_metadata"]["vv_warmup"] == {"ready": False, "progress": 0.5}
+
+
+@pytest.mark.parametrize("language", ["pl", "en"])
+def test_saved_speech_advances_and_final_answer_announces_ready(monkeypatch, language):
+    from services import lounge_voice_reply
+
+    seconds = 40
+    store = SimpleNamespace(get_user_vv_baseline=lambda _: _record(seconds))
+    monkeypatch.setattr(warmup_chat, "has_earlier_takes", lambda *_: False)
+    monkeypatch.setattr(warmup_chat, "announce_ready", lambda *_: None)
+    transcript = "Rozmawiałem z zespołem" if language == "pl" else "I spoke to the team"
+    monkeypatch.setattr(lounge_voice_reply, "read_attempt", lambda *_: ({}, {
+        "transcript": transcript, "language": language, "warmup": {"seconds": 30},
+    }))
+    monkeypatch.setattr(warmup_chat, "_ask", lambda words, _, _note, lang: f"{lang}: {words}?")
+    reply = warmup_chat.for_turn(store, "owner", "turn", "edited words", [], language, topic=None)
+    assert reply["answer"] == f"{language}: {transcript}?"
+    assert reply["row_metadata"]["vv_warmup"]["ready"] is False
+    seconds = 60
+    reply = warmup_chat.for_turn(store, "owner", "turn", transcript, [], language, topic=None)
+    assert reply["answer"] == warmup_chat.READY[language]
+    assert reply["row_metadata"]["vv_warmup"] == {"ready": True, "progress": 1.0}
 
 
 def test_a_moment_is_read_against_the_stored_baseline():
-    record = fold(fold(blank(), _suite(100), 40), _suite(100), 30)
+    record = _record(70, rate=100)
     moved = normalise(_suite(150), record)
     assert moved["speech_rate_wpm"] > 0
     suites = {str(i): _suite(100 + i) for i in range(3)}

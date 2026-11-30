@@ -575,3 +575,4 @@
 0537	a_volunteer_keeps_their_baseline_pilot_answers.sql
 0538	a_speaker_keeps_their_vv_baseline.sql
 0539	a_training_moment_keeps_its_exact_after.sql
+0540	a_saved_voice_answer_counts_toward_warmup_once.sql

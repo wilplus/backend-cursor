@@ -283,9 +283,11 @@ for m in add_runtime_model_config guard_runtime_config_model_keys; do
 done
 
 "${PSQL[@]}" -d postgres -c "CREATE DATABASE willab_experiment_baseline_rehearsal" >/dev/null
+"${PSQL[@]}" -d postgres -c "CREATE DATABASE willab_vv_warmup_rehearsal" >/dev/null
 
 # lane name | DSN variable | database | modules
 LANES=(
+  "voice warm-up|VV_WARMUP_REHEARSAL_DSN|willab_vv_warmup_rehearsal|tests/test_vv_warmup_postgres.py"
   "private baseline|EXPERIMENT_BASELINE_REHEARSAL_DSN|willab_experiment_baseline_rehearsal|tests/test_experiment_baseline_postgres.py"
   "d5|COACH_GUIDANCE_REHEARSAL_DSN|willab_d3_d5|tests/test_mlc3_coach_inline_authoring_d5_postgres.py"
   "owner-edit authority|CONFIDENT_MOMENT_REHEARSAL_DSN|willab_confident_moment_released|tests/test_owner_edits_use_current_processing_authority_postgres.py"

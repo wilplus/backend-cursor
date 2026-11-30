@@ -1363,6 +1363,16 @@ def answer_chat(database, *, user_id, question: str, history, context,
         stop = _coach_intercept(database, user_id, question, context, history, app_config)
         if stop:
             return finalize(*stop)
+        if user_id:
+            from services.content_language import resolve_content_language
+            from services.warmup_chat import for_turn as warmup_turn
+
+            warmup = warmup_turn(
+                database, str(user_id), user_client_id, question, history,
+                resolve_content_language(typed_message=question), topic=_chat_topic(context),
+            )
+            if warmup is not None:
+                return finalize(_reply(warmup["answer"], row_metadata=warmup["row_metadata"]), "speaking_coach")
         if user_id and user_client_id:
             from services import chat_practice
             from services import chat_voice_reference

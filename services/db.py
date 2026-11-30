@@ -7260,19 +7260,14 @@ class DatabaseService:
         """Write the one VV baseline row."""
         if not user_id or not isinstance(record, dict):
             return False
-        self.client.table("user_vv_baseline").upsert({
-            "user_id": str(user_id),
-            "version": record.get("version") or "vv-1",
-            "speech_seconds": float(record.get("speech_seconds") or 0.0),
-            "cues": record.get("cues") if isinstance(record.get("cues"), dict) else {},
-            "energy_low": record.get("energy_low"),
-            "energy_high": record.get("energy_high"),
-            "feeling_positive": record.get("feeling_positive"),
-            "feeling_negative": record.get("feeling_negative"),
-            "listeners": record.get("listeners") if isinstance(record.get("listeners"), dict) else {},
-            "appraisal": bool(record.get("appraisal")),
-            "ready_announced": bool(record.get("ready_announced")),
-        }).execute()
+        # Warm-up cues and seconds are updated atomically by the audio insert.
+        # Ancillary writes cannot overwrite them with values from an older read.
+        fields = {"energy_low", "energy_high", "feeling_positive", "feeling_negative",
+                  "listeners", "appraisal", "ready_announced"}
+        patch = {key: value for key, value in record.items() if key in fields}
+        self.client.table("user_vv_baseline").upsert(
+            {"user_id": str(user_id), **patch}, default_to_null=False,
+        ).execute()
         return True
 
     def insert_user_acoustic_baseline(
@@ -12179,21 +12174,14 @@ class DatabaseService:
             return False
 
     def delete_lounge_messages_for_user(self, user_id: str) -> bool:
-        """Delete the entire Lounge thread for a user (BE contract
-        §3.14 — user-deletable privacy commitment). Account deletion
-        is covered separately by the ON DELETE CASCADE FK; this is the
-        explicit user-initiated 'clear my Lounge' path.
+        """Erase the Lounge thread contents and keep turn tombstones.
+
+        Whole-account erasure separately removes the remaining identity rows.
         """
         if not user_id:
             return False
         try:
-            (
-                self.client.table("lounge_messages")
-                .delete()
-                .eq("user_id", user_id)
-                .execute()
-            )
-            return True
+            return self.client.rpc("clear_lounge_thread_v1", {"p_user": str(user_id)}).execute().data is True
         except Exception as e:
             logger.warning(
                 "delete_lounge_messages_for_user failed user=%s err=%s",

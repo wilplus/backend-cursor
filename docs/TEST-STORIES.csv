@@ -5169,12 +5169,13 @@ O11 -> test_a_strength_in_the_takes_opens_the_notebook
 O12 -> test_a_yes_on_the_dump_screen_asks_nothing
 O13 -> test_the_opening_state_reads_side_by_side_and_writes_a_new_zone_only","Will learning plan, step 1 (founder 2026-10-20, ""approved, start step 1""; words signed the same day)."
 tests/test_vv_baseline.py,Story,"As a new speaker, I want a baseline of my own voice from a short neutral chat, so that later takes are compared with me.","O1  Sixty seconds of speech with a few cues is ready. Less is not.
-O2  Each new answer updates the mean, and a skip is not speech.
+O2  Only an authorized, measured spoken answer can advance the warm-up.
 O3  A moment is read against that baseline. Without one, the take's own
 middle is used, and a library pair is not rewritten.
 O4  Small talk is the mode until a baseline and a recording both exist.
 Asking whether it is working switches to evaluative.","O1 -> test_sixty_seconds_with_cues_is_ready
-O2 -> test_a_second_answer_moves_the_mean
+O2 -> test_warmup_counts_measured_voice_only, test_a_skip_keeps_the_current_question,
+test_segment_only_fallback_is_speech_with_a_conservative_cap
 O3 -> test_a_moment_is_read_against_the_stored_baseline
 O4 -> test_the_mode_follows_the_event","N718. The warm-up is the speaker's own voice, not a score."
 tests/test_vv_suite.py,Story,": The founder records an acted error and the same line said correctly, and each utterance is measured with the same vocal and verbal cues (N709).",": Every utterance gets the VV suite: pitch, voice quality, loudness,
@@ -5183,6 +5184,13 @@ other powerless-language cues from the words. A clip is measured once.",": test_
 test_a_pause_and_a_fading_ending_are_read_as_such,
 test_a_clip_is_measured_once_and_kept,
 test_an_acted_moment_stores_the_suite_with_its_words.",
+tests/test_vv_warmup_postgres.py,Story,"As a new speaker, I want my saved spoken replies to build my baseline once.","O1  Concurrent clips add their own speech once. A failed save or unusable audio adds none.
+O2  Erasing a saved answer removes its contribution. A purged account cannot recreate it.","O1 -> test_distinct_warmup_uploads_are_merged_and_retries_count_once,
+test_unmeasured_or_rolled_back_audio_never_advances_the_baseline
+O2 -> test_redaction_and_hard_clear_each_remove_their_measured_speech_once,
+test_account_purge_refuses_late_warmup_audio_and_ancillary_writes,
+test_clear_keeps_the_voice_turn_key_without_audio_or_baseline,
+test_voice_append_waits_for_clear_to_release_the_owner_lock","N724, one persisted collection step per verified voice reply."
 tests/test_walk_quote.py,Story,"As a speaker who just said a better try of a sentence that doubted me, I want Will to show me my own words that prove otherwise, so that the better sentence feels true, and I want to be able to say ""Not here"".","O1  A sentence that doubted me gets one quote: the signed line and my own
 kept words, word for word with their date; the same sentence gets the
 same quote again, and any other sentence in that Take gets none (N268
