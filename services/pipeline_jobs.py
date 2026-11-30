@@ -1269,8 +1269,24 @@ def sweep_stale_jobs(max_rows: int = 100) -> Dict[str, int]:
     except Exception as e:
         logger.warning("pipeline_jobs: training copy sweep failed: %s", e)
         counts["training_erasure_people"] = 0
+    counts["training_review_erasure_people"] = _sweep_real_take_reviews(min(max_rows, 20))
     counts.update(_gather_model_examples(min(max_rows, 20)))
     return counts
+
+
+def _sweep_real_take_reviews(limit: int) -> int:
+    # N729 hides the reviews in the ledger transaction. The sweep finishes
+    # their physical erasure independently of the training corpus queue.
+    try:
+        from services.real_take_reviews import erase_withdrawn, withdrawn_principals
+
+        principals = withdrawn_principals(db, limit)
+        for principal in principals:
+            erase_withdrawn(db, principal)
+        return len(principals)
+    except Exception as error:
+        logger.warning("pipeline_jobs: real Take review erasure sweep failed: %s", error, exc_info=True)
+        return 0
 
 
 def model_sweep_interval_seconds() -> int:
