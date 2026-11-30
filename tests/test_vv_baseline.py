@@ -143,3 +143,16 @@ def test_the_mode_follows_the_event():
     assert resolve(has_baseline=True, session_has_recording=True,
                    appraisal=False, question="Is it working?") == "evaluative"
     assert one_question("One two three? And another?") == "One two three?"
+
+
+def test_a_corrupt_file_cannot_unlock_partial_setup(monkeypatch):
+    from services import audio_metrics, lounge_voice_reply, vv_baseline
+    from services.refusal import Refusal
+
+    monkeypatch.setattr(vv_baseline, "recording_locked", lambda *_: True)
+    monkeypatch.setattr(lounge_voice_reply, "read_attempt", lambda *_: None)
+    monkeypatch.setattr(audio_metrics, "decode_audio_to_pcm", lambda *_, **__: None)
+    monkeypatch.setattr(vv_baseline, "save", lambda *_, **__: pytest.fail("a corrupt upload counted as an attempt"))
+    with pytest.raises(Refusal) as invalid:
+        lounge_voice_reply.save_setup_upload(object(), object(), "owner", b"broken", "audio/mpeg", "bad.mp3", "en")
+    assert invalid.value.body["code"] == "INVALID_AUDIO"

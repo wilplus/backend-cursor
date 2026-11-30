@@ -219,3 +219,5 @@ CREATE OR REPLACE TRIGGER forget_erased_vv_warmup
     AFTER DELETE OR UPDATE OF analysis ON public.lounge_voice_replies FOR EACH ROW
     WHEN (OLD.analysis -> 'warmup' IS NOT NULL)
     EXECUTE FUNCTION public.forget_erased_vv_warmup();
+
+NOTIFY pgrst, 'reload schema';

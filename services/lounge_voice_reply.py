@@ -126,13 +126,13 @@ def save_setup_upload(database, adapter, user: str, raw: bytes, content_type: st
     turn = str(uuid5(NAMESPACE_URL, f"voice-setup:{user}:{digest}"))
     if read_attempt(database, user, turn, (None,)):
         return
-    if not save_baseline(database, user, {"setup_attempted": True}):
-        raise Refusal("SETUP_NOT_SAVED", "Could not save voice setup.", 503)
     decoded = decode_audio_to_pcm(raw, max_seconds=SETUP_UPLOAD_SECONDS + 1)
     if decoded is None:
         raise Refusal("INVALID_AUDIO", "This recording could not be attached.", 422)
     if len(decoded) > SETUP_UPLOAD_SECONDS * SAMPLE_RATE:
         raise Refusal("TOO_LONG", "Choose a shorter recording.", 413)
+    if not save_baseline(database, user, {"setup_attempted": True}):
+        raise Refusal("SETUP_NOT_SAVED", "Could not save voice setup.", 503)
     heard = hear(adapter, raw, user=user, filename=filename, duration=None, turn=turn, warmup=True)
     payload = receipt_payload(heard.get("voice_receipt"))
     if payload is None:
