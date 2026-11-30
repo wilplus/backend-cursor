@@ -47,14 +47,21 @@ def _scope(row: dict, user: str, turn: str) -> dict:
 
 
 def _is_warmup(database, user: str, row: dict) -> bool:
+    from services.own_chats import owned
     from services.vv_baseline import recording_locked
 
     meta = row.get("metadata") or {}
-    return (
-        meta.get("place") == "speaking"
-        and not any(meta.get(key) for key in ("arc_id", "take_session_id", "chat", "chat_id", "chat_practice_reply_id"))
-        and recording_locked(database, user)
-    )
+    if (meta.get("place") != "speaking"
+            or any(meta.get(key) for key in ("arc_id", "take_session_id", "chat", "chat_practice_reply_id"))):
+        return False
+    chat_id = meta.get("chat_id")
+    if chat_id:
+        # The main Speaking Coach has an own-chat ID. Other own chats can
+        # share the speaking place without being part of first-Take setup.
+        chat = owned(database, user, chat_id) if is_uuid(chat_id) else None
+        if not chat or chat.get("legacy_place") != "speaking" or chat.get("arc_id"):
+            return False
+    return recording_locked(database, user)
 
 
 def _collect_later(database, user: str, audio: bytes, payload: dict) -> None:
