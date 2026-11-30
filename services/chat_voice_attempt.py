@@ -39,6 +39,10 @@ def _words(items: object, *, text_limit: int = 100) -> list[dict]:
     return words
 
 
+def has_speech_timing(payload: dict) -> bool:
+    return bool(payload.get("words") or payload.get("speech_segments"))
+
+
 def hear(adapter, audio: bytes, *, user: str, filename: str, duration: int | None,
          turn: str | None, project: str | None = None, take: str | None = None,
          snippet: str | None = None, practice_reply: str | None = None, warmup: bool = False) -> dict:

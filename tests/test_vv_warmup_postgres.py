@@ -7,7 +7,8 @@ PROVES   O1 -> test_distinct_warmup_uploads_are_merged_and_retries_count_once,
                test_unmeasured_or_rolled_back_audio_never_advances_the_baseline
          O2 -> test_redaction_and_hard_clear_each_remove_their_measured_speech_once,
                test_account_purge_refuses_late_warmup_audio_and_ancillary_writes,
-               test_clear_keeps_the_voice_turn_key_without_audio_or_baseline
+               test_clear_keeps_the_voice_turn_key_without_audio_or_baseline,
+               test_voice_append_waits_for_clear_to_release_the_owner_lock
 WHY      N724, one persisted collection step per verified voice reply.
 """
 from concurrent.futures import ThreadPoolExecutor
@@ -168,3 +169,18 @@ def test_clear_keeps_the_voice_turn_key_without_audio_or_baseline():
     with pytest.raises(psycopg2.Error):
         _attach(turn, 25, 120)
     assert _baseline(owner) == (0, {})
+
+
+def test_voice_append_waits_for_clear_to_release_the_owner_lock():
+    owner, _ = _new_turns(0)
+    with psycopg2.connect(DSN) as clear, clear.cursor() as clearing:
+        clearing.execute("SELECT public.clear_lounge_thread_v1(%s)", (owner,))
+        assert clearing.fetchone() == (True,)
+        with psycopg2.connect(DSN) as retry, retry.cursor() as appending:
+            appending.execute("SET LOCAL lock_timeout = '250ms'")
+            with pytest.raises(psycopg2.errors.LockNotAvailable):
+                appending.execute("""
+                    INSERT INTO public.lounge_messages (user_id, client_id, role, kind, client_created_at, metadata)
+                    VALUES (%s, %s, 'user', 'text', now(), '{"voice_clip":true}'::jsonb)
+                """, (owner, str(uuid4())))
+            retry.rollback()

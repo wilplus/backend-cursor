@@ -64,7 +64,7 @@ def _collect_later(database, user: str, audio: bytes, payload: dict) -> None:
 
 
 def save(database, user: str, turn: str, raw: bytes, content_type: str, receipt: str) -> dict:
-    from services.chat_voice_attempt import analyze, receipt_payload
+    from services.chat_voice_attempt import analyze, has_speech_timing, receipt_payload
 
     if not raw or len(raw) > MAX_BYTES or content_type not in MIMES:
         raise Refusal("INVALID_AUDIO", "This recording could not be attached.", 422)
@@ -80,6 +80,8 @@ def save(database, user: str, turn: str, raw: bytes, content_type: str, receipt:
             or any(payload.get(key) != value for key, value in _scope(row, user, turn).items())):
         raise Refusal("VOICE_RECEIPT_INVALID", "This recording could not be verified.", 422)
     warmup = _is_warmup(database, user, row)
+    if warmup and not has_speech_timing(payload):
+        raise Refusal("NO_WORDS", "No words heard.", 422)
     analysis = analyze(database, user, raw, payload, warmup=warmup)
     if warmup:
         from services.vv_baseline import warmup_evidence

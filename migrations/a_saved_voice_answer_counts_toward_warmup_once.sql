@@ -20,6 +20,13 @@ CREATE OR REPLACE TRIGGER require_live_vv_baseline_owner
     BEFORE INSERT ON public.user_vv_baseline FOR EACH ROW
     EXECUTE FUNCTION public.require_live_vv_baseline_owner();
 
+-- A voice turn append follows the same owner lock as clear. This keeps
+-- its logical key safe when clear and an outbox send run concurrently.
+CREATE OR REPLACE TRIGGER require_live_lounge_voice_owner
+    BEFORE INSERT ON public.lounge_messages FOR EACH ROW
+    WHEN (NEW.metadata ->> 'voice_clip' = 'true')
+    EXECUTE FUNCTION public.require_live_vv_baseline_owner();
+
 CREATE OR REPLACE FUNCTION public.guard_saved_vv_warmup()
 RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 DECLARE speaker uuid;
