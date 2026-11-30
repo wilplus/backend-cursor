@@ -33,6 +33,17 @@ _DEICTIC = re.compile(
 )
 _QUOTE = re.compile(r'["“„]([^"”\n]+)["”]')
 _REPLAY = re.compile(r"\b(?:play|replay|listen again|hear it|odtworz\w*|odsluch\w*|posluch\w*|pusc\w*)\b")
+_SHOWN = re.compile(r"\b(?:that|this|the same) (?:clip|moment|fragment|passage)\b|\b(?:ten|tym|tego) (?:moment\w*|fragment\w*)\b")
+_OTHER_SOURCE = re.compile(
+    r"\b(?:(?:take|recording|nagran\w*|proba) \d+|another (?:clip|moment|take)|"
+    r"inn\w* (?:fragment\w*|moment\w*|nagran\w*)|(?:part|clip|passage|fragment|moment) (?:about|when|where|o|w ktorym|kiedy|gdy)|"
+    r"(?:my|our) (?:pitch|presentation|speech)|(?:mojej|mojego) (?:prezentacji|wystapienia)|"
+    r"oryginaln\w* (?:nagran\w*|take\w*))\b"
+)
+_CHOOSE_CLIP = ("Który fragment masz na myśli? Podaj kilka słów z nagrania.",
+                "Which fragment do you mean? Give me a few words from the recording.")
+_AI_CLIP = ("Przygotowuję przykład AI dla tego fragmentu.", "I’ll prepare an AI example for this passage.")
+_AI_CHAT_CLIP = ("Przykład AI dla tego fragmentu jest niedostępny.", "AI audio is unavailable for this fragment.")
 _CLIP_CHOICE = {"this one", "the one i just made", "the new one", "the second one", "second", "ten nowy", "drugi",
                 "to co przed chwila", "to nowe", "z czatu", "to ostatnie", "to co nagralem"}
 _TAKE_CHOICE = {"the take", "my take", "the first one", "first", "the original", "z take", "z nagrania",
@@ -130,9 +141,12 @@ class Reference:
     evidence: dict | None = None
     history: tuple[dict, ...] = ()
     current_recording: bool = False
+    moment: dict | None = None
 
     @property
     def metadata(self) -> dict:
+        if self.moment:
+            return {"coach_moment": self.moment.copy()}
         return {"chat_voice_focus": {"turn_id": self.clip_turn, "source": self.source, "playback": False}} if self.clip_turn else {}
 
 
@@ -237,6 +251,89 @@ def _conversation_through_turn(rows, project: str | None, turn: str) -> list[dic
     return recent
 
 
+def _shown_followup(question: str) -> bool:
+    from services.chat_practice import asks_how
+    from services.lounge_clips import requested_chat_intervention
+    from services.speaking_coach_scope import continues_passage, requested_passage
+
+    text = normalize(question)
+    if (_TAKE.search(text) or _CLIP.search(text) or _QUOTE.search(question) or _OTHER_SOURCE.search(text)
+            or requested_passage(question) != (None, "")):
+        return False
+    if tool := requested_chat_intervention(question):
+        return tool == "ai_audio"
+    return bool(asks_how(question) or continues_passage(question) or _SHOWN.search(text))
+
+
+def _shown_reply(rows, project: str | None, turn: str) -> dict:
+    recent = _conversation_through_turn(rows, project, turn)
+    current = next((row.get("metadata") or {} for row in reversed(recent) if row.get("client_id") == turn), {})
+    if current.get("clip_reference_explicit") is True or current.get("chat_practice_reply_id"):
+        return {}
+    # Main speaking chats can share the speaking place. Own-chat ID is part
+    # of the conversation, independent of the project a clip came from.
+    return next((row for row in reversed(recent) if row.get("role") == "bot"
+                 and (project or (row.get("metadata") or {}).get("chat_id") == current.get("chat_id"))), {})
+
+
+def answer_shown_clip(database, user: str, turn: str, question: str, rows=None, *, project: str | None = None):
+    """Use the exact saved reply before any open-Take or review defaults."""
+    if not _shown_followup(question):
+        return None
+    from services.chat_practice import speaking_rows
+    from services.content_language import resolve_content_language
+    from services.lounge_clips import requested_chat_intervention
+
+    row = _shown_reply(speaking_rows(database, user) if rows is None else rows, project, turn)
+    meta = row.get("metadata") or {}
+    moment = meta.get("coach_moment")
+    moment = moment if isinstance(moment, dict) else None
+    voice = meta.get("chat_voice_focus")
+    voice = voice if isinstance(voice, dict) and voice.get("source") == "clip" else None
+    if not (voice or moment):
+        return None
+    language = resolve_content_language(typed_message=question)
+    ai_audio = requested_chat_intervention(question) == "ai_audio"
+    if voice and (not moment or voice.get("playback") is True):
+        if moment and moment.get("playback") is True:
+            return _SCOPE_COPY[language], {}
+        return _shown_mic_reply(database, user, project, question, voice, language, ai_audio)
+    return _shown_take_reply(database, user, project, question, row, moment, language, ai_audio)
+
+
+def _shown_mic_reply(database, user, project, question, voice, language, ai_audio):
+    selected = _find_recording(database, user, project, [voice.get("turn_id")])
+    if not selected:
+        return _MISSING_COPY[language], {}
+    ref = Reference("clip", question, *selected)
+    if ai_audio:
+        return _AI_CHAT_CLIP[language != "pl"], ref.metadata
+    return feedback(ref, language, user, project)
+
+
+def _shown_take_reply(database, user, project, question, row, moment, language, ai_audio):
+    from services.chat_practice import asks_how, repeat_offer
+    from services.lounge_clips import chat_moment_reference, owned_chat_moment
+    from services.speaking_coach_passages import delivery_description
+
+    arc, take, snippet = (moment.get(key) for key in ("arc_id", "take_session_id", "snippet_id"))
+    if not all(isinstance(value, str) and value for value in (arc, take, snippet)) or project and arc != project:
+        return _CHOOSE_CLIP[language != "pl"], {}
+    owned = owned_chat_moment(database, user, take, snippet)
+    if not owned or str(owned[0].get("arc_id") or "") != arc:
+        return _CHOOSE_CLIP[language != "pl"], {}
+    if ai_audio:
+        exact = chat_moment_reference(arc, take, snippet, practise=True, intervention="ai_audio", playback=False)
+        return _AI_CLIP[language != "pl"], {"coach_moment": exact}
+    if asks_how(question) and (saved := repeat_offer([row], user, language)):
+        return saved
+    _, clip = owned
+    exact = chat_moment_reference(arc, take, snippet, playback=False)
+    ref = Reference("moment", question, "", {"transcript": clip.get("transcript"),
+                                             "delivery": delivery_description(clip)}, moment=exact)
+    return feedback(ref, language, user, arc, take=take)
+
+
 def resolve(database, user: str, turn: str, question: str, *, project: str | None = None,
             has_take: bool = False, rows=None) -> Reference | None:
     """Resolve references from the authenticated chat's saved messages, including after reload."""
@@ -288,8 +385,11 @@ def feedback(reference: Reference, language: str, user: str, project: str | None
         "recording_is_current_message": reference.current_recording,
         "project": context or {},
     }, ensure_ascii=False)
+    rules = (_SYSTEM + coach_wording.WORDING_RULES)
+    if reference.moment:
+        rules += "\nFor this turn, the attached words and observations are the exact excerpt the coach showed. Coach only that excerpt."
     result = complete_in_language(
-        llm.chat_complete, target_language=language, system=_SYSTEM + coach_wording.WORDING_RULES, user=user_prompt,
+        llm.chat_complete, target_language=language, system=rules, user=user_prompt,
         spec=SPEC_SPEAKING_COACH_TAKE,
         response_format_override=_RESPONSE_SCHEMA,
         surface="project_chat" if project else "speaking_coach", user_id=user, arc_id=project, session_id=take,
@@ -308,7 +408,7 @@ def feedback(reference: Reference, language: str, user: str, project: str | None
         return _UNAVAILABLE_COPY.get(language, _UNAVAILABLE_COPY["en"]), metadata
     if wording:
         metadata[coach_wording.META] = wording
-    metadata["chat_voice_focus"]["playback"] = parsed.get("playback") is True and bool(
+    metadata["coach_moment" if reference.moment else "chat_voice_focus"]["playback"] = parsed.get("playback") is True and bool(
         delivery or _REPLAY.search(normalize(reference.question))
     )
     return answer, metadata

@@ -1398,6 +1398,8 @@ def _coach_recorded_turn(database, user_id, user_client_id, question, history, c
         return _reply(warmup["answer"], row_metadata=warmup["row_metadata"])
     if not user_client_id:
         return None
+    if shown := chat_voice_reference.answer_shown_clip(database, user, user_client_id, question):
+        return _reply(shown[0], row_metadata=shown[1])
     if practice := chat_practice.main_chat_continuation(database, user, user_client_id, question):
         text, metadata = practice
         return _reply(text, debug={}, row_metadata=metadata)
