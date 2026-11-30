@@ -18212,7 +18212,13 @@ After saving a measured mic answer, ask about felt energy first and how speaking
 
 The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
 
-**N727 · Follow-up coaching keeps the exact clip the coach showed** (founder, Speaking Coach chat, 30 November 2026). Applies to Speaking Coach and Project Chat.
+**N727 · Real Takes supply the Speaking Coach examples** (founder, Speaking Coach design chat, 30 November 2026). Updates the source of examples in N722 and sets the direction for generated chat audio on the N723 review path.
+
+Use eligible real Takes from early testers as the starting examples. The system proposes exact fragments for review. The founder can approve or correct Mistral Small 4's rephrase, delivery direction and appraisal coaching as applicable. Keep the approved After and any human better take together. Choose Voxtral TTS 3 first for generated examples in chat and verify audible delivery and playback latency before switching providers. Defer Sniper for this build. The training plan keeps the original reviewer judgment distinct from the generated answer and its correction. It uses the existing training authorization. The proposed rubric, data targets and release tests await review.
+
+The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md).
+
+**N728 · Follow-up coaching keeps the exact clip the coach showed** (founder, Speaking Coach chat, 30 November 2026). Applies to Speaking Coach and Project Chat.
 
 A correction or AI Audio request that refers to the displayed clip uses the same saved recording and exact fragment, including after reload. An explicit reference switches the source. Ambiguous or unavailable clips prompt a clarification inside the current chat. Both chats show the current reference above the shared composer. AI Audio uses the exact supported Take fragment. Advice about a small-mic recording stays with that recording when AI Audio is unavailable there.
 

@@ -1,0 +1,86 @@
+# Speaking Coach build and training plan
+
+> **Label: Reference** · working build plan and data scientist handoff, 2026-11-30. Confirmed decisions are recorded as N727 in the [decision log](SPEC-DECISIONS-LOG.md). The starter rubric, sample targets and release tests below are working proposals.
+
+## Build plan
+
+### Confirmed decisions
+
+| Decision | Product behavior |
+| --- | --- |
+| Real Takes supply the examples | Start with ordinary Takes from early testers. The system proposes useful fragments from eligible recordings for the admin Waiting Room. A genuine retry can supply the human After. An optional demonstration can fill a gap in the Library. |
+| Review is the source of labels | The founder reviews the exact Before and separately approves or edits the rephrase, the vocal direction and the appraisal coaching when each is appropriate. Keep the approved audio and any human better take in the Library. |
+| Mistral Small 4 writes the coaching | Start with hosted inference and preserve the option to serve the same base and trained adapter on infrastructure we control. |
+| Voxtral TTS 3 is the first choice for generated chat audio | Test that it follows the required delivery instructions and starts playing promptly in the same chat bubble. Keep the manual demonstration as a separate recording. Faithful conversion of that recording into the speaker's voice needs its own capability test. |
+| Sniper is deferred | The first coaching loop uses a short spoken example, a rewrite, appraisal coaching or praise when the clip and conversation support them. |
+
+### Build order
+
+1. **Bring real fragments into the Waiting Room.** Reuse the Take's timestamped transcript, complete thoughts and exact audio boundaries. Record why a candidate was nominated. Start with up to three candidates per Take when enough usable speech exists. Surface a possible improvement, a possible strength and a sample from the rest. Keep the original Take-to-Ideal Text flow independent of the queue.
+2. **Make the review two steps.** The reviewer first sees the clip and transcript and records an independent judgment under the blind-coach boundary. Then show the VV Suite, Odyssey and the proposed action in the admin review. Retain the blind decision separately from the approval or correction of a proposal. Allow the reviewer to nominate a better fragment from the same Take.
+3. **Generate a candidate After.** Mistral receives the transcript, the speaker's aim or reported concern when available, and reliable evidence about that fragment. It returns an observation, an action and any needed rephrasing, vocal direction or appraisal text. Voxtral renders the current review version with the documented pace and emotion controls. The app keeps the spoken words, voice and guidance revision together.
+4. **Preserve each review decision.** Accept the exact preview the founder heard. A wording edit, a change in direction or a human recording creates a new reviewable revision. Preserve a linked human better take and its source. Keep skip decisions and their reasons in the authorized dataset for ranking.
+5. **Serve short examples in the chat.** Keep the corrected words and action available as the audio streams into the same bubble. For a finished line, try the streamed speech endpoint first so the browser can play audio before the whole file is ready. Test Polish and English on a fresh and a warm connection, with the same words and different directions. Measure elapsed time from the speaker's completed turn to playable audio and from the finished corrected line to the first playable chunk. The proposed playback target is within three seconds after the corrected line is ready. Record median and slow-case latency before choosing a release target.
+
+[Voxtral streaming](https://docs.mistral.ai/studio/audio/text-to-speech/stream-speech) · [Emotion and pace controls](https://docs.mistral.ai/studio/audio/text-to-speech/emotion-tags)
+
+## Starter coaching rules for founder approval
+
+The rules begin with the speaker's intended audience and goal, the recording and transcript, and repeatable behaviors a reviewer can hear. A measurement can suggest a clip. The reviewer decides whether it matters. “Rushed” is meaningful when a listener might miss the point, and a quick transition can serve the speaker's purpose. Practice rules are hypotheses until retries and later Takes show that they help.
+
+| Rule | Evidence on this clip | First suggestion |
+| --- | --- | --- |
+| 1. Main point is rushed | The sentence containing the takeaway speeds up or runs into the next thought | Keep the words if they work. Offer a short AI Audio example that lands the key phrase with a clear break, then invite a retry. |
+| 2. Point is buried or wording is hard to follow | The main idea arrives late, a phrase is crowded, or listeners need a clearer connection | Offer one shorter line or lead with the existing main point. Preserve the facts and ask the speaker to say it once. |
+| 3. Ending fades | The level drops at the important ending and the recording is consistent enough to judge that change | Show an example that carries the key words through the end. Ask the speaker to repeat the line. |
+| 4. Meaning needs emphasis or a different delivery | A key word or contrast is hard to hear, or the speaker asks for a specific delivery | Keep the words and demonstrate one audible change, such as a more energetic opening or emphasis on the contrast. |
+| 5. Speaker reports fear of the audience or of going blank | The speaker describes the concern and enough context is known | Acknowledge the concern and give one tool they can use, such as a prepared first sentence or a specific listener goal. Ask them to try it. |
+| 6. Speaker is unsure what to say | The speaker says they lack a fact, example or clear argument | Prepare the missing content together, then rehearse one sentence that uses it. |
+| 7. A strength worth repeating | The clip contains an observable move that serves the listener | Name the move and suggest where to repeat it. Include the replay when the evidence is audible. |
+| 8. No useful correction or unclear evidence | The clip suits the goal, the proposed fix adds little, or recording quality prevents a delivery judgment | Leave the clip alone or ask for one missing detail when the speaker is seeking help. |
+
+[A pause-placement experiment](https://doi.org/10.1017/S0142716417000534) · [Arousal reappraisal during evaluated speaking](https://pubmed.ncbi.nlm.nih.gov/21942377/)
+
+## Data scientist training handoff
+
+### First reviews
+
+Start with 20–30 clips across several speakers. Include good delivery, plausible errors and ordinary clips. For each clip, capture the Take and exact fragment, the language, the primary listener-relevant observation in the reviewer's own words, and a Keep, Improve or Skip decision. When a reviewer prefers a different fragment, record that choice. After the blind judgment is saved, capture the proposed and final rephrase, delivery direction and appraisal text separately. Mark each reviewed output as accepted or edited. If a repeat exists, link the exact retry and record which behavior improved, stayed the same or remained unclear.
+
+**Example staff review.** On a 12-second clip from a real Take, mark Improve and write “The last sentence rushed the main point.” Keep the original wording, approve the direction to land the key phrase with a short break, and listen before accepting the render. Leave the appraisal field empty if the speaker has given no concern to address. If the retry exists, link it so a reviewer can check that the change occurred.
+
+One review means one annotated candidate. A single clip can also supply one approved rewrite and one delivery example if both outputs were reviewed. Ordinary clips and rejected candidates are useful for Picker training. Candidate labels and approved text have different training purposes.
+
+### When each run begins
+
+| Component | Input and target | Practical starting point |
+| --- | --- | --- |
+| Picker | Ranked candidates from the same Take, reviewer choices, rejected candidates and whole Takes where the reviewer would skip. Learn which fragment deserved attention and how useful a retrieved Library reference was. | Run the rules now. Fit a small ranker at roughly 200–300 eligible training candidates plus a separate test set. At 40 usable training candidates per week that is about 5–8 weeks. |
+| Mistral Small 4 | An eligible original passage, the relevant context and one founder-approved target output. Begin with a narrow rewrite task and include cases where the right answer is to keep the wording. | Collect roughly 100–200 usable rewrite examples plus held-out evaluation cases. At 20 training examples per week that is about 5–10 weeks. Add vocal direction and appraisal in separate evaluations as their cases mature. |
+| Voxtral | The exact words, approved delivery direction and playable render, with a human example when available. Rate the audible change, intelligibility, and faithfulness to the words. | Test before the first chat release. Improve how written instructions map to speech controls from these judgments. |
+
+Budget roughly 10–15 hours of review for 300 candidates at two to three minutes each. Timed rerenders and new recordings can take longer. A reviewed candidate counts toward the rewrite dataset only if the wording decision was actually reviewed and meets that dataset’s criteria.
+
+These counts are pilot estimates. Count reviewed, eligible training items after reserving the evaluation data. Report distinct speakers and contexts with the item count. Held-out speakers and all fragments from their Takes remain together in the test split.
+
+### Odyssey experiment
+
+Run the pinned published Odyssey scorer on the exact authorized clip used for VV Suite and attach its version and results to that clip. Use the same scoring version for Library examples and candidate clips. Measure the baseline Picker on fixed candidates and reviewed references, then run the same comparison with Odyssey as an added feature. Tune agreement thresholds on development data. Present top-pick agreement, reference fit and unnecessary-coaching rate on unseen speakers. Inspect Polish and English separately. Start with the published Odyssey weights fixed. Human decisions about delivery, a speaker's felt report, and acoustic model outputs are distinct evidence.
+
+[Odyssey benchmark](https://www.isca-archive.org/odyssey_2024/goncalves24_odyssey.pdf)
+
+### Run and review a first fine-tune
+
+1. Export a versioned set of eligible inputs and approved outputs, with speaker groups assigned to training, development and test. Freeze the prompts and the base comparison.
+2. Run a small compatibility and timing check on the pinned Mistral Small 4 weights and rented infrastructure. Fit a portable adapter against the approved targets. Estimate the full job from measured GPU-hours and the provider’s current hourly rate. The budget should cover separate evaluation runs, storage and setup time. For scale, 32 GPU-hours at 4.39 USD per GPU-hour come to about 140 USD in compute. The hardware and run length come from the compatibility check.
+3. Compare the adapter and the base model on the same held-out items. Have the reviewer compare outputs blind to which model wrote them. Check fidelity to meaning, usefulness and when a rewrite should be skipped.
+4. Keep the exact checkpoint, adapter, tokenizer, prompt, dataset manifest, evaluation results and estimated run cost together. Use approved-versus-rejected preference pairs for a later preference run when multiple substantive alternatives exist for the same input.
+5. Record speaker outcomes separately. On a new Take, did the delivery change carry over, and does the speaker report feeling better equipped for the moment?
+
+The learning work uses the existing training authorization and export checks, including eligible source permissions and withdrawal handling. The normal processing grant supports playback and coaching within its own scope. Review stays asynchronous and private, and the staff view keeps machine measurements out of blind decisions. An experiment or model release follows its own authorization.
+
+[Training corpus and consent](SPEC-training-corpus-and-project-purge.md) · [Mistral Small 4 weights](https://mistral.ai/news/mistral-small-4/) · [GPU rental pricing](https://www.runpod.io/pricing) · [DPO paper](https://arxiv.org/abs/2305.18290)
+
+## Update this plan
+
+Record new founder decisions in the decisions log and update the applicable row or rule here. Keep the review rubric marked proposed until the founder approves its rules. After each training batch, log the usable counts, held-out results, cost and next decision in the run record.
