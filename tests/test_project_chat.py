@@ -1079,3 +1079,68 @@ def test_a_new_recording_with_missing_analysis_never_falls_back_to_an_older_clip
         reference = chat_voice_reference.resolve(None, USER, current, rows[-1]["body"], project=ARC, has_take=True, rows=rows)
     assert reference.source == "missing"
     assert reference.evidence is None
+
+
+@pytest.mark.parametrize("project", [None, ARC], ids=["speaking-coach", "project-chat"])
+def test_shown_clip_wins_over_the_open_take_for_correction_and_ai_audio_after_reload(project):
+    from services.chat_query import answer_chat
+
+    scope = {"place": "speaking", **({"arc_id": ARC, "project_chat": True} if project else {"chat_id": "speaking-home"})}
+    moment = {"arc_id": ARC, "take_session_id": "take-a1", "snippet_id": "s1", "playback": True}
+    saved = [{"role": "bot", "kind": "text", "client_id": "clip-reply", "body": "Listen to this passage.",
+              "client_created_at": "2026-11-18T10:00:00Z", "metadata": {**scope, "coach_moment": moment}}]
+
+    def reply_from_saved_rows(question, turn, day):
+        database = FakeDB()
+        rows = [*saved, {"role": "user", "kind": "text", "client_id": turn, "body": question,
+                         "client_created_at": f"2026-11-{day}T10:00:00Z", "metadata": scope}]
+        if project:
+            database.project_rows = rows
+        else:
+            database.get_lounge_messages_page = lambda *_args, **_kwargs: list(reversed(rows))
+        with patch("services.lounge_clips.owned_chat_moment", return_value=({"arc_id": ARC}, database.snippets["take-a1"][0])) as owned:
+            reply = answer_chat(database, user_id=USER, question=question, history=[],
+                                context={"review_focus": {"step": "feedback", "snippet_id": "s2"}},
+                                app_config=SimpleNamespace(SPEAKING_COACH_ENABLED=True),
+                                user_client_id=turn, screen=True, project_id=project, take_id=TAKE if project else None,
+                                place="speaking", finalize=lambda response, _intent: response)
+        owned.assert_called_once_with(database, USER, "take-a1", "s1")
+        return reply
+
+    def coach_exact_words(**payload):
+        assert json.loads(payload["user"])["spoken_words"] == "The old opening."
+        assert payload["session_id"] == "take-a1"
+        return SimpleNamespace(parsed={"answer": "Zacznij od konkretu.", "correction": True, "playback": False,
+                                       "wording": {"words": "Chcę zacząć od jednej konkretnej decyzji.", "delivery": None}})
+
+    with patch("services.llm.chat_complete", coach_exact_words):
+        corrected = reply_from_saved_rows("Jak to poprawić?", "correction-turn", 19)
+    assert corrected["row_metadata"]["coach_moment"] == {**moment, "playback": False, "practise": False}
+    assert corrected["row_metadata"]["coach_wording"]["take_session_id"] == "take-a1"
+    saved.append({"role": "bot", "kind": "text", "client_id": "correction-reply", "body": corrected["answer"],
+                  "client_created_at": "2026-11-19T10:00:01Z", "metadata": {**scope, **corrected["row_metadata"]}})
+
+    with patch("services.llm.chat_complete") as llm:
+        example = reply_from_saved_rows("Pokażesz mi AI audio tego?", "audio-turn", 20)
+    llm.assert_not_called()
+    assert example["row_metadata"]["coach_moment"] == {**moment, "intervention": "ai_audio", "playback": False, "practise": True}
+
+
+def test_shown_clip_never_substitutes_a_missing_source_or_overrides_a_user_quote():
+    from services.chat_voice_reference import answer_shown_clip
+
+    scope = {"place": "speaking", "arc_id": ARC}
+    rows = [
+        {"role": "bot", "kind": "text", "metadata": {**scope,
+         "coach_moment": {"arc_id": ARC, "take_session_id": "take-a1", "snippet_id": "s1"}}},
+        {"role": "user", "kind": "text", "client_id": "reply", "metadata": dict(scope)},
+    ]
+    database = FakeDB()
+    with patch("services.lounge_clips.owned_chat_moment", return_value=None) as owned:
+        text, metadata = answer_shown_clip(database, USER, "reply", "Pokaż AI audio tego", rows, project=ARC)
+        owned.assert_called_once_with(database, USER, "take-a1", "s1")
+        assert "Który fragment" in text
+        assert not metadata
+        rows[-1]["metadata"]["clip_reference_explicit"] = True
+        assert answer_shown_clip(database, USER, "reply", "Jak to poprawić?", rows, project=ARC) is None
+        owned.assert_called_once()

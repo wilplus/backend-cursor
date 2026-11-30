@@ -2214,13 +2214,15 @@ def _voice_reply_before_first_take(database, user: str, arc: str, turn: str, que
     if (not owner or not database.get_project_for_owner(arc, str(owner["id"]))
             or arc in visibility.erased_projects([arc]) or arc in visibility.archived_projects([arc])):
         return None
-    reference = chat_voice_reference.resolve(
-        database, user, turn, question, project=arc, rows=_project_rows(database, user, arc, [0]),
-    )
-    if reference is None:
-        return None
-    language = resolve_content_language(typed_message=question, fallback=(reference.evidence or {}).get("language"))
-    text, metadata = chat_voice_reference.feedback(reference, language, user, arc)
+    rows = _project_rows(database, user, arc, [0])
+    if shown := chat_voice_reference.answer_shown_clip(database, user, turn, question, rows, project=arc):
+        text, metadata = shown
+    else:
+        reference = chat_voice_reference.resolve(database, user, turn, question, project=arc, rows=rows)
+        if reference is None:
+            return None
+        language = resolve_content_language(typed_message=question, fallback=(reference.evidence or {}).get("language"))
+        text, metadata = chat_voice_reference.feedback(reference, language, user, arc)
     return {
         "answer": text, "bubbles": _split_bubbles(text), "show_record_ui": False,
         "row_metadata": {"project_chat": True, "arc_id": arc, **metadata},
@@ -2232,6 +2234,12 @@ def _route_chat_voice(database, context: ProjectChatContext, turn: str, question
 
     if _SHOW_IDEAL.search(question) or _RECORD_AGAIN.search(question):
         return None, question, anchor
+    if shown := chat_voice_reference.answer_shown_clip(
+        database, context.user_id, turn, question, context.project_rows, project=context.arc_id,
+    ):
+        text, metadata = shown
+        state = derive_state(context, context.project_rows, None)
+        return _reply(context, state, text, extra_metadata=metadata), question, anchor
     if any(row.get("client_id") == turn and _dict(row.get("metadata")).get("chat_practice_reply_id")
            for row in context.project_rows):
         from services import chat_practice
