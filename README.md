@@ -123,6 +123,7 @@ The frontend has its own short [`README.md`](https://github.com/wilplus/frontend
 
 **Other**
 
+- [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md) · `backend` `docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md` · Founder-Approved: Speaking Coach design chat, 30 November 2026, requested a maintained build plan and data scientist handoff
 - [P5 — switching training on: the packet for counsel and the founder](docs/P5-TRAINING-ACTIVATION-PACKET.md) · `backend` `docs/P5-TRAINING-ACTIVATION-PACKET.md`
 - [WillLab Community — Content & Growth Strategy](docs/WillLab_Community_Content_Strategy.md) · `backend` `docs/WillLab_Community_Content_Strategy.md`
 - [Coach surface namespace — `/v2/coach/*` is canonical (delta)](docs/coach-namespace-delta.md) · `backend` `docs/coach-namespace-delta.md`
