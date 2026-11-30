@@ -12182,13 +12182,7 @@ class DatabaseService:
         if not user_id:
             return False
         try:
-            (
-                self.client.table("lounge_messages")
-                .delete()
-                .eq("user_id", user_id)
-                .execute()
-            )
-            return True
+            return self.client.rpc("clear_lounge_thread_v1", {"p_user": str(user_id)}).execute().data is True
         except Exception as e:
             logger.warning(
                 "delete_lounge_messages_for_user failed user=%s err=%s",

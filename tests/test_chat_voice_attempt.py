@@ -118,3 +118,23 @@ def test_prepared_clip_is_attached_once_with_its_own_private_analysis(monkeypatc
     assert lounge_voice_reply.read_analysis(database, USER, TURN, ARC) is None
     with pytest.raises(Refusal):
         lounge_voice_reply.read(database, USER, TURN)
+
+
+def test_warmup_uses_segment_timings_or_refuses_before_a_turn_is_created(monkeypatch):
+    from services.will_question import QuestionError
+
+    monkeypatch.setattr(Config, "SUPABASE_JWT_SECRET", "test-voice-signing-key")
+    adapter = SimpleNamespace(authorization=Mock(), coordinates=SimpleNamespace(acquisition_principal_id=USER))
+    timed_segment = {"text": SPOKEN, "start": 0.1, "end": 1.5}
+    transcribe = Mock(return_value=(SPOKEN, 1800, {"language": "en", "segments": [timed_segment]}))
+    monkeypatch.setattr(will_question, "hear_answer_transcription", transcribe)
+    warmup = chat_voice_attempt.hear(adapter, RAW, user=USER, filename="test.webm",
+                                     duration=1800, turn=TURN, warmup=True)
+    body = chat_voice_attempt.receipt_payload(warmup["voice_receipt"])
+    assert body["words"] == []
+    assert body["speech_segments"] == [{"word": SPOKEN, "start": 0.1, "end": 1.5}]
+    transcribe.return_value = (SPOKEN, 1800, {"language": "en"})
+    with pytest.raises(QuestionError) as error:
+        chat_voice_attempt.hear(adapter, RAW, user=USER, filename="test.webm",
+                                duration=1800, turn=TURN, warmup=True)
+    assert error.value.code == "NO_WORDS"

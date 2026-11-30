@@ -9,7 +9,8 @@ OUTCOME
   O4  Small talk is the mode until a baseline and a recording both exist.
       Asking whether it is working switches to evaluative.
 PROVES   O1 -> test_sixty_seconds_with_cues_is_ready
-         O2 -> test_warmup_counts_measured_voice_only, test_a_skip_keeps_the_current_question
+         O2 -> test_warmup_counts_measured_voice_only, test_a_skip_keeps_the_current_question,
+               test_segment_only_fallback_is_speech_with_a_conservative_cap
          O3 -> test_a_moment_is_read_against_the_stored_baseline
          O4 -> test_the_mode_follows_the_event
 WHY      N718. The warm-up is the speaker's own voice, not a score.
@@ -65,6 +66,17 @@ def test_warmup_counts_measured_voice_only(transcript):
     assert warmup_evidence({**analysis, "transcript": ""}) is None
     assert warmup_evidence({**analysis, "verbal_cues": {}}) is None
     assert warmup_evidence({**analysis, "metrics": {"vv": _suite(120)}}) is None
+
+
+def test_segment_only_fallback_is_speech_with_a_conservative_cap():
+    suite = _suite(120)
+    suite["vocal"]["duration_s"] = 35
+    result = warmup_evidence({
+        "transcript": "Hello team",
+        "metrics": {"voiced_duration_sec": 25, "vv": suite},
+        "verbal_cues": {"speech_segments": [{"word": "Hello team", "start": 0, "end": 20}]},
+    })
+    assert result["seconds"] == 3.0
 
 
 @pytest.mark.parametrize(("language", "word"), [("en", "Skip"), ("pl", "Pomiń")])

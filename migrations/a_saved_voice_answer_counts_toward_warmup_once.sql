@@ -136,3 +136,19 @@ REVOKE ALL ON FUNCTION public.collect_saved_vv_warmup() FROM PUBLIC, anon, authe
 REVOKE ALL ON FUNCTION public.forget_erased_vv_warmup() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.change_vv_warmup(uuid, jsonb, integer) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.change_vv_warmup(uuid, jsonb, integer) TO service_role;
+
+-- Remove the recorded content on clear, keeping the logical turn key so an
+-- older outbox retry cannot restore an erased recording or its baseline.
+CREATE OR REPLACE FUNCTION public.clear_lounge_thread_v1(p_user uuid)
+RETURNS boolean LANGUAGE plpgsql SET search_path = '' AS $$
+BEGIN
+    IF NOT public.owner_chat_may_write_v1(p_user) THEN RETURN false; END IF;
+    UPDATE public.lounge_messages SET body = '', metadata = NULL, chat_erased = true
+    WHERE user_id = p_user AND NOT chat_erased AND metadata ->> 'voice_clip' = 'true';
+    DELETE FROM public.lounge_messages WHERE user_id = p_user AND NOT chat_erased;
+    RETURN true;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.clear_lounge_thread_v1(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.clear_lounge_thread_v1(uuid) TO service_role;
+NOTIFY pgrst, 'reload schema';

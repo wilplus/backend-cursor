@@ -94,8 +94,15 @@ def warmup_evidence(analysis: dict) -> dict | None:
     cues = flat(metrics.get("vv"))
     if not voiced or not duration or not cues:
         return None
-    words = _words((analysis.get("verbal_cues") or {}).get("words"))
-    seconds = round(min(120.0, voiced, _timed_speech(words, duration)), 3)
+    timing = analysis.get("verbal_cues") or {}
+    words = _words(timing.get("words"))
+    segments = _words(timing.get("speech_segments"), text_limit=1200) if not words else []
+    speech = _timed_speech(words or segments, duration)
+    if segments:
+        # A segment is coarser than a word span. Bound it by the amount of
+        # recognized speech so a long background gap cannot fill the meter.
+        speech = min(speech, 1.5 * sum(len(segment["word"].split()) for segment in segments))
+    seconds = round(min(120.0, voiced, speech), 3)
     return {"seconds": seconds, "cues": cues} if seconds >= MIN_VOICED_SEC else None
 
 
