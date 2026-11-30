@@ -18188,3 +18188,11 @@ No migration in this entry. The rules: [AI voice in practice](https://github.com
 4. **Measure / Zmierz** appears only for a processed recording with a missing VV suite. Automatic measurement after transcription remains the normal path.
 
 No migration in this entry. The rules: [AI voice in practice](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ai-voice-practice.md).
+
+**N724 · The required voice warm-up lives in the Speaking Coach conversation** (founder, 29 November 2026). Updates N718 and the shared composer in N667.
+
+1. **One coach bubble.** The current warm-up question and its short explanation and progress sit together in the Speaking Coach thread. One spoken reply leads to the next question. Remove the warm-up Skip. The speaker starts the mic deliberately. Leaving, discarding a draft or being refused microphone permission preserves the last saved step for resume.
+2. **One official composer.** Across chats, the shared composer is the single bottom input. Warm-up uses its small mic with typing held. Put contextual questions, quick replies and progress in the thread. Keep the existing recording controls and distinct non-chat screen actions.
+3. **Recorded speech earns progress.** Count reliably measured speech only when its audio is saved, once per authenticated warm-up answer. Sixty seconds with at least three cues unlocks the first official Take. Returning speakers who already have a Take retain access. The speaker sees collection progress. Cue values stay private.
+
+The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
