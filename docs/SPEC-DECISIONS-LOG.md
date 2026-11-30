@@ -18205,3 +18205,9 @@ The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/b
 4. **One style for conversational actions.** Contextual labeled action buttons use the same neutral outlined treatment in all conversation threads. Use width and placement for layout. Keep native media controls, composer icons, and navigation in their functional roles.
 
 The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md), [Recording screens](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/recording-screens.md) and [The plan](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/the-plan.md).
+
+**N726 · Voice setup asks about energy and feeling before offering another question** (founder, Speaking Coach chat, 30 November 2026). Clarifies N725.
+
+After saving a measured mic answer, ask about felt energy first and how speaking felt second. The conversation does not comment on or ask about the content of the recording at this step. If setup is incomplete after both answers, offer “Answer a few more questions” or “Continue with what we have.” Ask the next baseline question only when the speaker chooses more questions. Preserve the saved audio and the report step on reload.
+
+The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
