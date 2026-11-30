@@ -1,6 +1,6 @@
 # Speaking Coach build and training plan
 
-> **Label: Reference** · working build plan and data scientist handoff, 2026-11-30. Confirmed decisions are recorded as N727 and N729 in the [decision log](SPEC-DECISIONS-LOG.md). Implementation of real Take review in the Waiting Room awaits the founder's green light. The starter rubric, sample targets and release tests below are working proposals.
+> **Label: Reference** · working build plan and data scientist handoff, 2026-11-30. Confirmed decisions are recorded as N727, N729 and N730 in the [decision log](SPEC-DECISIONS-LOG.md). Real Take review in the Waiting Room and audio-led appraisal practice are approved for implementation. The starter rubric, sample targets and release tests below are working proposals.
 
 ## Build plan
 
@@ -13,6 +13,7 @@
 | Review is the source of labels | The founder reviews the exact Before and separately approves or edits the rephrase, the vocal direction and the appraisal coaching when each is appropriate. Keep the approved audio and any human better take in the Library. |
 | Mistral Small 4 writes the coaching | Start with hosted inference and preserve the option to serve the same base and trained adapter on infrastructure we control. |
 | Voxtral TTS 3 is the first choice for generated chat audio | Test that it follows the required delivery instructions and starts playing promptly in the same chat bubble. Keep the manual demonstration as a separate recording. Faithful conversion of that recording into the speaker's voice needs its own capability test. |
+| Appraisal practice uses a spoken example | Demonstrate a way to deliver the selected fragment. Name a resource the speaker can draw on. Measure delivery on an exact retry and use the speaker's own account when discussing how the moment felt. |
 | Sniper is deferred | The first coaching loop uses a short spoken example, a rewrite, appraisal coaching or praise when the clip and conversation support them. |
 
 ### Build order
@@ -33,6 +34,18 @@
 4. Open the coaching proposal for the selected fragment when available. Let the reviewer approve, correct, or supply the relevant wording, vocal guidance, or appraisal. Use the existing Before and After review and Library for accepted examples. Keep the independent observation, original proposal and exact approved outputs linked to the selection.
 5. In the first end-to-end check, verify a nominated clip, a narrower correction inside it, and a missed fragment added directly from the Take. Confirm the saved review and replay still refer to the same words after reload, and that an ineligible Take cannot enter this flow.
 
+### Appraisal practice in the chat
+
+Prioritize the last 15 minutes before a speech, call, or public appearance. If the feared moment is unclear, ask one brief question to identify it. Reframe that specific moment using a resource the speaker can draw on, play a short feedforward example where available, and invite the speaker to talk through the challenge in their own words. The coach can continue while optional measurements run.
+
+1. Use the existing exact-clip reference and the speaker's stated goal or concern. Name one concrete resource from the conversation or recorded words, such as a clear example they already know how to explain. Demonstrate the selected line with one audible delivery change in a playable AI Audio bubble. Mistral writes the line and the internal delivery direction. Voxtral renders the example when the provider is set up. A normal appraisal reply rarely needs a spoken instruction about pace, pitch or volume.
+2. Link one small-mic retry to the source recording, exact fragment and offered example. Compare attempts only for the same speaking point and a predefined delivery aim. Handle a missing player or unusable retry without promising audio or claiming improvement. Keep the Take flow independent of the audio generation and measurement.
+3. Use VV cues for what they measure, such as whether the intended pause was present. Use the frozen Odyssey checkpoint on both authorized audio windows to estimate change in audible activation or perceived valence. Preserve the comparison's clip identity, model version, quality state and target. Use comparable language and recording conditions. Keep weak, conflicting, or out-of-domain evidence out of user-visible conclusions. Validate meaningful change thresholds before using Odyssey for a delivery claim. An increase in activation is useful only when consistent with the exercise aim and other evidence.
+4. Record appraisal separately from delivery. Reuse an optional question about how manageable the same speaking point felt, or ask which resource helped, when the speaker is willing. Save the user report with the retry and keep it separate from model estimates. A completed delivery exercise, an approved script and an improvement in the speaker's appraisal are distinct events. If the speaker reports feeling better equipped, acknowledge it and let the next delivery issue wait unless it still blocks their goal or they ask for more.
+5. Test a retry that meets its audible goal, a fast but intentional transition, a changed mic or noisy clip, and a speaker who feels more equipped while delivery still needs work. For the Odyssey comparison, use repeated comparable readings to estimate ordinary variability, then use blind listener judgments on held-out speakers to check whether the intended audible change comes through. Check carryover on later Takes. Keep ratings internal.
+
+[Odyssey benchmark](https://www.isca-archive.org/odyssey_2024/goncalves24_odyssey.html) · [Offline research protocol](../README.md#later-offline-study-of-activation-and-felt-valence)
+
 ## Starter coaching rules for founder approval
 
 The rules begin with the speaker's intended audience and goal, the recording and transcript, and repeatable behaviors a reviewer can hear. A measurement can suggest a clip. The reviewer decides whether it matters. “Rushed” is meaningful when a listener might miss the point, and a quick transition can serve the speaker's purpose. Practice rules are hypotheses until retries and later Takes show that they help.
@@ -43,7 +56,7 @@ The rules begin with the speaker's intended audience and goal, the recording and
 | 2. Point is buried or wording is hard to follow | The main idea arrives late, a phrase is crowded, or listeners need a clearer connection | Offer one shorter line or lead with the existing main point. Preserve the facts and ask the speaker to say it once. |
 | 3. Ending fades | The level drops at the important ending and the recording is consistent enough to judge that change | Show an example that carries the key words through the end. Ask the speaker to repeat the line. |
 | 4. Meaning needs emphasis or a different delivery | A key word or contrast is hard to hear, or the speaker asks for a specific delivery | Keep the words and demonstrate one audible change, such as a more energetic opening or emphasis on the contrast. |
-| 5. Speaker reports fear of the audience or of going blank | The speaker describes the concern and enough context is known | Acknowledge the concern and give one tool they can use, such as a prepared first sentence or a specific listener goal. Ask them to try it. |
+| 5. Speaker reports fear of the audience or of going blank | The speaker describes the concern and enough context is known | Acknowledge the concern and point to a resource they already have. For an eligible fragment, play one example of how to say it and invite a retry. |
 | 6. Speaker is unsure what to say | The speaker says they lack a fact, example or clear argument | Prepare the missing content together, then rehearse one sentence that uses it. |
 | 7. A strength worth repeating | The clip contains an observable move that serves the listener | Name the move and suggest where to repeat it. Include the replay when the evidence is audible. |
 | 8. No useful correction or unclear evidence | The clip suits the goal, the proposed fix adds little, or recording quality prevents a delivery judgment | Leave the clip alone or ask for one missing detail when the speaker is seeking help. |
