@@ -18211,3 +18211,9 @@ The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/b
 After saving a measured mic answer, ask about felt energy first and how speaking felt second. The conversation does not comment on or ask about the content of the recording at this step. If setup is incomplete after both answers, offer “Answer a few more questions” or “Continue with what we have.” Ask the next baseline question only when the speaker chooses more questions. Preserve the saved audio and the report step on reload.
 
 The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
+
+**N727 · Real Takes supply the Speaking Coach examples** (founder, Speaking Coach design chat, 30 November 2026). Updates the source of examples in N722 and sets the direction for generated chat audio on the N723 review path.
+
+Use eligible real Takes from early testers as the starting examples. The system proposes exact fragments for review. The founder can approve or correct Mistral Small 4's rephrase, delivery direction and appraisal coaching as applicable. Keep the approved After and any human better take together. Choose Voxtral TTS 3 first for generated examples in chat and verify audible delivery and playback latency before switching providers. Defer Sniper for this build. The training plan keeps the original reviewer judgment distinct from the generated answer and its correction. It uses the existing training authorization. The proposed rubric, data targets and release tests await review.
+
+The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md).
