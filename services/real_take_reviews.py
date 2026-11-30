@@ -1,0 +1,398 @@
+"""Founder-only blind reviews of exact, training-authorized Take ranges (N729)."""
+from __future__ import annotations
+
+import math
+import uuid
+from datetime import datetime
+from typing import Any
+
+from services import acted_examples, moment_picker_vv, speaking_patterns
+from services.account_deletion import learning_stopped
+from services.chats import _rows, _table
+from services.pair_consent import consent_for_principal
+from services.project_deletion import ProjectDeletionService
+from services.refusal import Refusal
+from services.audio_ref_resolver import resolve_playable_ref
+from services.processing_authorization import ProcessingAuthorizationError, ProcessingAuthorizationService
+
+TABLE = "real_take_reviews"
+PAGE = 24
+TAKE_FIELDS = "id,user_id,arc_id,project_id,owner_principal_id,recording_id,analysis_state,source,take_index,created_at"
+APPROVED_FIELDS = ("rewrite", "delivery", "appraisal")
+
+
+def _unavailable():
+    return Refusal("NOT_FOUND", "This Take or review is unavailable.", 404)
+
+
+def _invalid():
+    return Refusal("INVALID_REAL_TAKE_REVIEW", "Check the selected words and the review.", 400)
+
+
+def _conflict():
+    return Refusal("REVIEW_CHANGED", "This review changed. Open the saved review and try again.", 409)
+
+
+def _time(value):
+    try:
+        return datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def _after(later, earlier, *, strictly=False):
+    a, b = _time(later), _time(earlier)
+    if a is None or b is None or a.tzinfo is None or b.tzinfo is None:
+        return False
+    return a > b if strictly else a >= b
+
+
+def _take_query(database):
+    return (_table(database, "v2_sessions").select(TAKE_FIELDS)
+            .eq("source", "audit_upload").eq("analysis_state", "ready"))
+
+
+def _principal_ids(database, users):
+    if not users:
+        return {}
+    rows = _rows(_table(database, "owner_principals").select("id,user_id").in_("user_id", users))
+    return {str(r["user_id"]): str(r["id"]) for r in rows}
+
+
+def _pending_erasure(database, principal_ids):
+    if not principal_ids:
+        return set()
+    rows = _rows(_table(database, "data_purge_requests").select("acquisition_principal_id")
+                 .in_("acquisition_principal_id", sorted(principal_ids))
+                 .neq("trigger_kind", "project_deletion").neq("state", "done"))
+    return {str(r["acquisition_principal_id"]) for r in rows}
+
+
+def _owned_project(take, principal, arc):
+    owner = take.get("owner_principal_id")
+    project = take.get("project_id")
+    return owner in (None, principal) and project in (None, arc)
+
+
+def _project_ids(rows):
+    return {str(t["arc_id"]) for t in rows if t.get("arc_id")}
+
+
+def _eligible(database, rows):
+    """The same source and current authority checks on lists, reads and writes."""
+    projects = ProjectDeletionService(database)
+    arcs = _project_ids(rows)
+    if not arcs:
+        return []
+    excluded = projects.erased_projects(arcs) | projects.archived_projects(arcs) | set(projects.open_for_projects(arcs))
+    users = sorted({str(t["user_id"]) for t in rows if t.get("user_id")})
+    principals = _principal_ids(database, users)
+    erasing = _pending_erasure(database, set(principals.values()))
+    auth = ProcessingAuthorizationService(database, mode="enforce")
+    authorities = {}
+    grants, owners, allowed = {}, {}, []
+    for take in rows:
+        arc = str(take.get("arc_id") or "")
+        if not arc or arc in excluded or not take.get("user_id") or not take.get("recording_id"):
+            continue
+        if arc not in owners:
+            owners[arc] = database.get_project_owner_principal(arc)
+        principal = str(owners[arc] or "")
+        if (principals.get(str(take["user_id"])) != principal or principal in erasing
+                or not _owned_project(take, principal, arc)):
+            continue
+        if principal not in grants:
+            consent = consent_for_principal(database, principal)
+            grants[principal] = consent if consent.get("active") is True and not learning_stopped(database, principal) else {}
+        grant = grants[principal]
+        if not grant.get("grant_event_id") or not _after(take["created_at"], grant.get("granted_at")):
+            continue
+        try:
+            acquirer = auth.resolve_acquisition_principal(principal, user_id=str(take["user_id"]),
+                                                          recording_id=str(take["recording_id"]))
+            if acquirer != principal:
+                continue
+            if principal not in authorities:
+                authorities[principal] = auth.status(principal)
+            auth.require_current(principal, operation="ai_conversation", status=authorities[principal])
+        except ProcessingAuthorizationError:
+            continue
+        allowed.append({**take, "principal": principal, "grant": str(grant["grant_event_id"])})
+    return allowed
+
+
+def _take(database, take_id):
+    rows = _eligible(database, _rows(_take_query(database).eq("id", take_id)))
+    if not rows:
+        raise _unavailable()
+    return rows[0]
+
+
+def _summary(take):
+    return {key: take.get(key) for key in ("id", "take_index", "created_at")}
+
+
+def withdrawn_principals(database, limit):
+    rows = _rows(_table(database, TABLE).select("principal_id").not_.is_("withdrawn_at", "null")
+                 .order("withdrawn_at").limit(limit))
+    return {str(r["principal_id"]) for r in rows}
+
+
+def erase_withdrawn(database, principal):
+    _table(database, TABLE).delete().eq("principal_id", principal).not_.is_("withdrawn_at", "null").execute()
+
+
+def _scope_events(database, curator, take_ids):
+    return (_table(database, TABLE).select("*").eq("curator_id", curator)
+            .in_("take_id", take_ids).order("version").order("review_id"))
+
+
+def _events(database, curator, takes):
+    if not takes:
+        return []
+    sources = {str(t["id"]): (t["grant"], str(t["recording_id"])) for t in takes}
+    query = _scope_events(database, curator, list(sources))
+    return [r for r in _rows(query) if not r.get("withdrawn_at")
+            and sources.get(str(r["take_id"])) == (str(r["grant_id"]), str(r["recording_id"]))]
+
+
+def _review_rows(events):
+    reviews = {}
+    for row in events:
+        key = str(row["review_id"])
+        if row["version"] == 0:
+            reviews[key] = {"id": key, "start_ms": row["start_ms"], "end_ms": row["end_ms"],
+                            "observation": row["observation"], "nomination": row["nomination"], "versions": []}
+        elif key in reviews:
+            reviews[key]["versions"].append({"version": row["version"], "approved": row["approved"],
+                                            "better_take_id": row["better_take_id"],
+                                            "better_recording_id": row["better_recording_id"]})
+    return list(reviews.values())
+
+
+def page(database, curator, room, offset):
+    if room == "library":
+        # Page observations once per selection. Resolve versions only for
+        # their eligible source Takes.
+        originals = _rows(_table(database, TABLE).select("review_id,take_id").eq("curator_id", curator)
+                          .eq("version", 0).order("created_at", desc=True).order("review_id")
+                          .range(offset, offset + PAGE - 1))
+        ids = sorted({str(r["take_id"]) for r in originals})
+        takes = _eligible(database, _rows(_take_query(database).in_("id", ids))) if ids else []
+        by_id = {str(t["id"]): t for t in takes}
+        reviews = {r["id"]: r for r in _review_rows(_events(database, curator, takes))}
+        items = []
+        for original in originals:
+            review = reviews.get(str(original["review_id"]))
+            if review and review["versions"]:
+                items.append({"take": _summary(by_id[str(original["take_id"])]),
+                              "review_id": review["id"], "words": review["observation"]["words"],
+                              "kind": review["observation"]["kind"]})
+        count = len(originals)
+    else:
+        raw = _rows(_take_query(database).order("created_at", desc=True).order("id").range(offset, offset + PAGE - 1))
+        items = [{"take": _summary(take)} for take in _eligible(database, raw)]
+        count = len(raw)
+    return {"items": items, "next_offset": offset + count if count == PAGE else None}
+
+
+def _words(snippets):
+    """Snippet word times are already absolute to the original recording."""
+    unique = {}
+    for snippet in snippets:
+        for word in snippet.get("words") or []:
+            if not isinstance(word, dict):
+                continue
+            text, start, end = word.get("word"), word.get("start"), word.get("end")
+            if not isinstance(text, str) or not text.strip():
+                continue
+            if (type(start) not in (int, float) or type(end) not in (int, float)
+                    or not math.isfinite(start) or not math.isfinite(end) or not 0 <= start < end):
+                continue
+            start_ms, end_ms = int(start * 1000), int(end * 1000)
+            if end_ms > start_ms:
+                unique[(start_ms, end_ms, text.strip())] = None
+    return [{"text": text, "start_ms": start, "end_ms": end} for start, end, text in sorted(unique)]
+
+
+def _excerpt(words, start, end):
+    return " ".join(w["text"] for w in words if w["end_ms"] > start and w["start_ms"] < end)
+
+
+def _source(database, take):
+    owner = str(take["user_id"])
+    recording = database.get_recording(str(take["recording_id"]), user_id=owner) or {}
+    if (str(recording.get("session_v2_id") or "") != str(take["id"])
+            or str(recording.get("user_id") or "") != owner or recording.get("recording_origin") != "willab_lab"):
+        raise _unavailable()
+    snippets = [s for s in database.get_snippets_by_session(str(take["id"]), strict=True)
+                if str(s.get("user_id")) == owner and str(s.get("recording_id")) == str(take["recording_id"])
+                and str(s.get("session_id")) == str(take["id"])]
+    words = _words(snippets)
+    if not words:
+        raise _unavailable()
+    ref = recording.get("audio_url") or recording.get("storage_path")
+    url = resolve_playable_ref(ref, expires_in=300)
+    if not url or not url.startswith(("https://", "http://")):
+        raise _unavailable()
+    duration = recording.get("duration") or 0
+    return snippets, words, {"url": url, "duration_ms": max(max(w["end_ms"] for w in words), int(duration * 1000))}
+
+
+def _nominations(database, curator, take, snippets, words):
+    # Reuse the current VV Picker and acted Library. This read never calls a
+    # provider or creates a new proposal. Its score and stored rewrite stay
+    # private until the observation on that exact selection has been saved.
+    from services.take_error_match import _suites
+    from services.vv_baseline import load
+
+    suites = _suites(snippets)
+    if not suites:
+        return []
+    examples = acted_examples.listing(database, curator)["recordings"]
+    if not examples:
+        return []
+    report = moment_picker_vv.for_recording(suites, examples, load(database, str(take["user_id"])))
+    found = []
+    for clip in snippets:
+        hit = report["suggestions"].get(str(clip["id"]))
+        start, duration = clip.get("start_offset_ms"), clip.get("duration_ms")
+        if not hit or type(start) is not int or type(duration) is not int or start < 0 or duration <= 0:
+            continue
+        end = start + duration
+        excerpt = _excerpt(words, start, end)
+        if excerpt:
+            found.append({"id": str(clip["id"]), "start_ms": start, "end_ms": end,
+                          "words": excerpt, "picker_version": report["rules"], "suggestion": hit,
+                          "rewrite": speaking_patterns.saved_rewrite(clip)})
+    return sorted(found, key=lambda n: (-n["suggestion"]["score"], n["start_ms"], n["id"]))[:3]
+
+
+def _better_takes(database, take):
+    return _eligible(database, _rows(_take_query(database).eq("arc_id", take["arc_id"])
+                     .eq("user_id", take["user_id"]).gt("created_at", take["created_at"])
+                     .order("created_at", desc=True).limit(PAGE)))
+
+
+def open_take(database, curator, take_id):
+    take = _take(database, take_id)
+    snippets, words, playback = _source(database, take)
+    nominations = _nominations(database, curator, take, snippets, words)
+    reviews = _review_rows(_events(database, curator, [take]))
+    better = _better_takes(database, take) if reviews else []
+    eligible_links = {str(row["id"]): row for row in better}
+    # Recheck saved links outside the suggested page too.
+    for review in reviews:
+        for version in review["versions"]:
+            link = version["better_take_id"]
+            if link:
+                try:
+                    linked = eligible_links.get(str(link)) or _better_take(database, take, str(link))
+                    if str(linked["recording_id"]) != str(version["better_recording_id"]):
+                        raise _unavailable()
+                    eligible_links[str(link)] = linked
+                except Refusal:
+                    version["better_take_id"] = None
+            version.pop("better_recording_id", None)
+        if review["versions"] and (link := review["versions"][-1]["better_take_id"]):
+            try:
+                _, _, clip = _source(database, eligible_links[str(link)])
+            except Refusal:
+                clip = None
+            review["better_take"] = clip
+    return {"take": _summary(take), "playback": playback, "words": words,
+            "nominations": [{k: n[k] for k in ("id", "start_ms", "end_ms")} for n in nominations],
+            "reviews": reviews, "better_takes": [_summary(row) for row in eligible_links.values()]}
+
+
+def _better_take(database, source, better_id):
+    better = _take(database, better_id)
+    if (better["user_id"] != source["user_id"] or better["arc_id"] != source["arc_id"]
+            or not _after(better["created_at"], source["created_at"], strictly=True)):
+        raise _unavailable()
+    return better
+
+
+def _uuid(value):
+    try:
+        if isinstance(value, str) and str(uuid.UUID(value)) == value:
+            return value
+    except ValueError:
+        pass
+    raise _invalid()
+
+
+def _text(value, required=False):
+    if not isinstance(value, str) or len(value.strip()) > 2000 or (required and not value.strip()):
+        raise _invalid()
+    return value.strip()
+
+
+def _observation(body, words, playback):
+    start, end = body.get("start_ms"), body.get("end_ms")
+    kind = body.get("kind")
+    if (type(start) is not int or type(end) is not int or not 0 <= start < end <= playback["duration_ms"]
+            or kind not in speaking_patterns.KINDS or not (excerpt := _excerpt(words, start, end))):
+        raise _invalid()
+    return start, end, {"kind": kind, "description": _text(body.get("description"), required=True), "words": excerpt}
+
+
+def _snapshot(nominations, selected, start, end):
+    if selected:
+        nomination = next((n for n in nominations if n["id"] == selected), None)
+        if not nomination or not nomination["start_ms"] <= start < end <= nomination["end_ms"]:
+            raise _conflict()
+    else:
+        nomination = next((n for n in nominations if n["start_ms"] < end and n["end_ms"] > start), None)
+    if not nomination:
+        return None
+    a, b = nomination["start_ms"], nomination["end_ms"]
+    relation = "exact" if (start, end) == (a, b) else "narrowed" if a <= start < end <= b else "overlap"
+    return {**nomination, "relation": relation}
+
+
+def save(database: Any, curator: str, take_id: str, body: dict) -> dict:
+    take = _take(database, take_id)
+    command = _uuid(body.get("command_id"))
+    snippets, words, playback = _source(database, take)
+    events = _events(database, curator, [take])
+    nomination = observation = approved = better = better_recording = None
+    if body.get("action") == "observe":
+        start, end, observation = _observation(body, words, playback)
+        review_id = str(uuid.uuid5(uuid.NAMESPACE_URL, f"urn:willpowerlab:real-take-review:{curator}:{take_id}:{start}:{end}"))
+        version = 0
+        existing = next((r for r in events if str(r["review_id"]) == review_id and r["version"] == 0), None)
+        if existing:
+            nomination = existing["nomination"]
+        else:
+            nomination = _snapshot(_nominations(database, curator, take, snippets, words), body.get("nomination_id"),
+                                   start, end)
+    elif body.get("action") == "approve":
+        review_id = _uuid(body.get("review_id"))
+        original = next((r for r in events if str(r["review_id"]) == review_id and r["version"] == 0), None)
+        if not original:
+            raise _unavailable()
+        start, end = original["start_ms"], original["end_ms"]
+        requested_version = body.get("version")
+        if type(requested_version) is not int or not 1 <= requested_version <= 2_147_483_647:
+            raise _invalid()
+        version = requested_version
+        approved = {name: _text(body.get(name, "")) for name in APPROVED_FIELDS}
+        if not any(approved.values()) and original["observation"]["kind"] == "error":
+            raise _invalid()
+        if body.get("better_take_id"):
+            better = _uuid(body["better_take_id"])
+            linked = _better_take(database, take, better)
+            _source(database, linked)
+            better_recording = str(linked["recording_id"])
+    else:
+        raise _invalid()
+    result = database.client.rpc("save_real_take_review", {
+        "p_curator": curator, "p_principal": take["principal"], "p_grant": take["grant"],
+        "p_take": take_id, "p_recording": take["recording_id"], "p_review": review_id, "p_command": command, "p_version": version,
+        "p_start": start, "p_end": end, "p_observation": observation, "p_nomination": nomination,
+        "p_approved": approved, "p_better_take": better, "p_better_recording": better_recording,
+    }).execute().data
+    if not result:
+        raise _conflict()
+    return {"review_id": review_id, "version": version}
