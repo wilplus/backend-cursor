@@ -18196,3 +18196,9 @@ No migration in this entry. The rules: [AI voice in practice](https://github.com
 3. **Recorded speech earns progress.** Count reliably measured speech only when its audio is saved, once per authenticated warm-up answer. Sixty seconds with at least three cues unlocks the first official Take. Returning speakers who already have a Take retain access. The speaker sees collection progress. Cue values stay private.
 
 The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
+
+**N725 · Named Waiting room moments keep their VV Suite and Odyssey evidence** (founder, 30 November 2026, “when I record and name a moment in the Waiting room, it automatically saves both the VV Suite and Odyssey scores under that label”). Extends N707 and N722.
+
+The founder may use any label. After transcription, measure the exact selected clip with the VV Suite and the pinned Odyssey scorer. Store both privately on that clip, linked to the recording's human label. The scorer receives the clip audio through the existing import authorization. The Waiting room can show the transcript while measurements finish. Acceptance keeps the link in the Library. The human label, model readings, and future blind judgments retain their own provenance.
+
+No rules page.
