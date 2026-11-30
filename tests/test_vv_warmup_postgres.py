@@ -173,6 +173,10 @@ def test_clear_keeps_the_voice_turn_key_without_audio_or_baseline():
 
 def test_voice_append_waits_for_clear_to_release_the_owner_lock():
     owner, _ = _new_turns(0)
+    with psycopg2.connect(DSN) as conn, conn.cursor() as cursor:
+        # Exercise the owner graph lock. The auth.users foreign key would
+        # also wait on a locked auth row and could mask a missing trigger.
+        cursor.execute("INSERT INTO public.owner_principals VALUES (%s, %s)", (str(uuid4()), owner))
     with psycopg2.connect(DSN) as clear, clear.cursor() as clearing:
         clearing.execute("SELECT public.clear_lounge_thread_v1(%s)", (owner,))
         assert clearing.fetchone() == (True,)
