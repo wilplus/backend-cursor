@@ -261,3 +261,14 @@ def test_reports_on_concurrent_samples_stay_bound_through_hard_deletion():
                        (owner,))
         seconds, energy, feeling, sample = cursor.fetchone()
         assert (seconds, energy, feeling, sample["turn"]) == (305, None, None, later)
+
+
+def test_replaying_upgrade_does_not_reclassify_an_existing_legacy_voice_reference():
+    owner, (clip,) = _new_turns(1)
+    _attach(clip, 80, 120)
+    with psycopg2.connect(DSN) as conn, conn.cursor() as cursor:
+        cursor.execute("UPDATE public.user_vv_baseline SET version='vv-1' WHERE user_id=%s", (owner,))
+        cursor.execute("UPDATE public.lounge_messages SET chat_erased = true WHERE id=%s", (clip,))
+        cursor.execute((MIGRATIONS / "voice_setup_accepts_a_recording_or_saved_answers.sql").read_text())
+        cursor.execute("SELECT version, speech_seconds FROM public.user_vv_baseline WHERE user_id=%s", (owner,))
+        assert cursor.fetchone() == ("vv-1", 0)
