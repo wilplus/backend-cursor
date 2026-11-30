@@ -18211,3 +18211,9 @@ The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/b
 After saving a measured mic answer, ask about felt energy first and how speaking felt second. The conversation does not comment on or ask about the content of the recording at this step. If setup is incomplete after both answers, offer “Answer a few more questions” or “Continue with what we have.” Ask the next baseline question only when the speaker chooses more questions. Preserve the saved audio and the report step on reload.
 
 The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
+
+**N727 · Follow-up coaching keeps the exact clip the coach showed** (founder, Speaking Coach chat, 30 November 2026). Applies to Speaking Coach and Project Chat.
+
+A correction or AI Audio request that refers to the displayed clip uses the same saved recording and exact fragment, including after reload. An explicit reference switches the source. Ambiguous or unavailable clips prompt a clarification inside the current chat. Both chats show the current reference above the shared composer. AI Audio uses the exact supported Take fragment. Advice about a small-mic recording stays with that recording when AI Audio is unavailable there.
+
+The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
