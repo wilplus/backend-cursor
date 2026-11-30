@@ -179,6 +179,16 @@ DEPENDENCIES: tuple[PurgeDependency, ...] = (
                     "snippet_id", "snippet", "delete", "derived_feedback", 35),
     PurgeDependency("speaking_patterns_by_curator", "speaking_pattern_examples",
                     "curator_id", "user", "delete", "derived_feedback", 35),
+    # N729. Real-Take reviews contain aligned text and founder coaching.
+    # Withdrawal erases the versions in the ledger transaction.
+    PurgeDependency("real_take_reviews_by_take", "real_take_reviews",
+                    "take_id", "take", "delete", "derived_feedback", 35),
+    PurgeDependency("real_take_reviews_by_better_take", "real_take_reviews",
+                    "better_take_id", "take", "delete", "derived_feedback", 35, clears_selector=True),
+    PurgeDependency("real_take_reviews_by_principal", "real_take_reviews",
+                    "principal_id", "principal", "delete", "derived_feedback", 35),
+    PurgeDependency("real_take_reviews_by_curator", "real_take_reviews",
+                    "curator_id", "user", "delete", "derived_feedback", 35),
     PurgeDependency("slide_corrections", "snippet_slide_corrections",
                     "session_id", "take", "delete", "derived_feedback", 35),
     PurgeDependency("transcript_edits", "user_transcript_edits", "session_id",

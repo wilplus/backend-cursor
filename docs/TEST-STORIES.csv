@@ -3735,6 +3735,15 @@ attempt.
 O3  The Take and its transcript rows remain only as ids and times.","O1 -> TestAnAccountWithAPermanentTakeRecordCanBeErased::test_the_erasure_reaches_done_and_keeps_only_an_empty_receipt
 O2 -> TestAnAccountWithAPermanentTakeRecordCanBeErased::test_the_erasure_reaches_done_and_keeps_only_an_empty_receipt
 O3 -> TestAnAccountWithAPermanentTakeRecordCanBeErased::test_the_erasure_reaches_done_and_keeps_only_an_empty_receipt","Founder N12 (2026-09-26), ""keep an empty receipt"": no deletion could finish for anyone who had recorded."
+tests/test_real_take_reviews_postgres.py,Story,": The founder reviews the exact part of a real Take, independently of the Picker.",": Store one blind observation, version the coaching, and revoke both when the Take is ineligible.",": test_one_exact_observation_and_immutable_approved_versions,
+test_wrong_owner_and_a_project_pending_erasure_cannot_be_reviewed,
+test_a_transaction_started_before_withdrawal_cannot_recreate_a_review,
+test_erasing_one_project_removes_its_reviews_and_keeps_other_projects,
+test_pending_direct_purge_wins_against_a_waiting_save,
+test_old_seal_keeps_its_catalog_and_cannot_gain_review_rows,
+test_unrelated_catalog_change_and_review_rows_keep_old_seals_closed,
+test_old_freezer_waiting_on_the_migration_cannot_seal_afterward,
+test_old_freeze_holding_a_manifest_can_finish_during_migration.",
 tests/test_rebake_after_answers.py,Story,"As a speaker, I want my Ideal Text ready quickly after I answer feedback, and my answer never blocked by that refresh, so that the next open is fast and answering always works.","O1  However many answers land in one window, the document is rebaked once;
 an answer after the window closes asks for the next rebake.
 O2  Never-3: a broken queue never fails the answer - it is still saved.","O1 -> test_answers_in_one_window_rebake_the_document_once

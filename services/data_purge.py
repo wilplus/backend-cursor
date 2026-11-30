@@ -31,6 +31,19 @@ from services.provider_deletion import resolve_provider_operation
 logger = logging.getLogger(__name__)
 
 RESOLVER_VERSION = "phase1-purge-resolver-v4"
+# N729 adds exactly one subject table and four dependency selectors. Only
+# these exact predecessor/successor contracts can share a frozen inventory.
+_REAL_TAKE_REVIEW_CONTRACTS = {
+    "account": (
+        "81f8f9407f68e12dadc6aa491666f58a37f1f70fe02bc89c5403731f161e37e6",
+        "069c77414945be8a68b709a2e0a1c74f0f1979b54ba2d4867cef39ff0298b823",
+    ),
+    "project": (
+        "1880f99ec6fc023a6f491dea5f240094575bda03fd25dd1f493ba5db52a57f8e",
+        "63b13e15f70897ce7d45ddc13001ed5eaf8f8937d753742b59a94ce753cfb93d",
+    ),
+}
+
 #: The target kinds `freeze_phase1_purge_inventory_v4` accepts; it files any
 #: other kind as `unknown`, which stops the whole erasure (0362).
 FREEZE_TARGET_KINDS = frozenset({
@@ -734,24 +747,41 @@ class DataPurgeOrchestrator:
             raise RuntimeError("PURGE_INVENTORY_NOT_FROZEN")
         return manifest
 
+    def _assert_legacy_review_catalog(self, manifest: Mapping[str, Any],
+                                      catalog: Mapping[str, Any], purge_request_id: str) -> None:
+        candidates = catalog.get("candidate_relations")
+        relation = "real_take_reviews"
+        if (not isinstance(candidates, list) or candidates.count(relation) != 1
+                or manifest.get("catalog_unknown_relations") != []):
+            raise RuntimeError("PURGE_CATALOG_CHANGED_AFTER_FREEZE")
+        audited = hashlib.sha256("\n".join(candidates).encode()).hexdigest()
+        legacy = "\n".join(name for name in candidates if name != relation).encode()
+        if (audited != catalog.get("catalog_sha256")
+                or hashlib.sha256(legacy).hexdigest() != manifest.get("catalog_sha256")):
+            raise RuntimeError("PURGE_CATALOG_CHANGED_AFTER_FREEZE")
+        proof = self.client.rpc("prove_real_take_reviews_absent_v1", {
+            "p_purge_request_id": purge_request_id,
+        }).execute().data
+        if proof is not True:
+            raise RuntimeError("PURGE_REAL_TAKE_REVIEW_SCOPE_NOT_EMPTY")
+
     def _assert_frozen_contract(
         self, manifest: Mapping[str, Any], purge_request_id: str,
     ) -> None:
         """Refuse deletion if code or catalog changed after inventory freeze."""
         if str(manifest.get("resolver_version") or "") != self.resolver_version:
             raise RuntimeError("PURGE_RESOLVER_VERSION_CHANGED")
-        if (
-            str(manifest.get("dependency_manifest_sha256") or "")
-            != self._dependency_manifest_sha()
-        ):
+        current_hash = self._dependency_manifest_sha()
+        frozen_hash = manifest.get("dependency_manifest_sha256")
+        legacy = current_hash != frozen_hash
+        if legacy and _REAL_TAKE_REVIEW_CONTRACTS.get(self.scope) != (frozen_hash, current_hash):
             raise RuntimeError("PURGE_DEPENDENCY_MANIFEST_CHANGED")
         current_catalog = self._catalog()
         if current_catalog.get("unknown_relations"):
             raise RuntimeError("UNCLASSIFIED_SUBJECT_RELATION")
-        if (
-            str(current_catalog.get("catalog_sha256") or "")
-            != str(manifest.get("catalog_sha256") or "")
-        ):
+        if legacy:
+            self._assert_legacy_review_catalog(manifest, current_catalog, purge_request_id)
+        elif current_catalog.get("catalog_sha256") != manifest.get("catalog_sha256"):
             raise RuntimeError("PURGE_CATALOG_CHANGED_AFTER_FREEZE")
         request = self._request(purge_request_id)
         current_graph = self.build_subject_graph(

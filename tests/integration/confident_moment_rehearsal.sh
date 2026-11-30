@@ -971,6 +971,13 @@ if [ "$LANE" = "released" ]; then
   hard migrations/ideal_text_save_refreshes_stale_enrollment.sql
   hard migrations/owner_edits_use_current_processing_authority.sql
   hard migrations/owner_edits_use_current_processing_authority.sql
+  # N729 reads these columns from real Takes and their recordings.
+  # The small historical shape in the rehearsal omits them.
+  psql -q -d "$DB" -v ON_ERROR_STOP=1 -c "ALTER TABLE public.v2_sessions ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now();
+    ALTER TABLE public.recordings ADD COLUMN IF NOT EXISTS user_id uuid;
+    GRANT SELECT ON public.recordings, public.v2_sessions TO service_role" >>"$log" 2>&1 || exit 1
+  hard migrations/a_real_take_keeps_an_exact_blind_review.sql
+  hard migrations/a_real_take_keeps_an_exact_blind_review.sql
 fi
 
 echo "Built $DB ($ok released migrations applied, $skipped fixture files)"

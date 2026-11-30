@@ -103,6 +103,9 @@ PROJECT_SELECTORS: Mapping[str, tuple[str, str]] = {
 #: their settings and profile, and the account's legal, security and billing
 #: evidence. A project purge leaves them exactly as they are.
 ACCOUNT_LEVEL: frozenset[str] = frozenset({
+    # Account sweeps by actor and principal. A project's graph deletes the
+    # same rows through the Take and clears any retry link by Take ID.
+    "real_take_reviews_by_principal", "real_take_reviews_by_curator",
     "lounge", "settings", "student_details", "speaker_profile",
     "sniper_profile", "acoustic_baseline", "user_audits",
     "product_discoveries", "legacy_focus_questions", "legacy_focus_tasks",
