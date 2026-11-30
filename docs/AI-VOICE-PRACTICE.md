@@ -6,6 +6,14 @@ The lock (flow, words, rules) is
 [`FOUNDER-LOCK-ai-voice-practice-2026-10-12.md`](FOUNDER-LOCK-ai-voice-practice-2026-10-12.md)
 (decisions log N71). This page is for whoever runs or changes the code.
 
+## Pre-speech example in chat (N730)
+
+The coach supplies one short line in the speaker's language. The saved reply carries its words and any verified source fragment. On play, the server rechecks ownership, the signed reply and the linked fragment, then obtains the existing processing permit. Voxtral receives the example words and supported delivery tags. The browser fetches the short clip once and replays it from memory so media range requests do not start extra generations. A failed or unavailable example leaves the written words visible.
+
+The small mic links the saved retry to that reply. The coach can report a marked change in pace or pitch variation when the intended cue, authorized before clip, same point and both VV suites support it. If that evidence is missing, the coach asks whether the speaker feels better equipped. Odyssey awaits validation on matched clips.
+
+`MISTRAL_API_KEY` and the matching `VOXTRAL_APPRAISAL_VOICE_EN` or `VOXTRAL_APPRAISAL_VOICE_PL` enable examples for that language. Use an approved preset voice for each language. English can use the documented Voxtral tags. Polish uses natural reading until the tags have been tested. This playback route does not change the existing voice clone or text provider settings.
+
 ## The user flow
 
 1. A speaker records a Take. As it is stored, beside its processing (founder

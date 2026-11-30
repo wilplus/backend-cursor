@@ -394,7 +394,7 @@
     "project_chat.reframe": {
       "kind": "static",
       "module": "coaching_evidence",
-      "sha256": "a27696338a346c6446175d647a6a679d767161469cb883da6b585eae70243b57"
+      "sha256": "b488a592e8b91e2c141a3c77bf78fc443197bc7a9811b4e56dcd177a4660225d"
     },
     "project_chat.review": {
       "kind": "source_ref",
@@ -494,7 +494,7 @@
     "speaking_coach.reframe": {
       "kind": "static",
       "module": "coaching_evidence",
-      "sha256": "a27696338a346c6446175d647a6a679d767161469cb883da6b585eae70243b57"
+      "sha256": "b488a592e8b91e2c141a3c77bf78fc443197bc7a9811b4e56dcd177a4660225d"
     },
     "speaking_coach.response": {
       "kind": "source_ref",

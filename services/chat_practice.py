@@ -8,6 +8,7 @@ import re
 from typing import Any
 
 from config import Config
+from services.appraisal_audio import META as APPRAISAL_AUDIO
 from services.lounge_clips import chat_moment_reference
 from services.speaking_coach_scope import normalize
 from utils.ids import is_uuid
@@ -114,13 +115,16 @@ def _signature(user: str, reply: str, meta: dict) -> str | None:
     fields = {key: meta.get(key) for key in _SIGNED_FIELDS}
     if RECORDING_FOCUS in meta:  # Keep earlier offers' signatures valid.
         fields[RECORDING_FOCUS] = meta[RECORDING_FOCUS]
+    if APPRAISAL_AUDIO in meta:
+        fields[APPRAISAL_AUDIO] = meta[APPRAISAL_AUDIO]
     payload = json.dumps(["willab-chat-practice-v1", user, reply, fields],
                          sort_keys=True, separators=(",", ":"))
     return hmac.digest(secret.encode(), payload.encode(), "sha256").hex()
 
 
 def sign_bot_metadata(user: str, reply: str, meta: dict) -> None:
-    if (META in meta or COMPLETED in meta or RECORDING_FOCUS in meta) and (signature := _signature(user, reply, meta)):
+    if any(field in meta for field in (META, COMPLETED, RECORDING_FOCUS, APPRAISAL_AUDIO)) and (
+            signature := _signature(user, reply, meta)):
         meta[SIGNATURE] = signature
 
 
@@ -328,6 +332,8 @@ def retry_reply(database, user: str, turn: str, project: str | None, language: s
     if not is_uuid(reply_id):
         return None
     row = database.get_lounge_message_by_client_id(user, reply_id) or {}
+    if APPRAISAL_AUDIO in (row.get("metadata") or {}):
+        return _appraisal_retry(database, user, project, row, source, heard, language)
     if not (checked := offer_from_row(row, user)):
         return None
     moment, plan = checked
@@ -345,6 +351,73 @@ def retry_reply(database, user: str, turn: str, project: str | None, language: s
     if not original or str(original[0].get("arc_id")) != arc or not practice_allowed(database, take):
         return None
     return _hearing_reply(database, user, source["id"], project, language, moment, plan, original[1], heard)
+
+
+def _appraisal_retry(database, user: str, project: str | None, row: dict, attempt: dict,
+                     heard: dict, language: str) -> tuple[str, dict] | None:
+    from services.lounge_clips import owned_chat_moment
+    from services.take_door import practice_allowed
+
+    meta = _signed_bot_metadata(row, user)
+    sample = meta.get(APPRAISAL_AUDIO)
+    if not sample or (meta.get("arc_id") != project if project else not _main_scope(meta)):
+        return None
+    feeling = _copy(("Czy teraz czujesz, że łatwiej będzie Ci sobie poradzić w tym momencie?",
+                     "Do you feel more equipped to handle that moment now?"), language)
+    if not (source := sample.get("source")):
+        if project and meta.get("take_session_id") != (attempt.get("metadata") or {}).get("take_session_id"):
+            return None
+        return feeling, {}
+    arc, take, snippet = (source[key] for key in ("arc_id", "take_session_id", "snippet_id"))
+    if ((project and project != arc) or not _retry_scope_matches(attempt, project, take, snippet)
+            or not (original := owned_chat_moment(database, user, take, snippet))
+            or str(original[0].get("arc_id")) != arc or not practice_allowed(database, take)):
+        return None
+    change = _appraisal_delivery(sample, original[1], heard, language)
+    if change and _same_point(original[1].get("transcript") or "", heard.get("transcript") or "", user, arc, take):
+        return f"{change} {feeling}", {}
+    return feeling, {}
+
+
+def _appraisal_delivery(sample: dict, original: dict, heard: dict, language: str) -> str | None:
+    """Compare one requested vocal change, when both saved suites support it."""
+    from services.moment_picker_vv import SCALES, flat
+    from services.vv_suite import VERSION
+
+    versions = [(record.get("metrics") or {}).get("vv") or {} for record in (original, heard)]
+    if heard.get("language") != sample.get("language") or any(suite.get("version") != VERSION for suite in versions):
+        return None
+    original_words, retry_words = (_spoken_words(record) for record in (original, heard))
+    if min(len(original_words), len(retry_words)) < 4:
+        return None
+    start, end = (min(word["start"] for word in original_words), max(word["end"] for word in original_words))
+    retry_start, retry_end = (min(word["start"] for word in retry_words), max(word["end"] for word in retry_words))
+    if min(end - start, retry_end - retry_start) < 2:
+        return None
+    style = sample.get("style") or {}
+    if style.get("pace") in ("slow", "fast"):
+        return _appraisal_pace(versions, style["pace"], language)
+    if style.get("emotion") == "excited":
+        cue = "pitch_range_st"
+        before, after = (flat(suite).get(cue, -1.0) for suite in versions)
+        if before >= 0 and after - before >= SCALES[cue]:
+            return _copy(("Tym razem ton głosu był bardziej zróżnicowany.",
+                          "Your voice varied more in pitch this time."), language)
+    return None
+
+
+def _appraisal_pace(versions: list[dict], direction: str, language: str) -> str | None:
+    from services.moment_picker_vv import flat
+
+    before, after = (flat(suite).get("speech_rate_wpm", 0.0) for suite in versions)
+    if min(before, after) <= 0:
+        return None
+    ratio = Config.AI_VOICE_PACE_OVER_MEDIAN_RATIO
+    if direction == "slow" and before >= after * ratio:
+        return _copy(("Tym razem tempo było wolniejsze.", "This time you said it more slowly."), language)
+    if direction == "fast" and after >= before * ratio:
+        return _copy(("Tym razem tempo było szybsze.", "The pace was quicker this time."), language)
+    return None
 
 
 def suite_place(attempt: dict, moment: dict, right: dict) -> str | None:

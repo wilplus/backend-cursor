@@ -149,6 +149,8 @@ class Config:
         for surface in (os.getenv("MISTRAL_TEXT_SURFACES") or "").split(",")
         if surface.strip()
     )
+    VOXTRAL_APPRAISAL_VOICE_EN = (os.getenv("VOXTRAL_APPRAISAL_VOICE_EN") or "").strip()
+    VOXTRAL_APPRAISAL_VOICE_PL = (os.getenv("VOXTRAL_APPRAISAL_VOICE_PL") or "").strip()
 
     # ── F1 flags and tunables (audit Q-A5, 2026-09-14) ──────────────────────
     # These used to be os.getenv reads scattered through the F1 modules

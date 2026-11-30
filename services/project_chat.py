@@ -2024,7 +2024,7 @@ def _answer_general(
     )
     answer = model_answer or _project_fallback(context, state, target_language)
     if reframe:
-        metadata.pop(coach_wording.META, None)
+        answer = _add_appraisal_example(answer, metadata, target_language)
     else:
         answer = _make_correction_practisable(context, question, target_language, answer, metadata)
     return _reply(
@@ -2084,6 +2084,18 @@ def _resolved_reply_moment(context: ProjectChatContext, question: str, passages:
         if source:
             return source.snippet_id, source.take_id
     return snippet, take
+
+
+def _add_appraisal_example(answer: str, metadata: dict, language: str) -> str:
+    from services import appraisal_audio
+
+    wording = metadata.pop(coach_wording.META, None)
+    sample = appraisal_audio.offer(wording, language, source=metadata.get("coach_moment"))
+    if sample:
+        metadata[appraisal_audio.META] = sample
+        if "coach_moment" in metadata:
+            metadata["coach_moment"] = {**metadata["coach_moment"], "playback": False, "practise": False}
+    return appraisal_audio.with_words(answer, sample)
 
 
 def _answer_metadata(context: ProjectChatContext, question: str, passages: dict[str, Evidence],

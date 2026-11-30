@@ -22,17 +22,47 @@ import logging
 from io import BytesIO
 
 import sentry_sdk
-from flask import jsonify, request, send_file
+from flask import Response, jsonify, request, send_file
 
 from auth import require_auth
 from routes.phase2_guard import consent_choice_required, operational_purpose_disabled
 from routes.v2.blueprint import v2_bp
 from routes.v2.common import _is_valid_uuid
+from routes.v2.processing_authorization import phase1_provider_route
 from services import ai_voice_clip, ai_voice_clone
 from services.db import db
 from services.refusal import Refusal
 
 logger = logging.getLogger(__name__)
+
+
+@v2_bp.route("/chat/appraisal/<reply_id>/audio", methods=["GET"])
+@require_auth
+@phase1_provider_route
+def v2_appraisal_audio(reply_id):
+    """Stream the saved example selected in this chat reply."""
+    from services import appraisal_audio
+    from services.authorized_provider import scoped_adapter
+    from services.processing_authorization import ProcessingAuthorizationError
+
+    if not _is_valid_uuid(reply_id):
+        return jsonify({"code": "NOT_FOUND"}), 404
+    audio = appraisal_audio.stream(db, str(request.user_id), reply_id, adapter=scoped_adapter())
+    try:
+        first = next(audio)
+    except (Refusal, ProcessingAuthorizationError) as error:
+        return jsonify({"code": error.code}), error.status
+    except Exception as error:  # noqa: BLE001 — the example's words stay visible
+        logger.warning("Appraisal voice unavailable: %s", type(error).__name__)
+        return jsonify({"code": "AI_VOICE_UNAVAILABLE"}), 503
+
+    def body():
+        yield first
+        yield from audio
+
+    response = Response(body(), mimetype="audio/mpeg", headers={"Cache-Control": "private, no-store"})
+    response.call_on_close(audio.close)
+    return response
 
 
 def _owned_practice(practice_id: str):

@@ -793,6 +793,8 @@ golden eval set. Do not edit by hand: change the test or the eval, then run the 
 - **O1** The published passage opens the Sniper with its exact words.
 - **O2** A comparable improved retry advances to an opening-emphasis example.
 - **O3** An off-cue or unmeasurable retry keeps the same actionable exercise.
+- **O4** The signed appraisal reply streams only its example and only for its owner.
+- **O5** Appraisal feedback compares the intended cue on the exact matched fragment and asks how equipped the speaker feels.
 
 *Why:* Coach chat instruction, 24 November 2026.
 

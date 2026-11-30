@@ -1018,6 +1018,25 @@ def _recording_focus(parsed: dict, evidence: tuple[Evidence, ...], exact_snippet
 
 
 
+def _pre_speech_payload(answer: str, parsed: dict, language: str, packet: ContextPacket,
+                        selected: tuple[Evidence, ...]) -> dict:
+    from services import appraisal_audio
+
+    response = {"answer": answer, "show_record_ui": False, "suggested_action": None}
+    source = _recording_focus(parsed, selected, packet.exact_snippet) if packet.scope_status == "resolved" else None
+    if packet.scope_status == "resolved" and not source:
+        return response
+    if sample := appraisal_audio.offer(parsed.get("wording"), language, source=source):
+        from services.chat_practice import RECORDING_FOCUS
+
+        metadata = {appraisal_audio.META: sample}
+        if source:
+            metadata[RECORDING_FOCUS] = source
+        return {**response, "answer": appraisal_audio.with_words(answer, sample),
+                "row_metadata": metadata}
+    return response
+
+
 def _practisable_payload(answer: str, parsed: dict, *, question: str, language: str,
                          selected: tuple[Evidence, ...]) -> dict:
     from services.chat_practice import asks_to_correct
@@ -1312,7 +1331,7 @@ def _answer_body(
         debug["model_duration_ms"], retrieval_ms,
     )
     if reframe:
-        return {"answer": clean, "show_record_ui": False, "suggested_action": None}, debug
+        return _pre_speech_payload(clean, parsed, target_language, packet, selected), debug
     clean = _finish_reflection(clean, question, target_language)
     clean = _finish_catalogue_practice(clean, question, target_language, practice_prompt)
     clean = _with_appraisal_tip(clean, question, target_language, system)
