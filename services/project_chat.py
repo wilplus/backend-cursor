@@ -43,7 +43,7 @@ from services.prompts.coaching_evidence import (
     support_evidence,
 )
 from services.lounge_clips import chat_moment_reference, requested_chat_intervention
-from services.speaking_coach import wants_practice
+from services.speaking_coach import appraisal_response_format, wants_practice
 from services.speaking_coach_passages import (
     Evidence,
     Source,
@@ -53,7 +53,7 @@ from services.speaking_coach_passages import (
     rank_evidence,
     recorded_delivery_cues,
 )
-from services.speaking_coach_scope import normalize
+from services.speaking_coach_scope import asks_to_reframe_worry, normalize, reframe_question
 
 logger = logging.getLogger(__name__)
 
@@ -1746,10 +1746,6 @@ def _model_turn(
     system += "\n\n" + _SYSTEM + f"\nRequested tone: {_tone(question)}."
     if pending_setup_slot:
         system += "\n\n" + _SETUP_ANSWER_RULES
-    from services.speaking_coach_scope import asks_to_reframe_worry
-
-    if asks_to_reframe_worry(question):
-        system += "\n\n" + REFRAME_RULES
     system += support_evidence(stated_support(question, [_text(context.current_take.get("transcript"))]))
     if practice_referent or _PASSAGE_BY_DESCRIPTION.search(question) or _WEAK_MOMENT_REQUEST.search(question) or wants_practice(question) or requested_chat_intervention(question):
         system += "\n\n" + PRACTICE_HANDOFF_RULES
@@ -1759,7 +1755,11 @@ def _model_turn(
         system += "\n\n" + _LIVE_FEEDBACK
     if later_only:
         system += "\n\n" + _LATER_FEEDBACK
-    if _asks_about_an_unsure_moment(question):
+    reframe = asks_to_reframe_worry(question, prompt["project_chat_history"])
+    if reframe:
+        system = REFRAME_RULES + (" If you use an exact passage, return only its supplied reference in moment "
+                                  "and wording.source. Return null for either when no exact passage is needed.")
+    elif _asks_about_an_unsure_moment(question):
         system += ("\n\nFor this turn, start by acknowledging that the speaker felt unsure in the passage. "
                    "If the speaker has not given a reason, end `answer` with a direct question "
                    "about what made that specific moment feel difficult, such as the example itself "
@@ -1775,7 +1775,8 @@ def _model_turn(
             target_language=target_language,
             system=system,
             user=user_prompt,
-            spec=SPEC_PROJECT_CHAT_TAKE if review or context.current_take.get("transcript") else SPEC_PROJECT_CHAT,
+            spec=SPEC_PROJECT_CHAT_TAKE if not reframe and (review or context.current_take.get("transcript")) else SPEC_PROJECT_CHAT,
+            response_format_override=appraisal_response_format() if reframe else None,
             surface="project_chat",
             user_id=user_id,
             session_id=context.take_session_id,
@@ -1908,6 +1909,20 @@ def _complete_practice_reflection(answer: str, question: str, language: str) -> 
     return answer
 
 
+def _select_model_answer(context: ProjectChatContext, state: ProjectChatState, question: str, language: str,
+                         review: Optional[dict], parsed: Optional[dict], *, reflect: bool) -> tuple[str, Optional[dict]]:
+    answer, parsed = _requested_output(context, question, language, review, parsed)
+    if reflect:
+        answer = _complete_practice_reflection(answer, question, language)
+    if not review and _conversation_default(answer, state):
+        return "", parsed
+    if review and not answer:
+        if state.audience_known or not _ASKS_ABOUT_AUDIENCE.search(question):
+            raise RuntimeError("The selected review question did not produce an answer")
+        return _setup_fallback(replace(state, next_slot="audience"), language), None
+    return answer, parsed
+
+
 def _pending_conversation_slot(context: ProjectChatContext) -> str | None:
     last_bot = next(
         (
@@ -1972,9 +1987,13 @@ def _answer_general(
     review: Optional[dict] = None,
 ) -> tuple[dict, str]:
     captured_slots: dict[str, str] = {}
+    history = _project_history(context.project_rows)
+    reframe = asks_to_reframe_worry(question, history)
+    if reframe and (clarify := reframe_question(question, target_language)):
+        return _reply(context, state, clarify, fast_path=True)
     later = _later_passages(context, question, review)
     slot = (_pending_conversation_slot(context)
-            if not review and later is None and _meaningful_slot_answer(question) else None)
+            if not reframe and not review and later is None and _meaningful_slot_answer(question) else None)
     if later == {}:
         no_later = (
             "Nie mam dalszych fragmentów tego nagrania do sprawdzenia."
@@ -2003,24 +2022,20 @@ def _answer_general(
         captured_slots[slot] = value
         context = build_context(database, user_id, arc_id, take_session_id=context.take_session_id)
         state = derive_state(context, context.project_rows, None)
-    model_answer, parsed = _requested_output(context, question, target_language, review, parsed)
-    if practice_referent:
-        model_answer = _complete_practice_reflection(model_answer, question, target_language)
-    if not review and _conversation_default(model_answer, state):
-        model_answer = ""
-    if review and not model_answer:
-        if state.audience_known or not _ASKS_ABOUT_AUDIENCE.search(question):
-            raise RuntimeError("The selected review question did not produce an answer")
-        answer_state = replace(state, next_slot="audience")
-        model_answer = _setup_fallback(answer_state, target_language)
-        parsed = None
+    if reframe:
+        model_answer = _model_answer(parsed)
+    else:
+        model_answer, parsed = _select_model_answer(context, state, question, target_language, review, parsed,
+                                                   reflect=bool(practice_referent))
     metadata = _answer_metadata(
         context, question, passages, parsed if model_answer else None, review, practice_referent,
         later_only=later is not None,
     )
-    answer = _make_correction_practisable(
-        context, question, target_language, model_answer or _project_fallback(context, state, target_language), metadata,
-    )
+    if reframe:
+        answer = _add_appraisal_example(model_answer, metadata, target_language, context, review, history, question)
+    else:
+        answer = _make_correction_practisable(context, question, target_language,
+                                               model_answer or _project_fallback(context, state, target_language), metadata)
     return _reply(
         context,
         state,
@@ -2078,6 +2093,28 @@ def _resolved_reply_moment(context: ProjectChatContext, question: str, passages:
         if source:
             return source.snippet_id, source.take_id
     return snippet, take
+
+
+def _add_appraisal_example(answer: str, metadata: dict, language: str, context: ProjectChatContext,
+                           review: dict | None, history: list[dict], question: str) -> str:
+    from services import appraisal_audio
+
+    wording = metadata.pop(coach_wording.META, None)
+    moment = metadata.get("coach_moment")
+    if not moment and review and (snippet := review["anchor"].get("snippet_id")):
+        moment = chat_moment_reference(context.arc_id, context.take_session_id, snippet)
+    statements = [turn["content"] for turn in history if turn.get("role") == "user"]
+    if review and review.get("exact_take_words"):
+        statements.insert(0, review["exact_take_words"])
+    answer, sample = appraisal_audio.prepare_reply(
+        answer, wording, language, statements + [question], surface="project_chat", user=context.user_id, source=moment,
+        scope={"arc_id": context.arc_id, "take_session_id": context.take_session_id},
+    )
+    if sample:
+        metadata[appraisal_audio.META] = sample
+        if moment:
+            metadata["coach_moment"] = {**moment, "playback": False, "practise": False}
+    return answer
 
 
 def _answer_metadata(context: ProjectChatContext, question: str, passages: dict[str, Evidence],
@@ -2249,6 +2286,8 @@ def _route_chat_voice(database, context: ProjectChatContext, turn: str, question
             text, metadata = retry
             state = derive_state(context, context.project_rows, None)
             return _reply(context, state, text, extra_metadata=metadata), question, anchor
+    if asks_to_reframe_worry(question, _project_history(context.project_rows)):
+        return None, question, anchor
 
     reference = chat_voice_reference.resolve(
         database, context.user_id, turn, question, project=context.arc_id,
@@ -2332,6 +2371,8 @@ def answer(
     if review:
         state = replace(state, phase=ConversationPhase.CONVERSATION, next_slot="", open_question=None)
     target_language = _target_language(context, question)
+    if asks_to_reframe_worry(question, _project_history(context.project_rows)):
+        return _answer_general(database, user, arc, question, target_language, context, state, review=review)
     if intervention := _answer_named_intervention(database, context, state, question, target_language, review):
         return intervention
     if fragment := _answer_fragment_request(context, state, question, target_language, review):

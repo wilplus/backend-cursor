@@ -384,7 +384,7 @@
     "project_chat.prompt_builder": {
       "kind": "source_ref",
       "module": "pending",
-      "sha256": "bac78a8ee7264a8fdd35a1fa2d7f05f5bec16a1b8961fc59d153d659bf4cd954"
+      "sha256": "14df627de463b9ec86860fcfb10f16fe0e7805d08f27059abf482be6daac2a22"
     },
     "project_chat.reflection": {
       "kind": "static",
@@ -394,7 +394,7 @@
     "project_chat.reframe": {
       "kind": "static",
       "module": "coaching_evidence",
-      "sha256": "b25e8d9cdc166b74028a0d1574444efa67d4af82401d62f3d8c689333245c538"
+      "sha256": "1032be25eb9f52116a3f2acec70688e911129555970324e26b54753cdcbcbe3f"
     },
     "project_chat.review": {
       "kind": "source_ref",
@@ -466,6 +466,11 @@
       "module": "pending",
       "sha256": "0ed70e325034250a108d1361090f77abfb885f7963af986248de9f042c570a51"
     },
+    "speaking_coach.appraisal_grounding": {
+      "kind": "static",
+      "module": "coaching_evidence",
+      "sha256": "68c3333b8911e6c6ac6a90e0cef14d5d2f6e4d69ef357b261769e78ba5d65d6d"
+    },
     "speaking_coach.chat_attempt": {
       "kind": "source_ref",
       "module": "pending",
@@ -494,7 +499,7 @@
     "speaking_coach.reframe": {
       "kind": "static",
       "module": "coaching_evidence",
-      "sha256": "b25e8d9cdc166b74028a0d1574444efa67d4af82401d62f3d8c689333245c538"
+      "sha256": "1032be25eb9f52116a3f2acec70688e911129555970324e26b54753cdcbcbe3f"
     },
     "speaking_coach.response": {
       "kind": "source_ref",

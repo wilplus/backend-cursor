@@ -38,7 +38,7 @@ from services.speaking_coach_passages import (
     Evidence, Source, comparison_evidence, delivery_evidence, excerpts, ideal_document_text, practice_tags,
     rank_evidence, transcript_evidence,
 )
-from services.speaking_coach_scope import TalkScope, resolve_scope, select_takes
+from services.speaking_coach_scope import TalkScope, asks_to_reframe_worry, reframe_question, resolve_scope, select_takes
 
 logger = logging.getLogger(__name__)
 
@@ -946,7 +946,13 @@ def wants_practice(question: str) -> bool:
     return bool(_PRACTICE_REQUEST.search(question or ""))
 
 
-def _response_format(packet: ContextPacket, evidence: tuple[Evidence, ...], question: str) -> dict:
+def appraisal_response_format() -> dict:
+    return {"type": "json_schema", "json_schema": _RESPONSE_SCHEMA}
+
+
+def _response_format(packet: ContextPacket, evidence: tuple[Evidence, ...], question: str, *, reframe: bool = False) -> dict:
+    if reframe:
+        return appraisal_response_format()
     schema = _RESPONSE_SCHEMA
     references = [f"E{index}" for index, item in enumerate(evidence)
                   if item.source_type in ("take_transcript", "delivery_cues") and len(item.sources) == 1]
@@ -1018,6 +1024,29 @@ def _recording_focus(parsed: dict, evidence: tuple[Evidence, ...], exact_snippet
 
 
 
+def _pre_speech_payload(answer: str, parsed: dict, language: str, packet: ContextPacket,
+                        selected: tuple[Evidence, ...], *, user_id: Any, history: list[dict],
+                        question: str) -> dict:
+    from services import appraisal_audio
+
+    response = {"answer": answer, "show_record_ui": False, "suggested_action": None}
+    source = _recording_focus(parsed, selected, packet.exact_snippet) if packet.scope_status == "resolved" else None
+    statements = [item.spoken_text for item in selected if item.source_type == "take_transcript" and item.spoken_text]
+    statements += [turn["content"] for turn in _prompt_history(history) if turn["role"] == "user"]
+    response["answer"], sample = appraisal_audio.prepare_reply(
+        answer, parsed.get("wording"), language, statements + [question], surface="speaking_coach",
+        user=str(user_id) if user_id else None, source=source,
+    )
+    if not sample or (packet.scope_status == "resolved" and not source):
+        return response
+    from services.chat_practice import RECORDING_FOCUS
+
+    metadata = {appraisal_audio.META: sample}
+    if source:
+        metadata[RECORDING_FOCUS] = source
+    return {**response, "row_metadata": metadata}
+
+
 def _practisable_payload(answer: str, parsed: dict, *, question: str, language: str,
                          selected: tuple[Evidence, ...]) -> dict:
     from services.chat_practice import asks_to_correct
@@ -1041,19 +1070,30 @@ def _brief_general_turn(route: str, question: str, history: Optional[list[dict]]
 
 
 def _turn_system(packet: ContextPacket, selected: tuple[Evidence, ...], question: str,
-                 practice_prompt: str) -> str:
+                 practice_prompt: str, *, reframe: bool) -> str:
     from services import speaker_memory
-    from services.speaking_coach_scope import asks_to_reframe_worry
 
     preference = speaker_memory.prompt_block(packet.private_memory)
     if packet.scope_status == "resolved" and preference:
         preference += "Use the private note for coaching preferences only. The selected evidence supports talk-specific claims."
     context = _render_context(packet, selected)
+    if reframe:
+        return REFRAME_RULES + "\n\n" + context
     system = (_SYSTEM + "\n" + coach_wording.WORDING_RULES + "\n\n" + context + "\n" + preference
               + practice_prompt)
     transcripts = [item.text for item in selected if item.source_type == "take_transcript" and not item.spoken_text]
-    system += support_evidence(stated_support(question, transcripts))
-    return system + "\n\n" + REFRAME_RULES if asks_to_reframe_worry(question) else system
+    return system + support_evidence(stated_support(question, transcripts))
+
+
+def _turn_messages(system: str, history: list, question: str, search_question: str, *,
+                   scoped: bool, reframe: bool) -> list[dict[str, str]]:
+    messages = [{"role": "system", "content": system}]
+    if not scoped or reframe:
+        messages.extend(_prompt_history(history))
+    elif search_question != question:
+        messages.append({"role": "user", "content": search_question[:1400]})
+    messages.append({"role": "user", "content": (question or "").strip()})
+    return messages
 
 
 def _finish_catalogue_practice(answer: str, question: str, language: str, practice_prompt: str) -> str:
@@ -1173,6 +1213,15 @@ def answer(
 
     history = list(history or [])
     language = resolve_content_language(typed_message=question)
+    if asks_to_reframe_worry(question, history):
+        if not _bool_setting(app_config, "SPEAKING_COACH_ENABLED", False):
+            return None
+        if clarify := reframe_question(question, language):
+            return {"answer": clarify}, {"route": "general", "model_calls": 0}
+        return _answer_body(
+            database, user_id, question, history=history, app_config=app_config,
+            topic=topic, presentation_id=presentation_id, session_has_recording=session_has_recording,
+        )
     handled = _mode_reply(
         database, user_id, question, history, language, topic=topic,
         presentation_id=presentation_id or "default",
@@ -1198,6 +1247,7 @@ def _answer_body(
     route = classify_turn(question, history)
     if route == "product_faq":
         return None
+    reframe = asks_to_reframe_worry(question, history)
 
     from services.content_language import complete_in_language, resolve_content_language
     from services.llm_config import SPEC_SPEAKING_COACH, SPEC_SPEAKING_COACH_TAKE
@@ -1213,26 +1263,22 @@ def _answer_body(
 
     ranking_started = time.perf_counter()
     scoped = packet.scope_status == "resolved"
-    spec = SPEC_SPEAKING_COACH_TAKE if scoped else SPEC_SPEAKING_COACH
+    spec = SPEC_SPEAKING_COACH_TAKE if scoped and not reframe else SPEC_SPEAKING_COACH
     selected, semantic = rank_evidence(
         packet.evidence, search_question,
         _int_setting(app_config, "SPEAKING_COACH_MAX_EVIDENCE", DEFAULT_MAX_EVIDENCE),
         scoped=scoped, user_id=str(user_id) if user_id else None,
         comparison_takes=packet.comparison_takes,
     )
-    if pace := _chat_pace_offer(database, user_id, search_question, target_language, selected,
-                                exact_snippet=packet.exact_snippet):
+    if not reframe and (pace := _chat_pace_offer(database, user_id, search_question, target_language, selected,
+                                               exact_snippet=packet.exact_snippet)):
         return pace, packet.debug(selected_evidence=len(selected))
-    practice_prompt = _practice_prompt(packet, search_question, selected)
-    system = _turn_system(packet, selected, question, practice_prompt)
-    system = _with_mode(system, database, user_id, question, history, topic=topic,
-                        presentation_id=presentation_id, session_has_recording=session_has_recording)
-    messages = [{"role": "system", "content": system}]
-    if not scoped:
-        messages.extend(_prompt_history(history))
-    elif search_question != question:
-        messages.append({"role": "user", "content": search_question[:1400]})
-    messages.append({"role": "user", "content": (question or "").strip()})
+    practice_prompt = "" if reframe else _practice_prompt(packet, search_question, selected)
+    system = _turn_system(packet, selected, question, practice_prompt, reframe=reframe)
+    if not reframe:
+        system = _with_mode(system, database, user_id, question, history, topic=topic,
+                            presentation_id=presentation_id, session_has_recording=session_has_recording)
+    messages = _turn_messages(system, history, question, search_question, scoped=scoped, reframe=reframe)
     retrieval_ms = packet.retrieval_ms + int((time.perf_counter() - ranking_started) * 1000)
 
     call_count = 0
@@ -1254,7 +1300,7 @@ def _answer_body(
             user_id=str(user_id) if user_id else None,
             messages_override=messages,
             return_last_on_failure=True,
-            response_format_override=_response_format(packet, selected, search_question),
+            response_format_override=_response_format(packet, selected, search_question, reframe=reframe),
         )
     except Exception as error:  # noqa: BLE001 - preserve auth hard failures
         from services.processing_authorization import rethrow_processing_authorization
@@ -1299,6 +1345,9 @@ def _answer_body(
         route, packet.cache_hit, packet.db_reads, len(selected), call_count,
         debug["model_duration_ms"], retrieval_ms,
     )
+    if reframe:
+        return _pre_speech_payload(clean, parsed, target_language, packet, selected,
+                                   user_id=user_id, history=history, question=question), debug
     clean = _finish_reflection(clean, question, target_language)
     clean = _finish_catalogue_practice(clean, question, target_language, practice_prompt)
     clean = _with_appraisal_tip(clean, question, target_language, system)

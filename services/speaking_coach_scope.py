@@ -53,7 +53,24 @@ _REFRAME = re.compile(
     r"\b(?:reframe|reapprais\w*|look at (?:it|this|that) differently|"
     r"spojrzec (?:na (?:to|ten stres) )?inaczej|(?:inaczej spojrzec|przeformulowac obaw\w*))\b"
 )
-_WORRY = re.compile(r"\b(?:worr\w*|nervous|anxious|afraid|fear\w*|stres\w*|boje sie|obaw\w*|denerwuj\w*)\b")
+_WORRY = re.compile(
+    r"\b(?:worr\w*|nervous|anxious|anxiety|afraid|fear\w*|panic\w*|stage fright|"
+    r"trem[ae]|stres\w*|boje sie|obaw\w*|denerwuj\w*)\b"
+)
+_IMMINENT = re.compile(
+    r"\b(?:about to|in a moment|starts soon|in (?:a few |a couple of |\w+ )?(?:minutes?|mins?)|"
+    r"zaraz|za chwile|za minute|za \w+ minut\w*)\b"
+)
+_SPEAKING_EVENT = re.compile(
+    r"\b(?:present(?:ing|ation)?|speak(?:ing)?|speech|talk|pitch|call|on stage|"
+    r"wystap\w*|prezent\w*|rozmow\w*|spotkan\w*|na scene)\b"
+)
+_FEARED_MOMENT = re.compile(
+    r"\b(?:when|what if|they ask|questions?|opening|ending|first (?:line|slide|question)|"
+    r"freeze|blank|stumble|forget|los(?:e|ing) my place|"
+    r"kiedy|gdy|jak zapytaj\w*|pytan\w*|poczatek|zakonczen\w*|"
+    r"pierwsz\w* (?:zdani\w*|slajd\w*)|zatn\w*|zablokuj\w*|zapomn\w*)\b"
+)
 
 
 def normalize(text: str) -> str:
@@ -79,9 +96,32 @@ def continues_passage(question: str, *, rehearsal_only: bool = False) -> bool:
     return bool(_REHEARSE_AGAIN.fullmatch(text) if rehearsal_only else _PASSAGE_CONTINUATION.search(text))
 
 
-def asks_to_reframe_worry(question: str) -> bool:
+def _reframe_request(question: str) -> bool:
     text = normalize(question)
-    return bool(_REFRAME.search(text) and _WORRY.search(text))
+    return bool(_WORRY.search(text) and (
+        _REFRAME.search(text) or _IMMINENT.search(text) and _SPEAKING_EVENT.search(text)
+    ))
+
+
+def reframe_question(question: str, language: str) -> str | None:
+    if not _reframe_request(question) or _FEARED_MOMENT.search(normalize(question)):
+        return None
+    return ("Który moment martwi Cię najbardziej?" if language == "pl"
+            else "Which exact moment feels hardest right now?")
+
+
+def asks_to_reframe_worry(question: str, history: list[dict] | None = None) -> bool:
+    if _reframe_request(question):
+        return True
+    # A reply to the coach's one clarifying question stays in this exercise.
+    recent = [(turn.get("role"), turn.get("content")) for turn in (history or [])[-3:] if isinstance(turn, dict)]
+    if recent and recent[-1] == ("user", question):
+        recent.pop()
+    recent = recent[-2:]
+    return bool(len(recent) == 2 and recent[0][0] == "user" and recent[1][0] == "assistant"
+                and isinstance(recent[0][1], str) and _reframe_request(recent[0][1])
+                and isinstance(recent[1][1], str) and recent[1][1].rstrip().endswith("?")
+                and question.strip() and ("?" not in question or _FEARED_MOMENT.search(normalize(question))))
 
 
 def requested_passage(question: str) -> tuple[int | None, str]:
@@ -176,7 +216,7 @@ def resolve_scope(rows: list[dict], question: str, history: list[dict],
         return _request_for("", text), question
     if _ACROSS_PROJECTS.search(text):
         return TalkScope(), question
-    if asks_to_reframe_worry(question) and not (_TAKE_NUMBER.search(text) or _LATEST.search(text) or _FIRST.search(text)):
+    if asks_to_reframe_worry(question, history) and not (_TAKE_NUMBER.search(text) or _LATEST.search(text) or _FIRST.search(text)):
         return TalkScope(), question
 
     talk = bool(_TALK.search(text) or _SLIDE_NUMBER.search(text))

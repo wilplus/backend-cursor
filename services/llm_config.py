@@ -125,6 +125,12 @@ SPEC_SPEAKING_COACH_TAKE = LLMSpec(
 )
 """Focused reflection on a selected Take and its words and delivery."""
 
+SPEC_APPRAISAL_GROUNDING = LLMSpec(
+    model=CHEAP_MODEL, temperature=0.0, max_tokens=60,
+    response_format={"type": "json_object"}, timeout_seconds=4.0,
+)
+"""Check factual support for a short demonstration before returning it."""
+
 SPEC_CALIBRATION_CHAT = LLMSpec(
     model="gpt-6.2-sol", temperature=1.0, max_tokens=1600, timeout_seconds=30.0, reasoning_effort="medium",
 )

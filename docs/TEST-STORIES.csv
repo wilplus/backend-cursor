@@ -886,7 +886,11 @@ O8     -> test_a_turn_is_saved_once_and_its_choices_come_back,
 test_a_completed_walk_closing_cannot_answer_a_later_question",Founder #2: bubbles must never disappear; founder 2026-10-20: the chat keeps the order it shows. The harness is tests/chat_route_fakes.py; what the chat answers is pinned in test_chat_answers.py.
 tests/test_chat_practice.py,Story,"As a speaker correcting a recorded passage, I want the Sniper in the reply and the mic to check my retry before the next example.","O1 The published passage opens the Sniper with its exact words.
 O2 A comparable improved retry advances to an opening-emphasis example.
-O3 An off-cue or unmeasurable retry keeps the same actionable exercise.","O1, O2, O3 -> test_retry_advances_only_after_the_same_passage_lands","Coach chat instruction, 24 November 2026."
+O3 An off-cue or unmeasurable retry keeps the same actionable exercise.
+O4 The signed appraisal reply streams only its example and only for its owner.
+O5 Appraisal feedback compares the intended cue on the exact matched fragment and asks how equipped the speaker feels.","O1, O2, O3 -> test_retry_advances_only_after_the_same_passage_lands
+O4 -> test_appraisal_example_streams_the_signed_words_only_for_its_owner
+O5 -> test_appraisal_retry_reports_only_supported_change_on_its_fragment","Coach chat instruction, 24 November 2026."
 tests/test_chat_provider.py,Story,"As the founder, I can compare and activate Mistral one text surface at a time without moving Whisper, strong reasoning, or an unapproved production path away from OpenAI.","O1  OpenAI remains the default and strong-model calls remain on OpenAI.
 O2  Only an explicitly allowed cheap-model surface selects Mistral.
 O3  Missing Mistral configuration never silently falls back to OpenAI.
@@ -4137,8 +4141,10 @@ O8  Similar talks require a clear choice, and comparable passages stay on the sa
 O9  When feedback is missing, the coach uses available passages and one relevant reviewed exercise.
 O10 Saved vocal observations reach the coach with the exact spoken passage from the selected Take.
 O11 A comparison uses the two requested recent Takes and gives its example in the reply text.
-O12 A missing clip can receive a speakable example with a delivery direction from words alone.","O11 -> test_last_two_recordings_get_one_sayable_line_in_speaking_coach_text
+O12 A missing clip can receive a speakable example with a delivery direction from words alone.
+O13 The coach can identify one feared moment before speaking and continue the reframe when the speaker names it.","O11 -> test_last_two_recordings_get_one_sayable_line_in_speaking_coach_text
 O12 -> test_missing_audio_can_offer_the_words_and_an_example_delivery
+O13 -> test_pre_speech_reframe_continues_without_a_recording_or_setup_question
 O1 -> test_routes_without_an_llm_classifier
 O2 -> test_sparse_and_rich_contexts_are_explicit
 O3 -> test_rich_context_is_owner_scoped_and_has_no_project_chat

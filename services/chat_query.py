@@ -1385,16 +1385,18 @@ def _coach_recorded_turn(database, user_id, user_client_id, question, history, c
     """Answer warm-up first, then a guided practice or cited chat clip."""
     from services import chat_practice, chat_voice_reference
     from services.content_language import resolve_content_language
+    from services.speaking_coach_scope import asks_to_reframe_worry
     from services.warmup_chat import for_turn as warmup_turn
 
     if not user_id:
         return None
     user = str(user_id)
+    reframe = asks_to_reframe_worry(question, history)
     warmup = warmup_turn(
         database, user, user_client_id, question, history,
         resolve_content_language(typed_message=question), topic=_chat_topic(context),
     )
-    if warmup is not None:
+    if warmup is not None and (not reframe or warmup["row_metadata"].get("vv_setup_receipt")):
         return _reply(warmup["answer"], row_metadata=warmup["row_metadata"])
     if not user_client_id:
         return None
@@ -1403,6 +1405,8 @@ def _coach_recorded_turn(database, user_id, user_client_id, question, history, c
     if practice := chat_practice.main_chat_continuation(database, user, user_client_id, question):
         text, metadata = practice
         return _reply(text, debug={}, row_metadata=metadata)
+    if reframe:
+        return None
     reference = chat_voice_reference.resolve(database, user, user_client_id, question)
     if reference is None:
         return None
