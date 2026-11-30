@@ -304,6 +304,11 @@ class ModelApiTest(unittest.TestCase):
                          "training passes its final exam.")
 
     def test_a_test_key_is_shown_once_and_answers_100_times(self):
+        # The fake store advances time with each row. Keep this month's
+        # usage assertion independent of when CI runs near the month boundary.
+        start = self.store.clock.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        self.store.clock = start
+        self.enterContext(patch("services.model_api_store._now", return_value=start))
         with self.assertLogs(level=logging.DEBUG) as logs:
             logging.getLogger("probe").debug("start")
             made = self._key()
