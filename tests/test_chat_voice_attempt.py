@@ -157,3 +157,53 @@ def test_warmup_attachment_requires_timing_without_a_client_hint(monkeypatch):
         lounge_voice_reply.save(database, USER, TURN, RAW, "audio/webm", prepared["voice_receipt"])
     assert error.value.status == 422
     assert table.rows == {}
+
+
+@pytest.mark.parametrize(("own_chat", "chat", "qualifies"), [
+    (None, None, True),
+    ("main", {"legacy_place": "speaking", "arc_id": None}, True),
+    ("main", {"legacy_place": "speaking", "arc_id": ARC}, False),
+    ("main", {"legacy_place": None, "arc_id": None}, False),
+    ("main", None, False),
+])
+def test_first_take_warmup_credits_the_owned_main_chat_only(monkeypatch, own_chat, chat, qualifies):
+    from services import own_chats, vv_baseline
+
+    monkeypatch.setattr(Config, "SUPABASE_JWT_SECRET", "test-only-voice-signer")
+    monkeypatch.setattr(will_question, "hear_answer_transcription", Mock(return_value=(
+        SPOKEN, 3200, {"language": "en", "words": [{"word": "here", "start": 0.1, "end": 0.4}]},
+    )))
+    expected = {"seconds": 2.6, "cues": {"pace": 140}}
+    monkeypatch.setattr(vv_baseline, "warmup_evidence", lambda _analysis: expected)
+    monkeypatch.setattr(vv_baseline, "recording_locked", lambda _database, owner: owner == USER)
+    monkeypatch.setattr(lounge_voice_reply, "_collect_later", Mock())
+    measured = Mock(return_value={})
+    monkeypatch.setattr(chat_voice_attempt, "analyze", measured)
+
+    chat_id = "fd385266-5c1a-4a76-a5c7-2bd3a4cb69ef"
+    lookup = Mock(return_value=chat)
+    monkeypatch.setattr(own_chats, "owned", lookup)
+    meta = {"place": "speaking", "voice_clip": True}
+    if own_chat:
+        meta["chat_id"] = chat_id
+    message = {"id": "message-id", "role": "user", "metadata": meta}
+    table = _AttachmentTable()
+    database = SimpleNamespace(
+        client=SimpleNamespace(table=lambda _name: table),
+        get_lounge_message_by_client_id=lambda user, turn: message if (user, turn) == (USER, TURN) else None,
+    )
+    prepared = chat_voice_attempt.hear(Mock(), RAW, user=USER, filename="test.webm",
+                                      duration=3200, turn=TURN, warmup=True)
+
+    for _ in range(2):
+        assert lounge_voice_reply.save(database, USER, TURN, RAW, "audio/webm", prepared["voice_receipt"]) == {"attached": True}
+
+    assert measured.call_count == 1
+    assert measured.call_args.kwargs["warmup"] is qualifies
+    analysis = table.rows[message["id"]]["analysis"]
+    assert analysis.get("warmup") == (expected if qualifies else None)
+    assert analysis.get("setup_sample") == ({"turn": TURN, "message_id": message["id"]} if qualifies else None)
+    if own_chat:
+        lookup.assert_called_once_with(database, USER, chat_id)
+    else:
+        lookup.assert_not_called()
