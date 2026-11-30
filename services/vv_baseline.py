@@ -322,7 +322,11 @@ def upload_energy_references(audio: bytes, analysis: dict, message_id: str) -> d
         samples = pcm[start * SAMPLE_RATE:int(end * SAMPLE_RATE)]
         if voiced < 8 or np.mean(np.abs(samples) >= .995) > .01:
             continue
-        cues = flat(measure(samples, " ".join(word["word"] for word in words), analysis["language"]))
+        suite = measure(samples, " ".join(word["word"] for word in words), analysis["language"])
+        cues = flat(suite)
+        loudness = (suite.get("vocal") or {}).get("loudness_mean_db")
+        if isinstance(loudness, (int, float)) and math.isfinite(loudness):
+            cues["loudness_mean_db"] = float(loudness)
         if all(key in cues for key in ("pitch_mean_st", "loudness_mean_db", "speech_rate_wpm")):
             windows.append({"cues": cues, "seconds": voiced, "start_s": start, "end_s": end,
                             "message_id": message_id, "source": "acoustic_within_recording"})

@@ -156,3 +156,24 @@ def test_a_corrupt_file_cannot_unlock_partial_setup(monkeypatch):
     with pytest.raises(Refusal) as invalid:
         lounge_voice_reply.save_setup_upload(object(), object(), "owner", b"broken", "audio/mpeg", "bad.mp3", "en")
     assert invalid.value.body["code"] == "INVALID_AUDIO"
+
+
+def test_uploaded_voice_keeps_only_distinct_relative_energy_windows(monkeypatch):
+    import numpy as np
+
+    from services import audio_metrics, vv_suite
+    from services.vv_baseline import upload_energy_references
+
+    rate = audio_metrics.SAMPLE_RATE
+    monkeypatch.setattr(audio_metrics, "decode_audio_to_pcm", lambda *_, **__: np.zeros(rate * 80))
+    levels = iter([(-4, 34, 90), (0, 40, 120), (0, 40, 120), (4, 46, 150)])
+
+    def measure(*_):
+        pitch, loudness, pace = next(levels)
+        return {"vocal": {"pitch_mean_st": pitch, "loudness_mean_db": loudness, "speech_rate_wpm": pace}}
+
+    monkeypatch.setattr(vv_suite, "measure", measure)
+    words = [{"word": "sample", "start": start, "end": start + .8} for start in range(80)]
+    references = upload_energy_references(b"fixture", {"language": "en", "verbal_cues": {"words": words}}, "source")
+    assert {name: data["start_s"] for name, data in references.items()} == {"energy_low": 0, "energy_high": 60}
+    assert all(data["message_id"] == "source" for data in references.values())
