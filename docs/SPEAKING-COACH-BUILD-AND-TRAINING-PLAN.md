@@ -16,7 +16,7 @@
 | Appraisal practice uses a spoken example | Demonstrate a way to deliver the selected fragment. Name a resource the speaker can draw on. Measure delivery on an exact retry and use the speaker's own account when discussing how the moment felt. |
 | Threat and challenge guide appraisal (N733) | Use audible activation as an acoustic cue. Ground appraisal in the speaker's account of the demands and resources. Positive or negative valence is excluded from Picker matching, coaching decisions and success criteria. |
 | Capture the voice reference in the background (N734) | Use measured speech from ordinary Takes and saved chat recordings. The chat and Take stay available while the reference builds. |
-| Sniper is deferred | The first coaching loop uses a short spoken example, a rewrite, appraisal coaching or praise when the clip and conversation support them. |
+| Targeted voice feedback (N736) | The developer workbench can audition pace Sniper, pauses, relative loudness and pitch variation one at a time. The speaker-facing loop follows its existing release plan. |
 
 ### Build order
 
@@ -36,7 +36,13 @@
 4. Open the coaching proposal for the selected fragment when available. Let the reviewer approve, correct, or supply the relevant wording, vocal guidance, or appraisal. Use the existing Before and After review and Library for accepted examples. Keep the independent observation, original proposal and exact approved outputs linked to the selection.
 5. In the first end-to-end check, verify a nominated clip, a narrower correction inside it, and a missed fragment added directly from the Take. Confirm the saved review and replay still refer to the same words after reload, and that an ineligible Take cannot enter this flow.
 
-The first Waiting Room slice uses saved Picker evidence and saved wording when available. It keeps approved wording, delivery guidance and appraisal by version, and can link a later Take from the same project and speaker. Playable generated After revisions belong to the separate audio integration. Frozen purges from the exact predecessor can resume when the catalog differs only by the new review table and their sealed scope contains no reviews. New writes cannot enter such a scope, and new seals include the review table.
+N736 fills the review with one exercise, words to rehearse, a retry instruction and a delivery aim after the independent observation. The Picker’s highest contributing supported cue and the direction of its signed deviation select the starting exercise. A narrowed, unmatched or unsupported clip starts with a simple rehearsal of its own words. The coach can replace the type, direction, words and guidance, or choose no exercise. The live preview measures one axis on the coach’s microphone locally. It serves as an audition, and the pace view shows the existing cadence signal.
+
+The coach can generate an audio preview for an eligible short, exact fragment with a supported adjustment to its original delivery. A rewrite or an unavailable preview can use a coach-recorded example. A textual example can stand on its own. The original proposal and each decision remain in the review history. Library shows the latest approved version and replays its exact retained audio. A rejected revision is available in the Take’s history. An authorized later Take can still be linked.
+
+Track coach corrections and speaker outcomes independently. Coach corrections label the intervention that fits the moment. The speaker’s retry can provide delivery evidence from comparable recordings, and the speaker can report manageability and relief independently. Those records can be evaluated together using the exact offered intervention and retry as the link. A coach approval is a suitability decision. The workbench records it before any later evaluation or training update.
+
+Frozen purges from the exact predecessor can resume when the catalog differs only by the review table and their sealed scope contains no reviews. New writes cannot enter such a scope, and new seals include the review table.
 
 ### Appraisal practice in the chat
 

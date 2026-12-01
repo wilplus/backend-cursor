@@ -3725,6 +3725,10 @@ O4  `authorized` and `code` are what they were before the signal: the
 flag adds information and moves no decision (checked in O1-O3).","O1 -> test_someone_whose_terms_moved_is_flagged
 O2 -> test_a_first_timer_is_not_flagged
 O3 -> test_someone_on_the_current_terms_is_not_flagged","P10 (decisions P10.1-P10.4, 2026-09-23): before status_knows_a_reacceptance both people got the same answer. Runs get_phase1_processing_authorization_v1 on the released rehearsal lane."
+tests/test_real_take_interventions.py,Story,: The coach audits a prefilled intervention on the exact reviewed fragment (N736).,": Pick one supported cue, keep the coach's exact example, and retain a decision to reject.",": test_exact_proposal_uses_one_supported_picker_cue,
+test_narrowed_or_missed_clip_starts_from_its_own_words,
+test_signed_exact_pause_preview_cannot_be_substituted_and_survives_text_edit,
+test_rejection_requires_reason_and_keeps_example_out_of_active_revision.",
 tests/test_real_take_record_purge_postgres.py,Story,"As a speaker who recorded Takes, I want my account deletion to finish and leave only an empty receipt, so that every word and recording is gone.","O1  Erasing an account whose Take has its permanent record still
 finishes, with nothing left for manual review.
 O2  No words remain in the transcript, the slides or the recording

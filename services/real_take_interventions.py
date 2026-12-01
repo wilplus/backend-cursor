@@ -1,0 +1,264 @@
+"""Versioned intervention proposals and exact audio previews for N736 reviews."""
+from __future__ import annotations
+
+import base64
+import binascii
+import hashlib
+import json
+from typing import Any
+
+import httpx
+from itsdangerous import BadData, URLSafeSerializer
+
+from config import Config
+from services.content_language import resolve_content_language
+from services.refusal import Refusal
+
+VERSION = "exact-take-intervention-1"
+DIRECTIONS = {
+    "none": ("none",), "rehearse": ("say_it",),
+    "sniper": ("slower", "quicker"), "pause": ("add", "shorten"),
+    "loudness": ("hold_ending",), "pitch": ("more_variation", "less_variation"),
+}
+_CUE_ACTIONS = {
+    "speech_rate_wpm": ("sniper", "quicker", "slower"),
+    "articulation_rate_wpm": ("sniper", "quicker", "slower"),
+    "pause_share": ("pause", "add", "shorten"),
+    "loudness_end_drop_db": ("loudness", "hold_ending", None),
+    "pitch_range_st": ("pitch", "more_variation", "less_variation"),
+    "pitch_sd_st": ("pitch", "more_variation", "less_variation"),
+}
+# Instruction and listener-facing success criterion for each direction.
+_CUES = {
+    "slower": (("Give this phrase a little more room.", "The listener can catch the whole phrase."),
+               ("Daj temu zdaniu trochę więcej miejsca.", "Słuchacz może usłyszeć całą myśl.")),
+    "quicker": (("Carry the words through in one connected phrase.", "The words sound like one thought."),
+                ("Powiedz to jako jedną płynną frazę.", "Słowa układają się w jedną myśl.")),
+    "add": (("Leave one beat at the marked boundary.", "The two thoughts are easy to tell apart."),
+            ("Zrób krótką pauzę w zaznaczonym miejscu.", "Łatwo rozróżnić obie myśli.")),
+    "shorten": (("Keep the thought together across the marked boundary.", "The thought stays connected."),
+                ("Połącz słowa po obu stronach zaznaczenia.", "Myśl pozostaje spójna.")),
+    "hold_ending": (("Keep the final words as audible as the opening.", "The listener can hear how the thought ends."),
+                    ("Powiedz ostatnie słowa równie wyraźnie jak początek.", "Słuchacz słyszy zakończenie myśli.")),
+    "more_variation": (("Use a little more pitch contrast on the important words.", "The important words stand out."),
+                       ("Użyj trochę większego kontrastu tonu na ważnych słowach.", "Ważne słowa są słyszalnie wyróżnione.")),
+    "less_variation": (("Keep the pitch more even through the phrase.", "The words carry the thought smoothly."),
+                       ("Utrzymaj bardziej wyrównany ton w tej frazie.", "Słowa płynnie prowadzą myśl.")),
+    "say_it": (("Say the line once as you would to the listener.", "The listener can follow the point."),
+               ("Powiedz to raz, tak jak powiesz słuchaczowi.", "Słuchacz może zrozumieć główną myśl.")),
+}
+_MAX_DEMO_CHARS = 850_000
+_MAX_GUIDED_MS = 15_000
+_TYPES = {"audio/wav", "audio/webm", "audio/mp4", "audio/ogg"}
+
+
+def _problem(code="INVALID_INTERVENTION", status=400):
+    return Refusal(code, "Check the intervention and its example.", status)
+
+
+def selected_words(words: list[dict], start: int, end: int) -> list[dict]:
+    return [word for word in words if word["end_ms"] > start and word["start_ms"] < end]
+
+
+def _assignment(nomination: dict, baseline_cues: dict) -> tuple[str, str, str | None]:
+    # The Picker orders its contributing cues. The direction is relative to
+    # the exact speaker/Library reference that produced the recommendation.
+    for key in (nomination.get("suggestion") or {}).get("cues", []):
+        value = baseline_cues.get(key)
+        if key in _CUE_ACTIONS and (type(value) is int or type(value) is float) and value != 0:
+            tool, negative, positive = _CUE_ACTIONS[key]
+            direction = negative if value < 0 else positive
+            if direction:
+                return tool, direction, key
+    return "rehearse", "say_it", None
+
+
+def propose(words: list[dict], nomination: dict | None, cues: dict | None = None) -> dict:
+    original = " ".join(word["text"] for word in words)
+    bounded = original if len(original) <= 1200 else ""
+    exact = nomination if nomination and nomination.get("relation") == "exact" else {}
+    tool, direction, cue = _assignment(exact, cues or {})
+    boundary = None
+    if tool == "pause":
+        gaps = [(i, right["start_ms"] - left["end_ms"])
+                for i, (left, right) in enumerate(zip(words, words[1:]), 1)]
+        if direction == "shorten":
+            gaps = [(i, gap) for i, gap in gaps if gap >= 200]
+        else:
+            gaps = [(i, gap) for i, gap in gaps if gap >= 0]
+        if gaps:
+            boundary = max(gaps, key=lambda pair: pair[1])[0] if direction == "shorten" else min(
+                gaps, key=lambda pair: abs(pair[0] - len(words) / 2),
+            )[0]
+        else:
+            tool, direction, cue = "rehearse", "say_it", None
+    if not bounded:
+        tool, direction, cue = "none", "none", None
+    pl = resolve_content_language(typed_message=original) == "pl"
+    instruction, goal = _CUES.get(direction, (("", ""), ("", "")))[pl]
+    rewrite = str(exact.get("rewrite") or "").strip() if tool == "rehearse" else ""
+    if len(rewrite) > 1200:
+        rewrite = ""
+    # These are task resources grounded in the saved words. Felt appraisal
+    # comes from a distinct speaker report, never from pitch or a Picker label.
+    premise = ("Masz już słowa do tego fragmentu." if pl else "You already have the words for this part.") if bounded else ""
+    return {
+        "version": VERSION, "cue": cue,
+        "rewrite": rewrite,
+        "delivery": instruction if cue else "",
+        "appraisal": " ".join(filter(None, (premise, instruction))),
+        "exercise": {"tool": tool, "direction": direction, "line": rewrite or bounded,
+                     "instruction": instruction, "goal": goal,
+                     "pause_after": boundary},
+    }
+
+
+def _clean(value: Any, limit: int, *, required=False) -> str:
+    if not isinstance(value, str) or len(value) > limit or (required and not value.strip()):
+        raise _problem()
+    return value.strip()
+
+
+def exercise(value: Any, word_count: int) -> dict:
+    if not isinstance(value, dict):
+        raise _problem()
+    tool, direction = value.get("tool"), value.get("direction")
+    if not isinstance(tool, str) or direction not in DIRECTIONS.get(tool, ()):
+        raise _problem()
+    after = value.get("pause_after")
+    if tool == "pause" and (type(after) is not int or not 1 <= after < word_count):
+        raise _problem()
+    return {
+        "tool": tool, "direction": direction,
+        "line": _clean(value.get("line", ""), 1200, required=tool != "none"),
+        "instruction": _clean(value.get("instruction", ""), 1000, required=tool != "none"),
+        "goal": _clean(value.get("goal", ""), 1000, required=tool != "none"),
+        "pause_after": after if tool == "pause" else None,
+    }
+
+
+def _signer() -> URLSafeSerializer:
+    secret = Config.SUPABASE_JWT_SECRET or Config.SUPABASE_SERVICE_ROLE_KEY
+    if not secret:
+        raise _problem("PREVIEW_UNAVAILABLE", 503)
+    return URLSafeSerializer(secret, salt="willpowerlab-real-take-example-v1")
+
+
+def _media(data: Any) -> dict:
+    if not isinstance(data, dict):
+        raise _problem()
+    audio, mime = data.get("audio"), data.get("content_type")
+    if (not isinstance(audio, str) or not audio or len(audio) > _MAX_DEMO_CHARS
+            or not isinstance(mime, str) or mime not in _TYPES):
+        raise _problem()
+    try:
+        raw = base64.b64decode(audio, validate=True)
+    except (ValueError, binascii.Error) as error:
+        raise _problem() from error
+    valid = {
+        "audio/wav": raw[:4] == b"RIFF" and raw[8:12] == b"WAVE",
+        "audio/webm": raw.startswith(b"\x1a\x45\xdf\xa3"),
+        "audio/mp4": raw[4:8] == b"ftyp",
+        "audio/ogg": raw.startswith(b"OggS"),
+    }
+    if not valid[mime]:
+        raise _problem()
+    return {"audio": audio, "content_type": mime}
+
+
+def _claim(scope: list[str], plan: dict, media: dict) -> list:
+    return [*scope, audio_key(plan), media["content_type"], hashlib.sha256(media["audio"].encode()).hexdigest()]
+
+
+def audio_key(plan: dict) -> str:
+    # Instruction and success copy can be corrected while retaining the
+    # recording the coach heard. A change to the sound requires a new preview.
+    return json.dumps([plan[k] for k in ("tool", "direction", "line", "pause_after")], ensure_ascii=False)
+
+
+def approved(value: Any, scope: list[str], word_count: int) -> dict:
+    if not isinstance(value, dict) or value.get("decision") not in ("approve", "reject"):
+        raise _problem()
+    decision = value["decision"]
+    reason = _clean(value.get("reason", ""), 1200, required=decision == "reject")
+    plan = exercise(value.get("exercise"), word_count)
+    result = {"exercise": plan, "decision": decision, "reason": reason}
+    if decision == "approve" and value.get("example") is not None:
+        example = _media(value["example"])
+        receipt = _clean(value["example"].get("receipt"), 8192, required=True)
+        try:
+            claim = _signer().loads(receipt)
+        except BadData as error:
+            raise _problem("PREVIEW_CHANGED", 409) from error
+        if claim != _claim(scope, plan, example):
+            raise _problem("PREVIEW_CHANGED", 409)
+        result["example"] = example
+    return result
+
+
+def _guided(plan: dict, playback: dict, start: int, end: int, words: list[dict]) -> dict:
+    import numpy as np
+    from services import intervention_vv, vv_suite
+
+    if (plan["tool"] not in ("sniper", "pitch", "loudness", "pause")
+            or plan["line"] != " ".join(word["text"] for word in words)
+            or not 0 < end - start <= _MAX_GUIDED_MS):
+        raise _problem("COACH_EXAMPLE_NEEDED", 422)
+    try:
+        signal = vv_suite._recording_pcm(playback["url"])
+    except httpx.HTTPError as error:
+        raise _problem("PREVIEW_UNAVAILABLE", 503) from error
+    # Padding and silence outside the reviewed bounds must never enter a demo.
+    rate = vv_suite.SAMPLE_RATE
+    end_sample = end * rate // 1000
+    if signal is None or end_sample > len(signal):
+        raise _problem("PREVIEW_UNAVAILABLE", 422)
+    clip = signal[start * rate // 1000:end_sample]
+    if len(clip) < rate // 2:
+        raise _problem("PREVIEW_UNAVAILABLE", 422)
+    direction = plan["direction"]
+    audio: np.ndarray | None
+    if direction == "hold_ending":
+        tail = max(1, len(clip) // 5)
+        audio = np.copy(clip)
+        audio[-tail:] *= np.linspace(1.0, 1.65, tail, dtype=np.float32)
+        audio /= max(1.0, float(np.max(np.abs(audio))) / .99)
+    elif plan["tool"] == "pause":
+        after = plan["pause_after"]
+        first = max(0, (words[after - 1]["end_ms"] - start) * rate // 1000)
+        second = min(len(clip), (words[after]["start_ms"] - start) * rate // 1000)
+        if first >= len(clip) or second < first:
+            raise _problem("COACH_EXAMPLE_NEEDED", 422)
+        if direction == "shorten":
+            if second - first < rate // 5:
+                raise _problem("COACH_EXAMPLE_NEEDED", 422)
+            audio = np.concatenate((clip[:first + rate // 7], clip[second:]))
+        else:
+            audio = np.concatenate((clip[:first], np.zeros(rate // 3, dtype=np.float32), clip[first:]))
+    else:
+        adjustment = {"pace_ratio": 0.88 if direction == "slower" else 1.12} if plan["tool"] == "sniper" else {
+            "pitch_range_st": 2.0 if direction == "more_variation" else -2.0,
+        }
+        audio = intervention_vv.guide(clip, {**adjustment, "pitch_end_sign": 0.0})
+    if audio is None or not len(audio):
+        raise _problem("PREVIEW_UNAVAILABLE", 422)
+    return _media({"audio": intervention_vv._wav(audio), "content_type": "audio/wav"})
+
+
+def preview(body: dict, scope: list[str], playback: dict, start: int, end: int, words: list[dict]) -> dict:
+    plan = exercise(body.get("exercise"), len(words))
+    if plan["tool"] == "none":
+        raise _problem()
+    demo = body.get("example")
+    media = _media(demo) if demo is not None else _guided(plan, playback, start, end, words)
+    return {**media, "receipt": _signer().dumps(_claim(scope, plan, media))}
+
+
+def public_approved(approved_value: dict) -> dict:
+    data = approved_value.get("intervention")
+    if not isinstance(data, dict):
+        return approved_value
+    return {**approved_value, "intervention": {
+        **{key: value for key, value in data.items() if key != "example"},
+        "has_example": bool(data.get("example")),
+    }}
