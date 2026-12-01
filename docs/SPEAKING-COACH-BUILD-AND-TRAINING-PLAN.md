@@ -67,6 +67,17 @@ The rules begin with the speaker's intended audience and goal, the recording and
 
 ## Data scientist training handoff
 
+The founder workbench is under **AI** at `dev.willpowerlab.com/admin/ai` (N731). Use Waiting Room and Library for collection and approval, Experiments for review and calibration, and Evals for served Picker agreement and comparisons of completed runs. The workbench uses the existing training authorization. Saving a review keeps it for a separately evaluated improvement.
+
+To export the synthetic Polish and English Coach replies regression set, run the existing runner with the provider configured in the eval environment:
+
+```sh
+python tests/evals/run_prompt_evals.py --surface speaking_coach \
+  --workbench-report coach-replies.json --workbench-version model-and-commit
+```
+
+Select one completed report per version in Evals. Each report identifies the suite, evaluation cohort, dataset digest, model revision and a verdict for every case in that set. A Picker comparison can use the same report format with `moment_picker` or `intervention_picker` as its suite. Use `held_out` only for a separately held-out dataset. The synthetic coach export is `golden`. Mark cases without a verdict `unscored`; their results do not count as improvement.
+
 ### First reviews
 
 Start with 20–30 clips across several speakers. Include good delivery, plausible errors and ordinary clips. For each clip, capture the Take and exact fragment, the language, the primary listener-relevant observation in the reviewer's own words, and a Keep, Improve or Skip decision. When a reviewer prefers a different fragment, record that choice. After the blind judgment is saved, capture the proposed and final rephrase, delivery direction and appraisal text separately. Mark each reviewed output as accepted or edited. If a repeat exists, link the exact retry and record which behavior improved, stayed the same or remained unclear.

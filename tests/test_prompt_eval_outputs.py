@@ -13,6 +13,8 @@ WHY        Founder requested an eval audit after repeated generic coaching,
 import pytest
 
 from tests.evals.harness import _semantic_output
+from tests.evals import harness
+from tests.evals.workbench_report import report_for
 
 
 def test_wording_conditions_remain_visible_to_the_grader():
@@ -26,3 +28,16 @@ def test_wording_conditions_remain_visible_to_the_grader():
 def test_only_a_strict_true_playback_flag_describes_a_player(flag):
     view = _semantic_output({"answer": "Listen to this line.", "voice_source": "clip", "playback": flag})
     assert ("Displayed audio player:" in view) is (flag is True)
+
+
+def test_workbench_report_preserves_the_dataset_language_and_missing_verdicts():
+    cases = harness.load_golden("speaking_coach")
+    data = (harness.GOLDEN_DIR / "speaking_coach.jsonl").read_bytes()
+    verdicts = [harness.Verdict(case.id, case.surface, False) for case in cases]
+    with pytest.raises(ValueError):
+        report_for("candidate", cases, verdicts[:-1], data)
+
+    report = report_for("candidate", cases, verdicts, data)
+    assert report["cohort"] == "golden"
+    assert {row["language"] for row in report["cases"]} == {"en", "pl"}
+    assert all(row["outcome"] == "unscored" for row in report["cases"])
