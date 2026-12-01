@@ -1164,7 +1164,8 @@ def _librarian(database, user_id, question, history, app_config,
         payload, debug = coach_reply
         row_metadata = payload.get("row_metadata")
         extra = {"row_metadata": row_metadata} if row_metadata else {}
-        return _reply(payload["answer"], debug=debug, **extra), "speaking_coach"
+        return _reply(payload["answer"], debug=debug, suggested_action=payload.get("suggested_action"),
+                      **extra), "speaking_coach"
     admin_notes = _admin_notes(database, user_id)
     life_context = _life_context(user_id, question, app_config)
     # The status card costs several reads: it is read on first use, once.

@@ -231,6 +231,35 @@ def test_chat_librarian_uses_the_coach_before_private_legacy_context():
     assert response["answer"] == "A grounded answer."
 
 
+@pytest.mark.parametrize(("first", "timing", "timing_question", "offer_words"), [
+    ("i wanna learn how to be less stressed before the speech", "the one I need to give soon!",
+     "When is the speech?", "record a Take"),
+    ("Chcę się mniej stresować przed wystąpieniem.", "Już niedługo!",
+     "Kiedy jest wystąpienie?", "nagraj tu próbę"),
+])
+def test_typed_speech_preparation_offers_a_take_without_consulting_older_recordings(
+    first, timing, timing_question, offer_words,
+):
+    from services.chat_query import _librarian
+
+    database = FakeDB()
+    with patch("services.llm.chat_complete", side_effect=AssertionError("no recording to assess")):
+        initial, initial_intent = _librarian(database, USER, first, [], _config())
+        follow_up, follow_up_intent = _librarian(database, USER, timing, [
+            {"role": "user", "content": first},
+            {"role": "assistant", "content": "Which talk do you mean?"},
+        ], _config())
+
+    assert initial_intent == follow_up_intent == "speaking_coach"
+    assert timing_question in initial["answer"]
+    assert offer_words in follow_up["answer"] and "?" not in follow_up["answer"]
+    for reply in (initial, follow_up):
+        assert reply["suggested_action"] == "start_first_recording"
+        assert reply["show_record_ui"] is False
+        assert not reply.get("row_metadata")
+    assert database.takes.calls == {"index": 0, "many": 0, "slides": 0}
+
+
 def test_the_coach_uses_the_speakers_memory_without_exposing_it():
     database = FakeDB()
     database.get_speaker_memory = lambda _uid: {"note": "- Concrete examples help this speaker."}
