@@ -199,7 +199,30 @@ def _read_lounge_row(database, user_id, client_id) -> Optional[dict]:
         return None
 
 
-def replay_chat_turn(database, user_id, user_client_id, question: str) -> Optional[dict]:
+def _matches_turn_scope(database, user_id, row: dict, scope) -> bool:
+    if not scope:
+        return True
+    meta = row.get("metadata") or {}
+    if scope.get("arc_id") and meta.get("arc_id") != scope["arc_id"]:
+        return False
+    chat_id = scope.get("chat_id")
+    if not chat_id or meta.get("chat_id") == chat_id:
+        return True
+    if meta.get("chat_id"):
+        return False
+    from services.own_chats import rows_in_chat
+
+    return bool(rows_in_chat(database, str(user_id), chat_id, [row]))
+
+
+def _replay_conflicts(database, user_id, row: dict, question: str, scope) -> bool:
+    stored = str(row.get("body") or "").strip()
+    return bool(stored and stored != (question or "").strip()) or not _matches_turn_scope(
+        database, user_id, row, scope,
+    )
+
+
+def replay_chat_turn(database, user_id, user_client_id, question: str, *, scope_metadata=None) -> Optional[dict]:
     """Return a completed correlated turn without executing it again.
 
     This is intentionally called *before* the stateful feedback/Will
@@ -214,8 +237,7 @@ def replay_chat_turn(database, user_id, user_client_id, question: str) -> Option
         return terminal_error_response(turn_id, "CHAT_TURN_DELETED", retryable=False)
     user_replay = None
     if mine and mine.get("role") == "user":
-        stored_question = str(mine.get("body") or "").strip()
-        if stored_question and stored_question != (question or "").strip():
+        if _replay_conflicts(database, user_id, mine, question, scope_metadata):
             return terminal_error_response(
                 turn_id, "CHAT_TURN_CONFLICT", retryable=False,
             )
@@ -224,6 +246,8 @@ def replay_chat_turn(database, user_id, user_client_id, question: str) -> Option
     if row and row.get("role") == "bot":
         if row.get("chat_erased"):
             return terminal_error_response(turn_id, "CHAT_TURN_DELETED", retryable=False)
+        if not _matches_turn_scope(database, user_id, row, scope_metadata):
+            return terminal_error_response(turn_id, "CHAT_TURN_CONFLICT", retryable=False)
         metadata = row.get("metadata") or {}
         replay = _receipt_replay(metadata, turn_id)
         if replay is not None:
@@ -278,7 +302,7 @@ def claim_chat_turn(database, user_id, turn_id: str, question: str, *,
         return None, terminal_error_response(
             chat_turn_id(turn_id), "CHAT_PERSIST_FAILED", retryable=True,
         )
-    replay = replay_chat_turn(database, user_id, turn_id, question)
+    replay = replay_chat_turn(database, user_id, turn_id, question, scope_metadata=scope_metadata)
     if replay is not None:
         return None, replay
 
@@ -322,7 +346,7 @@ def claim_chat_turn(database, user_id, turn_id: str, question: str, *,
             turn_id, "CHAT_TURN_CONFLICT", retryable=False,
         )
     stored_question = str(stored.get("body") or "").strip()
-    if stored_question != q:
+    if stored_question != q or not _matches_turn_scope(database, user_id, stored, scope_metadata):
         return None, terminal_error_response(
             turn_id, "CHAT_TURN_CONFLICT", retryable=False,
         )
@@ -331,7 +355,7 @@ def claim_chat_turn(database, user_id, turn_id: str, question: str, *,
             and stored_turn.get("claim_id") == claim_id):
         return claim_id, None
 
-    replay = replay_chat_turn(database, user_id, turn_id, question)
+    replay = replay_chat_turn(database, user_id, turn_id, question, scope_metadata=scope_metadata)
     if replay is not None:
         return None, replay
     code = ("CHAT_TURN_IN_PROGRESS" if stored_turn.get("state") == _CHAT_TURN_PENDING
@@ -1256,7 +1280,7 @@ def _fallback_label(row: dict) -> str:
     return f"[The app's fixed message after {which}; the written summary failed]\n"
 
 
-def thread_history(database, user_id, question: str, user_client_id=None) -> list:
+def thread_history(database, user_id, question: str, user_client_id=None, *, own_chat_id=None) -> list:
     """A signed-in speaker's conversation, read from their own Lounge thread
     (founder 2026-10-15: "it does not hold the context"): the client sends
     only plain chat turns, so a reply to the summary after a Take, a walk
@@ -1265,6 +1289,10 @@ def thread_history(database, user_id, question: str, user_client_id=None) -> lis
     the client) is left out. [] when nothing can be read."""
     try:
         rows = database.get_lounge_messages_page(str(user_id), limit=_HISTORY_ROWS) or []
+        if own_chat_id:
+            from services.own_chats import rows_in_chat
+
+            rows = rows_in_chat(database, str(user_id), own_chat_id, rows)
     except Exception as e:
         logger.warning("chat/query: thread unread user=%s: %s", user_id, e,
                        exc_info=True)
@@ -1325,7 +1353,7 @@ def _chat_topic(context) -> str | None:
 def answer_chat(database, *, user_id, question: str, history, context,
                 app_config, finalize: Callable[[dict, str], Any],
                 user_client_id=None, screen: bool = False,
-                project_id=None, take_id=None, place=None) -> Any:
+                project_id=None, take_id=None, place=None, own_chat_id=None) -> Any:
     """Answer one turn and hand it to ``finalize(response, intent)``.
 
     ``screen``: the client sent the thread as the Lounge draws it
@@ -1353,17 +1381,19 @@ def answer_chat(database, *, user_id, question: str, history, context,
             database, str(user_id), str(project_id), question,
             take_session_id=take_id, **review_options,
         ))
-    if screen:
+    if own_chat_id and user_id:
+        history = thread_history(database, user_id, question, user_client_id, own_chat_id=own_chat_id)
+    elif screen:
         history = screen_history(history)
     elif user_id:
         history = thread_history(database, user_id, question, user_client_id) or history
-    ordinary_coach = place == "speaking" and bool(
+    ordinary_coach = bool(own_chat_id or place == "speaking") and bool(
         getattr(app_config, "SPEAKING_COACH_ENABLED", False))
     if ordinary_coach:
         stop = _coach_intercept(database, user_id, question, context, history, app_config)
         if stop:
             return finalize(*stop)
-        voice = _coach_recorded_turn(database, user_id, user_client_id, question, history, context)
+        voice = _coach_recorded_turn(database, user_id, user_client_id, question, history, context, own_chat_id)
         if voice is not None:
             return finalize(voice, "speaking_coach")
     for failure, intercept in _intercepts(user_id, app_config, ordinary_coach=ordinary_coach):
@@ -1381,7 +1411,7 @@ def answer_chat(database, *, user_id, question: str, history, context,
     ))
 
 
-def _coach_recorded_turn(database, user_id, user_client_id, question, history, context):
+def _coach_recorded_turn(database, user_id, user_client_id, question, history, context, own_chat_id=None):
     """Answer warm-up first, then a guided practice or cited chat clip."""
     from services import chat_practice, chat_voice_reference
     from services.content_language import resolve_content_language
@@ -1398,12 +1428,15 @@ def _coach_recorded_turn(database, user_id, user_client_id, question, history, c
         return _reply(warmup["answer"], row_metadata=warmup["row_metadata"])
     if not user_client_id:
         return None
-    if shown := chat_voice_reference.answer_shown_clip(database, user, user_client_id, question):
+    rows = chat_practice.speaking_rows(database, user, own_chat_id=own_chat_id) if own_chat_id else None
+    if shown := chat_voice_reference.answer_shown_clip(
+        database, user, user_client_id, question, rows, own_chat_scoped=bool(own_chat_id),
+    ):
         return _reply(shown[0], row_metadata=shown[1])
-    if practice := chat_practice.main_chat_continuation(database, user, user_client_id, question):
+    if practice := chat_practice.main_chat_continuation(database, user, user_client_id, question, rows=rows):
         text, metadata = practice
         return _reply(text, debug={}, row_metadata=metadata)
-    reference = chat_voice_reference.resolve(database, user, user_client_id, question)
+    reference = chat_voice_reference.resolve(database, user, user_client_id, question, rows=rows)
     if reference is None:
         return None
     language = resolve_content_language(

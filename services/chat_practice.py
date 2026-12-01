@@ -56,7 +56,7 @@ def asks_to_correct(question: str) -> bool:
     return asks_how(question) or bool(_CORRECT.search(normalize(question)))
 
 
-def main_chat_continuation(database, user: str, turn: str, question: str):
+def main_chat_continuation(database, user: str, turn: str, question: str, *, rows=None):
     from services.content_language import resolve_content_language
 
     read = getattr(database, "get_lounge_message_by_client_id", None)
@@ -67,15 +67,34 @@ def main_chat_continuation(database, user: str, turn: str, question: str):
             return retry
     from services.speaking_coach_scope import continues_passage
 
-    return repeat_offer(speaking_rows(database, user), user, language) if (
+    if rows is None:
+        rows = speaking_rows(database, user)
+    return repeat_offer(rows, user, language) if (
         asks_how(question) or continues_passage(question, rehearsal_only=True)
     ) else None
 
 
-def speaking_rows(database, user: str) -> list[dict]:
+def speaking_rows(database, user: str, *, own_chat_id: str | None = None) -> list[dict]:
     reader = getattr(database, "get_lounge_messages_page", None)
     rows = reader(user, limit=40) if callable(reader) else []
+    if own_chat_id:
+        from services.own_chats import rows_in_chat
+
+        rows = rows_in_chat(database, user, own_chat_id, rows or [])
     return [row for row in reversed(rows or []) if _main_scope(row.get("metadata") or {})]
+
+
+def _same_personal_chat(database, user: str, first: dict, second: dict) -> bool:
+    first_id = (first.get("metadata") or {}).get("chat_id")
+    second_id = (second.get("metadata") or {}).get("chat_id")
+    if first_id == second_id:
+        return True
+    if first_id and second_id:
+        return False
+    from services.own_chats import rows_in_chat
+
+    active = first_id or second_id
+    return bool(active and len(rows_in_chat(database, user, active, [first, second])) == 2)
 
 
 def _main_scope(meta: dict) -> bool:
@@ -328,6 +347,8 @@ def retry_reply(database, user: str, turn: str, project: str | None, language: s
     if not is_uuid(reply_id):
         return None
     row = database.get_lounge_message_by_client_id(user, reply_id) or {}
+    if not _same_personal_chat(database, user, row, source):
+        return None
     if not (checked := offer_from_row(row, user)):
         return None
     moment, plan = checked

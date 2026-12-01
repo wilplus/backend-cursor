@@ -34,6 +34,7 @@ from services.authorized_provider import (
 )
 from services.chat_provider import (
     build_chat_client,
+    personal_chat_model,
     resolve_chat_target,
 )
 from services.llm_config import CHEAP_MODEL, LLMSpec, STRONG_MODEL
@@ -74,6 +75,16 @@ def test_only_an_allowlisted_cheap_surface_moves_to_mistral():
 
     assert (cheap.provider, cheap.model) == ("mistral", "mistral-small")
     assert (strong.provider, strong.model) == ("openai", STRONG_MODEL)
+
+
+def test_personal_chat_uses_mistral_for_take_coaching_and_conversation():
+    config = _config(MISTRAL_MODEL="mistral-small", MISTRAL_API_KEY="test-key")
+    with personal_chat_model(True):
+        take = resolve_chat_target("project_chat", STRONG_MODEL, config=config)
+        chat = resolve_chat_target("master_doc_rag", CHEAP_MODEL, config=config)
+        assert (take.provider, take.model) == (chat.provider, chat.model) == ("mistral", "mistral-small")
+        assert build_chat_client(take, config=_config()) is None
+    assert resolve_chat_target("project_chat", STRONG_MODEL, config=config).provider == "openai"
 
 
 def test_mistral_uses_the_compatible_endpoint_without_hiding_its_identity(

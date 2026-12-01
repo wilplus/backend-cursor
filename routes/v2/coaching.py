@@ -310,18 +310,23 @@ def _own_chat_id(value) -> Optional[str]:
     return value if isinstance(value, str) and value else None
 
 
-def _own_chat_scope(transport, user_id) -> dict:
+def _own_chat_scope(transport, user_id, *, touch: bool = True) -> dict:
     """The speaker's own chat the turn was typed in (N700): its rows name it,
-    and it becomes the chat used last. A chat that is not theirs names none."""
+    and it becomes the chat used last."""
     chat = transport.get("own_chat")
     if not chat or not user_id:
         return {}
     from services import own_chats
     try:
-        if not own_chats.owned(db, user_id, chat):
+        row = own_chats.owned(db, user_id, chat)
+        if not row or row.get("archived_at"):
             return {}
-        own_chats.touch(db, user_id, chat)
-    except Exception as error:  # noqa: BLE001 - the turn is placed by section instead
+        project = transport.get("project_id")
+        if project and row.get("arc_id") and str(row["arc_id"]) != project:
+            return {}
+        if touch:
+            own_chats.touch(db, user_id, chat)
+    except Exception as error:  # noqa: BLE001 - explicit chat scope must fail closed
         logger.info("own chat scope skipped: %s", type(error).__name__)
         return {}
     return {"chat_id": str(chat)}
@@ -329,6 +334,14 @@ def _own_chat_scope(transport, user_id) -> dict:
 
 def _with_own_chat(scope, own: dict):
     return {**(scope or {}), **own} if own else scope
+
+
+def _missing_own_chat(transport, user_id, scope: dict) -> bool:
+    return bool(transport["own_chat"] and user_id and not scope)
+
+
+def _personal_chat_turn(transport, user_id, scope: dict) -> bool:
+    return bool(user_id and (scope or transport["project_id"] or transport["place"] == "speaking"))
 
 
 def _claim_project_scope(transport, context):
@@ -619,23 +632,27 @@ def v2_chat_query():
             })
             return jsonify(payload), 400
 
+        own = _own_chat_scope(transport, request.user_id, touch=False)
+        if _missing_own_chat(transport, request.user_id, own):
+            return jsonify({"code": "NOT_FOUND", "error": "Chat unavailable."}), 404
+        scope_metadata = _with_own_chat(_claim_project_scope(transport, presentation_context), own)
+
         # A client can lose the first response and retry with ``persist``
         # accidentally omitted.  A durable receipt still wins over that
         # transport mode switch: never re-run a completed signed-in turn just
         # because the retry did not repeat its persistence preference.
         if request.user_id and is_chat_turn_id(supplied_turn_id):
-            replay = replay_chat_turn(db, request.user_id, turn_id, question)
+            replay = replay_chat_turn(db, request.user_id, turn_id, question, scope_metadata=scope_metadata)
             if replay is not None:
                 if replay.get("failure") and not replay.get("persisted"):
                     replay["persisted"] = False
                 return jsonify(replay), 200
 
-        own = _own_chat_scope(transport, request.user_id)
         if persist_thread and request.user_id:
             claim_id, terminal = claim_chat_turn(
                 db, request.user_id, turn_id, question,
                 user_created_at=user_created_at, place=transport["place"],
-                scope_metadata=_with_own_chat(_claim_project_scope(transport, presentation_context), own),
+                scope_metadata=scope_metadata,
             )
             if terminal is not None:
                 # An early terminal result did not write a bot row. Keep the
@@ -651,6 +668,9 @@ def v2_chat_query():
                 # can settle. Malformed alias/input refusals above remain
                 # 4xx.
                 return jsonify(terminal), 200
+
+        from services import own_chats
+        own_chats.touch(db, request.user_id, own.get("chat_id"))
 
         def _finalize(resp, intent):
             meta = resp.get("row_metadata") or {}
@@ -669,12 +689,15 @@ def v2_chat_query():
                 place=transport["place"], request_id=turn_id,
                 claim_id=claim_id, scope_metadata=_with_own_chat(scope, own))), 200
 
-        return answer_chat(
-            db, user_id=request.user_id, question=question, history=history,
-            context=presentation_context, app_config=config,
-            finalize=_finalize, user_client_id=turn_id,
-            screen=transport["screen"], project_id=transport["project_id"],
-            take_id=transport["take_id"], place=transport["place"])
+        from services.chat_provider import personal_chat_model
+
+        with personal_chat_model(_personal_chat_turn(transport, request.user_id, own)):
+            return answer_chat(
+                db, user_id=request.user_id, question=question, history=history,
+                context=presentation_context, app_config=config,
+                finalize=_finalize, user_client_id=turn_id,
+                screen=transport["screen"], project_id=transport["project_id"],
+                take_id=transport["take_id"], place=transport["place"], own_chat_id=own.get("chat_id"))
 
     except Exception as e:
         logger.error("chat/query failed: %s", e, exc_info=True)
