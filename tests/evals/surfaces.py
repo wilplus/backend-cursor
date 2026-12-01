@@ -265,6 +265,15 @@ def _speaking_coach(inp: dict) -> str | dict | None:
     from services.speaking_coach import answer, invalidate
 
     user_id = "speaking-coach-eval"
+    if inp.get("without_recording"):
+        database = SimpleNamespace(takes=SimpleNamespace(list_user_arc_sessions=lambda _owner: []))
+        reply = answer(database, user_id, inp["question"], history=inp.get("history"),
+                       app_config=SimpleNamespace(SPEAKING_COACH_ENABLED=True))
+        if reply:
+            return {"answer": reply[0]["answer"], "actions": reply[0].get("suggested_actions"),
+                    "model_calls": reply[1].get("model_calls")}
+        return None
+
     arc_id = "eval-project"
     take_id = "eval-take"
     take: dict[str, Any] = {

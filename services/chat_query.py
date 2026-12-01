@@ -1164,6 +1164,8 @@ def _librarian(database, user_id, question, history, app_config,
         payload, debug = coach_reply
         row_metadata = payload.get("row_metadata")
         extra = {"row_metadata": row_metadata} if row_metadata else {}
+        if actions := payload.get("suggested_actions"):
+            extra["suggested_actions"] = actions
         return _reply(payload["answer"], debug=debug, suggested_action=payload.get("suggested_action"),
                       **extra), "speaking_coach"
     admin_notes = _admin_notes(database, user_id)
