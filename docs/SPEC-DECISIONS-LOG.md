@@ -18267,3 +18267,9 @@ The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AN
 Use one New chat action in the personal sidebar. Open the empty chat with its normal composer and a centred Upload presentation button using the existing PDF intake for the first Take. Remove the retired Warm-up rows from the sidebar and preserve their saved data and access rules. In the active personal chat menu show Edit and red Archive. Archive moves the chat out of the sidebar into Your projects, where it can be restored. For a linked project, use its existing deletion request, signed cancellation window, and erasure process in Your projects.
 
 The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md) and [Consent screens](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/consent-screens.md).
+
+**N736 · Review the complete Picker intervention on the developer site** (founder, General Design chat, 1 December 2026). Extends N729 and the intervention examples in N730.
+
+For an authorized exact Take fragment, prepare a reviewable Picker proposal with coaching text, a feedforward example, a retry instruction and the applicable exercise. Include targeted pace Sniper, pause placement, relative loudness and pitch variation when the evidence supports them and let the speaking coach correct the selection and the contents. Save the independent observation before revealing the machine proposal. Retain the original suggestion and each coach decision by version. Keep speaker-reported appraisal and relief and the measured retry separate from the specialist’s correction. The release of a learning update follows evaluation.
+
+The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md#waiting-room-review-of-real-takes).
