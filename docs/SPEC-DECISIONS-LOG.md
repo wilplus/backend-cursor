@@ -18273,3 +18273,11 @@ The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/b
 For an authorized exact Take fragment, prepare a reviewable Picker proposal with coaching text, a feedforward example, a retry instruction and the applicable exercise. Include targeted pace Sniper, pause placement, relative loudness and pitch variation when the evidence supports them and let the speaking coach correct the selection and the contents. Save the independent observation before revealing the machine proposal. Retain the original suggestion and each coach decision by version. Keep speaker-reported appraisal and relief and the measured retry separate from the specialist’s correction. The release of a learning update follows evaluation.
 
 The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md#waiting-room-review-of-real-takes).
+
+**N737 · Request deletion of an archived chat and keep one sidebar while loading** (founder, Speaking Coach chat, 1 December 2026). Updates N735.
+
+Keep one New chat action at the end of the chat list. Remove the sidebar footer link and the retired Tset row. From the first paint, use the same sidebar shell and fill its rows from the current chat list. Manage archives in Settings under Your projects.
+
+A speaker can request deletion of any archived personal chat there, including a chat with no presentation or Take. A chat without a linked project uses its own cancellable request, which is held for scoped operator review. Only show its pending status after the request is saved. An owned project keeps its existing deletion process.
+
+The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md) and [Consent screens](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/consent-screens.md).
