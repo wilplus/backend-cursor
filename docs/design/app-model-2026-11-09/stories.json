@@ -548,24 +548,24 @@
  {
   "id": "FT-01",
   "area": "The first Take",
-  "title": "Voice setup opens in the Speaking Coach conversation",
+  "title": "The conversation builds a voice reference from ordinary recordings",
   "status": "built",
   "screen": "will.hi",
   "prototype": null,
-  "given": "a new member who has agreed and has no official Take",
-  "when": "Speaking Coach opens",
+  "given": "a member with recording consent and no voice reference yet",
+  "when": "they open the conversation and send a small-mic recording",
   "then": [
-   "one plain opening with equal Upload a recording and Answer a few questions actions",
-   "questions and any speaking hint use separate ordinary coach bubbles, with the small mic in the shared composer",
-   "the composer counts down from five minutes of measured speech; a partial result offers more questions or continuation"
+   "the ordinary composer is available immediately",
+   "usable speech can contribute to the speaker’s private voice reference",
+   "the conversation asks no calibration questions and records no self-report"
   ],
   "rules": [
-   "N725",
-   "feedback-walk-and-chat.md: First Speaking Coach voice setup"
+   "N734",
+   "feedback-walk-and-chat.md: Private voice reference"
   ],
   "code": [
-   "be:services/vv_baseline.py::def screen",
-   "fe:src/components/willab/WarmupBubble.tsx::VoiceSetupThread"
+   "be:services/vv_baseline.py::def warmup_evidence",
+   "fe:src/components/willab/Lounge.tsx"
   ],
   "tests": [
    "tests/test_vv_baseline.py",
@@ -580,7 +580,7 @@
   "status": "built",
   "screen": "first.slide",
   "prototype": null,
-  "given": "a speaker who has completed voice setup or accepted a partial result",
+  "given": "a speaker with recording consent, regardless of earlier recordings",
   "when": "they start the first Take and set up the recording",
   "then": [
    "the chat pane shows the current slide and slide navigation when a deck is present",
@@ -588,11 +588,11 @@
    "Finish hands the Take to processing and returns to its project conversation"
   ],
   "rules": [
-   "N725",
+   "N734",
    "recording-screens.md: A Take in the conversation"
   ],
   "code": [
-   "be:services/vv_baseline.py::def recording_locked",
+   "be:routes/v2/lab_recording.py::def v2_lab_create_recording",
    "fe:src/components/willab/LabOverlay.tsx::captureInPane"
   ],
   "tests": [

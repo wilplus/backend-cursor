@@ -1232,9 +1232,12 @@ def _retired(row: dict) -> bool:
     """The rows the Lounge hides (frontend isRetiredLoungeMessage). The
     founder's weekly note is retired too (N516): no longer written, and the
     ones already in the chat are never read back to Will."""
-    meta = row.get("metadata") or {}
-    return (row.get("kind") == "cadence" and meta.get("beat") == 0) or \
-        meta.get("note") in ("human_check", "coach_video_shared", "feedback_digest")
+    meta = row.get("metadata") or row.get("meta") or {}
+    baseline_row = row.get("role") in ("bot", "assistant") and any(
+        meta.get(key) for key in ("vv_setup_receipt", "vv_warmup", "baseline_clip")
+    )
+    return (baseline_row or (row.get("kind") == "cadence" and meta.get("beat") == 0)
+            or meta.get("note") in ("human_check", "coach_video_shared", "feedback_digest"))
 
 
 def _project_message(row: dict) -> bool:
@@ -1329,7 +1332,7 @@ def screen_history(history: Any) -> list:
     for m in history if isinstance(history, list) else []:
         if not isinstance(m, dict) or m.get("role") not in ("user", "assistant"):
             continue
-        if _project_message(m):
+        if _project_message(m) or _retired(m):
             continue
         content = m.get("content")
         if isinstance(content, str) and content.strip():
@@ -1413,20 +1416,13 @@ def answer_chat(database, *, user_id, question: str, history, context,
 
 
 def _coach_recorded_turn(database, user_id, user_client_id, question, history, context, own_chat_id=None):
-    """Answer warm-up first, then a guided practice or cited chat clip."""
+    """Answer a guided practice or cited chat clip."""
     from services import chat_practice, chat_voice_reference
     from services.content_language import resolve_content_language
-    from services.warmup_chat import for_turn as warmup_turn
 
     if not user_id:
         return None
     user = str(user_id)
-    warmup = warmup_turn(
-        database, user, user_client_id, question, history,
-        resolve_content_language(typed_message=question), topic=_chat_topic(context),
-    )
-    if warmup is not None:
-        return _reply(warmup["answer"], row_metadata=warmup["row_metadata"])
     if not user_client_id:
         return None
     rows = chat_practice.speaking_rows(database, user, own_chat_id=own_chat_id) if own_chat_id else None

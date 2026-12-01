@@ -18255,3 +18255,9 @@ The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/b
 Odyssey can support a read of audible activation on an exact clip. The coaching distinction is threat versus challenge: how the speaker appraises the demands of the moment and the resources available to meet them. Ground that read and any change in the speaker's words or report, leaving it open when evidence is missing. Positive or negative valence has no role in Picker matching, coaching decisions, or success criteria. The former automatic detector remains retired. Existing pilot data and APIs retain their original meaning.
 
 The rules: [Product contract, clause 59](docs/CANONICAL_PRODUCT_CONTRACT.md#9-legacy-retirement), [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md#appraisal-practice-in-the-chat) and [AI voice in practice](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ai-voice-practice.md#training).
+
+**N734 · Build voice baselines passively and retire Odyssey and baseline questions** (founder, General Design chat, 1 December 2026). Replaces N707 and the interactive setup and later baseline questions in N718, N720 and N724–N726. Ends new collection under the N703 pilot.
+
+People can chat or start a Take immediately. Build the private voice reference from measurable speech in ordinary authorized recordings. Retire the separate voice warm-up, felt energy and pleasant/unpleasant reports, Odyssey, and the automatic breathing or pacing tip. Use the speaker’s own account for appraisal and ask at most one focused clarification when needed. Preserve the history and its deletion paths.
+
+The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md), [Private voice reference](README.md#private-voice-reference) and [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md#private-voice-reference-n734).

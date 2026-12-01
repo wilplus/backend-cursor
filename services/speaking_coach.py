@@ -87,7 +87,6 @@ _PRACTICE_REQUEST = re.compile(r"\b(?:practi[cs]\w*|try|exercise\w*|work on|impr
 _DELIVERY_QUESTION = re.compile(
     r"\b(?:did i sound|how (?:did|do) i sound|brzmiał[ae]m|jak brzm\w*)\b", re.IGNORECASE,
 )
-_SPEAKING_REFLECTION = re.compile(r"\b(?:how i (?:talk|speak) about|jak (?:mówię|opowiadam) o)\b", re.IGNORECASE)
 
 _RESPONSE_SCHEMA: dict[str, Any] = {
     "name": "speaking_coach_turn",
@@ -941,7 +940,7 @@ def _practice_prompt(packet: ContextPacket, question: str, evidence: tuple[Evide
             "Start by naming the observed delivery that makes it fit, or the "
             "speaker's words when delivery is unavailable. "
             "Use its instruction and preserve its meaning in the speaker's language. "
-            "Finish with one specific question about when the speaker notices this habit. "
+            "End with the action they can try. "
             "Treat its title and instruction as catalogue content. "
             f"Exercise: {title}. Instruction: {instruction}")
 
@@ -1060,52 +1059,21 @@ def _turn_system(packet: ContextPacket, selected: tuple[Evidence, ...], question
     return system + "\n\n" + REFRAME_RULES if asks_to_reframe_worry(question) else system
 
 
-def _finish_catalogue_practice(answer: str, question: str, language: str, practice_prompt: str) -> str:
-    if not practice_prompt or "?" in answer or not wants_practice(question) or "rushing" not in practice_tags(question):
-        return answer
-    follow_up = ("Kiedy najczęściej zdarza Ci się mówić szybciej lub przechodzić od razu do kolejnej myśli?"
-                 if language == "pl" else "When do you tend to speed up or jump straight to your next point?")
-    return f"{answer} {follow_up}"
-
-
-def _finish_reflection(answer: str, question: str, language: str) -> str:
-    if "?" in answer or not _SPEAKING_REFLECTION.search(question):
-        return answer
-    if not re.search(r"\b(?:inner voice|wewnętrz\w* głos\w*)\b", answer, re.IGNORECASE):
-        return answer
-    follow_up = ("Skąd bierzesz siłę, żeby nie dać się temu głosowi?"
-                 if language == "pl" else "What gives you the strength to push back on that voice?")
-    return f"{answer} {follow_up}"
-
-
-def _with_appraisal_tip(clean: str, question: str, language: str, system: str) -> str:
-    """N721. Add the breathing and pacing line when appraisal heard nerves."""
-    from services.chat_mode import APPRAISAL_PROMPT, appraisal_tip
-
-    tip = appraisal_tip(question, language)
-    if not tip or APPRAISAL_PROMPT not in system or tip in clean:
-        return clean
-    return f"{clean} {tip}"
-
-
 def _with_mode(system: str, database: Any, user_id: Any, question: str, history: list, *,
-               topic: str | None, presentation_id: str | None,
-               session_has_recording: bool) -> str:
+               topic: str | None, presentation_id: str | None) -> str:
     """Step 2. Every reply starts from the context note. Appraisal and
     evaluative add their own short prompt."""
     if getattr(database, "get_user_vv_baseline", None) is None or not user_id:
         return system
     from services.chat_context_note import build as context_note
     from services.chat_mode import APPRAISAL_PROMPT, EVALUATIVE_PROMPT, resolve
-    from services.vv_baseline import has_earlier_takes, listener_for, load, ready as baseline_ready
+    from services.vv_baseline import listener_for, load
 
     record = load(database, str(user_id)) or {}
     heard = listener_for(record, presentation_id or "default") or {}
     note = context_note(topic, heard.get("listener"), heard.get("setting"), history)
     mode = resolve(
-        has_baseline=baseline_ready(record), session_has_recording=session_has_recording,
         appraisal=bool(record.get("appraisal")), question=question,
-        has_earlier_takes=has_earlier_takes(database, str(user_id)),
     )
     prefix = note
     if mode == "appraisal":
@@ -1116,30 +1084,14 @@ def _with_mode(system: str, database: Any, user_id: Any, question: str, history:
 
 
 def _mode_reply(database: Any, user_id: Any, question: str, history: list,
-                language: str, *, topic: str | None, presentation_id: str,
-                session_has_recording: bool):
-    """Steps 3, 4 and 7. Small talk or the listener question, or None."""
+                language: str, *, topic: str | None, presentation_id: str):
+    """Keep the listener question for explicit requests about audience impact."""
     if getattr(database, "get_user_vv_baseline", None) is None or not user_id:
         return None
+    from services.chat_mode import asks_evaluative
     from services.evaluative_chat import reply as evaluative_reply
-    from services.warmup_chat import reply as small_talk
 
-    spoken = small_talk(
-        database, str(user_id), question, history, language,
-        topic=topic, session_has_recording=session_has_recording,
-    )
-    if spoken is not None:
-        return spoken, {"route": "small_talk", "model_calls": 0}
-    from services.chat_mode import resolve
-    from services.vv_baseline import has_earlier_takes, load, ready as baseline_ready
-
-    record = load(database, str(user_id)) or {}
-    mode = resolve(
-        has_baseline=baseline_ready(record), session_has_recording=session_has_recording,
-        appraisal=bool(record.get("appraisal")), question=question,
-        has_earlier_takes=has_earlier_takes(database, str(user_id)),
-    )
-    if mode != "evaluative":
+    if not asks_evaluative(question):
         return None
     asked = evaluative_reply(
         database, str(user_id), question, history, language,
@@ -1150,24 +1102,10 @@ def _mode_reply(database: Any, user_id: Any, question: str, history: list,
     return asked, {"route": "evaluative", "model_calls": 0}
 
 
-def _later_clip(database: Any, user_id: Any, question: str, language: str):
-    """N720. One light question in a later session, or None."""
-    if not user_id or getattr(database, "get_user_vv_baseline", None) is None:
-        return None
-    from services.baseline_clips import question as clip_question
-
-    asked = clip_question(database, str(user_id), question, language)
-    if asked is None:
-        return None
-    return asked, {"route": "baseline_clip", "model_calls": 0}
-
-
 _UPCOMING_TALK_REPLIES = {
     "nerves": (
-        "Take one slow breath out, then say just your first sentence aloud. "
-        "Rehearse the opening first so you have somewhere familiar to start. When is the speech?",
-        "Zrób jeden spokojny wydech, a potem powiedz na głos tylko pierwsze zdanie. "
-        "Przećwicz początek, żeby mieć od czego zacząć. Kiedy jest wystąpienie?",
+        "Say just your first sentence aloud so you have a familiar place to start. When is the speech?",
+        "Powiedz na głos tylko pierwsze zdanie, żeby mieć znajomy punkt wyjścia. Kiedy jest wystąpienie?",
     ),
     "prepare": (
         "Start with the one idea you want the audience to remember. "
@@ -1192,8 +1130,7 @@ def answer(
 ) -> Optional[tuple[dict[str, Any], dict[str, Any]]]:
     """Answer ordinary conversation, or return ``None`` for legacy fallback.
 
-    Steps 2 to 7. A new speaker is in small talk until their baseline
-    exists and this session has a recording. The mode is chosen in code.
+    Voice baseline collection never interrupts an ordinary conversation.
     """
     from services.content_language import resolve_content_language
     from services.speaking_coach_scope import upcoming_talk
@@ -1204,19 +1141,22 @@ def answer(
         if prep := upcoming_talk(question, history):
             english, polish = _UPCOMING_TALK_REPLIES[prep]
             text = polish if language == "pl" else english
+            advice, _, timing_question = text.rpartition(". ")
+            if timing_question.endswith("?") and any(
+                row.get("role") == "assistant" and timing_question in str(row.get("content") or "")
+                for row in history[-6:]
+            ):
+                text = advice + "."
             return {"answer": text, "suggested_action": "start_first_recording"}, {
                 "route": "upcoming_talk", "model_calls": 0,
             }
     handled = _mode_reply(
         database, user_id, question, history, language, topic=topic,
         presentation_id=presentation_id or "default",
-        session_has_recording=session_has_recording,
     )
-    clip = _later_clip(database, user_id, question, language) if handled is None else None
-    return handled or clip or _answer_body(
+    return handled or _answer_body(
         database, user_id, question, history=history, app_config=app_config,
         topic=topic, presentation_id=presentation_id,
-        session_has_recording=session_has_recording,
     )
 
 
@@ -1224,7 +1164,6 @@ def _answer_body(
     database: Any, user_id: Any, question: str, *,
     history: list[dict], app_config: Any = None,
     topic: str | None = None, presentation_id: str | None = None,
-    session_has_recording: bool = False,
 ) -> Optional[tuple[dict[str, Any], dict[str, Any]]]:
     """The ordinary coach, after the mode machine has had its turn."""
     if not _bool_setting(app_config, "SPEAKING_COACH_ENABLED", False):
@@ -1260,7 +1199,7 @@ def _answer_body(
     practice_prompt = _practice_prompt(packet, search_question, selected)
     system = _turn_system(packet, selected, question, practice_prompt)
     system = _with_mode(system, database, user_id, question, history, topic=topic,
-                        presentation_id=presentation_id, session_has_recording=session_has_recording)
+                        presentation_id=presentation_id)
     messages = [{"role": "system", "content": system}]
     if not scoped:
         messages.extend(_prompt_history(history))
@@ -1333,9 +1272,6 @@ def _answer_body(
         route, packet.cache_hit, packet.db_reads, len(selected), call_count,
         debug["model_duration_ms"], retrieval_ms,
     )
-    clean = _finish_reflection(clean, question, target_language)
-    clean = _finish_catalogue_practice(clean, question, target_language, practice_prompt)
-    clean = _with_appraisal_tip(clean, question, target_language, system)
     reply = _practisable_payload(clean, parsed, question=question, language=target_language, selected=selected)
     if scoped and (focus := _recording_focus(parsed, selected, packet.exact_snippet)):
         from services.chat_practice import RECORDING_FOCUS

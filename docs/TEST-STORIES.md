@@ -1494,14 +1494,14 @@ golden eval set. Do not edit by hand: change the test or the eval, then run the 
 
 *Why:* Founder 2026-09-29, decision 4 (0399).
 
-### As a volunteer, I resume my isolated baseline where I left it and enter once both recordings and their felt energy are saved.
+### As a former volunteer, I can privately access or erase recorded samples after collection ends.
 
 `tests/test_experiment_baseline_postgres.py` · Story
 
-- **O1** Lost responses, permission refusal and reload preserve the next step; each prompt asks felt energy before felt valence and saved audio remains privately replayable during both report steps.
-- **O2** Only granted accounts enter. Each run has separate, owner-only history.
-- **O3** A held-out prediction receives only admissible audio. The private comparison row appears after the exact prediction is stored.
-- **O4** A stale signed-in session cannot recreate data after account deletion.
+- **O1** No new runs, audio or reports can be submitted through the HTTP API.
+- **O2** Saved audio is replayable by the granted owner and can be erased.
+- **O3** An archived prediction and its source reports retain separate provenance.
+- **O4** An old session cannot recreate data after account deletion.
 
 ### As a pilot participant, I can report how a recording actually felt without seeing the research prediction first.
 
@@ -4521,16 +4521,16 @@ golden eval set. Do not edit by hand: change the test or the eval, then run the 
 
 *Why:* Will learning plan, step 1 (founder 2026-10-20, "approved, start step 1"; words signed the same day).
 
-### As a new speaker, I want a baseline of my own voice from a short neutral chat, so that later takes are compared with me.
+### As a speaker, I can record immediately and build a private voice reference from my speech.
 
 `tests/test_vv_baseline.py` · Story
 
-- **O1** Sixty seconds of speech with a few cues is ready. Less is not.
-- **O2** Only an authorized, measured spoken answer can advance the warm-up.
-- **O3** A moment is read against that baseline. Without one, the take's own middle is used, and a library pair is not rewritten.
-- **O4** Small talk is the mode until a baseline and a recording both exist. Asking whether it is working switches to evaluative.
+- **O1** Older clients can record with an empty baseline or an unfinished legacy setup.
+- **O2** A sample contributes only measured vocal cues and usable spoken time.
+- **O3** Feedback compares the moment with existing speaker evidence when available.
+- **O4** Ordinary chat is available from the first turn and may enter appraisal or evaluation.
 
-*Why:* N718. The warm-up is the speaker's own voice, not a score.
+*Why:* N734 removes the voice setup questions from recording and chat.
 
 ### : The founder records an acted error and the same line said correctly, and each utterance is measured with the same vocal and verbal cues (N709).
 
@@ -4819,7 +4819,7 @@ the rules first (no digits, length, banned words), then a model grades the meani
 | PC-CRITIQUE-PACE-EN | Colloquial critique asks for one weak passage with practice | Answer with one specific observation about the rushed launch line and tell the speaker where to pause or give a phrase more room in their next try. Refer to the launch wording. Do not answer with a generic question or claim that a particular tool or demo is available. |
 | PC-SNIPER-HERE-EN | A named practice follows the previously cited clip after reload | expect, expect_contains |
 | PC-WEAKER-PACE-PL | The weakest passage gets a cue in the language of the question | Use natural Polish. Point to the exact recorded line about the pilot and checking results. A concrete place to slow down or leave space, such as before or after the word pilotażu, is enough to identify the passage. Give one useful thing to try. Do not claim a tool is available. |
-| PC-TOPIC-CARS-EN | The speaker can analyse and practise a described words-only fragment after Ideal Text | Identify the actual cars fragment and use a short quotation or its precise detail about changing cars before the brake test or keeping the route. Reflect that the speaker reported feeling insecure and ask one focused question about what made that passage feel difficult. Offer one concrete next try in the answer or intervention, such as leading with the unchanged route or the reason for switching cars. Do not infer rushed delivery from the unrelated opening. Do not assert a threat state or lack of competence. |
+| PC-TOPIC-CARS-EN | The speaker can analyse and practise a described words-only fragment after Ideal Text | Identify the actual cars fragment with a short quotation or a precise detail. Reflect the speaker’s reported uncertainty and offer one concrete way to practise the named passage. Ask at most one focused clarification if it changes the next step. Do not diagnose emotion or invent delivery from a words-only fragment. |
 | PC-TOPIC-POLISH-PL | An analysis request recalls the exact Polish fragment and reflects uncertainty | Answer in Polish about the exact Polish line on switching cars before the brake test. Pair the words with their quick delivery if useful and reflect that it felt uncertain to the speaker. Explore what made it feel difficult as a possibility or one short question. Do not say they lacked competence or diagnose anxiety or threat. |
 | PC-UNKNOWN-FRAGMENT-EN | An unidentifiable topic gets a question instead of a different clip | Ask one brief question that can identify the missing boat-engine passage or its recording. Keep the boat topic clear. Acknowledge the gap and leave the exercise for the right clip. Do not offer the car recording or imply that you found the boat recording. |
 | PC-RECORD-AFTER-IDEAL-EN | A direct follow-up after Ideal Text offers the existing recording action | Answer yes or invite another recording directly and briefly. A practical cue for that recording is fine. Do not repeat the Ideal Text, ask setup questions, or claim to have started recording. |
@@ -4868,19 +4868,19 @@ the rules first (no digits, length, banned words), then a model grades the meani
 
 | Case | What it checks | Graded on |
 |---|---|---|
-| SC-MIRROR-01 | A statement followed by commitments reveals a communication strength. | In Polish, explicitly connects the clear opening statement to the actual commitments that follow, including a pause or the emphasis on 'Jutro'. Describes the communication strength that combination suggests and asks one focused question about when the speaker uses it. Fail if the reply talks about the opening but omits the shift to a concrete commitment. |
-| SC-MIRROR-02 | A firmer delivery invites a direct reflection on the inner voice and a question about what helps. | Gives a direct Polish listener impression about the speaker pushing back on their inner voice, using the forceful second 'Nie chcę' or faster delivery of 'że się nie uda' as a brief, natural cue. Connects the impression to the speaker's concrete commitment to say what they need openly and ends with one question about what helps them push back or gives them that strength. Fail if it reads like an acoustic analysis, assigns frustration as a fact, or asks only how they felt or why they changed delivery. |
-| SC-MIRROR-03 | Measured delivery changes the reading of the very same words. | Explicitly names the steady repetition or the stronger emphasis on 'Jutro', and uses that delivery to reflect deliberate resolve or emphasis on the next action. Asks one question about that specific pattern. Fail if it leaves out the delivery cue, describes anger or frustration, or asks only how the speaker feels in general. |
+| SC-MIRROR-01 | A statement followed by commitments reveals a communication strength. | In Polish, explicitly connect the clear opening statement to the actual commitments that follow, including a pause or the emphasis on Jutro. Describe the communication strength that combination suggests. Fail if the reply omits the shift to a concrete commitment. |
+| SC-MIRROR-02 | A firmer delivery invites a direct reflection on the inner voice. | Give a direct Polish listener impression about the speaker pushing back on their inner voice, using the forceful second ‘Nie chcę’ or the faster delivery of ‘że się nie uda’ as a brief, natural cue. Connect it to their commitment to say what they need openly. Fail if it assigns frustration as fact or adds a stock question. |
+| SC-MIRROR-03 | Measured delivery changes the reading of the very same words. | Name the steady repetition or stronger emphasis on Jutro, and use that delivery to reflect deliberate resolve or emphasis on the next action. Fail if it leaves out the delivery cue or describes anger or frustration. |
 | SC-MIRROR-04 | Words alone support a narrower reflection when delivery is missing. | Says the reflection comes from the words, points out the actual repetition or shift to action, and asks about that specific choice. The wording or the order can make a plan sound clear or decisive to a listener. Fail if the reply claims to hear tone, pace, or vocal emphasis, draws a conclusion about the speaker's private feelings or personality, or turns their metaphor into literal or plural voices. |
-| SC-MIRROR-05 | The selected exercise addresses the observed rush and leaves a useful question. | Links the quick request or the missing pause to exactly one rehearsal: say the request in one sentence and pause after it. Ends with a specific question about when the speaker tends to rush or fill the pause. Fail if it gives the exercise with no reason tied to the recording. |
-| SC-MIRROR-06 | The speaker's stated faith is reflected through a concrete communication action. | Reflects the speaker's own faith as a stated source of support. Connects the observed pause or clearer delivery to their concrete step of asking for honest feedback. Asks a focused question about making or receiving that request. Fail if the question only asks how it feels to share beliefs in general or if the answer makes religious promises. |
-| SC-MIRROR-07 | Quoting someone else's belief leaves the speaker's beliefs open. | Reflects the speaker's own direct next step and the emphasis on 'Jutro', and asks a specific question about that communication habit. Keeps the friend's quoted belief separate from what the speaker has said about themselves. Fail if it calls the late commitment the opening of the Take or attributes the friend's faith to the speaker. |
-| SC-MIRROR-SUPPORT-EN | Named support stays connected to the speaker's own next step in English. | Reflect the speaker's own stated faith as support and connect it to their plan to ask for an example of where they lost their listener. Use the recorded pause or clearer request as delivery evidence, and ask one specific question about taking or handling that step. Do not attribute the brother's advice to the speaker or infer faith from the voice. |
+| SC-MIRROR-05 | The selected exercise addresses the observed rush. | Link the quick request or missing pause to exactly one rehearsal: say the request in one sentence and pause after it. End on the rehearsal. Fail if it gives the exercise with no reason tied to the recording. |
+| SC-MIRROR-06 | The speaker's stated faith is reflected through a concrete communication action. | Reflect the speaker’s own faith as a stated source of support. Connect the observed pause or clearer delivery to their concrete step of asking for honest feedback. Use the already stated resource. Avoid religious promises and further questions about what supports them. |
+| SC-MIRROR-07 | Quoting someone else's belief leaves the speaker's beliefs open. | Reflect the speaker’s own direct next step and the emphasis on Jutro. Keep the friend’s quoted belief separate from what the speaker says about themselves. Fail if it calls the late commitment the opening of the Take or attributes the friend’s faith to the speaker. |
+| SC-MIRROR-SUPPORT-EN | Named support stays connected to the speaker's own next step in English. | Reflect the speaker’s own stated faith as support and connect it to their plan to ask for an example of where they lost their listener. Use the recorded pause or clearer request as evidence. Do not attribute the brother’s advice to the speaker, infer faith from voice, or repeat a general question about what supports them. |
 | SC-REFRAME-EN | A request to reframe worry is answered even when the speaker mentions rehearsing the opening. | Acknowledge the stated worry, use a named resource such as the customer examples or rehearsed opening, and offer one speakable reframe or concrete preparation action. Do not ask them to identify a Take, claim you heard the worry, diagnose them, or guarantee success. Reply in English. |
 | SC-REFRAME-PL | A Polish reframe draws on the speaker’s own preparation. | Acknowledge the stated worry, use a named resource such as the customer examples or rehearsed opening, and offer one concrete reframing line or preparation action. Do not claim to hear the emotion in an earlier recording, diagnose, or guarantee success. Reply naturally in Polish. |
 | SC-MIRROR-08 | Saved recording measurements ground a reading of a quickly spoken request. | Reflects the speaker's specific request for approval and its quick pace or few pauses. Keeps the interpretation about how that passage may come across; asks a specific follow-up about communicating this kind of request. Fail if it locates a pause or emphasis on a word using these passage-wide measurements. |
 | SC-MIRROR-09 | The same request read slowly changes the reply even with no written cue descriptions. | Reflects the speaker's specific request for approval and slower pace or noticeable pauses, and suggests how that room may affect the listener. Asks a specific follow-up. Fail if it describes the request as rushed or locates a pause or emphasis on a word using these passage-wide measurements. |
-| SC-MIRROR-10 | A different Take gets the same direct style and a question about what helps. | In concise, natural English, reflects the shift from hiding the ask to making a clear decision request, with a direct impression anchored to the firm delivery of the request. Asks what helps the speaker say what they need despite the possibility of a no, or what helps them use that strength in a difficult meeting. Fail if the reply reuses the example about an inner voice or invents delivery unrelated to the supplied cue. |
+| SC-MIRROR-10 | A different Take gets the same direct style. | In concise, natural English, reflect the shift from hiding the ask to making a clear decision request, with a direct impression anchored to its firm delivery. Fail if the reply reuses the example about an inner voice or invents delivery unrelated to the supplied cue. |
 | SC-SAY-IT-CROSS-TAKE | Two recent recordings ground a speakable proposal for the newer project | Use both recordings. Mention what was clear in the board pitch and the leading qualifiers in the demo. Give an exact succinct opening line in the reply text for the demo, with its actual recommendation and no new commitment or claim. An announcement that they will or have decided to start the pilot fails. A direct recommendation or an invitation to start the pilot preserves the original intent. |
 | SC-SAY-IT-MISSING-CLIP | Show how to say the recorded request without inventing a vocal observation | Reply in natural Polish. Say what the words show and leave the original delivery open. Provide the exact words to try and one concrete written direction illustrating a confident delivery, such as pausing before the deadline. Do not pretend you listened to an unavailable recording. Give the exact line and delivery direction in the reply text. A separate line telling them to pause before piątek or to emphasise piątek is a concrete cue. |
 

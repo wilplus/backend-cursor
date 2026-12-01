@@ -364,7 +364,7 @@
     "project_chat.delivery_evidence": {
       "kind": "static",
       "module": "coaching_evidence",
-      "sha256": "b29a2c3556b9cf7f8c949dea3f0c5e4a859726860a36c5fd9cc01b6b18121c91"
+      "sha256": "d0751497f9a9069180d206f286e8f2d0dc75b1dd54ea690d8c7e7859c0140e46"
     },
     "project_chat.later_feedback": {
       "kind": "source_ref",
@@ -384,12 +384,12 @@
     "project_chat.prompt_builder": {
       "kind": "source_ref",
       "module": "pending",
-      "sha256": "bac78a8ee7264a8fdd35a1fa2d7f05f5bec16a1b8961fc59d153d659bf4cd954"
+      "sha256": "460645eb5f4e5999fa997c0eee470e70cbfb44947421ec8ded6f4d4917e70bb9"
     },
     "project_chat.reflection": {
       "kind": "static",
       "module": "coaching_evidence",
-      "sha256": "85a2fc1c24a8222536499eef6ac989049a7c6212f2881ab844d9e2dc6393b7c7"
+      "sha256": "d2a3d9757deb8c08033671ca30ce268dc40121b8404135cb9c2e0374d1b03e5f"
     },
     "project_chat.reframe": {
       "kind": "static",
@@ -399,7 +399,7 @@
     "project_chat.review": {
       "kind": "source_ref",
       "module": "pending",
-      "sha256": "cf901c7d0d2e6a301989edf87611fd1f4cd2ab3450476d603d360f651000a263"
+      "sha256": "8cfea373b8511938ea42bee5fa449f75a4c872e2ad894acc1b1983bcbded13d3"
     },
     "project_chat.setup_answer": {
       "kind": "source_ref",
@@ -419,7 +419,7 @@
     "project_chat.words_only": {
       "kind": "static",
       "module": "coaching_evidence",
-      "sha256": "77244e39e5d51d44f4d03663faa73b3a94356c927d4098ada32fa2aa870bdabd"
+      "sha256": "beb2d675d4029310cb1ac881cbd3e699bfde60cd02bfe2f51ed89b7806441373"
     },
     "question_kind.system": {
       "kind": "static",
@@ -479,17 +479,17 @@
     "speaking_coach.delivery_evidence": {
       "kind": "static",
       "module": "coaching_evidence",
-      "sha256": "b29a2c3556b9cf7f8c949dea3f0c5e4a859726860a36c5fd9cc01b6b18121c91"
+      "sha256": "d0751497f9a9069180d206f286e8f2d0dc75b1dd54ea690d8c7e7859c0140e46"
     },
     "speaking_coach.practice": {
       "kind": "source_ref",
       "module": "pending",
-      "sha256": "d8052f16b3b8a92c96f2d131351772b01e9182f146b215368bf979e14a0aa638"
+      "sha256": "2d8ede922fe1cd9ba5d8b64843e5967bed7a34afff845308577993cb372300eb"
     },
     "speaking_coach.reflection": {
       "kind": "static",
       "module": "coaching_evidence",
-      "sha256": "85a2fc1c24a8222536499eef6ac989049a7c6212f2881ab844d9e2dc6393b7c7"
+      "sha256": "d2a3d9757deb8c08033671ca30ce268dc40121b8404135cb9c2e0374d1b03e5f"
     },
     "speaking_coach.reframe": {
       "kind": "static",
@@ -519,7 +519,7 @@
     "speaking_coach.words_only": {
       "kind": "static",
       "module": "coaching_evidence",
-      "sha256": "77244e39e5d51d44f4d03663faa73b3a94356c927d4098ada32fa2aa870bdabd"
+      "sha256": "beb2d675d4029310cb1ac881cbd3e699bfde60cd02bfe2f51ed89b7806441373"
     },
     "structural_star.system": {
       "kind": "static",

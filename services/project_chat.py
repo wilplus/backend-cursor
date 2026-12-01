@@ -223,7 +223,6 @@ _FELT_UNSURE = re.compile(
     r"\b.{0,24}\b(?:insecure|unsure|uncertain|niepewn\w*)\b",
     re.IGNORECASE,
 )
-_GAVE_A_REASON = re.compile(r"\b(?:because|since i|bo|ponieważ|dlatego że)\b", re.IGNORECASE)
 _REPHRASE_REQUEST = re.compile(r"\b(?:rephrase|rewrite|przeformuł\w*|przeredag\w*)\b", re.IGNORECASE)
 _SHOW_IDEAL = re.compile(
     r"\b(?:show|see|read|open|give|send|pokaż\w*|zobacz\w*|przeczyt\w*|otwórz\w*|daj|wyślij)\b"
@@ -1657,8 +1656,8 @@ def _review_instruction(context: ProjectChatContext, state: ProjectChatState, qu
                 "sentences. Invite them to open the existing Ideal Text by that name. "
                 "Name helper words (słowa pomocnicze in Polish) explicitly and tie "
                 "them to one real request or phrase from ideal_text or exact_take_words. Suggest "
-                "one specific thing to rehearse on that material in after_ideal_text, followed "
-                "by one short question about recording again. Set next_review_step to 'ideal'.")
+                "one specific thing to rehearse on that material in after_ideal_text. "
+                "Set next_review_step to 'ideal'.")
     if anchor["step"] == "practise" and context.ideal_text and _REMEMBER_PRACTICE.search(question):
         return ("The speaker is asking how to carry their practice into the next recording. "
                 "Offer the Take's existing document, named Ideal Text in the app. "
@@ -1761,10 +1760,8 @@ def _model_turn(
         system += "\n\n" + _LATER_FEEDBACK
     if _asks_about_an_unsure_moment(question):
         system += ("\n\nFor this turn, start by acknowledging that the speaker felt unsure in the passage. "
-                   "If the speaker has not given a reason, end `answer` with a direct question "
-                   "about what made that specific moment feel difficult, such as the example itself "
-                   "or how to explain it to the listener. Use just one question mark in the answer, "
-                   "with any alternative reasons in that same question. If they ask to practise, "
+                   "Use any reason they have already given. Ask one focused clarification only if "
+                   "you need it to choose a useful next step. If they ask to practise, "
                    "put one concrete way to say or rehearse the named passage in intervention and set practise to true.")
     started = time.perf_counter()
     try:
@@ -1900,14 +1897,6 @@ def _requested_output(context: ProjectChatContext, question: str, language: str,
     return answer, parsed
 
 
-def _complete_practice_reflection(answer: str, question: str, language: str) -> str:
-    if answer and "?" not in answer and _asks_about_an_unsure_moment(question) and not _GAVE_A_REASON.search(question):
-        follow_up = ("Co w tym fragmencie sprawiło, że zabrzmiał dla ciebie niepewnie?"
-                     if language == "pl" else "What made this part feel uncertain to you?")
-        return f"{answer}\n\n{follow_up}"
-    return answer
-
-
 def _pending_conversation_slot(context: ProjectChatContext) -> str | None:
     last_bot = next(
         (
@@ -2004,8 +1993,6 @@ def _answer_general(
         context = build_context(database, user_id, arc_id, take_session_id=context.take_session_id)
         state = derive_state(context, context.project_rows, None)
     model_answer, parsed = _requested_output(context, question, target_language, review, parsed)
-    if practice_referent:
-        model_answer = _complete_practice_reflection(model_answer, question, target_language)
     if not review and _conversation_default(model_answer, state):
         model_answer = ""
     if review and not model_answer:

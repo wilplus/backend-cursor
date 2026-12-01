@@ -807,8 +807,8 @@ def test_topic_request_can_practise_a_words_only_fragment_after_ideal_text(model
         "arc_id": ARC, "take_session_id": TAKE, "snippet_id": "cars", "practise": True, "playback": False,
     }
     assert reply["row_metadata"]["review_focus"] == focus
-    expected_question = "What felt uncertain?" if model_asks else "What made this part feel uncertain to you?"
-    assert reply["answer"].endswith(expected_question)
+    expected_ending = "What felt uncertain?" if model_asks else "Try saying the change as one short line first."
+    assert reply["answer"].endswith(expected_ending)
 
 
 def test_practice_follow_up_can_refer_to_an_older_take():

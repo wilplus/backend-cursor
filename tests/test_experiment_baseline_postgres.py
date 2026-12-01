@@ -1,16 +1,12 @@
 """
-STORY    As a volunteer, I resume my isolated baseline where I left it and
-         enter once both recordings and their felt energy are saved.
+STORY    As a former volunteer, I can privately access or erase recorded samples after collection ends.
 OUTCOME
-  O1  Lost responses, permission refusal and reload preserve the next step;
-      each prompt asks felt energy before felt valence and saved audio
-      remains privately replayable during both report steps.
-  O2  Only granted accounts enter. Each run has separate, owner-only history.
-  O3  A held-out prediction receives only admissible audio. The private
-      comparison row appears after the exact prediction is stored.
-  O4  A stale signed-in session cannot recreate data after account deletion.
-PROVES   O1 -> test_entry_resumes_after_a_lost_audio_response
-         O2 -> test_entry_resumes_after_a_lost_audio_response
+  O1  No new runs, audio or reports can be submitted through the HTTP API.
+  O2  Saved audio is replayable by the granted owner and can be erased.
+  O3  An archived prediction and its source reports retain separate provenance.
+  O4  An old session cannot recreate data after account deletion.
+PROVES   O1 -> test_archived_pilot_disallows_collection_and_keeps_private_replay
+         O2 -> test_archived_pilot_disallows_collection_and_keeps_private_replay
          O3 -> test_prediction_inputs_and_labels_have_separate_boundaries
          O4 -> test_deleted_account_cannot_restart_with_an_old_session
 """
@@ -29,7 +25,6 @@ from types import SimpleNamespace
 
 import psycopg2
 import pytest
-from flask import jsonify
 from postgrest.exceptions import APIError
 from psycopg2 import sql
 from psycopg2.extras import Json, RealDictCursor
@@ -134,7 +129,6 @@ class _PgClient:
 
     def __init__(self, connection):
         self.connection = connection
-        self.lose_audio_response = False
 
     def table(self, name):
         return _PgQuery(self, name)
@@ -148,9 +142,6 @@ class _PgClient:
             many = name == "blind_experiment_baseline_audio"
             statement = sql.SQL("SELECT * FROM {}") if many else sql.SQL("SELECT {} AS value")
             rows = self.execute(statement.format(fn), values)
-            if name == "save_experiment_baseline_step" and "p_audio" in params and self.lose_audio_response:
-                self.lose_audio_response = False
-                raise ConnectionError(PRIVATE_FAILURE_DETAIL)
             return SimpleNamespace(data=rows if many else rows[0]["value"])
 
         return SimpleNamespace(execute=execute)
@@ -243,7 +234,6 @@ def pilot_app(connection, monkeypatch):
     import auth
     from app import app
     from config import Config
-    from routes.v2 import experiment_baseline as routes
     from services.db import db
 
     identities = tuple(str(uuid.uuid4()) for _ in range(2))
@@ -259,7 +249,6 @@ def pilot_app(connection, monkeypatch):
     monkeypatch.setattr(auth, "verify_supabase_token", lambda token: {"sub": token})
     monkeypatch.setenv("INVITE_ONLY_SINCE", "off")
     monkeypatch.setenv("PLF1_PROCESSING_AUTHORIZATION_MODE", "off")
-    monkeypatch.setattr(routes, "_recording_refused", lambda: None)
     return app.test_client(), db, identities
 
 
@@ -267,10 +256,13 @@ def _headers(owner):
     return {"Authorization": f"Bearer {owner}"}
 
 
-def _start(client, owner, mode="initial", request_id=None, consent=CONSENT, language="en"):
-    return client.post(API + "/runs", headers=_headers(owner),
-                       json={"mode": mode, "request_id": request_id or str(uuid.uuid4()), "consent": consent,
-                             "language": language})
+def _historical_run(database, owner, request_id=None):
+    from services import experiment_baseline as pilot
+
+    return pilot.start_run(database, owner, {
+        "mode": "initial", "request_id": request_id or str(uuid.uuid4()),
+        "consent": CONSENT, "language": "en",
+    })["run"]
 
 
 def _state(client, owner):
@@ -292,119 +284,47 @@ def _step_url(run, name, step_id=None):
     return f"{API}/runs/{run['id']}/steps/{step_id or run['next_step']['id']}/{name}"
 
 
-def _save_audio(client, owner, run, audio, step_id=None):
-    return client.put(_step_url(run, "audio", step_id), headers=_headers(owner),
-                      data={"audio": (io.BytesIO(audio), "answer.wav")})
+def _historical_audio(database, owner, run, audio):
+    from services import experiment_baseline as pilot
+
+    return pilot.save_audio(database, owner, run["id"], run["next_step"]["id"],
+                            audio=audio, content_type="audio/wav", filename="answer.wav")["run"]
 
 
-def _save_report(client, owner, run, report=REPORT, step_id=None):
-    return client.put(_step_url(run, "report", step_id), headers=_headers(owner), json=report)
+def _historical_report(database, owner, run, report):
+    from services import experiment_baseline as pilot
+
+    return pilot.save_report(database, owner, run["id"], run["next_step"]["id"], report)["run"]
 
 
-def test_entry_resumes_after_a_lost_audio_response(pilot_app, monkeypatch, caplog):
-    import sentry_sdk
-    from routes.v2 import experiment_baseline as routes
+def test_archived_pilot_disallows_collection_and_keeps_private_replay(pilot_app, monkeypatch, caplog):
+    from services import experiment_baseline as pilot
 
     client, database, (owner, other) = pilot_app
-    from config import Config
-
-    with monkeypatch.context() as m:
-        m.setattr(Config, "EXPERIMENT_BASELINE_PILOT_ENABLED", False)
-        assert client.get(API, headers=_headers(owner)).status_code == 404
-    with monkeypatch.context() as m:
-        m.setattr(Config, "EXPERIMENT_BASELINE_PILOT_USER_IDS", frozenset({owner}))
-        assert client.get(API, headers=_headers(other)).status_code == 404
-        assert _start(client, other).status_code == 404
     assert client.get(API).status_code == 401
-    assert _state(client, owner)["runs"] == dict.fromkeys(("initial", "on_demand", "refresh"))
-    assert _start(client, owner, "on_demand").get_json()["code"] == "PILOT_INITIAL_REQUIRED"
-    assert _start(client, owner, consent={**CONSENT, "version": "stale"}).status_code == 422
-    with monkeypatch.context() as m:
-        extra_prompt = {"id": "later", "prompt": "Synthetic later context", "intended_energy": "high"}
-        m.setattr(Config, "EXPERIMENT_BASELINE_PILOT_PROTOCOL",
-                  json.dumps({**PROTOCOL, "prompts": [*PROTOCOL["prompts"], extra_prompt]}))
-        assert _start(client, owner).get_json()["code"] == "PILOT_PROTOCOL_UNAVAILABLE"
-    key = str(uuid.uuid4())
-    run = _start(client, owner, request_id=key).get_json()["run"]
-    first = run["next_step"]
-    assert first["prompt"] == PROTOCOL["prompts"][0]["prompt"]
-    polish = client.get(API + "?language=pl", headers=_headers(other)).get_json()
-    assert polish["disclosure"] == POLISH_PROTOCOL["disclosure"]
-    assert _start(client, other, language="pl").get_json()["run"]["next_step"]["prompt"] == POLISH_PROTOCOL["prompts"][0]["prompt"]
+    assert client.post(API + "/runs", headers=_headers(owner), json={}).status_code == 405
+    run = _historical_run(database, owner)
+    url = _step_url(run, "audio")
+    assert client.put(url, headers=_headers(owner)).status_code == 405
+    assert client.put(_step_url(run, "report"), headers=_headers(owner), json=REPORT).status_code == 404
     audio = _wave(240)
-    assert _start(client, owner, request_id=key).get_json()["run"]["id"] == run["id"]
-    assert _save_audio(client, other, run, audio).status_code == 404
-    assert _save_report(client, owner, run).get_json()["code"] == "PILOT_AUDIO_REQUIRED"
-    later = database.client.execute(
-        sql.SQL("SELECT id FROM public.experiment_baseline_steps WHERE run_id = %s AND position = 2"),
-        [run["id"]],
-    )[0]["id"]
-    assert _save_audio(client, owner, run, audio, later).get_json()["code"] == "PILOT_STEP_ORDER"
-    assert client.put(_step_url(run, "audio"), headers=_headers(owner), json={"text": "a rehearsal"}).status_code == 422
-    with monkeypatch.context() as m:
-        m.setattr(routes, "_recording_refused",
-                  lambda: (jsonify({"code": "PROCESSING_RECORDING_WITHDRAWN", "error": "Recording off"}), 403))
-        assert _save_audio(client, owner, run, audio).status_code == 403
-    assert _state(client, owner)["runs"]["initial"]["next_step"] == first
-    assert _save_audio(client, owner, run, b"malformed media").status_code == 422
-    database.client.lose_audio_response = True
-    captures = []
-    with monkeypatch.context() as m:
-        m.setattr(sentry_sdk, "capture_exception", captures.append)
-        failed = _save_audio(client, owner, run, audio)
-    assert failed.status_code == 500 and failed.get_json()["code"] == "PILOT_STORE"
-    assert captures == [] and PRIVATE_FAILURE_DETAIL not in (failed.get_data(as_text=True) + caplog.text)
-    resumed = _state(client, owner)
-    assert resumed["entry_allowed"] is False
-    assert resumed["runs"]["initial"]["next_step"] == {**first, "state": "energy"}
-    assert _save_audio(client, owner, run, audio).status_code == 200
-    replay = client.get(_step_url(run, "audio"), headers=_headers(owner))
+    run = _historical_audio(database, owner, run, audio)
+    assert _state(client, owner)["runs"]["initial"] == run
+    replay = client.get(url, headers=_headers(owner))
     assert replay.status_code == 200 and replay.data == audio
     assert replay.headers["Cache-Control"] == "private, no-store"
-    assert client.get(_step_url(run, "audio"), headers=_headers(other)).status_code == 404
-    assert client.get(_step_url(run, "audio")).status_code == 401
-    expected_valence = {"felt_valence": "neutral"}
-    assert _save_report(client, owner, run, expected_valence).status_code == 409
-    assert _save_report(client, owner, run, {**REPORT, **expected_valence}).status_code == 422
-    energy = _save_report(client, owner, run).get_json()
-    assert energy["entry_allowed"] is False
-    assert energy["run"]["next_step"] == {**first, "state": "valence"}
-    assert _state(client, owner)["runs"]["initial"] == energy["run"]
-    assert _save_report(client, owner, run).get_json() == energy
-    assert client.get(_step_url(run, "audio"), headers=_headers(owner)).data == audio
-    advanced = _save_report(client, owner, run, expected_valence).get_json()
-    assert advanced["entry_allowed"] is False
-    run = advanced["run"]
-    second = run["next_step"]
-    assert second["prompt"] == PROTOCOL["prompts"][1]["prompt"] and second["id"] == later
-    assert _save_report(client, owner, run, step_id=first["id"]).get_json() == advanced
-    assert _save_report(client, owner, run, expected_valence, first["id"]).get_json() == advanced
-    assert _save_report(client, owner, run, {"felt_energy": "low"}, first["id"]).status_code == 409
-    captured = _save_audio(client, owner, run, audio).get_json()
-    assert captured["entry_allowed"] is False
-    assert _state(client, owner)["runs"]["initial"]["next_step"] == {**second, "state": "energy"}
-    assert _save_report(client, owner, run, {"felt_energy": "unsure"}).get_json()["entry_allowed"] is False
-    final_report = {"felt_valence": "unsure"}
-    completed = _save_report(client, owner, run, final_report).get_json()
-    run = completed["run"]
-    assert completed["entry_allowed"] is True and run["completed_at"] and run["next_step"] is None
-    assert _save_report(client, owner, run, final_report, second["id"]).get_json() == completed
-    stored = database.client.execute(sql.SQL("""
-        SELECT intended_energy, intended_valence, felt_energy, felt_valence, partition, audio IS NOT NULL AS saved
-        FROM public.experiment_baseline_steps WHERE run_id = %s ORDER BY position
-    """), [run["id"]])
-    assert stored == [
-        {"intended_energy": intended, "intended_valence": None, "felt_energy": felt, "felt_valence": valence,
-         "partition": "calibration", "saved": True}
-        for intended, felt, valence in (("low", "medium_to_high", "neutral"), ("high", "unsure", "unsure"))
-    ]
-    assert _state(client, owner)["entry_allowed"] is True
-    assert _state(client, other)["entry_allowed"] is False
-    on_demand = _start(client, owner, "on_demand").get_json()["run"]
-    refresh = _start(client, owner, "refresh").get_json()["run"]
-    assert len({run["id"], on_demand["id"], refresh["id"]}) == 3
-    assert _start(client, owner, "refresh").get_json()["code"] == "PILOT_RUN_IN_PROGRESS"
-    assert client.get(API + "/runs?mode=refresh", headers=_headers(owner)).get_json()["runs"] == [refresh]
+    assert client.get(url, headers=_headers(other)).status_code == 404
+
+    def unavailable(*_args):
+        raise ConnectionError(PRIVATE_FAILURE_DETAIL)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(pilot, "read_audio", unavailable)
+        failed = client.get(url, headers=_headers(owner))
+        assert failed.status_code == 500 and failed.get_json()["code"] == "PILOT_STORE"
+        assert PRIVATE_FAILURE_DETAIL not in failed.get_data(as_text=True) + caplog.text
+    assert client.delete(API, headers=_headers(owner)).status_code == 200
+    assert client.get(url, headers=_headers(owner)).status_code == 404
 
 
 def test_prediction_inputs_and_labels_have_separate_boundaries(pilot_app):
@@ -414,11 +334,11 @@ def test_prediction_inputs_and_labels_have_separate_boundaries(pilot_app):
     from services.experiments import ExperimentsError
 
     client, database, (owner, other) = pilot_app
-    initial = _start(client, owner).get_json()["run"]
+    initial = _historical_run(database, owner)
     for frequency in (230, 245):
-        assert _save_audio(client, owner, initial, _wave(frequency)).status_code == 200
-        assert _save_report(client, owner, initial).status_code == 200
-        initial = _save_report(client, owner, initial, {"felt_valence": "neutral"}).get_json()["run"]
+        initial = _historical_audio(database, owner, initial, _wave(frequency))
+        initial = _historical_report(database, owner, initial, REPORT)
+        initial = _historical_report(database, owner, initial, {"felt_valence": "neutral"})
     assert initial["completed_at"]
     # A separate synthetic evaluation run exercises the future held-out boundary.
     run_id = database.client.rpc("start_experiment_baseline", {
@@ -433,9 +353,9 @@ def test_prediction_inputs_and_labels_have_separate_boundaries(pilot_app):
     step_ids = []
     for audio in (first, reused, reused, target):
         step_ids.append(run["next_step"]["id"])
-        assert _save_audio(client, owner, run, audio).status_code == 200
-        assert _save_report(client, owner, run).status_code == 200
-        run = _save_report(client, owner, run, {"felt_valence": "mixed"}).get_json()["run"]
+        run = _historical_audio(database, owner, run, audio)
+        run = _historical_report(database, owner, run, REPORT)
+        run = _historical_report(database, owner, run, {"felt_valence": "mixed"})
     assert run["completed_at"]
     params = dict(user_id=owner, run_id=run_id, step_id=step_ids[-1], model_version="synthetic-probe-v1")
     assert scored_prediction(database, **params) is None
@@ -482,9 +402,11 @@ def test_prediction_inputs_and_labels_have_separate_boundaries(pilot_app):
 def test_deleted_account_cannot_restart_with_an_old_session(pilot_app, claimed_guest):
     from services import experiment_baseline as pilot
 
-    client, database, (owner, _) = pilot_app
+    from services.experiments import ExperimentsError
+
+    _, database, (owner, _) = pilot_app
     request_id = str(uuid.uuid4())
-    run = _start(client, owner, request_id=request_id).get_json()["run"]
+    run = _historical_run(database, owner, request_id)
     with database.client.connection.cursor() as cur:
         cur.execute("RESET ROLE")
         cur.execute("SELECT id FROM public.owner_principals WHERE user_id = %s", (owner,))
@@ -496,15 +418,18 @@ def test_deleted_account_cannot_restart_with_an_old_session(pilot_app, claimed_g
             cur.execute("SELECT public.resolve_phase1_acquisition_principal_v1(%s, %s)", (principal, owner))
             assert cur.fetchone()[0] == newer_guest != deletion_principal
         cur.execute("SET ROLE service_role")
-    assert _save_audio(client, owner, run, _wave(300)).status_code == 404
+    with pytest.raises(ExperimentsError) as rejected:
+        _historical_audio(database, owner, run, _wave(300))
+    assert rejected.value.status == 404
     with database.client.connection.cursor() as cur:
         cur.execute("RESET ROLE")
         cur.execute("UPDATE public.account_deletion_requests SET state = 'done' WHERE acquisition_principal_id = %s",
                     (deletion_principal,))
         cur.execute("DELETE FROM public.experiment_volunteer_keys WHERE user_id = %s", (owner,))
         cur.execute("SET ROLE service_role")
-    blocked = _start(client, owner, request_id=request_id)
-    assert blocked.status_code == 404 and blocked.get_json()["code"] == "PILOT_UNAVAILABLE"
+    with pytest.raises(ExperimentsError) as blocked:
+        _historical_run(database, owner, request_id)
+    assert blocked.value.status == 404 and blocked.value.code == "PILOT_UNAVAILABLE"
     assert pilot.volunteer(database, owner) is None
 
 

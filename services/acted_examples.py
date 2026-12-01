@@ -12,7 +12,7 @@ ordinary Pattern Library rows (source ``corpus``), so Sniper, Rephrase and
 AI Audio shape them as they shape any clip.
 
 The founder's own voice is kept, as every corpus import's audio is; nothing
-here plays it to a speaker. Odyssey reads of these clips come later.
+here plays it to a speaker.
 """
 from __future__ import annotations
 

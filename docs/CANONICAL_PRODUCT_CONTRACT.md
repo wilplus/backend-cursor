@@ -1241,6 +1241,8 @@ How an exercise is chosen for a moment, the whole rule in order: 35g-1.
     equipped the speaker feels for the task. Positive or negative valence
     has no role in appraisal decisions, Picker ranking, or verifying a
     reframe. Voice alone cannot establish the speaker's appraisal.
+    The voice reference uses measured speech in ordinary authorized recordings
+    and collects privately (N734). The first Take is immediately available.
 60. The existing generic Game, its routes, and saved game sessions are retired.
     It is not renamed into Voice Album. Any Voice Album disagreement exercise
     is a purpose-specific personal flow inside Voice Album with its own state

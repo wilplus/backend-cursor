@@ -45,9 +45,9 @@ def has_speech_timing(payload: dict) -> bool:
 
 def hear(adapter, audio: bytes, *, user: str, filename: str, duration: int | None,
          turn: str | None, project: str | None = None, take: str | None = None,
-         snippet: str | None = None, practice_reply: str | None = None, warmup: bool = False) -> dict:
+         snippet: str | None = None, practice_reply: str | None = None) -> dict:
     from services.chat_practice import REPLY_ID
-    from services.will_question import QuestionError, hear_answer_transcription
+    from services.will_question import hear_answer_transcription
 
     adapter.authorization.require_current(adapter.coordinates.acquisition_principal_id, operation="recording")
     text, duration_ms, transcript = hear_answer_transcription(
@@ -56,8 +56,6 @@ def hear(adapter, audio: bytes, *, user: str, filename: str, duration: int | Non
     # Segment-only is the normal Whisper fallback. These stay separate from
     # word timings used for exact practice targets.
     segments = _words(transcript.get("segments"), text_limit=1200) if not words else []
-    if warmup and not (words or segments):
-        raise QuestionError("NO_WORDS", "No words heard.", 422)
     response = {"text": text, "duration_ms": duration_ms}
     signer = _signer() if turn and is_uuid(turn) else None
     if signer is not None:
@@ -85,9 +83,7 @@ def receipt_payload(raw: object) -> dict | None:
 
 def _measure(audio: bytes, transcript: str, *, practice_words: list[dict] | None = None,
              language: str = "en", suite: bool = False) -> dict:
-    """Measure a chat recording. A try after an intervention (``suite``)
-    keeps a VV suite on the attempt, which is what the reply compares. An
-    ordinary message is not given one."""
+    """Measure a chat recording and include VV cues for retry or baseline use."""
     from services.audio_metrics import SAMPLE_RATE, analyze_pcm_window, decode_audio_to_pcm
     from services.plan_flow import MIN_VOICED_SEC
 
@@ -121,7 +117,7 @@ def _measure(audio: bytes, transcript: str, *, practice_words: list[dict] | None
         return {}
 
 
-def analyze(database, user: str, audio: bytes, receipt: dict, *, warmup: bool = False) -> dict:
+def analyze(database, user: str, audio: bytes, receipt: dict, *, baseline_sample: bool = False) -> dict:
     """Keep the Take's measurements private and preserve the original spoken
     words. A try after an intervention also keeps its VV suite on
     ``metrics``, which is the attempt the reply compares."""
@@ -138,7 +134,7 @@ def analyze(database, user: str, audio: bytes, receipt: dict, *, warmup: bool = 
         metrics = _measure(
             audio, transcript, practice_words=receipt.get("words") or [],
             language=language, suite=True)
-    elif warmup:
+    elif baseline_sample:
         metrics = _measure(audio, transcript, language=language, suite=True)
     else:
         metrics = _measure(audio, transcript)
@@ -151,7 +147,7 @@ def analyze(database, user: str, audio: bytes, receipt: dict, *, warmup: bool = 
         "transcript": transcript, "duration_ms": receipt.get("duration_ms"), "language": language,
         "verbal_cues": {
             "words": receipt["words"], "hesitations": count_fillers(transcript, language),
-            **({"speech_segments": receipt["speech_segments"]} if warmup and receipt.get("speech_segments") else {}),
+            **({"speech_segments": receipt["speech_segments"]} if baseline_sample and receipt.get("speech_segments") else {}),
             "private_measurements": verbal_cues.measure(transcript, language),
         },
         "metrics": metrics,

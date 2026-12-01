@@ -1624,14 +1624,11 @@ to a stored version is refused.
 O3  Browser roles reach neither the table nor the writer functions.","O1 -> test_a_version_is_written_once_with_the_three_texts_and_the_lineage
 O2 -> test_only_the_transcript_arrives_later_and_only_once
 O3 -> test_browser_roles_reach_nothing","Founder 2026-09-29, decision 4 (0399)."
-tests/test_experiment_baseline_postgres.py,Story,"As a volunteer, I resume my isolated baseline where I left it and enter once both recordings and their felt energy are saved.","O1  Lost responses, permission refusal and reload preserve the next step;
-each prompt asks felt energy before felt valence and saved audio
-remains privately replayable during both report steps.
-O2  Only granted accounts enter. Each run has separate, owner-only history.
-O3  A held-out prediction receives only admissible audio. The private
-comparison row appears after the exact prediction is stored.
-O4  A stale signed-in session cannot recreate data after account deletion.","O1 -> test_entry_resumes_after_a_lost_audio_response
-O2 -> test_entry_resumes_after_a_lost_audio_response
+tests/test_experiment_baseline_postgres.py,Story,"As a former volunteer, I can privately access or erase recorded samples after collection ends.","O1  No new runs, audio or reports can be submitted through the HTTP API.
+O2  Saved audio is replayable by the granted owner and can be erased.
+O3  An archived prediction and its source reports retain separate provenance.
+O4  An old session cannot recreate data after account deletion.","O1 -> test_archived_pilot_disallows_collection_and_keeps_private_replay
+O2 -> test_archived_pilot_disallows_collection_and_keeps_private_replay
 O3 -> test_prediction_inputs_and_labels_have_separate_boundaries
 O4 -> test_deleted_account_cannot_restart_with_an_old_session",
 tests/test_experiment_baseline_study.py,Story,"As a pilot participant, I can report how a recording actually felt without seeing the research prediction first.","O1  Ask energy first, then valence, in either language. Keep support and
@@ -5177,16 +5174,13 @@ O10 -> test_every_fifth_note_with_a_name_gets_the_privacy_line
 O11 -> test_a_strength_in_the_takes_opens_the_notebook
 O12 -> test_a_yes_on_the_dump_screen_asks_nothing
 O13 -> test_the_opening_state_reads_side_by_side_and_writes_a_new_zone_only","Will learning plan, step 1 (founder 2026-10-20, ""approved, start step 1""; words signed the same day)."
-tests/test_vv_baseline.py,Story,"As a new speaker, I want a baseline of my own voice from a short neutral chat, so that later takes are compared with me.","O1  Sixty seconds of speech with a few cues is ready. Less is not.
-O2  Only an authorized, measured spoken answer can advance the warm-up.
-O3  A moment is read against that baseline. Without one, the take's own
-middle is used, and a library pair is not rewritten.
-O4  Small talk is the mode until a baseline and a recording both exist.
-Asking whether it is working switches to evaluative.","O1 -> test_sixty_seconds_with_cues_is_ready
-O2 -> test_warmup_counts_measured_voice_only, test_a_skip_keeps_the_current_question,
-test_segment_only_fallback_is_speech_with_a_conservative_cap
+tests/test_vv_baseline.py,Story,"As a speaker, I can record immediately and build a private voice reference from my speech.","O1  Older clients can record with an empty baseline or an unfinished legacy setup.
+O2  A sample contributes only measured vocal cues and usable spoken time.
+O3  Feedback compares the moment with existing speaker evidence when available.
+O4  Ordinary chat is available from the first turn and may enter appraisal or evaluation.","O1 -> test_recording_is_available_even_with_no_voice_reference_or_an_old_pending_report
+O2 -> test_warmup_counts_measured_voice_only, test_segment_only_fallback_is_speech_with_a_conservative_cap
 O3 -> test_a_moment_is_read_against_the_stored_baseline
-O4 -> test_the_mode_follows_the_event","N718. The warm-up is the speaker's own voice, not a score."
+O4 -> test_the_mode_follows_the_event",N734 removes the voice setup questions from recording and chat.
 tests/test_vv_suite.py,Story,": The founder records an acted error and the same line said correctly, and each utterance is measured with the same vocal and verbal cues (N709).",": Every utterance gets the VV suite: pitch, voice quality, loudness,
 voice colour and fluency from the audio; fillers, hedges, repairs and the
 other powerless-language cues from the words. A clip is measured once.",": test_one_utterance_gets_both_halves_of_the_suite,

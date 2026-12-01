@@ -9,12 +9,10 @@ from sentry_sdk.integrations.logging import ignore_logger
 
 from auth import require_auth
 from routes.v2.blueprint import v2_bp
-from routes.v2.chats import _recording_refused
 from routes.v2.experiments import _json
 from services import experiment_baseline as pilot
 from services.db import db
 from services.experiments import ExperimentsError
-from services.rate_limits import limiter
 
 _ROOT = "/experiments/baseline-pilot"
 _STEP = _ROOT + "/runs/<run_id>/steps/<step_id>"
@@ -53,41 +51,17 @@ def v2_baseline_pilot():
     return _run("baseline pilot status", lambda: pilot.status(db, _owner(), request.args.get("language", "en")))
 
 
-@v2_bp.route(_ROOT + "/runs", methods=["GET", "POST"])
+@v2_bp.route(_ROOT + "/runs", methods=["GET"])
 @require_auth
 def v2_baseline_runs():
     def work():
         owner = _owner()
-        if request.method == "POST":
-            return pilot.start_run(db, owner, request.get_json(silent=True))
         raw = request.args.get("offset", "0")
         if not (raw.isascii() and raw.isdecimal() and len(raw) <= 10):
             raise pilot.error("PILOT_INPUT", 400)
         return pilot.history(db, owner, request.args.get("mode", ""), int(raw))
 
     return _run("baseline pilot runs", work)
-
-
-@v2_bp.route(_STEP + "/audio", methods=["PUT"])
-@require_auth
-@limiter.limit("40 per hour", scope="baseline_pilot_audio")
-def v2_baseline_step_audio(run_id: str, step_id: str):
-    def work():
-        owner = _owner()
-        refused = _recording_refused()
-        if refused is not None:
-            response, status = refused
-            payload = response.get_json()
-            raise ExperimentsError(payload["code"], payload["error"], status)
-        upload = request.files.get("audio")
-        if upload is None:
-            raise pilot.error("PILOT_AUDIO_REQUIRED", 422)
-        return pilot.save_audio(
-            db, owner, run_id, step_id, audio=upload.stream.read(pilot.MAX_AUDIO_BYTES + 1),
-            content_type=upload.mimetype or "", filename=upload.filename or "",
-        )
-
-    return _run("baseline pilot audio", work)
 
 
 @v2_bp.route(_STEP + "/audio", methods=["GET"])
@@ -102,10 +76,3 @@ def v2_baseline_step_audio_read(run_id: str, step_id: str):
     response = send_file(BytesIO(audio), mimetype=content_type, conditional=True)
     response.headers["Cache-Control"] = "private, no-store"
     return response
-
-
-@v2_bp.route(_STEP + "/report", methods=["PUT"])
-@require_auth
-def v2_baseline_step_report(run_id: str, step_id: str):
-    return _run("baseline pilot report", lambda: pilot.save_report(
-        db, _owner(), run_id, step_id, request.get_json(silent=True)))
