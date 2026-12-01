@@ -18281,3 +18281,9 @@ Keep one New chat action at the end of the chat list. Remove the sidebar footer 
 A speaker can request deletion of any archived personal chat there, including a chat with no presentation or Take. A chat without a linked project uses its own cancellable request, which is held for scoped operator review. Only show its pending status after the request is saved. An owned project keeps its existing deletion process.
 
 The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md) and [Consent screens](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/consent-screens.md).
+
+**N738 · Ask before giving general speaking advice when a recording is missing** (founder, Speaking Coach chat, 1 December 2026). Updates N735.
+
+An empty personal chat offers Upload presentation or Tell me briefly about the next speaking challenge. Tell me briefly starts the conversation’s existing small mic. When a speaker asks the coach to assess their delivery and there is no usable recording for the request, say so and offer Record a short clip and General advice together. Use the small mic for the clip and give a general exercise after the speaker chooses advice. Use the question’s language for the reply.
+
+The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
