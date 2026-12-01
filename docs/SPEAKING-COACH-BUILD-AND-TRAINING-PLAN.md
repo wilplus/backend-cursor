@@ -39,6 +39,8 @@ The first Waiting Room slice uses saved Picker evidence and saved wording when a
 
 ### Appraisal practice in the chat
 
+When a speaker types about preparing for an upcoming talk, help them rehearse and offer the existing first recording action in the selected chat. Ask about timing if it is still open. Delivery observations require evidence from the exact recording they describe.
+
 Prioritize the last 15 minutes before a speech, call, or public appearance. If the feared moment is unclear, ask one brief question to identify it. Reframe that specific moment using a resource the speaker can draw on, play a short feedforward example where available, and invite the speaker to talk through the challenge in their own words. The coach can continue while optional measurements run.
 
 1. Use the existing exact-clip reference and the speaker's stated goal or concern. Name one concrete resource from the conversation or recorded words, such as a clear example they already know how to explain. Demonstrate the selected line with one audible delivery change in a playable AI Audio bubble. Mistral writes the line and the internal delivery direction. Voxtral renders the example when the provider is set up. A normal appraisal reply rarely needs a spoken instruction about pace, pitch or volume.

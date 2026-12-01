@@ -509,7 +509,7 @@
     "speaking_coach.system": {
       "kind": "source_ref",
       "module": "pending",
-      "sha256": "fd79dc339427ce7c7a0fb1b026c1193139fc65da686378719d27eea8959ab4d6"
+      "sha256": "7976e76b1c9357d86a8b971c6a8623e6ec4d4b72ce6da41aa6e558409917aed6"
     },
     "speaking_coach.wording": {
       "kind": "source_ref",

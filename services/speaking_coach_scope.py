@@ -53,7 +53,32 @@ _REFRAME = re.compile(
     r"\b(?:reframe|reapprais\w*|look at (?:it|this|that) differently|"
     r"spojrzec (?:na (?:to|ten stres) )?inaczej|(?:inaczej spojrzec|przeformulowac obaw\w*))\b"
 )
-_WORRY = re.compile(r"\b(?:worr\w*|nervous|anxious|afraid|fear\w*|stres\w*|boje sie|obaw\w*|denerwuj\w*)\b")
+_WORRY = re.compile(
+    r"\b(?:worr\w*|nervous|anxious|afraid|fear\w*|stres\w*|boje sie|sie boje|trema|obaw\w*|denerwuj\w*)\b"
+)
+_UPCOMING_TALK = re.compile(
+    r"\b(?:prepare|preparing|getting ready) for (?:\w+ ){0,3}(?:presentation|talk|pitch|speech)\b"
+    r"|\bprzygotow(?:ac|uje|ujemy|ywac) (?:sie )?do "
+    r"(?:\w+ ){0,2}(?:prezentacj\w*|wystapieni\w*|przemowieni\w*)\b"
+)
+_BEFORE_TALK = re.compile(
+    r"\b(?:before (?:\w+ ){0,3}(?:speech|presentation|talk|pitch)|"
+    r"przed (?:\w+ ){0,2}(?:wystapieni\w*|prezentacj\w*|przemowieni\w*))\b"
+)
+_PREPARING_NOW = re.compile(
+    r"\b(?:how (?:to|can i|do i)|wanna|want to|need to|(?:i m|i am|i get) (?:\w+ ){0,2}"
+    r"(?:nervous|stressed|worried|anxious)|jak|chce|chcial\w*|boje sie|sie boje|stresuje sie|mam treme)\b"
+)
+_RECORDED_TALK = re.compile(r"\b(?:recordings?|recorded|my last take|latest take|how did i sound|"
+                            r"what did i say|nagrani\w*|nagral\w*|jak brzmial\w*|co powiedzial\w*)\b")
+_TALK_TIMING = re.compile(
+    r"\b(?:soon|today|tomorrow|tonight|next (?:week|month)|this (?:week|afternoon|evening)|"
+    r"in (?:\d+|one|two|three|a few) \w+|(?:on )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|"
+    r"(?:juz )?(?:wkrotce|zaraz|niedlugo)|dzis\w*|jutro|za (?:\d+|dwa|trzy|kilka) \w+|"
+    r"w(?:e)? (?:poniedzialek|wtorek|srode|czwartek|piatek|sobote|niedziele)|"
+    r"w (?:tym|przyszlym) tygodniu)\b"
+)
+_TIMING_CONTINUATION = re.compile(r"^(?:the one\b|it (?:s|is)\b|i (?:need|have) to give\b|mam je\b|to bedzie\b)")
 
 
 def normalize(text: str) -> str:
@@ -124,6 +149,28 @@ def _prior_question(history: list[dict]) -> str:
     return next((row["content"] for row in reversed(history)
                  if isinstance(row, dict) and row.get("role") == "user"
                  and isinstance(row.get("content"), str) and row["content"].strip()), "")
+
+
+def _preparing_for_talk(text: str) -> bool:
+    return bool(_UPCOMING_TALK.search(text) or (
+        _BEFORE_TALK.search(text) and _WORRY.search(text) and _PREPARING_NOW.search(text)
+    ))
+
+
+def upcoming_talk(question: str, history: list[dict]) -> str:
+    """Keep forward-looking preparation separate from a request about recorded work."""
+    text = normalize(question)
+    if _RECORDED_TALK.search(text) or _TAKE_NUMBER.search(text):
+        return ""
+    if _preparing_for_talk(text):
+        if _TALK_TIMING.search(text):
+            return "timed"
+        return "nerves" if _WORRY.search(text) else "prepare"
+    timing = _TALK_TIMING.search(text)
+    if (timing and (timing.group() == text or _TIMING_CONTINUATION.search(text))
+            and _preparing_for_talk(normalize(_prior_question(history)))):
+        return "timed"
+    return ""
 
 
 def _request_for(arc: str, text: str) -> TalkScope:
