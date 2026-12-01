@@ -37,7 +37,7 @@ from typing import Any, Iterable, Optional
 logger = logging.getLogger(__name__)
 
 TABLE = "own_chats"
-_COLUMNS = "id,title,arc_id,legacy_place,created_at,last_used_at,archived_at"
+_COLUMNS = "id,title,arc_id,legacy_place,created_at,last_used_at,archived_at,deletion_requested_at"
 MAX_TITLE = 200
 NEW_CHAT = "New chat"
 #: The names a carried-on section starts with; the app shows them in the
@@ -170,9 +170,36 @@ def rename_chat(database: Any, user_id: Any, chat_id: Any, title: Any) -> Option
 
 def set_archived(database: Any, user_id: Any, chat_id: Any, archived: bool) -> Optional[dict]:
     """Keep the conversation in storage and change only its visibility."""
-    rows = _rows(_table(database).update({"archived_at": _now() if archived else None})
-                 .eq("user_id", str(user_id)).eq("id", str(chat_id)))
+    query = (_table(database).update({"archived_at": _now() if archived else None})
+             .eq("user_id", str(user_id)).eq("id", str(chat_id)))
+    if not archived:
+        query = query.is_("deletion_requested_at", "null")
+    rows = _rows(query)
     return rows[0] if rows else None
+
+
+def set_deletion_requested(database: Any, user_id: Any, chat_id: Any, requested: bool) -> Optional[dict]:
+    """Record or withdraw a request for one archived, unlinked conversation."""
+    query = (_table(database).update({"deletion_requested_at": _now() if requested else None})
+             .eq("user_id", str(user_id)).eq("id", str(chat_id)).is_("arc_id", "null")
+             .not_.is_("archived_at", "null"))
+    if requested:
+        query = query.is_("deletion_requested_at", "null")
+    rows = _rows(query)
+    if rows:
+        return rows[0]
+    # A retry returns the original timestamp after the first write wins.
+    chat = owned(database, user_id, chat_id)
+    if chat and chat.get("archived_at") and not chat.get("arc_id"):
+        if bool(chat.get("deletion_requested_at")) == requested:
+            return chat
+    return None
+
+
+def pending_deletion_requests(database: Any) -> list[dict]:
+    """Operator intake, without titles, message content or attachments."""
+    return _rows(_table(database).select("id,user_id,deletion_requested_at")
+                 .not_.is_("deletion_requested_at", "null").order("deletion_requested_at"))
 
 
 def touch(database: Any, user_id: Any, chat_id: Any) -> None:
@@ -201,7 +228,12 @@ def attach_project(database: Any, user_id: Any, chat_id: Any, arc_id: Any) -> Op
     except Exception as error:  # noqa: BLE001 - another chat holds this project (one per project)
         logger.info("own_chats attach refused: %s", type(error).__name__)
         return None
-    return rows[0] if rows else owned(database, user_id, chat_id)
+    if rows:
+        return rows[0]
+    current = owned(database, user_id, chat_id)
+    if current and not current.get("archived_at") and str(current.get("arc_id")) == str(arc_id):
+        return current
+    return None
 
 
 def last_used(database: Any, user_id: Any) -> Optional[str]:

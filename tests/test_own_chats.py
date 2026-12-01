@@ -88,5 +88,71 @@ class OwnChats(unittest.TestCase):
         self.assertNotIn("own_chat_id", bare[0])
 
 
+class ArchivedDeletionTests(unittest.TestCase):
+    def test_request_is_scoped_to_the_owner_and_is_idempotent(self):
+        database = mock.MagicMock()
+        chain = database.client.table.return_value.update.return_value
+        chain.eq.return_value = chain
+        chain.is_.return_value = chain
+        chain.not_.is_.return_value = chain
+        chain.execute.return_value.data = []
+        original = {"id": "mine", "archived_at": "archive", "deletion_requested_at": "first request"}
+        with mock.patch.object(own_chats, "owned", return_value=original) as read:
+            self.assertEqual(own_chats.set_deletion_requested(database, "owner", "mine", True), original)
+        chain.eq.assert_has_calls([mock.call("user_id", "owner"), mock.call("id", "mine")])
+        chain.is_.assert_has_calls([mock.call("arc_id", "null"), mock.call("deletion_requested_at", "null")])
+        chain.not_.is_.assert_called_once_with("archived_at", "null")
+        read.assert_called_once_with(database, "owner", "mine")
+
+    def test_unrelated_active_or_linked_chats_cannot_enter_the_queue(self):
+        database = mock.MagicMock()
+        chain = database.client.table.return_value.update.return_value
+        chain.eq.return_value = chain
+        chain.is_.return_value = chain
+        chain.not_.is_.return_value = chain
+        chain.execute.return_value.data = []
+        for chat in (None, {"id": "active"}, {"archived_at": "archive", "arc_id": "project"}):
+            with mock.patch.object(own_chats, "owned", return_value=chat):
+                self.assertIsNone(own_chats.set_deletion_requested(database, "owner", "target", True))
+        self.assertIsNone(own_chats.set_archived(database, "owner", "target", False))
+        chain.is_.assert_called_with("deletion_requested_at", "null")
+
+    def test_project_attachment_cannot_report_success_if_archive_won(self):
+        database = mock.MagicMock()
+        chain = database.client.table.return_value.update.return_value
+        chain.eq.return_value = chain
+        chain.is_.return_value = chain
+        chain.execute.return_value.data = []
+        active = {"id": "mine"}
+        archived = {**active, "archived_at": "archive", "deletion_requested_at": "request"}
+        linked = {**active, "arc_id": "project"}
+        with mock.patch.object(own_chats, "owned", side_effect=[active, archived, active, linked]):
+            self.assertIsNone(own_chats.attach_project(database, "owner", "mine", "project"))
+            self.assertEqual(own_chats.attach_project(database, "owner", "mine", "project"), linked)
+        chain.is_.assert_any_call("archived_at", "null")
+
+    def test_the_signed_in_chat_request_and_cancellation_use_the_same_route(self):
+        from flask import Flask
+
+        from routes.v2 import own_chats as routes
+
+        app = Flask(__name__)
+        app.add_url_rule("/chats/<chat_id>", view_func=routes.v2_own_chats_rename, methods=["PATCH"])
+        chat_id = "22222222-2222-4222-8222-222222222222"
+        path = f"/chats/{chat_id}"
+        client = app.test_client()
+        assert client.patch(path, json={"deletion_requested": True}).status_code == 401
+        with mock.patch("auth.verify_supabase_token", return_value={"sub": "owner"}), \
+                mock.patch.object(own_chats, "set_deletion_requested") as change:
+            for requested in (True, False):
+                change.return_value = {"id": chat_id, "archived_at": "archive",
+                                       "deletion_requested_at": "request" if requested else None}
+                result = client.patch(path, headers={"Authorization": "Bearer test"},
+                                      json={"deletion_requested": requested})
+                self.assertEqual(result.status_code, 200)
+                self.assertEqual(result.get_json()["chat"]["deletion_requested"], requested)
+                change.assert_called_with(routes.db, "owner", chat_id, requested)
+
+
 if __name__ == "__main__":
     unittest.main()
