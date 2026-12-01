@@ -18243,3 +18243,9 @@ Add AI to the developer navigation at `dev.willpowerlab.com/admin/ai`. Waiting R
 Retire public Builder creation, editing and preview, including their links and old entry screens. Existing published chats, links and conversation history continue as chats. Speaking Coach continues to open directly and its disclosure opens projects. Coaching, Take review and recording keep their existing shared composer and project scope.
 
 The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md) and [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
+
+**N732 · Personal conversations share one interface and use Mistral Small 4** (founder, General Design chat, 1 December 2026). Updates N700 and N701 and replaces the separate personal Speaking Coach navigation in N731.
+
+Remove the dedicated Speaking Coach entry. Keep its saved messages in an ordinary chat with the same rename, archive and restore controls as every other personal chat. Coaching, Take actions, voice practice and follow-ups use the selected chat’s identity and project when one exists. Use Mistral Small 4 as the sole text model for signed-in personal conversation, Take coaching, rewrites, delivery directions and their general-language fallback, through the existing processing authorization. Keep Voxtral for the N730 appraisal audio examples.
+
+The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
