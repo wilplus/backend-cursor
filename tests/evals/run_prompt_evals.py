@@ -65,7 +65,16 @@ def main() -> int:
     group.add_argument("--changed-against", metavar="OLD_LOCK",
                        help="run surfaces whose prompts changed vs an "
                             "older prompts.lock.json")
+    parser.add_argument("--workbench-report", type=Path,
+                        help="save a Speaking Coach golden run for the developer AI tab")
+    parser.add_argument("--workbench-version", help="identify the model and revision used for the report")
     args = parser.parse_args()
+
+    if args.workbench_report:
+        if args.surface != ["speaking_coach"] or not (args.workbench_version or "").strip():
+            parser.error("--workbench-report requires --surface speaking_coach and --workbench-version")
+        from tests.evals.workbench_report import run_and_export
+        return run_and_export(args.workbench_report, args.workbench_version, ADAPTERS["speaking_coach"])
 
     if args.all:
         surfaces = harness.available_surfaces()
