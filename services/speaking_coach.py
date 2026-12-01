@@ -38,7 +38,7 @@ from services.speaking_coach_passages import (
     Evidence, Source, comparison_evidence, delivery_evidence, excerpts, ideal_document_text, practice_tags,
     rank_evidence, transcript_evidence,
 )
-from services.speaking_coach_scope import TalkScope, resolve_scope, select_takes
+from services.speaking_coach_scope import TalkScope, normalize, resolve_scope, select_takes
 
 logger = logging.getLogger(__name__)
 
@@ -87,6 +87,25 @@ _PRACTICE_REQUEST = re.compile(r"\b(?:practi[cs]\w*|try|exercise\w*|work on|impr
 _DELIVERY_QUESTION = re.compile(
     r"\b(?:did i sound|how (?:did|do) i sound|brzmiał[ae]m|jak brzm\w*)\b", re.IGNORECASE,
 )
+
+# Direct requests to assess the speaker's own delivery. Wording and
+# forward-looking questions such as "How can I sound more confident?" remain
+# ordinary coaching requests.
+_ASSESS_DELIVERY = re.compile(
+    r"\b(?:how (?:do|did) i (?:sound|speak|come across)|(?:do|did) i sound|"
+    r"what do you think (?:of|about) (?:my voice|my delivery|how i speak)|"
+    r"(?:assess|evaluate) my (?:voice|delivery)|"
+    r"jak (?:mowie|brzmie|brzmial[ae]m|brzmi moj glos)|czy (?:brzmie|brzmial[ae]m)|"
+    r"czy mowie (?:zbyt |za )?(?:szybko|wolno|wyraznie))\b"
+)
+_NO_RECORDING = {
+    "en": "I don’t have a recording I can use to assess how you sound. Would you like to record a short clip or get general advice?",
+    "pl": "Nie mam tu nagrania, na którym mogę oprzeć ocenę. Chcesz nagrać krótką próbkę, czy wolisz ogólną wskazówkę?",
+}
+_GENERAL_ADVICE = {
+    "general advice": "Try saying your main point in one short sentence. Pause, then give one example that makes it concrete.",
+    "ogolna wskazowka": "Spróbuj powiedzieć najważniejszą myśl w jednym krótkim zdaniu. Zrób pauzę i podaj jeden konkretny przykład.",
+}
 
 _RESPONSE_SCHEMA: dict[str, Any] = {
     "name": "speaking_coach_turn",
@@ -186,6 +205,7 @@ class ContextPacket:
     practice_catalogue: tuple[dict, ...] = ()
     comparison_takes: tuple[str, ...] = ()
     exact_snippet: str = ""
+    has_indexed_takes: bool = False
 
     def debug(self, *, selected_evidence: Optional[int] = None) -> dict[str, Any]:
         return {
@@ -799,7 +819,7 @@ def _uncached_packet(
         retrieval_ms=int((time.perf_counter() - started) * 1000),
         scope_status=status, practice_catalogue=catalogue,
         comparison_takes=tuple(str(row["id"]) for row in takes) if scope.recent_pair else (),
-        exact_snippet=scope.snippet_id,
+        exact_snippet=scope.snippet_id, has_indexed_takes=bool(index_rows),
     )
     # A cache hit rechecks every Take used for its setup, transcript, or document.
     source_takes = {str(take["id"]): take for take in [
@@ -983,6 +1003,21 @@ def _scope_question(status: str, language: str) -> str:
     return "Które nagranie mam sprawdzić?" if language == "pl" else "Which recording should we look at?"
 
 
+def _unavailable_evidence_reply(packet: ContextPacket, question: str, language: str, route: str,
+                                *, signed_in: bool) -> Optional[tuple[dict, dict]]:
+    if signed_in and not packet.take_count and _ASSESS_DELIVERY.search(normalize(question)) and (
+        packet.scope_status != "clarify" or not packet.has_indexed_takes
+    ):
+        return {
+            "answer": _NO_RECORDING.get(language, _NO_RECORDING["en"]),
+            "suggested_actions": ["record_short_clip", "general_speaking_advice"],
+        }, {**packet.debug(), "route": "delivery_without_recording", "model_calls": 0}
+    if packet.scope_status in {"clarify", "unavailable"}:
+        debug = {**packet.debug(), "route": route, "model_calls": 0}
+        return {"answer": _scope_question(packet.scope_status, language)}, debug
+    return None
+
+
 def _chat_pace_offer(database: Any, user: Any, question: str, language: str,
                      selected: tuple[Evidence, ...], *, exact_snippet: str = "") -> Optional[dict]:
     from services import chat_practice
@@ -1138,6 +1173,8 @@ def answer(
     history = list(history or [])
     language = resolve_content_language(typed_message=question)
     if user_id and not session_has_recording and _bool_setting(app_config, "SPEAKING_COACH_ENABLED", False):
+        if advice := _GENERAL_ADVICE.get(normalize(question)):
+            return {"answer": advice}, {"route": "general_speaking_advice", "model_calls": 0}
         if prep := upcoming_talk(question, history):
             english, polish = _UPCOMING_TALK_REPLIES[prep]
             text = polish if language == "pl" else english
@@ -1179,10 +1216,8 @@ def _answer_body(
         database, None if _brief_general_turn(route, question, history) else user_id, question, history or [], app_config,
     )
     target_language = resolve_content_language(typed_message=question)
-    if packet.scope_status in {"clarify", "unavailable"}:
-        debug = packet.debug()
-        debug.update(route=route, model_calls=0)
-        return {"answer": _scope_question(packet.scope_status, target_language)}, debug
+    if unavailable := _unavailable_evidence_reply(packet, question, target_language, route, signed_in=bool(user_id)):
+        return unavailable
 
     ranking_started = time.perf_counter()
     scoped = packet.scope_status == "resolved"

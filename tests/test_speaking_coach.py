@@ -231,6 +231,28 @@ def test_chat_librarian_uses_the_coach_before_private_legacy_context():
     assert response["answer"] == "A grounded answer."
 
 
+@pytest.mark.parametrize(("question", "expectation", "choice", "tip"), [
+    ("How do I sound to you?", "record a short clip", "General advice", "main point"),
+    ("jak mówię, twoim zdaniem?", "nagrać krótką próbkę", "Ogólna wskazówka", "najważniejszą myśl"),
+    ("How did I sound in my speech?", "record a short clip", "General advice", "main point"),
+])
+def test_a_typed_delivery_question_without_a_recording_offers_two_choices(question, expectation, choice, tip):
+    from services import chat_query
+
+    speaking_coach.clear_cache()
+    database = FakeDB(rich=False)
+    history = [{"role": "assistant", "content": "Hi! How can I help?"}]
+    with patch("services.llm.chat_complete", side_effect=AssertionError("no delivery generation without a recording")):
+        offer, intent = chat_query._librarian(database, USER, question, history, _config())
+        advice, _ = chat_query._librarian(database, USER, choice, history, _config())
+    assert intent == "speaking_coach"
+    assert expectation in offer["answer"]
+    assert offer["suggested_actions"] == ["record_short_clip", "general_speaking_advice"]
+    assert offer["debug"]["model_calls"] == 0
+    assert tip in advice["answer"]
+    assert not advice.get("suggested_actions")
+
+
 @pytest.mark.parametrize(("first", "timing", "timing_question", "offer_words"), [
     ("i wanna learn how to be less stressed before the speech", "the one I need to give soon!",
      "When is the speech?", "record a Take"),
