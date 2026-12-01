@@ -37,12 +37,12 @@ from typing import Any, Iterable, Optional
 logger = logging.getLogger(__name__)
 
 TABLE = "own_chats"
-_COLUMNS = "id,title,arc_id,legacy_place,created_at,last_used_at"
+_COLUMNS = "id,title,arc_id,legacy_place,created_at,last_used_at,archived_at"
 MAX_TITLE = 200
 NEW_CHAT = "New chat"
 #: The names a carried-on section starts with; the app shows them in the
 #: person's language until they are renamed.
-SECTION_TITLES = {"speaking": "Speaking coach", "principles": "Principles", "will": "Will"}
+SECTION_TITLES = {"speaking": NEW_CHAT, "principles": "Principles", "will": "Will"}
 #: Rows read to see whether a person has written in a section before N700.
 _SCAN_ROWS = 300
 _TAKE_KEYS = ("take_session_id", "session_id")
@@ -105,7 +105,8 @@ def _sections_written(database: Any, user_id: str) -> set[str]:
 
     reader = getattr(database, "get_lounge_messages_page", None)
     rows = reader(user_id, limit=_SCAN_ROWS) if callable(reader) else []
-    return {place_of(row) for row in (rows or []) if isinstance(row, dict)}
+    return {place_of(row) for row in (rows or []) if isinstance(row, dict)
+            and not any(_meta(row).get(key) for key in ("chat_id", "arc_id", *_TAKE_KEYS))}
 
 
 def _projects(database: Any, user_id: str) -> list[dict]:
@@ -119,7 +120,9 @@ def _ensure(database: Any, user_id: str, chats: list[dict]) -> bool:
     have_places = {c.get("legacy_place") for c in chats if c.get("legacy_place")}
     have_arcs = {str(c.get("arc_id")) for c in chats if c.get("arc_id")}
     made = False
-    places = {"speaking"} | (_sections_written(database, user_id) if not have_places else set())
+    places = _sections_written(database, user_id) if not have_places else set()
+    if not chats:
+        places.add("speaking")
     for place in sorted(places - have_places):
         if place in SECTION_TITLES:
             made |= _insert(database, {"user_id": user_id, "title": SECTION_TITLES[place],
@@ -165,13 +168,20 @@ def rename_chat(database: Any, user_id: Any, chat_id: Any, title: Any) -> Option
     return rows[0] if rows else None
 
 
+def set_archived(database: Any, user_id: Any, chat_id: Any, archived: bool) -> Optional[dict]:
+    """Keep the conversation in storage and change only its visibility."""
+    rows = _rows(_table(database).update({"archived_at": _now() if archived else None})
+                 .eq("user_id", str(user_id)).eq("id", str(chat_id)))
+    return rows[0] if rows else None
+
+
 def touch(database: Any, user_id: Any, chat_id: Any) -> None:
     """The chat was used now: Will's next unprompted message goes there."""
     if not chat_id:
         return
     try:
         (_table(database).update({"last_used_at": _now()})
-         .eq("user_id", str(user_id)).eq("id", str(chat_id)).execute())
+         .eq("user_id", str(user_id)).eq("id", str(chat_id)).is_("archived_at", "null").execute())
     except Exception as error:  # noqa: BLE001 - only the order of the list waits on it
         logger.info("own_chats touch failed: %s", type(error).__name__)
 
@@ -180,13 +190,14 @@ def attach_project(database: Any, user_id: Any, chat_id: Any, arc_id: Any) -> Op
     """The chat's first Take or slides give it its project (one per chat). A
     chat that has one keeps it."""
     chat = owned(database, user_id, chat_id)
-    if not chat or not arc_id:
+    if not chat or chat.get("archived_at") or not arc_id:
         return None
     if chat.get("arc_id"):
         return chat
     try:
         rows = _rows(_table(database).update({"arc_id": str(arc_id)})
-                     .eq("user_id", str(user_id)).eq("id", str(chat_id)).is_("arc_id", "null"))
+                     .eq("user_id", str(user_id)).eq("id", str(chat_id))
+                     .is_("arc_id", "null").is_("archived_at", "null"))
     except Exception as error:  # noqa: BLE001 - another chat holds this project (one per project)
         logger.info("own_chats attach refused: %s", type(error).__name__)
         return None
@@ -194,7 +205,7 @@ def attach_project(database: Any, user_id: Any, chat_id: Any, arc_id: Any) -> Op
 
 
 def last_used(database: Any, user_id: Any) -> Optional[str]:
-    rows = _rows(_table(database).select("id").eq("user_id", str(user_id))
+    rows = _rows(_table(database).select("id").eq("user_id", str(user_id)).is_("archived_at", "null")
                  .order("last_used_at", desc=True).limit(1))
     return str(rows[0]["id"]) if rows else None
 
@@ -238,6 +249,18 @@ def chat_of_row(row: dict, chats: Iterable[dict],
         if chat.get("legacy_place") == place:
             return str(chat["id"])
     return None
+
+
+def rows_in_chat(database: Any, user_id: str, chat_id: str, rows: list[dict]) -> list[dict]:
+    """Keep legacy and current history in the same bounds as the chat feed."""
+    chats = read_chats(database, user_id)
+    if chat_id not in {str(row["id"]) for row in chats}:
+        return []
+    legacy_take_rows = (row for row in rows if not (_meta(row).get("chat_id") or _meta(row).get("arc_id")))
+    take_arcs = take_projects(database, user_id) if any(
+        any(_meta(row).get(key) for key in _TAKE_KEYS) for row in legacy_take_rows
+    ) else {}
+    return [row for row in rows if chat_of_row(row, chats, take_arcs) == chat_id]
 
 
 def _unplaced(row: dict) -> bool:

@@ -56,6 +56,23 @@ from tests.chat_route_fakes import CHOICE, USER, ChatRouteHarness
 class ChatTurnPersistsTests(ChatRouteHarness):
     __test__ = True
 
+    def test_a_completed_personal_turn_cannot_be_replayed_in_another_chat(self):
+        chat_a, chat_b = str(uuid.uuid4()), str(uuid.uuid4())
+        payload = {"question": "Can I close here?", "persist": True, "client_id": str(uuid.uuid4())}
+        with (
+            patch("services.own_chats.owned", return_value={"archived_at": None}),
+            patch("services.own_chats.touch"),
+            patch("services.speaking_coach.answer",
+                  return_value=({"answer": "Close with one clear request."}, {"route": "longitudinal"})),
+        ):
+            first = self.post({**payload, "own_chat": chat_a}).get_json()
+            same = self.post({**payload, "own_chat": chat_a}).get_json()
+            other = self.post({**payload, "own_chat": chat_b}).get_json()
+        self.assertTrue(first["persisted"])
+        self.assertTrue(same["replayed"])
+        self.assertEqual(other["failure"]["code"], "CHAT_TURN_CONFLICT")
+        self.assertEqual(len(self.rows), 1)
+
     def test_project_follow_up_stays_scoped_and_retries_without_another_answer(self):
         metadata = {"project_chat": True, "arc_id": "arc-a", "take_session_id": "take-a"}
         reply = {"answer": "Your closing already names the decision.",

@@ -265,7 +265,7 @@ def _shown_followup(question: str) -> bool:
     return bool(asks_how(question) or continues_passage(question) or _SHOWN.search(text))
 
 
-def _shown_reply(rows, project: str | None, turn: str) -> dict:
+def _shown_reply(rows, project: str | None, turn: str, *, own_chat_scoped: bool = False) -> dict:
     recent = _conversation_through_turn(rows, project, turn)
     current = next((row.get("metadata") or {} for row in reversed(recent) if row.get("client_id") == turn), {})
     if current.get("clip_reference_explicit") is True or current.get("chat_practice_reply_id"):
@@ -273,10 +273,11 @@ def _shown_reply(rows, project: str | None, turn: str) -> dict:
     # Main speaking chats can share the speaking place. Own-chat ID is part
     # of the conversation, independent of the project a clip came from.
     return next((row for row in reversed(recent) if row.get("role") == "bot"
-                 and (project or (row.get("metadata") or {}).get("chat_id") == current.get("chat_id"))), {})
+                 and (project or own_chat_scoped or (row.get("metadata") or {}).get("chat_id") == current.get("chat_id"))), {})
 
 
-def answer_shown_clip(database, user: str, turn: str, question: str, rows=None, *, project: str | None = None):
+def answer_shown_clip(database, user: str, turn: str, question: str, rows=None, *,
+                      project: str | None = None, own_chat_scoped: bool = False):
     """Use the exact saved reply before any open-Take or review defaults."""
     if not _shown_followup(question):
         return None
@@ -284,7 +285,8 @@ def answer_shown_clip(database, user: str, turn: str, question: str, rows=None, 
     from services.content_language import resolve_content_language
     from services.lounge_clips import requested_chat_intervention
 
-    row = _shown_reply(speaking_rows(database, user) if rows is None else rows, project, turn)
+    row = _shown_reply(speaking_rows(database, user) if rows is None else rows, project, turn,
+                       own_chat_scoped=own_chat_scoped and rows is not None)
     meta = row.get("metadata") or {}
     moment = meta.get("coach_moment")
     moment = moment if isinstance(moment, dict) else None

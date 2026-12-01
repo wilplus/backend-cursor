@@ -67,10 +67,12 @@ class OwnChats(unittest.TestCase):
         from routes.v2 import coaching
 
         touched = []
-        with mock.patch.object(own_chats, "owned", lambda _db, user, chat: chat == "chat-new" and user == "user-1"), \
+        owned = {("user-1", "chat-new"): NEW, ("user-1", "archived"): {"id": "archived", "archived_at": "now"}}
+        with mock.patch.object(own_chats, "owned", lambda _db, user, chat: owned.get((user, chat))), \
                 mock.patch.object(own_chats, "touch", lambda _db, user, chat: touched.append(chat)):
             self.assertEqual(coaching._own_chat_scope({"own_chat": "chat-new"}, "user-1"), {"chat_id": "chat-new"})
             self.assertEqual(coaching._own_chat_scope({"own_chat": "chat-other"}, "user-1"), {})
+            self.assertEqual(coaching._own_chat_scope({"own_chat": "archived"}, "user-1"), {})
             self.assertEqual(coaching._own_chat_scope({"own_chat": None}, "user-1"), {})
         self.assertEqual(touched, ["chat-new"])
         self.assertEqual(coaching._with_own_chat({"arc_id": "arc-1"}, {"chat_id": "c"}),

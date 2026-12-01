@@ -1,24 +1,38 @@
 """Provider selection for stateless text chat completions.
 
-OpenAI remains the default.  A Mistral target is selected only when all of
+Personal conversation turns use Mistral. Outside those turns, a Mistral target is selected only when all of
 the following are true:
 
 * the surface is explicitly named in ``MISTRAL_TEXT_SURFACES``;
 * the surface is still using the stock cheap model; and
 * callers use the shared ``services.llm.chat_complete`` boundary.
 
-Strong-model work, promoted/fine-tuned models, and audio transcription are
-therefore unaffected.  Missing Mistral configuration does not silently send
+Outside the personal chat, strong-model work and promoted/fine-tuned models
+keep their routing. Audio transcription is separate. Missing Mistral configuration does not send
 the request to OpenAI: the client is unavailable and the caller's existing
 safe fallback runs instead.
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any, Optional
 
 from config import Config
 from services.llm_config import CHEAP_MODEL
+
+_mistral_conversation = ContextVar("mistral_conversation", default=False)
+
+
+@contextmanager
+def personal_chat_model(active: bool):
+    """Use Mistral for text generated inside a personal chat turn."""
+    token = _mistral_conversation.set(active)
+    try:
+        yield
+    finally:
+        _mistral_conversation.reset(token)
 
 
 @dataclass(frozen=True)
@@ -36,7 +50,7 @@ def resolve_chat_target(
 ) -> ChatTarget:
     """Return the provider/model target for one already-gated model call."""
     allowed = frozenset(getattr(config, "MISTRAL_TEXT_SURFACES", ()) or ())
-    if str(surface) in allowed and str(resolved_model) == CHEAP_MODEL:
+    if _mistral_conversation.get() or (str(surface) in allowed and str(resolved_model) == CHEAP_MODEL):
         return ChatTarget(
             provider="mistral",
             model=str(getattr(config, "MISTRAL_MODEL", None) or "").strip(),

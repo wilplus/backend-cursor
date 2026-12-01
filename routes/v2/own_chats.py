@@ -2,7 +2,7 @@
 
   GET    /v2/user/own-chats                 the list, the newest used first
   POST   /v2/user/own-chats                 {title?} a new chat
-  PATCH  /v2/user/own-chats/<id>            {title} rename
+  PATCH  /v2/user/own-chats/<id>            {title} rename or {archived} archive/restore
   POST   /v2/user/own-chats/<id>/project    {arc_id} the chat's first Take or
                                             slides give it its project
 
@@ -32,6 +32,7 @@ def _shape(chat: dict) -> dict:
         "section": chat.get("legacy_place"),
         "created_at": chat.get("created_at"),
         "last_used_at": chat.get("last_used_at"),
+        "archived": bool(chat.get("archived_at")),
     }
 
 
@@ -64,6 +65,13 @@ def v2_own_chats_create():
 def v2_own_chats_rename(chat_id):
     from services import own_chats
     body = request.get_json(silent=True) or {}
+    if isinstance(body, dict) and set(body) == {"archived"} and isinstance(body["archived"], bool):
+        updated = own_chats.set_archived(db, request.user_id, chat_id, body["archived"])
+        if not updated:
+            return jsonify(_NOT_FOUND[0]), _NOT_FOUND[1]
+        return jsonify({"chat": _shape(updated)}), 200
+    if not isinstance(body, dict) or set(body) != {"title"}:
+        return jsonify({"code": "INVALID_INPUT", "error": "Provide a title or archive state."}), 400
     if not own_chats.clean_title(body.get("title")):
         return jsonify({"code": "INVALID_INPUT", "error": "title: 1 to 200 characters"}), 400
     renamed = own_chats.rename_chat(db, request.user_id, chat_id, body.get("title"))
