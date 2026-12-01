@@ -608,14 +608,13 @@ decisions log. The frontend's table is in its own [`README.md`](https://github.c
 | The Feedback walk, the chat with Will and the Lounge | `services/feedback_*`, `services/take_feedback_*`, `services/take_summary.py`, `services/after_take.py`, `services/after_practice.py`, `services/chat_*`, `services/will_*`, `services/willfidence.py`, `services/moment_*`, `services/key_moments.py`, `services/judgement_follow_up.py`, `services/owner_feedback_answers.py`, `services/readout_*`, `services/playback_copy.py`, `services/journey_messages.py`, `services/next_session_icebreaker.py`, `services/directive_suggestions.py`, `services/undermining.py`, `services/feelings.py`, `services/named_emotion.py`, `services/line_bank.py`, `services/line_rotation.py`, `services/lounge_*`, `services/coach_wording.py`, `services/person_asks.py`, `services/v4_*`, `services/rewrite_gate.py`, `services/take_context.py`, `services/noticing_settings.py`, `scripts/noticing_replay.py`, `services/inner_context.py`, `services/verbal_read.py`, `services/prompts/verbal_read.py`, `services/take_progress.py`, `services/tempo_stretch.py`, `services/prompts/tempo_topic.py`, `services/prompts/moment_suggestions.py`, `services/prompts/v4_take_tags.py`, `routes/v2/line_bank.py`, `routes/v2/lounge.py`, `services/walk_voice.py`, `services/prompts/walk_voice.py`, `routes/v2/walk_voice.py`, `services/dad_jokes.py`, `services/bold_voices.py`, `services/product_discovery.py`, `scripts/v4_*` | [frontend `docs/flows/feedback-walk-and-chat.md`](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md) |
 | The chats between people: a colleague's chat and a customer's (N298 to N316), apart from the Lounge, the join link that makes one (N308, N328, N335) and lets a new person in (N471), Block and Report (N466), a Take sent to the people you tick (N470), your chat on any website, which is your own chat on the public side (N567, N591), the questions asked when someone joins, set in Will's chat (N487, N503), and matching someone new after a Take, by what they know and how they speak and progress: an asking chat they open or turn down, whose answer makes the chat (N477, N478, N481, N485, N493, N559), with its off switch in Settings (N465), and every inviter's chat answered by "{name}'s assistant", its recipe, its setup in Will's chat, sensible suggestions, one recording for everyone who asked the same thing and a Take's answers in one place (N578 to N580, N582, N584 to N588), and the blank setup of a host's chat with Will and what a person gets back in it (N612 to N618), a model still learning added to it and taught by the host's own answers, and meeting someone's chat in the chat two people already share (N633), and the feedback walk a person's message gets, said in the host's own words by the host's own ready models (N647), and Developer mode under Build, what Will measures in a host's chat, for the host only (N648), and a Take recorded in the speaking host's chat through the one loop, tagged with it for its speaker only (N648 item 8) | `services/chats.py`, `services/dev_mode.py`, `services/assistants.py`, `services/chat_setup.py`, `services/chat_recipes.py`, `services/chat_replies.py`, `services/chat_builder_reply.py`, `services/chat_voice.py`, `services/chat_suggestions.py`, `services/question_bundles.py`, `services/take_answers.py`, `services/prompts/question_kind.py`, `services/chat_links.py`, `services/chat_widget.py`, `services/membership.py`, `services/people_profiles.py`, `services/chat_safety.py`, `services/take_sends.py`, `services/take_door.py`, `services/join_questions.py`, `services/join_setup.py`, `routes/v2/chats.py`, `services/take_match.py`, `services/take_match_signals.py`, `services/take_match_knowledge.py`, `services/speaking_match.py`, `services/business_community.py`, `routes/v2/take_matches.py` | [frontend `docs/flows/customer-requests.md`](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/customer-requests.md) |
 | The private experiments area in the chat builder: one volunteer's sessions, takes, prompts and interventions | `services/experiment*`, `services/experiments/`, `routes/v2/experiments.py` | No page |
-| Private Speaking Coach baseline (N703) | `services/experiment_baseline*`, `routes/v2/experiment_baseline.py` | [Pilot backend contract](README.md#isolated-baseline-pilot-backend-contract) |
-| Odyssey clip inference | `services/odyssey_*.py`, `Dockerfile.odyssey`, `requirements.odyssey.txt` | [Odyssey runner](README.md#odyssey-runner) |
+| Archived private Speaking Coach baseline (N703, N734) | `services/experiment_baseline*`, `routes/v2/experiment_baseline.py` | [Archived pilot contract](README.md#archived-baseline-pilot-backend-contract) |
 | Feedback, goals and notifications principles | `services/goal_*`, `services/feedback_digest.py` | [`docs/PRINCIPLES-WIL-74-feedback-goals.md`](docs/PRINCIPLES-WIL-74-feedback-goals.md) |
 | The canonical feedback data contract | `services/feedback_data_contract.py` | [`docs/FEEDBACK_DATA_CONTRACT_MIGRATION_MAP.md`](docs/FEEDBACK_DATA_CONTRACT_MIGRATION_MAP.md) |
 | Speaker memory and longitudinal Speaking Coach | `services/speaker_memory.py`, `services/speaker_lookup.py`, `services/speaking_coach.py`, `services/speaking_coach_scope.py`, `services/speaking_coach_passages.py`, `services/speaker_insights.py` | [`docs/SPEAKER-MEMORY.md`](docs/SPEAKER-MEMORY.md) |
 | Contextual Project Chat retrieval and shared coaching rules | `services/project_chat.py`, `services/prompts/coaching_evidence.py` | [`docs/PERF-chat-and-ideal-text.md`](docs/PERF-chat-and-ideal-text.md) |
 | Founder speaking model calibration | `routes/v2/speaking_calibration.py`, `services/speaking_calibration.py`, `routes/v2/speaking_patterns.py`, `services/speaking_patterns.py`, `services/picker_golden.py`, `services/acted_examples.py`, `services/acted_after.py`, `services/vv_suite.py`, `services/moment_picker_vv.py`, `services/take_error_match.py`, `routes/v2/real_take_reviews.py`, `services/real_take_reviews.py`, `migrations/a_real_take_keeps_an_exact_blind_review.sql` | [AI voice in practice](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ai-voice-practice.md) |
-| A speaker's own VV baseline and voice setup in chat (N718, N724, N725) | `services/vv_baseline.py`, `services/chat_context_note.py`, `services/chat_mode.py`, `services/warmup_chat.py`, `services/evaluative_chat.py`, `services/baseline_clips.py`, `migrations/a_speaker_keeps_their_vv_baseline.sql`, `migrations/a_saved_voice_answer_counts_toward_warmup_once.sql`, `migrations/voice_setup_accepts_a_recording_or_saved_answers.sql` | [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md) |
+| A speaker's passive voice reference (N734) | `services/vv_baseline.py`, `services/chat_context_note.py`, `services/chat_mode.py`, `services/evaluative_chat.py`, `migrations/a_speaker_keeps_their_vv_baseline.sql`, `migrations/a_saved_voice_answer_counts_toward_warmup_once.sql`, `migrations/voice_setup_accepts_a_recording_or_saved_answers.sql` | [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md) |
 | Short chat recordings and their delivery evidence | `services/chat_voice_attempt.py`, `services/chat_voice_reference.py`, `services/lounge_voice_reply.py`, `migrations/a_spoken_lounge_reply_keeps_its_recording.sql` | [`docs/PERF-chat-and-ideal-text.md`](docs/PERF-chat-and-ideal-text.md) |
 | A person's own chats, one kind of chat decided by use (N700) | `services/own_chats.py`, `routes/v2/own_chats.py`, `migrations/a_person_s_own_chats_are_one_kind.sql` | [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md) |
 | Corrective chat replies, exact retries, and retry-specific examples | `services/chat_practice.py`, `migrations/a_chat_retry_can_have_its_own_ai_example.sql` | [`docs/PERF-chat-and-ideal-text.md`](docs/PERF-chat-and-ideal-text.md) |
@@ -665,114 +664,15 @@ decisions log. The frontend's table is in its own [`README.md`](https://github.c
 | The checks a pull request must pass | `scripts/local_ci.sh`, `scripts/doc_guard.py`, `scripts/app_model_stories.py`, `scripts/complexity_*`, `scripts/except_ratchet*`, `scripts/coverage_floor*`, `scripts/ledger_check.py`, `scripts/rls_guard.py`, `scripts/jwt_secret_check.py`, `scripts/sentry_smoke.py`, `scripts/manual_smoke.py`, `scripts/boot_switch_report.py`, `scripts/phase_a0_diagnostics.py`, `scripts/render_doc_pdf.py` | No page |
 <!-- code-homes:end -->
 
-### Isolated baseline pilot backend contract
+### Private voice reference
 
-The pilot keeps private audio and speaker reports in experiments storage. The existing volunteer key scopes all state
-and cascades account and experiments erasure to these records. The private pilot uses the authenticated routes under
-`/v2/experiments/baseline-pilot`. Responses are private and non-cacheable.
+A person can open a chat or start a Take immediately (N734). Existing Take analysis updates the private acoustic reference from ordinary recordings. An eligible saved chat recording contributes acoustic cues and measured speech through its attachment. The insert adds each contribution once, and source erasure removes it. Cues remain internal. Missing evidence leaves the recording and chat available.
 
-| Route suffix | Request | Response |
-|---|---|---|
-| `GET /` | — | `{entry_allowed, disclosure, runs}` with the latest run or null for each mode. |
-| `POST /runs` | `{mode, request_id, consent, language}` | `{entry_allowed, run}`. `request_id` is a stable UUID per start. Open optional runs resume through GET. |
-| `PUT /runs/:run_id/steps/:step_id/audio` | Multipart `audio`, up to 4 MiB | `{entry_allowed, run}`. The saved step waits for its report. |
-| `GET /runs/:run_id/steps/:step_id/audio` | — | Private audio replay for the authenticated owner, including after reload. |
-| `PUT /runs/:run_id/steps/:step_id/report` | `{felt_energy}` or `{felt_valence}`, one per request | `{entry_allowed, run}` with the first missing answer or completion. |
-| `GET /runs?mode=…&offset=…` | `offset` defaults to zero | `{runs, next_offset}`, newest first within the requested mode. |
-| `DELETE /` | — | `{deleted: true}`. Erases this volunteer's pilot runs, audio, reports and predictions. |
+The old version of `GET /v2/user/vv-baseline` had a recording lock and a questionnaire step. It now returns an unlocked status for old clients.
 
-A run has `id, mode, protocol_version, created_at, completed_at, next_step`. A next step has `id, prompt, state`
-with state `record`, `energy`, or `valence`. Each successful write commits in PostgreSQL. On interrupted permission, upload
-or navigation, GET gives the saved step. Replaying an identical PUT is safe after completion, including after a lost
-response. A changed answer to an already saved step returns 409. Text rehearsal uses its own flow.
-Enrollment and writes use the existing account-wide deletion guard and its linked-principal locks. Unexpected
-pilot errors use a generic response and local operation logging with no recording, report body or exception details.
+### Archived baseline pilot backend contract
 
-Initial completion is the only way to set `entry_allowed`. The isolated UI presents the disclosure before requesting
-consent and waits for a deliberate mic start on each prompt. The speaker gives two short answers, one about a quiet or
-routine context and one about an energizing context. After each recording they report felt energy, then felt valence.
-The pilot finishes when both recordings and all four reports have been stored. The optional `on_demand` and `refresh` modes
-are independent histories available after initial completion.
-
-The route flag `EXPERIMENT_BASELINE_PILOT_ENABLED` defaults off. Every endpoint also requires the signed-in account
-to appear in `EXPERIMENT_BASELINE_PILOT_USER_IDS`. The operator provides `EXPERIMENT_BASELINE_PILOT_PROTOCOL` as JSON
-with `en` and `pl` protocol objects. GET selects the disclosure by its `language` query parameter and POST selects the
-prompts by its `language` field. Each protocol has a `version`, a `disclosure` with
-`version, recording, purpose, use`, and exactly two distinct `prompts` in order. Each prompt has
-`id, prompt, intended_energy`, with `low` for the quiet or routine invitation and `high` for the energizing invitation.
-The private `partition` field defaults to `calibration`. `intended_valence` can be omitted and never determines the report.
-Starting a run requires `consent` with `participant: true`, a boolean `researcher` choice and the displayed
-disclosure `version`. The run freezes the exact disclosure and prompt set. If the catalogue is unavailable,
-GET can still resume an existing run and returns null for the current disclosure.
-
-Felt energy accepts `low`, `low_to_medium`, `medium`, `medium_to_high`, `high`, and `unsure` for either prompt.
-Felt valence accepts `pleasant`, `unpleasant`, `neutral`, `mixed`, and `unsure` after energy is saved.
-Intended context and held-out membership are fixed separately before the recording. They stay private.
-The first collection supports later calibration of activation from vocal cues. The pilot keeps its original felt-valence
-report for that protocol. For appraisal research, collect evidence about the speaker's perceived task demands and resources
-separately. Felt valence is outside Picker and appraisal decisions (N733).
-
-Service-only `predict_held_out` takes a supplied predictor and a model version. It gives the callable the exact
-held-out audio and the other admissible calibration audio from that completed run, limited to audio bytes and MIME.
-Calibration excludes audio reused by any held-out answer in the run. Prediction writes are immutable per answer
-and model version. `scored_prediction` reads the private context and report alongside the committed prediction.
-The pilot exposes no model route to the speaker. Model and isolated app wiring are separate dependencies.
-
-#### Odyssey runner
-
-`Dockerfile.odyssey` builds the self-hosted CPU scorer as a separate service. It pins the
-[Odyssey WavLM weights](https://huggingface.co/3loi/SER-Odyssey-Baseline-WavLM-Multi-Attributes/tree/00d0e12ba9bf957f5aeea36e8663c8c61cb50ac9)
-and Microsoft WavLM architecture. The image fetches artifacts at build time and
-runs inference offline. Give the service a private address and set
-`ODYSSEY_RUNNER_TOKEN` through its secret settings. Run one process per replica.
-
-An authorized worker can send a bounded, 16 kHz mono PCM WAV to `POST /score`
-with its service credential. The worker supplies only the exact clip. The runner
-has no speaker IDs, database access or audio storage. It returns the model
-version and its raw regression values over the private connection. `GET /health`
-serves once the checkpoint is loaded. The main backend does not start this
-service or import PyTorch during a Take.
-
-The worker that calls it must resolve the recording and confirm its processing
-permission. Use the same model version for the exact Take span and the speaker's
-eligible calm reference. Use both same-language and same-recording-setup
-evidence, and leave the comparison empty when either is missing. For the Picker
-and appraisal practice, use arousal as the runner's evidence of audible
-activation. The runner's raw valence output is outside ranking, intervention
-selection and outcome checks. Keep the speaker's appraisal report independent
-of the model values (N733).
-
-#### Later offline study of activation and appraisal
-
-`services/experiment_baseline_study.py` documents the earlier Polish and English research protocol in code, including its
-valence comparisons. The private pilot still collects the two N703 reports per recording. Use the following protocol for
-future appraisal research under N733. That research has no chat route.
-
-1. Collect two usable low-activation speech recordings per language and recording setup. Ask about a routine and a familiar place.
-   If a recording is unusable, invite a description of an everyday object as a third try. Take only prior recordings whose
-   speaker independently reported low activation. With fewer than two usable recordings, return
-   insufficient reference data. Use new opportunity and stakes scenarios for the later test.
-2. For each exact recorded span, use the same extractor version and compute person-relative z-scores for median F0 in
-   semitones, F0 spread in semitones, loudness in dB, acoustic speech rate per second, and relative high-frequency energy.
-   Freeze the config before collecting the held-out results. V1 uses positive directions, feature-specific scale floors, an
-   equal-weight mean over at least three reliable features, and a provisional elevation cutoff of one standard unit.
-   Compare that arm against median F0 alone. Both can abstain. The module consumes measured features from an extractor
-   that omits unreliable values. It does not extract features from the waveform.
-3. Commit the activation estimate privately against the recording and exact time span before reading the speaker's report.
-   Keep the model and extractor versions with the estimate. Keep the prompt category and reports out of the estimator.
-4. Ask how activated speaking felt and, separately, how equipped the speaker felt to meet the task's demands. Use the
-   speaker's own explanation to ground challenge or threat. If they describe demands exceeding their resources, offer help
-   with the specific obstacle. Leave the appraisal open when the evidence is unclear. Compare perceived resources and
-   demands for the same goal before and after a retry. Report audible activation and appraisal change separately.
-5. Hold out later sessions for within-speaker checks and whole speakers for generalization. Use a held-out speaker's prior
-   low-activation speech only as their personal reference. Report agreement and coverage with abstentions visible. Include
-   both threat and challenge at high activation, speakers who feel nervous and equipped, and cases with unclear evidence.
-
-Vocal elevation measures change relative to neutral speech. A cardiovascular BPS study would collect separate resting
-physiology and neutral speaking references. Task engagement is evaluated using heart-rate and pre-ejection-period
-reactivity. Cardiac output and total peripheral resistance belong to the separate challenge and threat comparison.
-[Wormwood et al., physiological indices study](https://pmc.ncbi.nlm.nih.gov/articles/PMC6803040/).
-
+N734 retires new runs, new audio and report writes under `/v2/experiments/baseline-pilot`. Granted owners retain the private read and erasure endpoints. Historical rows and their protection remain in place. The older offline study helpers describe the retired protocol. They are outside the live chat and Take paths.
 
 ## Keeping this page right
 

@@ -1,6 +1,6 @@
 # Speaking Coach build and training plan
 
-> **Label: Reference** · working build plan and data scientist handoff, updated 2026-12-01. Confirmed decisions are recorded as N727, N729, N730 and N733 in the [decision log](SPEC-DECISIONS-LOG.md). Real Take review in the Waiting Room and audio-led appraisal practice are approved for implementation. The starter rubric, sample targets and release tests below are working proposals.
+> **Label: Reference** · working build plan and data scientist handoff, updated 2026-12-01. Confirmed decisions are recorded as N727, N729, N730, N733 and N734 in the [decision log](SPEC-DECISIONS-LOG.md). Real Take review in the Waiting Room and audio-led appraisal practice are approved for implementation. The starter rubric, sample targets and release tests below are working proposals.
 
 ## Build plan
 
@@ -15,12 +15,13 @@
 | Voxtral TTS 3 is the first choice for generated chat audio | Test that it follows the required delivery instructions and starts playing promptly in the same chat bubble. Keep the manual demonstration as a separate recording. Faithful conversion of that recording into the speaker's voice needs its own capability test. |
 | Appraisal practice uses a spoken example | Demonstrate a way to deliver the selected fragment. Name a resource the speaker can draw on. Measure delivery on an exact retry and use the speaker's own account when discussing how the moment felt. |
 | Threat and challenge guide appraisal (N733) | Use audible activation as an acoustic cue. Ground appraisal in the speaker's account of the demands and resources. Positive or negative valence is excluded from Picker matching, coaching decisions and success criteria. |
+| Capture the voice reference in the background (N734) | Use measured speech from ordinary Takes and saved chat recordings. The chat and Take stay available while the reference builds. |
 | Sniper is deferred | The first coaching loop uses a short spoken example, a rewrite, appraisal coaching or praise when the clip and conversation support them. |
 
 ### Build order
 
 1. **Bring real fragments into the Waiting Room.** Reuse the Take's timestamped transcript, complete thoughts and exact audio boundaries. Record why a candidate was nominated. Start with up to three candidates per Take when enough usable speech exists. Surface a possible improvement, a possible strength and a sample from the rest. Keep the original Take-to-Ideal Text flow independent of the queue.
-2. **Make the review two steps.** The reviewer first sees the clip and transcript and records an independent judgment under the blind-coach boundary. Then show the VV Suite, Odyssey and the proposed action in the admin review. Retain the blind decision separately from the approval or correction of a proposal. Allow the reviewer to nominate a better fragment from the same Take.
+2. **Make the review two steps.** The reviewer first sees the clip and transcript and records an independent judgment under the blind-coach boundary. Then show the VV Suite and the proposed action in the admin review. Retain the blind decision separately from the approval or correction of a proposal. Allow the reviewer to nominate a better fragment from the same Take.
 3. **Generate a candidate After.** Mistral receives the transcript, the speaker's aim or reported concern when available, and reliable evidence about that fragment. It returns an observation, an action and any needed rephrasing, vocal direction or appraisal text. Voxtral renders the current review version with the documented pace and emotion controls. The app keeps the spoken words, voice and guidance revision together.
 4. **Preserve each review decision.** Accept the exact preview the founder heard. A wording edit, a change in direction or a human recording creates a new reviewable revision. Preserve a linked human better take and its source. Keep skip decisions and their reasons in the authorized dataset for ranking.
 5. **Serve short examples in the chat.** Keep the corrected words and action available as the audio streams into the same bubble. For a finished line, try the streamed speech endpoint first so the browser can play audio before the whole file is ready. Test Polish and English on a fresh and a warm connection, with the same words and different directions. Measure elapsed time from the speaker's completed turn to playable audio and from the finished corrected line to the first playable chunk. The proposed playback target is within three seconds after the corrected line is ready. Record median and slow-case latency before choosing a release target.
@@ -45,11 +46,9 @@ Prioritize the last 15 minutes before a speech, call, or public appearance. If t
 
 1. Use the existing exact-clip reference and the speaker's stated goal or concern. Name one concrete resource from the conversation or recorded words, such as a clear example they already know how to explain. Demonstrate the selected line with one audible delivery change in a playable AI Audio bubble. Mistral writes the line and the internal delivery direction. Voxtral renders the example when the provider is set up. A normal appraisal reply rarely needs a spoken instruction about pace, pitch or volume.
 2. Link one small-mic retry to the source recording, exact fragment and offered example. Compare attempts only for the same speaking point and a predefined delivery aim. Handle a missing player or unusable retry without promising audio or claiming improvement. Keep the Take flow independent of the audio generation and measurement.
-3. Use VV cues for what they measure, such as whether the intended pause was present. Use the frozen Odyssey checkpoint on both authorized audio windows to estimate change in audible activation. Preserve the comparison's clip identity, model version, quality state and target. Use comparable language and recording conditions. Keep weak, conflicting, or out-of-domain evidence out of user-visible conclusions. Validate meaningful change thresholds before using Odyssey for a delivery claim. Higher activation can fit either appraisal and is useful only when consistent with the delivery aim and evidence.
+3. Compare supported audible cues on authorized versions of the same fragment, with comparable recording conditions. Keep the source, quality and delivery aim with the comparison. The voice reference describes delivery. Ask the speaker about the demands and resources of the moment when that distinction is unclear.
 4. Record appraisal separately from delivery. Threat is the speaker's sense that the demands exceed their available resources. Challenge is the sense that they have the resources to meet the demands. Use what the speaker says about those demands and resources, or leave the appraisal open. Reuse an optional question about how manageable the same speaking point felt, or ask which resource helped. Save the speaker's report with the retry. Feeling better equipped is evidence of a reframe even when nerves remain or delivery still needs work. Let the next delivery issue wait unless it still blocks their goal or they ask for more.
-5. Test a retry that meets its audible goal, a fast but intentional transition, a changed mic or noisy clip, and a speaker who feels more equipped while delivery still needs work. For the Odyssey comparison, use repeated comparable readings to estimate ordinary variability, then use blind listener judgments on held-out speakers to check whether the intended audible change comes through. Check carryover on later Takes. Keep ratings internal.
-
-[Odyssey benchmark](https://www.isca-archive.org/odyssey_2024/goncalves24_odyssey.html) · [Offline research protocol](../README.md#later-offline-study-of-activation-and-appraisal)
+5. Test a retry that meets its audible goal, a fast but intentional transition, a noisy clip, and a speaker who feels more equipped while delivery still needs work. Ask one focused clarification only when the answer would change the next action. Use the speaker’s own words and offer a concrete action without a canned breathing or pacing tip.
 
 ## Starter coaching rules for founder approval
 
@@ -101,19 +100,15 @@ Budget roughly 10–15 hours of review for 300 candidates at two to three minute
 
 These counts are pilot estimates. Count reviewed, eligible training items after reserving the evaluation data. Report distinct speakers and contexts with the item count. Held-out speakers and all fragments from their Takes remain together in the test split.
 
-### Odyssey experiment
+### Private voice reference (N734)
 
-The repository has a separate CPU runner for the published Odyssey WavLM checkpoint. Real Take intake, comparison and use by the Waiting Room Picker are implementation work. Use its arousal output as a measure of audible activation on the exact authorized clip. Exclude valence from Picker features and appraisal decisions. Use the same bounds and scorer version for the VV Suite comparison on Take clips and Library references. Keep the reviewer's delivery judgment and the speaker's appraisal report separate from the acoustic evidence. Use the same-version personal reference where available and applicable under N707. A missing or unsuitable activation estimate leaves the existing Picker available.
-
-Start with the Odyssey weights fixed. On the same candidates and approved Library references, compare the current Picker against a version that adds Odyssey activation. Learn how much weight to give it, and when to abstain, with a small ranker or calibration model on CPU. Fit on training reviews and tune thresholds on development reviews. Keep held-out speakers out of fitting and the reference Library used for evaluation. Track retrieval of human-nominated clips, correct top picks, reference fit and unnecessary coaching. Inspect Polish and English separately. Keep the added signal only where held-out results support it. Evaluate threat versus challenge separately using the speaker's account of demands and resources.
+Measure usable speech from the speaker’s normal recordings. The saved chat audio contributes acoustic cues through the existing attachment and erasure path. The Take analysis already maintains a reference across eligible recorded Takes. Both references stay private. Ordinary chat and the first Take are available during collection. The separate questionnaire and Odyssey runner are retired.
 
 ### Improvements before GPU training
 
 1. Add approved Before and After examples to the Library. Where an eligible match exists, the Picker can retrieve the reviewed example and the coach can reuse its approved guidance. An updated Library can improve coverage as soon as the retrieval path uses it.
 2. Use reviews to update candidate rules, version the coaching prompt, and fit or recalibrate the small Picker model on CPU. Compare each update with the current version on held-out reviews before using it. Save new judgments for these updates and evaluation. Individual reviews leave model weights unchanged.
-3. Consider a GPU run only if a repeated gap survives the Library, prompt and CPU Picker updates. A Mistral adapter is for recurring coaching-output errors. A change to Odyssey's weights would be a separate experiment that needs suitable acoustic labels and evidence that recalibrating its existing outputs is insufficient. CPU scoring and hosted text and audio generation still have runtime costs.
-
-[Odyssey runner](../README.md#odyssey-runner) · [Odyssey benchmark](https://www.isca-archive.org/odyssey_2024/goncalves24_odyssey.pdf)
+3. Consider a GPU run only if a repeated gap survives the Library, prompt and CPU Picker updates. A Mistral adapter is for recurring coaching-output errors. Hosted text and audio generation still have runtime costs.
 
 ### Run and review a first fine-tune
 

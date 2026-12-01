@@ -245,6 +245,10 @@ def test_typed_speech_preparation_offers_a_take_without_consulting_older_recordi
     database = FakeDB()
     with patch("services.llm.chat_complete", side_effect=AssertionError("no recording to assess")):
         initial, initial_intent = _librarian(database, USER, first, [], _config())
+        repeated, _ = _librarian(database, USER, first, [
+            {"role": "user", "content": first},
+            {"role": "assistant", "content": initial["answer"]},
+        ], _config())
         follow_up, follow_up_intent = _librarian(database, USER, timing, [
             {"role": "user", "content": first},
             {"role": "assistant", "content": "Which talk do you mean?"},
@@ -252,6 +256,8 @@ def test_typed_speech_preparation_offers_a_take_without_consulting_older_recordi
 
     assert initial_intent == follow_up_intent == "speaking_coach"
     assert timing_question in initial["answer"]
+    assert "?" not in repeated["answer"]
+    assert not any(term in initial["answer"] for term in ("breath", "wydech"))
     assert offer_words in follow_up["answer"] and "?" not in follow_up["answer"]
     for reply in (initial, follow_up):
         assert reply["suggested_action"] == "start_first_recording"
@@ -741,7 +747,7 @@ def test_missing_feedback_uses_one_relevant_library_exercise():
             db, USER, "What exercise can I try for rushing in Campus Pitch?", app_config=_config(),
         )
     assert result is not None and "Pause after your request." in result[0]["answer"]
-    assert "When do you tend to speed up" in result[0]["answer"]
+    assert result[0]["answer"] == "Try Land the full stop. Pause after your request."
 
 
 

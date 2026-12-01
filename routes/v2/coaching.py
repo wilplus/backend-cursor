@@ -388,7 +388,6 @@ def v2_chat_voice():
             filename=upload.filename or "answer.webm", duration=duration,
             turn=request.form.get("voice_turn_id"), project=project,
             practice_reply=request.form.get("chat_practice_reply_id"),
-            warmup=not project and request.form.get("warmup") == "1",
         )
         return jsonify(response), 200
     except QuestionError as error:
@@ -449,63 +448,11 @@ def v2_chat_voice_attach(turn):
 @v2_bp.route("/user/vv-baseline", methods=["GET"])
 @require_auth
 def v2_user_vv_baseline():
-    """Step 4 and 5. Whether this speaker may record, and how full the warm-up is.
-
-    Cue means and spreads stay on the row. The screen gets ready and progress.
-    """
+    """Compatibility status for clients that still check the old setup gate."""
     from services.vv_baseline import screen
 
     user_id = str(getattr(request, "user_id", "") or "")
     return jsonify(screen(db, user_id)), 200
-
-
-@v2_bp.route("/user/vv-baseline", methods=["POST"])
-@require_auth
-def v2_user_vv_baseline_continue():
-    from services.vv_baseline import screen, setup_report
-
-    body = request.get_json(silent=True)
-    user = str(request.user_id)
-    if body == {"action": "continue"}:
-        saved = db.client.rpc("continue_vv_setup_v1", {"p_owner": user}).execute().data
-        if saved is not True:
-            return jsonify({"code": "SETUP_ATTEMPT_REQUIRED", "error": "Try a recording first."}), 409
-    elif isinstance(body, dict) and body.get("action") == "report":
-        if not all(isinstance(body.get(key), str) for key in ("turn", "kind", "value")):
-            return jsonify({"code": "INVALID_ACTION"}), 400
-        if not setup_report(db, user, body["turn"], body["kind"], body["value"]):
-            return jsonify({"code": "REPORT_NOT_SAVED"}), 409
-    else:
-        return jsonify({"code": "INVALID_ACTION", "error": "Choose how to continue."}), 400
-    return jsonify(screen(db, user)), 200
-
-
-@v2_bp.route("/user/vv-baseline/audio", methods=["POST"])
-@phase1_provider_route
-@llm_limit
-@require_auth
-def v2_user_vv_baseline_audio():
-    from routes.v2.voice_notebook import _adapter
-    from services.lounge_voice_reply import SETUP_UPLOAD_BYTES, save_setup_upload
-    from services.processing_authorization import ProcessingAuthorizationError
-    from services.refusal import Refusal
-    from services.vv_baseline import screen
-    from services.will_question import QuestionError
-
-    user = str(request.user_id)
-    audio = request.files.get("audio")
-    if audio is None:
-        return jsonify({"code": "EMPTY_AUDIO", "error": "No audio."}), 400
-    try:
-        adapter = _adapter(user)
-        adapter.authorization.require_current(adapter.coordinates.acquisition_principal_id, operation="recording")
-        save_setup_upload(db, adapter, user, audio.stream.read(SETUP_UPLOAD_BYTES + 1), audio.mimetype or "",
-                          audio.filename or "recording", request.form.get("language") or "en")
-        return jsonify(screen(db, user)), 200
-    except Refusal as error:
-        return jsonify(error.body), error.status
-    except (ProcessingAuthorizationError, QuestionError) as error:
-        return jsonify({"code": error.code, "error": str(error)}), error.status
 
 
 @v2_bp.route("/chat/query", methods=["POST"])
