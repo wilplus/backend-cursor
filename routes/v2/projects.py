@@ -473,6 +473,9 @@ def v2_admin_project_deletions():
     first; POST .../<request_id>/confirm confirms one (P1-B).
     Admin-only surface."""
     try:
+        from services.own_chats import pending_deletion_requests
+
+        chat_requests = pending_deletion_requests(db)
         rows = ProjectDeletionService(db).queue()
         ids = [str(r["project_id"]) for r in rows if r.get("project_id")]
         names: dict[str, str] = {}
@@ -493,4 +496,4 @@ def v2_admin_project_deletions():
          "confirmed_at": r.get("confirmed_at"),
          "project_name": names.get(str(r.get("project_id")), "")}
         for r in rows
-    ]}), 200
+    ], "archived_chat_requests": chat_requests}), 200

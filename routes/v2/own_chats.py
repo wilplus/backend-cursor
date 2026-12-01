@@ -2,7 +2,7 @@
 
   GET    /v2/user/own-chats                 the list, the newest used first
   POST   /v2/user/own-chats                 {title?} a new chat
-  PATCH  /v2/user/own-chats/<id>            {title} rename or {archived} archive/restore
+  PATCH  /v2/user/own-chats/<id>            {title}, {archived}, or {deletion_requested}
   POST   /v2/user/own-chats/<id>/project    {arc_id} the chat's first Take or
                                             slides give it its project
 
@@ -17,6 +17,7 @@ from flask import jsonify, request
 
 from auth import require_auth
 from routes.v2.blueprint import v2_bp
+from routes.v2.common import _is_valid_uuid
 from services.db import db
 
 logger = logging.getLogger(__name__)
@@ -33,6 +34,7 @@ def _shape(chat: dict) -> dict:
         "created_at": chat.get("created_at"),
         "last_used_at": chat.get("last_used_at"),
         "archived": bool(chat.get("archived_at")),
+        "deletion_requested": bool(chat.get("deletion_requested_at")),
     }
 
 
@@ -70,8 +72,15 @@ def v2_own_chats_rename(chat_id):
         if not updated:
             return jsonify(_NOT_FOUND[0]), _NOT_FOUND[1]
         return jsonify({"chat": _shape(updated)}), 200
+    if isinstance(body, dict) and set(body) == {"deletion_requested"} and isinstance(body["deletion_requested"], bool):
+        if not _is_valid_uuid(chat_id):
+            return jsonify(_NOT_FOUND[0]), _NOT_FOUND[1]
+        updated = own_chats.set_deletion_requested(db, request.user_id, chat_id, body["deletion_requested"])
+        if not updated:
+            return jsonify(_NOT_FOUND[0]), _NOT_FOUND[1]
+        return jsonify({"chat": _shape(updated)}), 200
     if not isinstance(body, dict) or set(body) != {"title"}:
-        return jsonify({"code": "INVALID_INPUT", "error": "Provide a title or archive state."}), 400
+        return jsonify({"code": "INVALID_INPUT", "error": "Provide a title, archive state or deletion request."}), 400
     if not own_chats.clean_title(body.get("title")):
         return jsonify({"code": "INVALID_INPUT", "error": "title: 1 to 200 characters"}), 400
     renamed = own_chats.rename_chat(db, request.user_id, chat_id, body.get("title"))

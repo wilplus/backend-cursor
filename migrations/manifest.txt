@@ -579,3 +579,4 @@
 0541	voice_setup_accepts_a_recording_or_saved_answers.sql
 0542	a_real_take_keeps_an_exact_blind_review.sql
 0543	a_person_can_archive_any_chat.sql
+0544	an_archived_chat_can_request_deletion.sql
