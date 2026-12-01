@@ -708,8 +708,9 @@ GET can still resume an existing run and returns null for the current disclosure
 Felt energy accepts `low`, `low_to_medium`, `medium`, `medium_to_high`, `high`, and `unsure` for either prompt.
 Felt valence accepts `pleasant`, `unpleasant`, `neutral`, `mixed`, and `unsure` after energy is saved.
 Intended context and held-out membership are fixed separately before the recording. They stay private.
-The first collection supports later calibration of activation from vocal cues. A later collection can support an
-excitement versus threat comparison within high-activation recordings using vocal and verbal cues.
+The first collection supports later calibration of activation from vocal cues. The pilot keeps its original felt-valence
+report for that protocol. For appraisal research, collect evidence about the speaker's perceived task demands and resources
+separately. Felt valence is outside Picker and appraisal decisions (N733).
 
 Service-only `predict_held_out` takes a supplied predictor and a model version. It gives the callable the exact
 held-out audio and the other admissible calibration audio from that completed run, limited to audio bytes and MIME.
@@ -735,18 +736,21 @@ service or import PyTorch during a Take.
 The worker that calls it must resolve the recording and confirm its processing
 permission. Use the same model version for the exact Take span and the speaker's
 eligible calm reference. Use both same-language and same-recording-setup
-evidence, and leave the comparison empty when either is missing. Keep model
-values as internal evidence alongside the independent speaker report. This
-runner patch does not connect the live Take or the private baseline pilot.
+evidence, and leave the comparison empty when either is missing. For the Picker
+and appraisal practice, use arousal as the runner's evidence of audible
+activation. The runner's raw valence output is outside ranking, intervention
+selection and outcome checks. Keep the speaker's appraisal report independent
+of the model values (N733).
 
-#### Later offline study of activation and felt valence
+#### Later offline study of activation and appraisal
 
-`services/experiment_baseline_study.py` defines the Polish and English protocol for the later research collection.
-The private pilot collects the two N703 reports per recording. This later study has no chat route.
+`services/experiment_baseline_study.py` documents the earlier Polish and English research protocol in code, including its
+valence comparisons. The private pilot still collects the two N703 reports per recording. Use the following protocol for
+future appraisal research under N733. That research has no chat route.
 
-1. Collect two usable neutral speech recordings per language and recording setup. Ask about a routine and a familiar place.
+1. Collect two usable low-activation speech recordings per language and recording setup. Ask about a routine and a familiar place.
    If a recording is unusable, invite a description of an everyday object as a third try. Take only prior recordings whose
-   speaker independently reported both low activation and neutral valence. With fewer than two usable recordings, return
+   speaker independently reported low activation. With fewer than two usable recordings, return
    insufficient reference data. Use new opportunity and stakes scenarios for the later test.
 2. For each exact recorded span, use the same extractor version and compute person-relative z-scores for median F0 in
    semitones, F0 spread in semitones, loudness in dB, acoustic speech rate per second, and relative high-frequency energy.
@@ -754,20 +758,15 @@ The private pilot collects the two N703 reports per recording. This later study 
    equal-weight mean over at least three reliable features, and a provisional elevation cutoff of one standard unit.
    Compare that arm against median F0 alone. Both can abstain. The module consumes measured features from an extractor
    that omits unreliable values. It does not extract features from the waveform.
-3. Commit the research predictions privately against the speaker, recording and exact time span before the self-report.
-   Compare audio-only valence with the same audio plus its transcript and the goal and audience known before the task.
-   Store model and extractor versions with the prediction. Keep the prompt category and the reports separate from both
-   model inputs. The offline functions implement these input boundaries and scoring. They accept supplied predictors.
-4. Ask how activated speaking felt, then how pleasant or unpleasant it felt, before showing any coach response. Keep the
-   original reports, including intermediate activation and neutral, mixed and unsure valence. When deciding whether to
-   offer help, ask whether it helped the goal, got in the way or made no difference. Support helpful activation. Offer
-   reappraisal as an option when the speaker reports high activation and unpleasantness and identifies a concrete obstacle.
-   Record ease of achieving the same goal before and after a retry. Keep activation, valence, ease and the speaker's
-   report of whether the intervention helped as distinct outcomes.
-5. Hold out later sessions for within-speaker checks and whole speakers for generalization. A held-out speaker's prior
-   neutral speech can provide their personal reference only. It is excluded from model or threshold tuning. Report class
-   counts, agreement and coverage separately so abstentions are visible. Include low-activation valence, pleasant responses
-   to stakes prompts, helpful high activation, quoted emotion, weak sound and a confirmed obstacle in the case plan.
+3. Commit the activation estimate privately against the recording and exact time span before reading the speaker's report.
+   Keep the model and extractor versions with the estimate. Keep the prompt category and reports out of the estimator.
+4. Ask how activated speaking felt and, separately, how equipped the speaker felt to meet the task's demands. Use the
+   speaker's own explanation to ground challenge or threat. If they describe demands exceeding their resources, offer help
+   with the specific obstacle. Leave the appraisal open when the evidence is unclear. Compare perceived resources and
+   demands for the same goal before and after a retry. Report audible activation and appraisal change separately.
+5. Hold out later sessions for within-speaker checks and whole speakers for generalization. Use a held-out speaker's prior
+   low-activation speech only as their personal reference. Report agreement and coverage with abstentions visible. Include
+   both threat and challenge at high activation, speakers who feel nervous and equipped, and cases with unclear evidence.
 
 Vocal elevation measures change relative to neutral speech. A cardiovascular BPS study would collect separate resting
 physiology and neutral speaking references. Task engagement is evaluated using heart-rate and pre-ejection-period
