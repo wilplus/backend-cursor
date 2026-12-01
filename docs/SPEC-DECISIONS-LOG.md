@@ -18249,3 +18249,9 @@ The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AN
 Remove the dedicated Speaking Coach entry. Keep its saved messages in an ordinary chat with the same rename, archive and restore controls as every other personal chat. Coaching, Take actions, voice practice and follow-ups use the selected chat’s identity and project when one exists. Use Mistral Small 4 as the sole text model for signed-in personal conversation, Take coaching, rewrites, delivery directions and their general-language fallback, through the existing processing authorization. Keep Voxtral for the N730 appraisal audio examples.
 
 The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
+
+**N733 · Use arousal as a voice cue and threat versus challenge for appraisal** (founder, General Design chat, 1 December 2026). Clarifies N707 and N730 and supersedes the negative-valence criterion in N708.
+
+Odyssey can support a read of audible activation on an exact clip. The coaching distinction is threat versus challenge: how the speaker appraises the demands of the moment and the resources available to meet them. Ground that read and any change in the speaker's words or report, leaving it open when evidence is missing. Positive or negative valence has no role in Picker matching, coaching decisions, or success criteria. The former automatic detector remains retired. Existing pilot data and APIs retain their original meaning.
+
+The rules: [Product contract, clause 59](docs/CANONICAL_PRODUCT_CONTRACT.md#9-legacy-retirement), [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md#appraisal-practice-in-the-chat) and [AI voice in practice](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ai-voice-practice.md#training).

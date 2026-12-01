@@ -1228,13 +1228,19 @@ How an exercise is chosen for a moment, the whole rule in order: 35g-1.
     artifact.
 58. The former threat-to-challenge breakthrough detector and its labels are
     deleted, not repurposed as hidden Manager evidence.
-59. The entire psychological threat/challenge framework is retired. Its
+59. The former automated threat/challenge framework is retired. Its
     priming experiment, condition and phrase capture, direction labels,
     classifier and shadow outputs, coach controls, user surfaces, runtime
     fields, and live database storage are deleted. Historical migrations stay
     immutable; an explicit cleanup migration removes the obsolete live schema.
     Pre-recording uses one supportive, non-manipulative framing and records no
     experimental condition.
+    Conversational appraisal coaching uses the speaker's account of the task
+    demands and the resources they have to meet them (N730, N733). Arousal
+    estimates describe audible activation. Threat and challenge describe how
+    equipped the speaker feels for the task. Positive or negative valence
+    has no role in appraisal decisions, Picker ranking, or verifying a
+    reframe. Voice alone cannot establish the speaker's appraisal.
 60. The existing generic Game, its routes, and saved game sessions are retired.
     It is not renamed into Voice Album. Any Voice Album disagreement exercise
     is a purpose-specific personal flow inside Voice Album with its own state
