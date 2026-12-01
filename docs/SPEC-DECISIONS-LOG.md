@@ -18261,3 +18261,9 @@ The rules: [Product contract, clause 59](docs/CANONICAL_PRODUCT_CONTRACT.md#9-le
 People can chat or start a Take immediately. Build the private voice reference from measurable speech in ordinary authorized recordings. Retire the separate voice warm-up, felt energy and pleasant/unpleasant reports, Odyssey, and the automatic breathing or pacing tip. Use the speaker’s own account for appraisal and ask at most one focused clarification when needed. Preserve the history and its deletion paths.
 
 The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md), [Private voice reference](README.md#private-voice-reference) and [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md#private-voice-reference-n734).
+
+**N735 · Open one New chat and manage archived chats in Projects** (founder, Speaking Coach chat, 1 December 2026). Updates N14, N700 and N732.
+
+Use one New chat action in the personal sidebar. Open the empty chat with its normal composer and a centred Upload presentation button using the existing PDF intake for the first Take. Remove the retired Warm-up rows from the sidebar and preserve their saved data and access rules. In the active personal chat menu show Edit and red Archive. Archive moves the chat out of the sidebar into Your projects, where it can be restored. For a linked project, use its existing deletion request, signed cancellation window, and erasure process in Your projects.
+
+The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md) and [Consent screens](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/consent-screens.md).
