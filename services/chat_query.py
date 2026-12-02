@@ -1416,7 +1416,9 @@ def _project_coaching_turn(database, user_id, project_id, question, context, tak
     from services import project_chat
 
     fields = context if isinstance(context, dict) else {}
-    options = {key: fields[key] for key in ("review_focus", "live_take_feedback") if fields.get(key)}
+    options = {"review_focus": fields["review_focus"]} if fields.get("review_focus") is not None else {}
+    if fields.get("live_take_feedback") is True:
+        options["live_take_feedback"] = True
     if user_client_id:
         options["user_client_id"] = user_client_id
     return project_chat.answer(database, str(user_id), str(project_id), question, take_session_id=take_id, **options)

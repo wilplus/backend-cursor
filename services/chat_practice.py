@@ -204,7 +204,7 @@ def opening_after_completion(database, user: str, row: dict, arc: str, take: str
     if meta.get(COMPLETED) != _completion("pace", take, snippet):
         return None
     retry = (meta.get(RESOLUTION) or {}).get("retry_message_id")
-    if not is_uuid(retry) or not available_to(user) or not voice_for(database, user):
+    if not isinstance(retry, str) or not is_uuid(retry) or not available_to(user) or not voice_for(database, user):
         return None
     if _practice_allowed(database, principal_for(database, take, user)):
         return None
@@ -304,7 +304,7 @@ def move_on(question: str, rows, user: str, language: str):
 
 def appraisal_reply(question: str, rows, user: str, language: str):
     """Keep the speaker's own answer distinct from any audio comparison."""
-    latest = next((row for row in reversed(rows) if row.get("role") == "bot" and row.get("kind") == "text"), {})
+    latest: dict = next((row for row in reversed(rows) if row.get("role") == "bot" and row.get("kind") == "text"), {})
     pending = _signed_bot_metadata(latest, user).get(RESOLUTION)
     if not isinstance(pending, dict) or pending.get("outcome") != "awaiting_appraisal":
         return None
@@ -346,7 +346,7 @@ def _clip_retry(database, user: str, project: str | None, language: str,
     meta = _signed_bot_metadata(original_reply, user)
     original_id = meta.get("chat_practice_source")
     plan = meta.get(META)
-    if not is_uuid(original_id) or not isinstance(plan, dict) or plan.get("tool") not in ("rewrite", "appraisal"):
+    if not isinstance(original_id, str) or not is_uuid(original_id) or not isinstance(plan, dict) or plan.get("tool") not in ("rewrite", "appraisal"):
         return None
     before = read_attempt(database, user, original_id, (project,))
     if not before or not _same_personal_chat(database, user, source, before[0]):
@@ -405,7 +405,7 @@ def recorded_retry(database, user: str, turn: str, project: str | None, question
         return None
     meta = (read(user, turn) or {}).get("metadata") or {}
     reply_id = meta.get(REPLY_ID)
-    if not is_uuid(reply_id):
+    if not isinstance(reply_id, str) or not is_uuid(reply_id):
         return None
     language = resolve_content_language(typed_message=question)
     if retry := retry_reply(database, user, turn, project, language):
@@ -497,7 +497,7 @@ def retry_reply(database, user: str, turn: str, project: str | None, language: s
         return None
     source, heard = attempt
     reply_id = heard.get(REPLY_ID)
-    if not is_uuid(reply_id):
+    if not isinstance(reply_id, str) or not is_uuid(reply_id):
         return None
     row = database.get_lounge_message_by_client_id(user, reply_id) or {}
     if not _same_personal_chat(database, user, row, source):
@@ -533,7 +533,7 @@ def _take_retry_result(database, user: str, project: str | None, language: str, 
         metadata = {}
     elif META in metadata:
         metadata[META] = {**metadata[META], "attempts": attempts + 1}
-    resolution = {"reply_id": reply_id, "outcome": outcome, "keep_offer": False}
+    resolution: dict[str, Any] = {"reply_id": reply_id, "outcome": outcome, "keep_offer": False}
     if COMPLETED in metadata and plan["tool"] == "sniper" and is_uuid(source.get("id")):
         resolution["retry_message_id"] = source["id"]
     if META not in metadata:
@@ -576,7 +576,7 @@ def _suite_sentence(heard: dict, original: dict, language: str) -> str | None:
 
 
 def _practice_result(database, user: str, project: str | None, language: str,
-                     moment: dict, plan: dict, original: dict, heard: dict) -> tuple[str, dict] | str:
+                     moment: dict, plan: dict, original: dict, heard: dict) -> tuple[str, dict]:
     retry = heard.get("metrics") or {}
     arc, take = moment["arc_id"], moment["take_session_id"]
     if not retry or not _same_point(plan["words"], heard.get("transcript") or "", user, arc, take):

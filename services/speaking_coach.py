@@ -1148,7 +1148,7 @@ def personal_recording_scope(database, user: str, question: str, rows, language:
     from services.speaker_insights import asks_for_insights
 
     text = normalize(question)
-    latest = next((row for row in reversed(rows) if row.get("role") == "bot"
+    latest: dict = next((row for row in reversed(rows) if row.get("role") == "bot"
                    and row.get("kind") == "text" and not row.get("chat_erased")), {})
     meta = latest.get("metadata") or {}
     pending = meta.get("chat_archive_question")
