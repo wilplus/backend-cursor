@@ -3091,8 +3091,9 @@ golden eval set. Do not edit by hand: change the test or the eval, then run the 
 - **O4** At most one open request per project: a second key returns the open one.
 - **O5** Cancelling works while pending and keeps the row as `cancelled`; a confirmed request cannot be cancelled.
 - **O6** Browser roles can neither call the functions nor read the table.
+- **O7** With arc_id a UUID, as in production, my request is still pending and my project's erasure graph still holds the Take found by its arc.
 
-*Why:* Founder 2026-09-25, decisions log N8 (0364): Delete is a request an operator confirms within 7 days. Runs request_/cancel_project_deletion_v1 on the released rehearsal lane.
+*Why:* Founder 2026-09-25, decisions log N8 (0364): Delete is a request an operator confirms within 7 days. O7: founder 2026-10-20 (0545), both raised "operator does not exist: uuid = text" in production, whose arc_id is a UUID; this lane's narrow copy declares it TEXT. Runs request_/cancel_project_deletion_v1 on the released rehearsal lane.
 
 ### As a guest speaker, I want only my own guest token to open my projects, and none once the account is claimed, so that nobody else can open my work.
 

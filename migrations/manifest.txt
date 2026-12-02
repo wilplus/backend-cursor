@@ -580,3 +580,4 @@
 0542	a_real_take_keeps_an_exact_blind_review.sql
 0543	a_person_can_archive_any_chat.sql
 0544	an_archived_chat_can_request_deletion.sql
+0545	a_project_deletion_finds_its_takes_by_their_arc_as_text.sql
