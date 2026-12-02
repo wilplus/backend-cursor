@@ -18353,3 +18353,9 @@ The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/b
 Search opens chats, messages and settings. The profile gives access to the existing English/Polish language setting. The composer follows the keyboard and can finish and send a short voice note with one tap. Use the existing moving WillpowerLab mark for waits. The existing Take, consent and processing paths still apply. The founder reviews the corrected design before implementation starts.
 
 The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
+
+**N750 · Let the speaker clear a reply to a recorded fragment** (founder, Speaking Coach chat, 2 December 2026). Extends N691 and N748.
+
+A tap on a coach message with a recording fragment selects that exact fragment for the reply. The composer has a small close button for both speaker-selected and coach-selected fragments. Closing it clears that selection and its automatic fallback. Follow the speaker's next request, including a different named fragment or a general question. Ask which fragment they mean if an unqualified follow-up still needs one. A new selection or newly shown clip can establish context again. Without dismissal, a follow-up after reload keeps the last shown fragment, including an explicit AI Audio request when an example is available.
+
+The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
