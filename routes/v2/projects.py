@@ -27,6 +27,7 @@ from services.project_deletion import (
 from services.project_archive import ProjectArchiveError, ProjectArchiveService
 from services.project_naming import (
     PROJECT_NAME_INVALID_MESSAGE,
+    PROJECT_NAME_MAX_LENGTH,
     normalize_project_name,
 )
 from services.project_rename import ProjectRenameError, ProjectRenameService
@@ -116,12 +117,6 @@ def v2_create_project():
     if not isinstance(body, dict):
         return jsonify({"code": "INVALID_INPUT",
                         "error": "project must be a JSON object"}), 400
-    try:
-        display_name = normalize_project_name(
-            body.get("display_name") or body.get("topic") or "Presentation")
-    except ValueError:
-        return jsonify({"code": "INVALID_INPUT",
-                        "error": PROJECT_NAME_INVALID_MESSAGE}), 400
     setup = body.get("setup") if isinstance(body.get("setup"), dict) else {}
     presentation_ref = body.get("presentation_ref")
     if presentation_ref is not None and not isinstance(presentation_ref, str):
@@ -135,8 +130,12 @@ def v2_create_project():
     guest_token = None
     try:
         chat, saved_topic = _chat_project_scope(body, user_id)
+        name = saved_topic[:PROJECT_NAME_MAX_LENGTH].rstrip() or body.get("display_name") or body.get("topic") or "Presentation"
+        try:
+            display_name = normalize_project_name(name)
+        except ValueError:
+            return jsonify({"code": "INVALID_INPUT", "error": PROJECT_NAME_INVALID_MESSAGE}), 400
         if saved_topic:
-            display_name = saved_topic[:200]
             setup = {**setup, "topic": saved_topic}
         if user_id:
             principal = repository.owner_for_user(str(user_id))
