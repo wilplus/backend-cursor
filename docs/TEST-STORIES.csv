@@ -3379,12 +3379,10 @@ O3  A PDF over the size cap is refused as too large, with the limit in MB
 as a number and named in the message, so the screen can say it.","O1 -> PresentationExtractValidationTests::test_non_pdf_415
 O2 -> PresentationExtractValidationTests::test_empty_pdf_400
 O3 -> PresentationExtractValidationTests::test_oversize_pdf_413_contract",
-tests/test_presentation_vv_suite.py,Story,": A presentation take keeps a VV suite on every moment, and a chat try-it says which suite the attempt sits with.",": The take's scoring pass measures the suite from the audio it
-already has and does not score memorable moments. The reply names the
-nearer suite in words.",": test_a_presentation_take_measures_every_moment,
+tests/test_presentation_vv_suite.py,Story,: Presentation moments and recorded chat retries keep their VV suites.,": The Take's scoring pass measures the suite from its audio, and a
+recorded retry carries the suite used to check its delivery.",": test_a_presentation_take_measures_every_moment,
 test_a_presentation_moment_keeps_its_words_and_suite,
-test_a_chat_try_keeps_the_suite_the_match_reads,
-test_a_try_it_says_which_suite_it_sits_with.",
+test_a_chat_try_keeps_the_suite_the_match_reads.",
 tests/test_pricing_v4.py,Story,"As a speaker, I want one currency for my practice and my coach's time, so that any package can pay for a call and a bigger one simply lasts longer. (Critical path: payments.)","O1  While pricing v4 is off, nothing changes: the shop, the prices and the
 unit are today's.
 O2  With it on, tokens read in hundreds of today's units: Starter $39 for

@@ -35,15 +35,6 @@ _PACE_DONE = (
     "Świetnie, tempo jest w porządku.",
     "Great, the pace is steady now.",
 )
-_SITS_WITH_RIGHT = (
-    "To jest bliżej właściwego sposobu.",
-    "That sits with the right way.",
-)
-_SITS_WITH_MOMENT = (
-    "To nadal brzmi jak ten pierwotny moment.",
-    "That still sounds like the original moment.",
-)
-
 
 def asks_how(question: str) -> bool:
     return bool(_NEXT.fullmatch(normalize(question)))
@@ -482,10 +473,6 @@ def _pace_outcome(original: dict, retry: dict, reading: str) -> str:
     return "improved"
 
 
-def pace_landed(original: dict, retry: dict, reading: str) -> bool:
-    return _pace_outcome(original, retry, reading) == "met"
-
-
 def retry_reply(database, user: str, turn: str, project: str | None, language: str) -> tuple[str, dict] | None:
     """Only a recording attached to the exact practice reply can advance it."""
     if not is_uuid(turn):
@@ -544,35 +531,6 @@ def _take_retry_result(database, user: str, project: str | None, language: str, 
         **metadata,
         RESOLUTION: resolution,
     }
-
-
-def suite_place(attempt: dict, moment: dict, right: dict) -> str | None:
-    """Which stored suite the attempt sits nearer, or None. No number leaves here."""
-    from services.moment_picker_vv import flat
-
-    heard, was, target = flat(attempt), flat(moment), flat(right)
-    keys = heard.keys() & was.keys() & target.keys()
-    if len(keys) < 3:
-        return None
-    def gap(other: dict) -> float:
-        return sum((heard[key] - other[key]) ** 2 for key in keys)
-    return "right" if gap(target) <= gap(was) else "moment"
-
-
-def _suite_sentence(heard: dict, original: dict, language: str) -> str | None:
-    metrics = original.get("metrics") if isinstance(original.get("metrics"), dict) else {}
-    moment = metrics.get("vv") if isinstance(metrics, dict) else None
-    review = metrics.get("intervention") if isinstance(metrics, dict) else None
-    right = review.get("vv") if isinstance(review, dict) else None
-    attempt = (heard.get("metrics") or {}).get("vv") if isinstance(heard, dict) else None
-    place = None
-    if isinstance(attempt, dict) and isinstance(moment, dict) and isinstance(right, dict):
-        place = suite_place(attempt, moment, right)
-    if place == "right":
-        return _copy(_SITS_WITH_RIGHT, language)
-    if place == "moment":
-        return _copy(_SITS_WITH_MOMENT, language)
-    return None
 
 
 def _practice_result(database, user: str, project: str | None, language: str,

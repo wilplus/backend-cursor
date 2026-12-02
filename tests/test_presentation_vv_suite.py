@@ -1,19 +1,15 @@
 """
-STORY: A presentation take keeps a VV suite on every moment, and a chat
-    try-it says which suite the attempt sits with.
-OUTCOME: The take's scoring pass measures the suite from the audio it
-    already has and does not score memorable moments. The reply names the
-    nearer suite in words.
+STORY: Presentation moments and recorded chat retries keep their VV suites.
+OUTCOME: The Take's scoring pass measures the suite from its audio, and a
+    recorded retry carries the suite used to check its delivery.
 PROVES: test_a_presentation_take_measures_every_moment,
     test_a_presentation_moment_keeps_its_words_and_suite,
-    test_a_chat_try_keeps_the_suite_the_match_reads,
-    test_a_try_it_says_which_suite_it_sits_with.
+    test_a_chat_try_keeps_the_suite_the_match_reads.
 """
 from unittest.mock import Mock, patch
 
 import numpy as np
 
-from services.chat_practice import suite_place, _suite_sentence
 from services.recording_feedback_scoring import join_recording_feedback, score_recording_feedback
 from services.recording_persistence import _piece_metrics
 from services.recording_state import RecordingState
@@ -72,14 +68,3 @@ def test_a_chat_try_keeps_the_suite_the_match_reads():
     assert heard["transcript"] == "We start in March."
     assert heard["metrics"]["vv"]["version"] == "vv-1"
     assert heard["metrics"]["vv"]["verbal"]["words"]
-
-
-def test_a_try_it_says_which_suite_it_sits_with():
-    moment = {"version": "vv-1", "vocal": {"speech_rate_wpm": 180, "pause_share": 0.2, "pitch_mean_st": 10}}
-    right = {"version": "vv-1", "vocal": {"speech_rate_wpm": 120, "pause_share": 0.05, "pitch_mean_st": 8}}
-    attempt = {"version": "vv-1", "vocal": {"speech_rate_wpm": 124, "pause_share": 0.06, "pitch_mean_st": 8}}
-    assert suite_place(attempt, moment, right) == "right"
-    original = {"metrics": {"vv": moment, "intervention": {"vv": right}}}
-    heard = {"metrics": {"vv": attempt}}
-    assert _suite_sentence(heard, original, "en") == "That sits with the right way."
-    assert _suite_sentence({"metrics": {"vv": moment}}, original, "pl").startswith("To nadal")
