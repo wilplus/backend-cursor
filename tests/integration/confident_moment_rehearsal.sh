@@ -978,6 +978,14 @@ if [ "$LANE" = "released" ]; then
     GRANT SELECT ON public.recordings, public.v2_sessions TO service_role" >>"$log" 2>&1 || exit 1
   hard migrations/a_real_take_keeps_an_exact_blind_review.sql
   hard migrations/a_real_take_keeps_an_exact_blind_review.sql
+  # 0545: a project deletion finds its Takes by their arc as text. Redefines
+  # 0380's resolve_phase1_purge_project_graph_v1 and 0456's
+  # void_project_pair_releases_v1, comparing arc_id::text. Released lane
+  # only, as 0456. Twice: apply/reapply idempotency. Its case is in
+  # tests/test_project_deletion_postgres.py (TestProductionArcIsAUuid), which
+  # gives arc_id production's UUID type inside a transaction it rolls back.
+  hard migrations/a_project_deletion_finds_its_takes_by_their_arc_as_text.sql
+  hard migrations/a_project_deletion_finds_its_takes_by_their_arc_as_text.sql
 fi
 
 echo "Built $DB ($ok released migrations applied, $skipped fixture files)"
