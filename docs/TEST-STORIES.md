@@ -1615,11 +1615,11 @@ golden eval set. Do not edit by hand: change the test or the eval, then run the 
 
 *Why:* Founder 2026-10-20: the ⋯ on Do you hear it? and Pick the moment for feedback ("New ones come next week. Answers already given stay."); 0482. Pick the most confident and Which sounds surer are gone (N702).
 
-### : One private AI example stays with the exact source clip.
+### One private AI example stays with the exact source clip.
 
 `tests/test_fragment_voxtral_postgres.py` · Story
 
-- : The same claim survives repeat requests and erasure follows the original source.
+- The same claim survives repeat requests and erasure follows the original source.
 
 ### As the founder, I want the golden set I judge to be drawn only from moments that real, blind, independent listeners labelled, so that the evaluation is measured against the same labels the app learns from (N111, B2).
 

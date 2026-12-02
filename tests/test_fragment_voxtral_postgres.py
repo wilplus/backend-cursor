@@ -1,6 +1,7 @@
-"""STORY: One private AI example stays with the exact source clip.
-OUTCOME: The same claim survives repeat requests and erasure follows the original source.
-PROVES: test_fragment_example_keeps_one_recording_and_cannot_reappear_after_erasure.
+"""
+STORY    One private AI example stays with the exact source clip.
+OUTCOME  The same claim survives repeat requests and erasure follows the original source.
+PROVES   test_fragment_example_keeps_one_recording_and_cannot_reappear_after_erasure.
 """
 import uuid
 
@@ -64,8 +65,6 @@ def test_fragment_example_keeps_one_recording_and_cannot_reappear_after_erasure(
         SELECT has_function_privilege('authenticated',
                'public.write_take_fragment_voxtral_v1(uuid,uuid,uuid,text,jsonb,text)', 'EXECUTE')
     """)
-
-
 
     assert submit("ready", second, data=result, audio="SUQz")
     other_recording = _one(db, "SELECT recording_id FROM public.v2_sessions WHERE id = %s", (retry_take,))
