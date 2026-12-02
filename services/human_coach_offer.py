@@ -9,24 +9,21 @@ from services.take_review_history import is_ready
 
 _EXPLICIT = re.compile(
     r"\b(?:"
-    r"(?:book|schedule|set up)\s+(?:me\s+)?(?:(?:a|the|an)\s+)?(?:call|meeting|session)\b"
-    r"|(?:talk|speak|chat|meet|connect)\b.{0,36}\b(?:artur|(?:a\s+)?(?:real\s+)?human|real person)\b"
+    r"(?:talk|speak|chat|meet|connect)\b.{0,36}\b(?:artur|(?:a\s+)?(?:real\s+)?human|real person)\b"
     r"|(?:human|real)\s+(?:speaking\s+)?coach\b"
     r"|(?:send|share)\b.{0,50}\b(?:artur|human coach)\b"
     r"|(?:porozmawia[ćc]|pogada[ćc]|spotka[ćc]|rozmow[ęeay])\b.{0,32}\b(?:artur(?:em|a)?|cz[łl]owiekiem|trenerem)\b"
-    r"|um[oó]w(?:i[ćc]|isz)?\b.{0,32}\b(?:rozmow[ęeay]|spotkanie|arturem)\b"
     r"|(?:wy[śs]lij|wys[łl]a[ćc]|prze[śs]lij)\b.{0,45}\bartur(?:owi|a)\b"
     r")", re.IGNORECASE,
 )
 _NEGATED = re.compile(r"\b(?:don't|do not|never|no need to|nie chc[ęe]|nie wysy[łl]aj)\b", re.IGNORECASE)
 
-
-
 _MEETING = re.compile(
-    r"\b(?:book|schedule|set up)\s+(?:me\s+)?(?:(?:a|the|an)\s+)?(?:call|meeting|session)\b"
-    r"|\b(?:talk|speak|meet)\b.{0,36}\b(?:artur|(?:a\s+)?(?:real\s+)?human|real person)\b"
-    r"|\b(?:porozmawia[ćc]|pogada[ćc]|spotka[ćc])\b.{0,32}\b(?:artur(?:em|a)?|cz[łl]owiekiem|trenerem)\b"
-    r"|\bum[oó]w(?:i[ćc]|isz)?\b.{0,32}\b(?:rozmow[ęeay]|spotkanie|arturem)\b",
+    r"\b(?:book|schedule|set up)\b.{0,40}\b(?:call|meeting|session|lesson)\b.{0,30}"
+    r"\b(?:artur|coach|human|real person)\b"
+    r"|\b(?:talk|speak|meet)\b.{0,36}\b(?:artur|coach|human|real person)\b"
+    r"|\b(?:porozmawia[ćc]|pogada[ćc]|spotka[ćc]|um[oó]w(?:i[ćc]|isz)?)\b.{0,45}"
+    r"\b(?:artur(?:em|a)?|cz[łl]owiekiem|trenerem)\b",
     re.IGNORECASE,
 )
 

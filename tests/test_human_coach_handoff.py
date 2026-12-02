@@ -26,12 +26,15 @@ def test_direct_request_offers_the_exact_take_without_sending(monkeypatch):
     monkeypatch.setattr(reviews, "preview", owns_take)
     assert human_coach_offer.explicit_request("Could I speak with Artur?")
     assert not human_coach_offer.explicit_request("I don't want to book a call.")
+    for own_event in ("I need to schedule a call for my team.",
+                      "Chcę umówić spotkanie z moim zespołem."):
+        assert not human_coach_offer.meeting_requested(own_event)
+        assert not human_coach_offer.explicit_request(own_event)
     result = human_coach_offer.offer(db, user, "Could you send this Take to Artur?", project=project, take=take)
     assert result["row_metadata"]["human_coach_handoff"] == {
         "project_id": project, "take_session_id": take, "send": True,
     }
     owns_take.assert_called_once_with(db, user, project, take)
-
 
 
 @pytest.mark.parametrize("text", ["Can you book a call with Artur?", "Chcę porozmawiać z Arturem."])
