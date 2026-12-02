@@ -94,7 +94,9 @@ def _chat_project_scope(body: dict, user_id: str | None) -> tuple[dict | None, s
     chat_id = body.get("own_chat")
     if chat_id is None:
         return None, ""
-    chat = own_chats.owned(db, user_id, chat_id) if user_id and isinstance(chat_id, str) and _is_valid_uuid(chat_id) else None
+    if not user_id or not isinstance(chat_id, str) or not _is_valid_uuid(chat_id):
+        raise LookupError("Chat not found.")
+    chat = own_chats.owned(db, user_id, chat_id)
     if not chat or chat.get("archived_at") or chat.get("deletion_requested_at"):
         raise LookupError("Chat not found.")
     topic = speaking_setup.load(db, user_id, chat_id).get("topic")
