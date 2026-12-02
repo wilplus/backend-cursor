@@ -46,6 +46,9 @@ def _snippet_rows(state: RecordingState) -> tuple[list[dict], list[dict]]:
             "metrics": metrics,
             "transcript": piece["transcript"] or None,
             "words": snippet_words or None,
+            # Whisper's language for the Take: the Ideal Text smooths each
+            # piece with that language's hesitation list (transcript_smoothing).
+            "language": state.transcription_language,
         })
     return rows, metrics_by_index
 
