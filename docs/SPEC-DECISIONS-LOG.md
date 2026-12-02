@@ -18287,3 +18287,9 @@ The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/b
 An empty personal chat offers Upload presentation or Tell me briefly about the next speaking challenge. Tell me briefly starts the conversation’s existing small mic. When a speaker asks the coach to assess their delivery and there is no usable recording for the request, say so and offer Record a short clip and General advice together. Use the small mic for the clip and give a general exercise after the speaker chooses advice. Use the question’s language for the reply.
 
 The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
+
+**N739 · Retire the practice Plan and human-coach meetings** (founder, Speaking Coach chat, 2 December 2026). Supersedes the active booking and speaker Plan portions of N157, N204, N315, N564 and N688.
+
+Remove the Plan sheet and its chat links, kickoff and summary questions, coach booking calendar, checkout and meeting offers. Old booking confirmations and the access and deletion paths for saved records remain available. Written Take review stays separate. Calendar15 is the proposed standalone solo rehearsal with WillpowerLab, before the speaker's own event.
+
+The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md) and [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md).
