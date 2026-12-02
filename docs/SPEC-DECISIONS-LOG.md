@@ -18311,3 +18311,9 @@ The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/b
 In the developer Waiting Room, use a ready private voice baseline to set the target and tolerance of the assigned pace, pauses, pitch variation or relative loudness exercise. Apply the coach's selected direction. When the relevant baseline cue is unavailable, use general live feedback. Show the guide through the existing visual feedback, after the independent observation. The instruction remains editable coaching text. Listen locally during the preview, with no new setup questions and no change to the Take loop.
 
 The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md#waiting-room-review-of-real-takes) and [AI voice in practice](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ai-voice-practice.md#training).
+
+**N743 · Abstain from weak delivery matches and compare like with like** (founder, General Design chat, 2 December 2026). Updates N710, N741 and N742.
+
+Use the evidence-qualified Picker for spoken Takes. Leave a Take without a matched correction when the evidence falls short. On a paired retry, recognise improvement when comparable measurements get meaningfully nearer to the intended delivery. In the developer preview use a saved speaker reference measured on the same feature definition and time window as the microphone. Use general feedback while a compatible reference is unavailable. Keep acted pairs available to the current matcher and preserve the archived pilot read and deletion paths.
+
+The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md) and [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
