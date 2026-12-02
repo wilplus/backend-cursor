@@ -18359,3 +18359,9 @@ The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/b
 A tap on a coach message with a recording fragment selects that exact fragment for the reply. The composer has a small close button for both speaker-selected and coach-selected fragments. Closing it clears that selection and its automatic fallback. Follow the speaker's next request, including a different named fragment or a general question. Ask which fragment they mean if an unqualified follow-up still needs one. A new selection or newly shown clip can establish context again. Without dismissal, a follow-up after reload keeps the last shown fragment, including an explicit AI Audio request when an example is available.
 
 The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
+
+**N751 · Share the exact fragment’s Voxtral example between chat and review** (founder, Speaking Coach chat, 3 December 2026). Extends N727–N729.
+
+An AI Audio request for a Take fragment plays the saved Voxtral example for that exact fragment. Reuse that example on repeat requests and after reload. In the AI workbench, show the same example after the coach saves their independent observation, within the existing recording and training permissions. The coach can correct it and approve an exact playable revision. Chat then serves that approved revision for the same fragment, with the original retained for review. Keep generation and review outside the Take’s critical path.
+
+The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md) and [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
