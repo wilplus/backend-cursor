@@ -18299,3 +18299,9 @@ The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/b
 Show eligible full Takes from chat in the developer Waiting Room. Keep Act it and imported moments accessible under Recorded examples in Experiments. Include separate counts of Takes with and without a saved, non-unsure human judgment. Count each exact fragment with such a judgment once toward the first Picker collection target of 200 reviewed fragments. Evaluating a candidate model requires a separate held-out set. The counts stay in the founder workbench.
 
 The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md#waiting-room-review-of-real-takes) and [AI voice in practice](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ai-voice-practice.md#training).
+
+**N741 · Scope recorded evidence and close the practice loop** (founder, Speaking Coach chat, 2 December 2026). Extends N728, N730 and N738.
+
+Start delivery assessment with the selected chat or named recording. State when there is no usable audio and offer a short recording or requested general advice. Before widening an assessment to archived chats, ask the speaker and use the scope they choose. An unambiguous recording they name is an explicit choice. Accepting a recording invitation readies the shared mic; recording starts deliberately. Bind the fresh retry to the offered exercise and exact source across intervening replies, reloads and upload retries. Compare its intended change, recognize sufficient improvement, and let the speaker continue. Keep delivery evidence and self-reported appraisal separate. A new correction needs a reason tied to the speaker’s goal or a request for more.
+
+The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md) and [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md#appraisal-practice-in-the-chat).
