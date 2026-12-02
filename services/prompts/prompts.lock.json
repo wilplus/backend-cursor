@@ -364,7 +364,7 @@
     "project_chat.copy": {
       "kind": "static",
       "module": "coaching_evidence",
-      "sha256": "d6791f5317d5c554d94d6c04e68cab7256a5210c363d4581edad0f3f8c4a4f14"
+      "sha256": "f809c7a5d243c1c96d54845a00724a5785a6127b7f96fadb1026f15d4500ceb2"
     },
     "project_chat.delivery_evidence": {
       "kind": "static",
@@ -434,7 +434,7 @@
     "say_it_stronger.system": {
       "kind": "static",
       "module": "say_it_stronger",
-      "sha256": "165a709e8b8ec8b0dfce42ec069c71d0ba0a46d31f5a922d8fa963779d87f050"
+      "sha256": "e2a4b65b5bff05a5d1eeb0c7c3e7d5d6f606bf4eaf39503c90da094aea7ed768"
     },
     "say_it_stronger.user": {
       "kind": "builder",
@@ -484,7 +484,7 @@
     "speaking_coach.copy": {
       "kind": "static",
       "module": "coaching_evidence",
-      "sha256": "d6791f5317d5c554d94d6c04e68cab7256a5210c363d4581edad0f3f8c4a4f14"
+      "sha256": "f809c7a5d243c1c96d54845a00724a5785a6127b7f96fadb1026f15d4500ceb2"
     },
     "speaking_coach.delivery_evidence": {
       "kind": "static",
@@ -574,7 +574,7 @@
     "walk_voice.copy": {
       "kind": "static",
       "module": "coaching_evidence",
-      "sha256": "d6791f5317d5c554d94d6c04e68cab7256a5210c363d4581edad0f3f8c4a4f14"
+      "sha256": "f809c7a5d243c1c96d54845a00724a5785a6127b7f96fadb1026f15d4500ceb2"
     },
     "walk_voice.project_praise": {
       "kind": "static",
@@ -584,7 +584,7 @@
     "walk_voice.system": {
       "kind": "static",
       "module": "walk_voice",
-      "sha256": "5133355c076c7b18c8a631be9e57deaad37b2d98f358575898ab136cb4899e06"
+      "sha256": "539d0c4e807b92e3c410e7109d343aa88f16f8f010e988cc304f8611799a30c3"
     },
     "whisper_snippet.priming": {
       "kind": "source_ref",
