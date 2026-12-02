@@ -76,6 +76,7 @@ WHY      Founder lock 2026-10-12 (N71); Never-rule 1 for the sentence under
 """
 from __future__ import annotations
 
+import base64
 import contextlib
 import re
 import uuid
@@ -85,7 +86,7 @@ import numpy as np
 import pytest
 
 from config import Config
-from services import ai_voice_clip, ai_voice_clone, ai_voice_prompt, ai_voice_severity
+from services import ai_voice_clip, ai_voice_clone, ai_voice_prompt, ai_voice_severity, ai_voice_voxtral, real_take_reviews
 from services import ai_voice_store as store
 from services.elevenlabs_client import Speech, VoiceProviderError
 from services.refusal import Refusal
@@ -189,6 +190,23 @@ class _Client:
 
     def table(self, name):
         return _Q(self.tables, name)
+
+    def rpc(self, name, args):
+        assert name == "write_take_fragment_voxtral_v1"
+
+        def execute():
+            state, owner, claim = (args[key] for key in ("p_state", "p_owner", "p_claim"))
+            for row in self.tables.setdefault(ai_voice_voxtral.TABLE, []):
+                if row["owner_user_id"] != owner:
+                    continue
+                if state == "erase":
+                    row.update(voxtral_example=None, voxtral_audio=None)
+                elif str(row["id"]) == args["p_practice"]:
+                    row.update(voxtral_example={**args["p_source"], "state": state, "claim_id": claim},
+                               voxtral_audio=args["p_audio"])
+            return type("R", (), {"data": True})
+
+        return type("RPC", (), {"execute": staticmethod(execute)})()
 
 
 class _Db:
@@ -982,6 +1000,38 @@ def test_after_delete_an_old_link_no_longer_serves_the_clip():
         assert cycle["plays"] == 0
 
 
+def test_fragment_voxtral_uses_one_saved_example_and_its_approved_revision(monkeypatch):
+    db = _Db(_practice(), _snip(150), TAKE)
+    take = {"id": TAKE, "user_id": OWNER, "arc_id": "arc", "recording_id": "recording"}
+    snippet = {"id": "snippet", "recording_id": "recording", "start_offset_ms": 4000,
+               "duration_ms": 5000, "transcript": "Open the pilot with one branch."}
+    db.client.tables[ai_voice_voxtral.TABLE] = [{"id": "practice", "owner_user_id": OWNER}]
+    original = base64.b64encode(b"ID3 original").decode()
+    correction = base64.b64encode(b"ID3 approved").decode()
+    render = Mock(return_value={"audio": original, "duration_ms": 2500})
+    source = {"recording_id": "recording", "start_ms": 4000, "end_ms": 9000,
+              "audio_object_id": "source-object", "audio_sha256": "7" * 64}
+    monkeypatch.setattr(ai_voice_voxtral, "_scope", lambda *_: (take, snippet, source))
+    monkeypatch.setattr(ai_voice_voxtral, "render", render)
+    monkeypatch.setattr(
+        db, "get_confident_voice_practice_by_moment", lambda *_: {"id": "practice"},
+        raising=False,
+    )
+    arguments = (db, OWNER, "arc", TAKE, "snippet")
+    assert ai_voice_voxtral.prepare(*arguments)["state"] == "ready"
+    assert ai_voice_voxtral.prepare(*arguments)["state"] == "ready"
+    saved = ai_voice_voxtral.original(db, "practice", audio=True)
+    render.assert_called_once_with(db, take, source, snippet["transcript"],
+                                   practice_id="practice", claim_id=saved["claim_id"], exercise=None)
+    assert saved["audio"] == original
+    latest = Mock(side_effect=[None, {"audio": correction}])
+    monkeypatch.setattr(real_take_reviews, "approved_voxtral_example", latest)
+    assert ai_voice_voxtral.playback(*arguments) == b"ID3 original"
+    assert ai_voice_voxtral.playback(*arguments) == b"ID3 approved"
+    latest.assert_called_with(db, TAKE, "recording", 4000, 9000, saved["claim_id"])
+    assert ai_voice_voxtral.original(db, "practice", audio=True)["audio"] == original
+
+
 def test_a_voice_already_gone_at_elevenlabs_counts_as_deleted():
     """ElevenLabs answers a missing voice with a 400 "voice_not_found", not
     a 404 (founder's smoke run, 2026-10-13); a repeated Delete must not stick
@@ -1016,10 +1066,16 @@ def test_delete_removes_the_voice_and_clips_and_is_safe_twice():
             *[{"id": str(index), "owner_user_id": OWNER, "chat_retry_id": f"retry-{index}",
                "status": "failed", "created_at": "2026-10-13T10:00:00+00:00"} for index in range(1000)],
         ])
+        db.client.tables["confident_voice_practice"] = [
+            {"id": "test-owner-practice", "owner_user_id": OWNER, "voxtral_example": {"state": "ready"}, "voxtral_audio": "speaker"},
+            {"id": "another-practice", "owner_user_id": "another-owner", "voxtral_example": {"state": "ready"}, "voxtral_audio": "other"},
+        ]
         voices, removed = _Voices(), []
         out = ai_voice_clone.delete(db, OWNER, provider=voices,
                                     delete_clip_objects=lambda *a: removed.append(a))
         assert out == {"state": "off"} and voices.deleted == ["voice-abc"] and len(removed) == 1
+        assert ai_voice_voxtral.original(db, "test-owner-practice", audio=True) is None
+        assert ai_voice_voxtral.original(db, "another-practice", audio=True)["audio"] == "other"
         assert ai_voice_clone.card_state(db, OWNER)["state"] == "off"
         assert old_example["chat_audio"] is None and old_example["status"] == "deleted"
         assert other_example["chat_audio"] == "old example"

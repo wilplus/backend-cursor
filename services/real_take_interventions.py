@@ -55,7 +55,7 @@ _CUES = {
 }
 _MAX_DEMO_CHARS = 850_000
 _MAX_GUIDED_MS = 15_000
-_TYPES = {"audio/wav", "audio/webm", "audio/mp4", "audio/ogg"}
+_TYPES = {"audio/wav", "audio/webm", "audio/mp4", "audio/ogg", "audio/mpeg"}
 _INSTRUCTION_PROMPT_VERSION = "real-take-instruction-v1"
 _INSTRUCTION_PROMPT = """Write one short, speakable instruction for a public-speaking exercise.
 Use the requested language and address the speaker directly. Ground the instruction in words
@@ -227,19 +227,32 @@ def _media(data: Any) -> dict:
         raw = base64.b64decode(audio, validate=True)
     except (ValueError, binascii.Error) as error:
         raise _problem() from error
+    source = {}
+    if mime == "audio/mpeg":
+        claim = data.get("source_claim_id")
+        try:
+            if not isinstance(claim, str) or str(uuid.UUID(claim)) != claim:
+                raise ValueError("Invalid source claim")
+        except ValueError as error:
+            raise _problem() from error
+        source = {"source": "voxtral_fragment", "source_claim_id": claim}
     valid = {
         "audio/wav": raw[:4] == b"RIFF" and raw[8:12] == b"WAVE",
         "audio/webm": raw.startswith(b"\x1a\x45\xdf\xa3"),
         "audio/mp4": raw[4:8] == b"ftyp",
         "audio/ogg": raw.startswith(b"OggS"),
+        "audio/mpeg": data.get("source") == "voxtral_fragment" and (
+            raw.startswith(b"ID3") or len(raw) >= 2 and raw[0] == 255 and raw[1] & 224 == 224
+        ),
     }
     if not valid[mime]:
         raise _problem()
-    return {"audio": audio, "content_type": mime}
+    return {"audio": audio, "content_type": mime, **source}
 
 
 def _claim(scope: list[str], plan: dict, media: dict) -> list:
-    return [*scope, audio_key(plan), media["content_type"], hashlib.sha256(media["audio"].encode()).hexdigest()]
+    source = [media["source"], media["source_claim_id"]] if "source" in media else []
+    return [*scope, audio_key(plan), media["content_type"], hashlib.sha256(media["audio"].encode()).hexdigest(), *source]
 
 
 def audio_key(plan: dict) -> str:
@@ -317,12 +330,20 @@ def _guided(plan: dict, playback: dict, start: int, end: int, words: list[dict])
     return _media({"audio": intervention_vv._wav(audio), "content_type": "audio/wav"})
 
 
-def preview(body: dict, scope: list[str], playback: dict, start: int, end: int, words: list[dict]) -> dict:
+def preview(body: dict, scope: list[str], playback: dict, start: int, end: int, words: list[dict],
+            *, voxtral: dict | None = None) -> dict:
     plan = exercise(body.get("exercise"), len(words))
     if plan["tool"] == "none":
         raise _problem()
     demo = body.get("example")
-    media = _media(demo) if demo is not None else _guided(plan, playback, start, end, words)
+    if voxtral is not None:
+        media = _media(voxtral)
+    elif demo is not None:
+        if isinstance(demo, dict) and demo.get("source"):
+            raise _problem()
+        media = _media(demo)
+    else:
+        media = _guided(plan, playback, start, end, words)
     return {**media, "receipt": _signer().dumps(_claim(scope, plan, media))}
 
 

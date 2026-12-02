@@ -234,7 +234,7 @@ def _resumed(database, existing: dict, *, kind: str, snip: dict, body: dict,
 
 
 def start_practice(database, *, snippet_id: str, body: dict, user_id: Any,
-                   answer: Any) -> tuple[dict, bool]:
+                   answer: Any, create=None) -> tuple[dict, bool]:
     """(practice row, created). This moment's own row resumes (ONE PRACTICE
     PER MOMENT, founder 2026-09-29), on the sentence asked while it has no
     try (``_resumed``); otherwise a new one is written.
@@ -262,7 +262,7 @@ def start_practice(database, *, snippet_id: str, body: dict, user_id: Any,
     if not passage:
         raise Refusal("INVALID_INPUT", "the words to practise are required", 400)
     snapshot = _snapshot(kind, exercise_id, exercise, body)
-    created = database.create_confident_voice_practice(_practice_row(
+    created = (create or database.create_confident_voice_practice)(_practice_row(
         user_id=user_id, session=session, take_id=take_id,
         snippet_id=snippet_id, kind=kind, exercise_id=exercise_id,
         snapshot=snapshot, span=span, slide_index=slide_index,

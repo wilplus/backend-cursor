@@ -35,11 +35,10 @@ SAMPLE_MIN_VOICED_S = 30
 SAMPLE_MIN_RANGE_DB = 15.0
 
 
-def available_to(user_id: Any) -> bool:
-    """On for every speaker whenever the ElevenLabs key is set (founder
-    2026-10-12: always on, for everyone). A non-empty AI_VOICE_ALLOWLIST
-    narrows it; AI_VOICE_ENABLED=0 is only an emergency off."""
-    if not Config.AI_VOICE_ENABLED or not Config.ELEVENLABS_API_KEY or not user_id:
+def available_to(user_id: Any, *, voxtral: bool = False) -> bool:
+    """The voice example surface has a configured provider and is allowed."""
+    configured = Config.MISTRAL_API_KEY if voxtral else Config.ELEVENLABS_API_KEY
+    if not Config.AI_VOICE_ENABLED or not configured or not user_id:
         return False
     allow = Config.AI_VOICE_ALLOWLIST
     return not allow or str(user_id) in allow
@@ -207,6 +206,12 @@ def delete(database: Any, user_id: str, *, principal_id: str = "",
     from services.ai_voice_clip import erase_clips
     if erase_clips(database, user_id, delete_object=delete_clip_objects):
         return {"state": "deleting", "error": "storage"}
+    from services.ai_voice_voxtral import erase_owner_examples
+    try:
+        erase_owner_examples(database, user_id)
+    except Exception:
+        _log.warning("AI voice: fragment example erasure failed", exc_info=True)
+        return {"state": "deleting", "error": "storage"}
     if voice_id:
         try:
             voices = provider or _voice_provider(database, principal_id, "", None)
@@ -248,12 +253,16 @@ def erase_on_termination(database: Any, user_id: Any, principal_id: str) -> None
     if not user_id:
         return
     try:
+        from services.ai_voice_voxtral import erase_owner_examples
+
         if store.get_clone(database, str(user_id)) or store.owner_cycles(
                 database, str(user_id), limit=1):
             result = delete(database, str(user_id), principal_id=principal_id)
             if result.get("state") != "off":
                 _log.warning("ai voice: termination delete not finished: %s",
                              result.get("error"))
+        else:
+            erase_owner_examples(database, str(user_id))
     except Exception as error:  # noqa: BLE001 — never blocks the deletion request
         _log.warning("ai voice: termination delete failed: %s", type(error).__name__,
                      exc_info=True)

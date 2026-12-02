@@ -21,6 +21,23 @@ config = Config()
 logger = logging.getLogger(__name__)
 
 
+_PRACTICE_FIELDS = (
+    "id,owner_user_id,project_id,take_session_id,snippet_id,exercise_id,exercise_version,exercise_snapshot,"
+    "slide_index,paragraph_index,evidence_span,exact_passage,original_audio_ref,original_start_offset_ms,"
+    "original_duration_ms,machine_assessment,acoustic_evidence,original_user_answer,status,selected_attempt_id,"
+    "final_user_answer,professional_coach_decision,coach_selected_exercise_id,coach_custom_exercise,"
+    "coach_explanation_video_url,coach_shared_exercise,coach_shared_by,coach_shared_at,chat_emitted_at,"
+    "created_at,updated_at,closed_at,after_practice,kind,landed_attempt_index,retention_checked_at"
+)
+
+
+def _practice_row(result) -> Optional[dict]:
+    row = (result.data or [None])[0]
+    if row is None:
+        return None
+    return {key: value for key, value in row.items() if key not in ("voxtral_example", "voxtral_audio")}
+
+
 # Codes that genuinely mean "the object is not there", and nothing else.
 #
 #   42P01 undefined_table        42703 undefined_column
@@ -15032,13 +15049,13 @@ class DatabaseService:
         if not take_session_id or not snippet_id:
             return None
         try:
-            query = (self.client.table("confident_voice_practice").select("*")
+            query = (self.client.table("confident_voice_practice").select(_PRACTICE_FIELDS)
                      .eq("take_session_id", str(take_session_id))
                      .eq("snippet_id", str(snippet_id)))
             if owner_user_id:
                 query = query.eq("owner_user_id", str(owner_user_id))
             res = query.limit(1).execute()
-            return (res.data or [None])[0]
+            return _practice_row(res)
         except Exception as e:
             logger.warning("get_confident_voice_practice_by_moment failed "
                            "sid=%s snip=%s: %s", take_session_id, snippet_id, e,
@@ -15051,12 +15068,12 @@ class DatabaseService:
         if not take_session_id:
             return None
         try:
-            query = (self.client.table("confident_voice_practice").select("*")
+            query = (self.client.table("confident_voice_practice").select(_PRACTICE_FIELDS)
                      .eq("take_session_id", str(take_session_id)))
             if owner_user_id:
                 query = query.eq("owner_user_id", str(owner_user_id))
             res = query.limit(1).execute()
-            return (res.data or [None])[0]
+            return _practice_row(res)
         except Exception as e:
             logger.warning("get_confident_voice_practice_by_take failed sid=%s: %s",
                            take_session_id, e)
@@ -15149,12 +15166,12 @@ class DatabaseService:
         if not practice_id:
             return None
         try:
-            query = (self.client.table("confident_voice_practice").select("*")
+            query = (self.client.table("confident_voice_practice").select(_PRACTICE_FIELDS)
                      .eq("id", str(practice_id)))
             if owner_user_id:
                 query = query.eq("owner_user_id", str(owner_user_id))
             res = query.limit(1).execute()
-            return (res.data or [None])[0]
+            return _practice_row(res)
         except Exception as e:
             logger.warning("get_confident_voice_practice failed id=%s: %s",
                            practice_id, e)
@@ -15166,7 +15183,7 @@ class DatabaseService:
         try:
             res = (self.client.table("confident_voice_practice")
                    .insert(row).execute())
-            return (res.data or [None])[0]
+            return _practice_row(res)
         except Exception as e:
             # The DB unique(take_session_id, snippet_id) is the final
             # one-per-moment guard. A concurrent create re-reads the winner.
@@ -15520,7 +15537,7 @@ class DatabaseService:
             if owner_user_id:
                 query = query.eq("owner_user_id", str(owner_user_id))
             res = query.execute()
-            return (res.data or [None])[0]
+            return _practice_row(res)
         except Exception as e:
             logger.warning("update_confident_voice_practice failed id=%s: %s",
                            practice_id, e)
