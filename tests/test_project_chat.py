@@ -936,6 +936,37 @@ def test_missing_fragment_asks_for_a_few_words_instead_of_guessing():
     assert "coach_moment" not in reply["row_metadata"]
 
 
+def test_dismissed_fragment_requires_a_new_reference_but_a_selection_wins():
+    database = FakeDB()
+    database.project_rows.append({
+        "role": "bot", "kind": "text", "body": "Listen to that first phrase.",
+        "metadata": {"arc_id": ARC, "project_chat": True, "coach_moment": {
+            "arc_id": ARC, "take_session_id": TAKE, "snippet_id": "s2", "playback": True,
+        }},
+    })
+    database.snippets[TAKE].append({"id": "second", "transcript": "Open the pilot to all teams."})
+    for question in ("jak to poprawić?", "Pokażesz mi AI audio tego fragmentu?"):
+        reply, _ = project_chat.answer(database, USER, ARC, question, take_session_id=TAKE,
+                                       user_client_id="typed-turn", clip_reference="cleared")
+        assert reply["answer"] == "Który fragment masz na myśli? Podaj kilka słów z nagrania."
+        assert "coach_moment" not in reply["row_metadata"]
+    reply, _ = project_chat.answer(database, USER, ARC, "Pokażesz mi AI audio tego fragmentu?",
+                                   take_session_id=TAKE, user_client_id="next-turn",
+                                   review_focus={"step": "feedback", "snippet_id": "second"},
+                                   clip_reference="selected")
+    assert reply["row_metadata"]["coach_moment"]["snippet_id"] == "second"
+    named, _ = project_chat.answer(database, USER, ARC, 'Show me AI audio of "Open the pilot to all teams."',
+                                   take_session_id=TAKE, user_client_id="named-turn", clip_reference="cleared")
+    assert named["row_metadata"]["coach_moment"]["snippet_id"] == "second"
+    advice = "Practise the opening today and do one full run tomorrow."
+    with patch("services.llm.chat_complete", return_value=_config_result(advice)) as model:
+        general, _ = project_chat.answer(database, USER, ARC, "How should I plan two days of rehearsal?",
+                                         take_session_id=TAKE, user_client_id="general-turn", clip_reference="cleared")
+    assert general["answer"] == advice
+    assert general["row_metadata"]["next_slot"] == ""
+    assert "Listen to that first phrase" not in model.call_args.kwargs["user"]
+
+
 def test_a_valid_follow_up_survives_an_extra_model_question():
     database = FakeDB(audience="the board", goal="approve the plan")
     database.project_rows.append({
