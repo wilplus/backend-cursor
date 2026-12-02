@@ -18329,3 +18329,9 @@ The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/b
 2. **Why:** on the founder's iPhone at "larger text" the app zoomed the page 1.12 times, and WebKit kept the layout at the screen's full width under that zoom, so the right tenth of every screen was cut off, the menu button and the ends of the bubbles included (measured 2 December 2026: devicePixelRatio 3.35, 428 points laid out, 382 visible). Narrowing the page's viewport to the visible width did not help.
 3. **Later, a decision of its own:** following the text size by enlarging only the text, so the layout wraps inside the screen. It would change how screens look, so it waits for the founder, after the design work under way (N661 item 3).
 No new words. No migration. No rules page: the app's shell has none.
+
+**N746 · Set up the talk in chat and resolve the coaching mode** (founder, Speaking Coach chat, 2 December 2026). Extends N734, N738, N739 and N741.
+
+When a speaker starts preparing for an upcoming talk, use the same chat to ask for its topic, audience, goal and deadline. Keep answers with that chat. Ask one question at a time and let the speaker continue to Practice with less context. Reuse an existing private voice reference and learn from ordinary authorized recordings. Practice opens the existing Take and exact-recording paths. A confirmed timed deadline can make Calendar15 available in the last fifteen minutes. Its rehearsal experience and calendar delivery follow separately.
+
+The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md) and [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md).
