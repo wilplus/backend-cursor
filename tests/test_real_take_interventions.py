@@ -18,6 +18,7 @@ from config import Config
 from services import real_take_interventions as interventions, real_take_reviews, vv_suite
 from services.processing_authorization import ProcessingAuthorizationError, ProcessingAuthorizationService
 from services.refusal import Refusal
+from tests.fakes import FakeSupabaseClient
 
 WORDS = [
     {"text": "Here's", "start_ms": 1000, "end_ms": 1280},
@@ -26,6 +27,42 @@ WORDS = [
 ]
 SCOPE = ["curator", "take", "recording", "grant", "review", "1"]
 
+
+def test_counts_use_saved_fragment_judgments_across_all_currently_eligible_takes(monkeypatch):
+    takes = [{"id": name, "recording_id": f"recording-{name}", "grant": "current",
+              "created_at": "2026-12-02", "take_index": 1} for name in ("a", "b", "c", "withdrawn")]
+
+    def review(review_id, take_id, kind, grant="current"):
+        return {"review_id": review_id, "take_id": take_id, "kind": kind, "grant_id": grant,
+                "recording_id": f"recording-{take_id}"}
+
+    saved = [review("one", "a", "error"), review("two", "a", "control"),
+             review("unknown", "b", "unsure"), review("old-consent", "c", "praise", "past"),
+             review("withdrawn", "withdrawn", "praise")]
+
+    def slice_page(query, rows):
+        start, end = next(args for method, args, _ in reversed(query.calls) if method == "range")
+        return rows[start:end + 1]
+
+    def reviewed(query):
+        assert ("eq", ("version", 0), {}) in query.calls
+        assert ("eq", ("curator_id", "coach"), {}) in query.calls
+        assert ("is_", ("withdrawn_at", "null"), {}) in query.calls
+        (ids,) = next(args[1:] for method, args, _ in reversed(query.calls) if method == "in_")
+        return slice_page(query, [row for row in saved if row["take_id"] in ids])
+
+    client = FakeSupabaseClient({"v2_sessions": lambda query: slice_page(query, takes),
+                                 "real_take_reviews": reviewed})
+    database = SimpleNamespace(client=client)
+    monkeypatch.setattr(real_take_reviews, "COUNT_PAGE", 2)
+    monkeypatch.setattr(real_take_reviews, "_eligible",
+                        lambda _database, rows: [row for row in rows if row["id"] != "withdrawn"])
+    assert real_take_reviews.progress(database, "coach") == {
+        "takes_reviewed": 1, "takes_to_review": 2, "reviewed_fragments": 2, "first_picker_target": 200,
+    }
+    assert [item["reviewed"] for item in real_take_reviews.page(database, "coach", "waiting", 0)["items"]] == [
+        True, False, False,
+    ]
 
 @pytest.mark.parametrize(("cue", "delta", "tool", "direction"), [
     ("speech_rate_wpm", 2, "sniper", "slower"),

@@ -30,6 +30,8 @@
 
 ### Waiting Room review of real Takes
 
+N740 gives eligible chat Takes the developer Waiting Room. Recorded and imported examples open under **Experiments → Recorded examples**. The Waiting Room counts a Take as reviewed after its first saved judgment other than **Unsure**. Its first Picker collection counter counts each exact fragment once, with a starting target of 200 reviewed fragments. A separately held-out dataset and the eligibility checks still apply before training.
+
 1. Once an eligible Take is ready, put its proposed clips in the Waiting Room. From the same screen the reviewer can open the original Take, even when it has no Picker nomination.
 2. Let the reviewer select a start and end on the original timeline or narrow a candidate. Play those bounds and show the corresponding transcript. Save the original Take, the exact selection, where the candidate came from, and the original nomination when it exists. Keep the recording itself intact.
 3. Before showing any machine suggestion or measurements, save the reviewer's decision and their own description of what they heard. For example, select the last four words and write “The key phrase speeds up and gets hard to follow.” The reviewer can also say the clip needs no correction.

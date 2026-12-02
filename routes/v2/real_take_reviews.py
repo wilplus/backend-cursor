@@ -15,6 +15,8 @@ _ROOT = "/user/speaking-patterns/real-takes"
 @v2_bp.route(_ROOT, methods=["GET"])
 @require_founder
 def waiting_room_real_takes():
+    if request.args.get("view") == "progress":
+        return _json(real_take_reviews.progress(db, str(request.user_id)))
     offset = min(1_000_000, max(0, request.args.get("offset", 0, type=int)))
     return _json(real_take_reviews.page(db, str(request.user_id), request.args.get("room"), offset))
 
