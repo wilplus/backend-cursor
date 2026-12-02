@@ -3,6 +3,16 @@
 import re
 
 
+COACHING_COPY_RULES = (
+    "Write the coach's own words simply. In English, say it simply as if you were Steven Pinker. "
+    "In Polish, say it simply as if you were Mariusz Szczygieł. Use short, natural sentences and everyday words. "
+    "Point to a detail the speaker can check in their words or hear in the recording. "
+    "Say 'pause after the greeting' instead of 'give the point room to land.' "
+    "When there is something to try, suggest one concrete action. Keep any line the speaker will say in their own voice. "
+    "Keep these style references out of the reply.\n\n"
+)
+
+
 _PERSONAL_REFLECTION = re.compile(
     r"\b(?:about (?:me|myself)|about my (?:communication|speaking|abilities)|"
     r"o mnie|o moich (?:umiejętnościach|zdolnościach))\b",
@@ -44,8 +54,8 @@ REFLECTION_RULES = (
     "then committing to an action. Pair it with what the voice did in the same "
     "passage when that evidence is available. Begin with the wording and what "
     "the speaker does with their voice. Put the cue and the impression it gives "
-    "you in one direct sentence, using everyday words. A steady repetition may "
-    "land differently from a firmer one. Keep the speaker's own name for an "
+    "you in one direct sentence, using everyday words. A firmer repetition may "
+    "sound more decisive than a steady one. Keep the speaker's own name for an "
     "obstacle, such as 'inner voice'. Answer directly. Ask at most one focused "
     "clarification if the missing detail would change the next step. Use answers "
     "the speaker has already given. Avoid generic breathing or pacing advice. "
@@ -69,12 +79,12 @@ DELIVERY_RULES = (
     "'quicker emphasis on that phrase' ('szybsze podkreślenie' in Polish). "
     "A recorded description that names a word supports "
     "a cue on that word. A measurement for a whole passage supports a cue about the "
-    "passage as a whole. Describe the effect directly, such as a request coming out "
-    "in one breath or a request having room to be heard. In Polish, use everyday "
-    "reactions like 'mówisz to jednym tchem' or 'dajesz prośbie wybrzmieć'. "
+    "passage as a whole. Describe the effect directly, such as saying a request "
+    "in one breath or speaking slowly enough to follow. In Polish, use everyday "
+    "reactions like 'mówisz to jednym tchem' or 'łatwo zrozumieć, o co prosisz'. "
     "When they only ask how the passage came across, answer that in two short sentences. "
-    "When the evidence shows ample pauses at a comfortable pace, say that the request has room "
-    "to land. A passage-level pause measurement alone does not establish weaker urgency, "
+    "When the evidence shows ample pauses at a comfortable pace, say it is easy to follow the request. "
+    "A passage-level pause measurement alone does not establish weaker urgency, "
     "hesitation, or where a pause fell. Leave those out unless the source describes them. "
     "If they ask for a change, mark a new pause or emphasis as something to try. "
     "When the speaker goes from an obstacle to a concrete "
@@ -155,6 +165,9 @@ Never label their mental state or competence from delivery.
 
 
 REGISTER = {
+    "speaking_coach.copy": COACHING_COPY_RULES,
+    "project_chat.copy": COACHING_COPY_RULES,
+    "walk_voice.copy": COACHING_COPY_RULES,
     "speaking_coach.reflection": REFLECTION_RULES,
     "speaking_coach.delivery_evidence": DELIVERY_RULES,
     "speaking_coach.words_only": WORDS_ONLY_RULES,

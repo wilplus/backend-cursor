@@ -12,7 +12,9 @@ from __future__ import annotations
 
 from typing import Optional
 
-SYSTEM = (
+from services.prompts.coaching_evidence import COACHING_COPY_RULES
+
+SYSTEM = COACHING_COPY_RULES + (
     "You are a communication coach helping software engineers improve how "
     "they sound in professional presentations. You never invent facts. You "
     "never add information that wasn't in the original sentence. You only "

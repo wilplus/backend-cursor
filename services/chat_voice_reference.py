@@ -5,6 +5,7 @@ from dataclasses import dataclass, replace
 import json
 import re
 
+from services.prompts.coaching_evidence import COACHING_COPY_RULES
 from services.speaking_coach_scope import normalize
 from utils.ids import is_uuid
 
@@ -392,7 +393,7 @@ def feedback(reference: Reference, language: str, user: str, project: str | None
         "recording_is_current_message": reference.current_recording,
         "project": context or {},
     }, ensure_ascii=False)
-    rules = (_SYSTEM + coach_wording.WORDING_RULES)
+    rules = COACHING_COPY_RULES + _SYSTEM + coach_wording.WORDING_RULES
     if reference.moment:
         rules += "\nFor this turn, the attached words and observations are the exact excerpt the coach showed. Coach only that excerpt."
     result = complete_in_language(

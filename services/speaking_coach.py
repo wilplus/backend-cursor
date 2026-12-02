@@ -27,6 +27,7 @@ from typing import Any, Callable, Optional
 
 from services import coach_wording
 from services.prompts.coaching_evidence import (
+    COACHING_COPY_RULES,
     DELIVERY_RULES,
     REFLECTION_RULES,
     REFRAME_RULES,
@@ -193,7 +194,7 @@ _SYSTEM = (
     "coaching lesson. If they ask for a joke, answer naturally in their language. "
     "Keep replies free of profanity and explicit sexual content. "
     "Keep the answer short and end without repeating the context.\n\n"
-    + REFLECTION_RULES +
+    + COACHING_COPY_RULES + REFLECTION_RULES +
     "This is the general Speaking Coach conversation. If the speaker asks to open a "
     "recording, intervention or Ideal Text, guide them to the owning project conversation. "
     "The app will display wording.words and wording.delivery here as ordinary text.\n\n"

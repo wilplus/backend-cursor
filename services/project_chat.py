@@ -34,6 +34,7 @@ from services.content_language import (
 from services.llm_config import SPEC_PROJECT_CHAT, SPEC_PROJECT_CHAT_TAKE
 from services.lounge_messages import speaking_coach_feature
 from services.prompts.coaching_evidence import (
+    COACHING_COPY_RULES,
     DELIVERY_RULES,
     PRACTICE_HANDOFF_RULES,
     REFLECTION_RULES,
@@ -1740,7 +1741,7 @@ def _model_turn(
             "reference": "practice_passage", "take": source.take_number, "evidence": evidence,
         }
     user_prompt = json.dumps(prompt, ensure_ascii=False, sort_keys=True)
-    system = REFLECTION_RULES + coach_wording.WORDING_RULES
+    system = COACHING_COPY_RULES + REFLECTION_RULES + coach_wording.WORDING_RULES
     if context.current_take.get("transcript") or passages:
         system += "\n\n" + (DELIVERY_RULES if _has_delivery(passages, review, later_only) else WORDS_ONLY_RULES)
     system += "\n\n" + _SYSTEM + f"\nRequested tone: {_tone(question)}."
