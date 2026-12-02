@@ -18293,3 +18293,9 @@ The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/b
 Remove the Plan sheet and its chat links, kickoff and summary questions, coach booking calendar, checkout and meeting offers. Old booking confirmations and the access and deletion paths for saved records remain available. Written Take review stays separate. Calendar15 is the proposed standalone solo rehearsal with WillpowerLab, before the speaker's own event.
 
 The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md) and [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md).
+
+**N740 · Give Real Takes their own Waiting Room and show review progress** (founder, General Design chat, 2 December 2026). Updates N722 and N731.
+
+Show eligible full Takes from chat in the developer Waiting Room. Keep Act it and imported moments accessible under Recorded examples in Experiments. Include separate counts of Takes with and without a saved, non-unsure human judgment. Count each exact fragment with such a judgment once toward the first Picker collection target of 200 reviewed fragments. Evaluating a candidate model requires a separate held-out set. The counts stay in the founder workbench.
+
+The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md#waiting-room-review-of-real-takes) and [AI voice in practice](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ai-voice-practice.md#training).
