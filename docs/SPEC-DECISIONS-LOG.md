@@ -18341,3 +18341,9 @@ The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/b
 An audio file uploaded for the first Take belongs to the chat it was uploaded from. Use the speaking topic already saved in that chat's Setup. Keep the saved Take, feedback and Setup conversation together when the upload finishes and after reload. The raw transcript opens directly as readable text in recording order.
 
 The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md) and [Recording screens](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/recording-screens.md).
+
+**N748 · Offer an audible moment when the speaker is unsure after a Take** (founder, Speaking Coach chat, 2 December 2026). Extends N691 and N741.
+
+When the coach asks which moment to revisit after a Take and the speaker is unsure, the coach picks a useful playable fragment from that Take and offers it in the reply. Continue the review of the recording. If no fragment is playable, say so and keep the conversation on that Take.
+
+The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
