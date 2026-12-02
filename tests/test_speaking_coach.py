@@ -253,6 +253,53 @@ def test_a_typed_delivery_question_without_a_recording_offers_two_choices(questi
     assert not advice.get("suggested_actions")
 
 
+@pytest.mark.parametrize(("ask", "accepted", "heard"), [
+    ("How do I sound?", "Yes, please.", "I haven’t heard you speak in this chat"),
+    ("Jak mówię, twoim zdaniem?", "Tak, proszę.", "Nie słyszałem jeszcze"),
+])
+def test_selected_chat_stays_silent_until_the_speaker_chooses_audio(ask, accepted, heard):
+    from services import chat_query
+
+    database = FakeDB()
+    rows = []
+
+    def turn(text):
+        return chat_query.answer_chat(
+            database, user_id=USER, question=text, history=[], context=None,
+            app_config=_config(), finalize=lambda reply, _intent: reply, own_chat_id="fresh-chat",
+        )
+
+    with patch("services.chat_practice.speaking_rows", return_value=rows), \
+            patch("services.own_chats.read_chats", return_value=[]), \
+            patch("services.speaker_insights.answer", side_effect=AssertionError("global insights")), \
+            patch("services.llm.chat_complete", side_effect=AssertionError("generated audio assessment")):
+        first = turn(ask)
+        assert heard in first["answer"]
+        rows.append({"role": "bot", "kind": "text", "body": first["answer"], "metadata": first})
+        ready = turn(accepted)
+    assert first["suggested_actions"] == ["record_short_clip", "general_speaking_advice"]
+    assert ready["row_metadata"] == {"chat_recording_ready": True}
+    assert database.takes.calls["many"] == 0
+
+
+def test_archived_scope_retrieves_an_exactly_named_recording_or_waits_for_permission():
+    database = FakeDB()
+    chats = [{"id": "archived-chat", "arc_id": "project-a", "title": "Board Update", "archived_at": "yesterday"},
+             {"id": "other-chat", "arc_id": "project-b", "title": "Quarterly Results"}]
+    with patch("services.own_chats.read_chats", return_value=chats):
+        offer, _, scope = speaking_coach.personal_recording_scope(database, USER, "What patterns do you notice in my speaking?", [], "en")
+        rows = [{"kind": "text", "role": "bot", "metadata": offer["row_metadata"]}]
+        accepted = speaking_coach.personal_recording_scope(database, USER, "Include archived chats", rows, "en")
+        named = speaking_coach.personal_recording_scope(database, USER, "How did I sound in Board Update?", [], "en")
+    assert offer["suggested_actions"] == ["include_archived_chats", "focus_this_chat"]
+    assert scope == frozenset()
+    assert accepted[0] is None
+    assert accepted[2] == frozenset({"project-a"})
+    assert named[0] is None
+    assert named[2] == frozenset({"project-a"})
+    assert database.takes.calls["many"] == 0
+
+
 @pytest.mark.parametrize(("first", "timing", "timing_question", "offer_words"), [
     ("i wanna learn how to be less stressed before the speech", "the one I need to give soon!",
      "When is the speech?", "record a Take"),

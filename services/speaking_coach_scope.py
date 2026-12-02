@@ -97,6 +97,7 @@ class TalkScope:
     recent_pair: bool = False
     take_id: str = ""
     snippet_id: str = ""
+    archived: bool = False
 
 
 def continues_passage(question: str, *, rehearsal_only: bool = False) -> bool:
@@ -143,6 +144,14 @@ def _named_projects(text: str, projects: dict[str, set[str]]) -> set[str]:
         other_start <= start and other_end >= end and (other_start, other_end) != (start, end)
         for _, other_start, other_end in matches
     )}
+
+
+def named_recording_projects(question: str, takes: list[dict], chats: list[dict]) -> set[str]:
+    titles = _topics(takes)
+    for chat in chats:
+        if (arc := chat.get("arc_id")) and (title := normalize(str(chat.get("title") or ""))):
+            titles.setdefault(str(arc), set()).add(title)
+    return _named_projects(normalize(question), titles)
 
 
 def _prior_question(history: list[dict]) -> str:

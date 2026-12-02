@@ -763,15 +763,15 @@ golden eval set. Do not edit by hand: change the test or the eval, then run the 
 
 *Why:* Founder #2: bubbles must never disappear; founder 2026-10-20: the chat keeps the order it shows. The harness is tests/chat_route_fakes.py; what the chat answers is pinned in test_chat_answers.py.
 
-### As a speaker correcting a recorded passage, I want the Sniper in the reply and the mic to check my retry before the next example.
+### As a speaker correcting a recorded passage, I want the Sniper in the reply and the mic to check my retry, then let me move on.
 
 `tests/test_chat_practice.py` · Story
 
 - **O1** The published passage opens the Sniper with its exact words.
-- **O2** A comparable improved retry advances to an opening-emphasis example.
-- **O3** An off-cue or unmeasurable retry keeps the same actionable exercise.
+- **O2** A comparable improved retry closes the target without another correction.
+- **O3** An off-cue or unmeasurable retry offers one optional same-target attempt.
 
-*Why:* Coach chat instruction, 24 November 2026.
+*Why:* N741 keeps progress grounded in the retry and stops unnecessary corrections.
 
 ### As the founder, I can compare and activate Mistral one text surface at a time without moving Whisper, strong reasoning, or an unapproved production path away from OpenAI.
 

@@ -1136,9 +1136,27 @@ def _failure_from_debug(debug: Any) -> Optional[dict]:
     }
 
 
+def _librarian_personal_context(database, user_id, question, app_config, evidence_scope):
+    from services import speaker_memory
+    from services import voice_notebook as notebook
+    from services.parallel import run_in_parallel
+
+    @functools.cache
+    def memory():
+        if not user_id or evidence_scope is not None:
+            return ""
+        return "".join(run_in_parallel(
+            lambda: speaker_memory.prompt_block(speaker_memory.note_for(database, user_id)),
+            lambda: speaker_memory.history_for(database, user_id, question),
+            lambda: notebook.prompt_block(database, user_id),
+        ))
+
+    return memory, _life_context(user_id, question, app_config) if evidence_scope is None else ""
+
+
 def _librarian(database, user_id, question, history, app_config,
                context=None, *, coach=True, topic=None,
-               presentation_id=None, session_has_recording=False) -> tuple[dict, str]:
+               presentation_id=None, session_has_recording=False, evidence_scope=None) -> tuple[dict, str]:
     """Path A — the librarian's answer. S1: the one contextual button the FE
     renders is kept only when it is a known value.
 
@@ -1146,8 +1164,6 @@ def _librarian(database, user_id, question, history, app_config,
     speaker, their status card (``services.chat_app_context``); the feature
     it opens becomes a chip, an offer bubble or a link."""
     from services import chat_app_context as app
-    from services import speaker_memory
-    from services import voice_notebook as notebook
     from services.feedback_check import CHAT_FACTS as feedback_facts
     from services.will_question import CHAT_FACTS as will_facts
     if not user_id:
@@ -1158,29 +1174,18 @@ def _librarian(database, user_id, question, history, app_config,
     coach_reply = coach and speaking_coach.answer(
         database, user_id, question, history=history, app_config=app_config,
         topic=topic, presentation_id=presentation_id,
-        session_has_recording=session_has_recording,
+        session_has_recording=session_has_recording, evidence_scope=evidence_scope,
     )
     if coach_reply:
         payload, debug = coach_reply
-        row_metadata = payload.get("row_metadata")
-        extra = {"row_metadata": row_metadata} if row_metadata else {}
-        if actions := payload.get("suggested_actions"):
-            extra["suggested_actions"] = actions
+        extra = {key: payload[key] for key in ("row_metadata", "suggested_actions") if payload.get(key)}
         return _reply(payload["answer"], debug=debug, suggested_action=payload.get("suggested_action"),
                       **extra), "speaking_coach"
     admin_notes = _admin_notes(database, user_id)
-    life_context = _life_context(user_id, question, app_config)
     # The status card costs several reads: it is read on first use, once.
     card = functools.cache(
         lambda: app.status_card(database, user_id) if user_id else None)
-    # The speaker's private note and the pieces of their own history that
-    # match the question (services.speaker_memory), read side by side, once,
-    # on first use. Signed-in speakers only.
-    from services.parallel import run_in_parallel
-    memory = functools.cache(lambda: "".join(run_in_parallel(
-        lambda: speaker_memory.prompt_block(speaker_memory.note_for(database, user_id)),
-        lambda: speaker_memory.history_for(database, user_id, question),
-        lambda: notebook.prompt_block(database, user_id))) if user_id else "")
+    memory, life_context = _librarian_personal_context(database, user_id, question, app_config, evidence_scope)
     from services.master_doc_rag import answer_question
     payload, debug = answer_question(
         question, history=history, admin_dont_ask_notes=admin_notes,
@@ -1373,23 +1378,10 @@ def answer_chat(database, *, user_id, question: str, history, context,
     through to the next one."""
     question = question.strip()
     if project_id and user_id:
-        from services import project_chat
-        stop = _coach_intercept(database, user_id, question, context, history, app_config, project_id, take_id)
+        stop = _coach_intercept(database, user_id, question, context, history, app_config, project_id, take_id, scoped=True)
         if stop:
             return finalize(*stop)
-        focus = context.get("review_focus") if isinstance(context, dict) else None
-        live_feedback = isinstance(context, dict) and context.get("live_take_feedback") is True
-        review_options: dict[str, Any] = {}
-        if focus is not None:
-            review_options["review_focus"] = focus
-        if live_feedback:
-            review_options["live_take_feedback"] = True
-        if user_client_id:
-            review_options["user_client_id"] = user_client_id
-        return finalize(*project_chat.answer(
-            database, str(user_id), str(project_id), question,
-            take_session_id=take_id, **review_options,
-        ))
+        return finalize(*_project_coaching_turn(database, user_id, project_id, question, context, take_id, user_client_id))
     if own_chat_id and user_id:
         history = thread_history(database, user_id, question, user_client_id, own_chat_id=own_chat_id)
     elif screen:
@@ -1398,13 +1390,13 @@ def answer_chat(database, *, user_id, question: str, history, context,
         history = thread_history(database, user_id, question, user_client_id) or history
     ordinary_coach = bool(own_chat_id or place == "speaking") and bool(
         getattr(app_config, "SPEAKING_COACH_ENABLED", False))
-    if ordinary_coach:
-        stop = _coach_intercept(database, user_id, question, context, history, app_config)
-        if stop:
-            return finalize(*stop)
-        voice = _coach_recorded_turn(database, user_id, user_client_id, question, history, context, own_chat_id)
-        if voice is not None:
-            return finalize(voice, "speaking_coach")
+    evidence_scope = None
+    if ordinary_coach and user_id:
+        reply, evidence_scope = _personal_coaching_turn(
+            database, user_id, question, history, context, app_config, user_client_id, own_chat_id,
+        )
+        if reply:
+            return finalize(*reply)
     for failure, intercept in _intercepts(user_id, app_config, ordinary_coach=ordinary_coach):
         try:
             claimed = intercept(user_id, question, context, history)
@@ -1415,12 +1407,54 @@ def answer_chat(database, *, user_id, question: str, history, context,
             logger.warning("chat/query: " + failure, *args)
     return finalize(*_librarian(
         database, user_id, question, history, app_config, context,
-        coach=ordinary_coach, topic=_chat_topic(context), presentation_id=project_id or "default",
-        session_has_recording=bool(take_id),
+        coach=ordinary_coach, topic=_chat_topic(context), presentation_id=project_id or own_chat_id or "default",
+        session_has_recording=bool(take_id) or bool(evidence_scope), evidence_scope=evidence_scope,
     ))
 
 
-def _coach_recorded_turn(database, user_id, user_client_id, question, history, context, own_chat_id=None):
+def _project_coaching_turn(database, user_id, project_id, question, context, take_id, user_client_id):
+    from services import project_chat
+
+    fields = context if isinstance(context, dict) else {}
+    options = {key: fields[key] for key in ("review_focus", "live_take_feedback") if fields.get(key)}
+    if user_client_id:
+        options["user_client_id"] = user_client_id
+    return project_chat.answer(database, str(user_id), str(project_id), question, take_session_id=take_id, **options)
+
+
+def _personal_coaching_turn(database, user_id, question, history, context, app_config, user_client_id, own_chat_id):
+    scope = frozenset()
+    from services import chat_practice, speaking_coach
+    from services.content_language import resolve_content_language
+
+    stop = _coach_intercept(database, user_id, question, context, history, app_config, scoped=True)
+    if stop:
+        return stop, scope
+    rows = chat_practice.speaking_rows(database, str(user_id), own_chat_id=own_chat_id)
+    voice = _coach_recorded_turn(database, user_id, user_client_id, question, history, context, own_chat_id, rows=rows)
+    if voice is not None:
+        return (voice, "speaking_coach"), scope
+    language = resolve_content_language(typed_message=question)
+    transition = chat_practice.move_on(question, rows, str(user_id), language) or chat_practice.appraisal_reply(
+        question, rows, str(user_id), language,
+    )
+    if transition:
+        return (_reply(transition[0], row_metadata=transition[1]), "speaking_coach"), scope
+    if action := speaking_coach.recording_action(question, rows, language):
+        return (_reply(**action), "speaking_coach"), scope
+    choice, search, scope = speaking_coach.personal_recording_scope(
+        database, str(user_id), question, rows, language, own_chat_id=own_chat_id,
+    )
+    if choice:
+        return (_reply(**choice), "speaking_coach"), scope
+    if search != question:
+        payload = _librarian(database, user_id, search, [], app_config, context,
+                             evidence_scope=scope, session_has_recording=True)
+        return payload, scope
+    return None, scope
+
+
+def _coach_recorded_turn(database, user_id, user_client_id, question, history, context, own_chat_id=None, *, rows=None):
     """Answer a guided practice or cited chat clip."""
     from services import chat_practice, chat_voice_reference
     from services.content_language import resolve_content_language
@@ -1430,7 +1464,10 @@ def _coach_recorded_turn(database, user_id, user_client_id, question, history, c
     user = str(user_id)
     if not user_client_id:
         return None
-    rows = chat_practice.speaking_rows(database, user, own_chat_id=own_chat_id) if own_chat_id else None
+    if practice := chat_practice.recorded_retry(database, user, user_client_id, None, question):
+        return _reply(practice[0], row_metadata=practice[1])
+    if rows is None and own_chat_id:
+        rows = chat_practice.speaking_rows(database, user, own_chat_id=own_chat_id)
     if shown := chat_voice_reference.answer_shown_clip(
         database, user, user_client_id, question, rows, own_chat_scoped=bool(own_chat_id),
     ):
@@ -1450,7 +1487,8 @@ def _coach_recorded_turn(database, user_id, user_client_id, question, history, c
     }
 
 
-def _coach_intercept(database, user_id, question, context, history, app_config, project_id=None, take_id=None):
+def _coach_intercept(database, user_id, question, context, history, app_config, project_id=None, take_id=None,
+                     *, scoped=False):
     from services.chat_intents import detect_chat_intent
 
     safety = detect_chat_intent(question)
@@ -1464,7 +1502,7 @@ def _coach_intercept(database, user_id, question, context, history, app_config, 
         offered = _human_coach_handoff(database, user_id, question, project_id, take_id)
         if offered:
             return offered, "human_coach_handoff"
-    if user_id:
+    if user_id and not scoped:
         insights = _speaker_insights(database, user_id, question)
         if insights:
             return insights, "speaker_insights"

@@ -15,6 +15,7 @@ from utils.ids import is_uuid
 META = "chat_practice"
 REPLY_ID = "chat_practice_reply_id"
 COMPLETED = "chat_practice_completed"
+RESOLUTION = "chat_practice_resolution"
 SIGNATURE = "chat_practice_signature"
 RECORDING_FOCUS = "speaking_recording_focus"
 _SIGNED_FIELDS = (META, COMPLETED, "coach_moment", "place", "arc_id", "take_session_id", "chat")
@@ -29,10 +30,6 @@ _PROBLEMS = ("rushed", "slow")
 _PACE_COPY = (
     "Możesz poprawić ten fragment utrzymując stałe tempo wypowiedzi! Spróbuj powtórzyć to jeszcze raz i utrzymać piłeczkę na środku paska.",
     "Try keeping a steady pace through this passage. Say it again and keep the ball in the middle of the bar.",
-)
-_OPENING_COPY = (
-    "Zauważyłem też, że możesz dodać nieco energii w pierwszej części zdania. Spróbuj powiedzieć to trochę bardziej w tym stylu.",
-    "Try bringing a little more energy to the opening. Here’s how that could sound.",
 )
 _PACE_DONE = (
     "Świetnie, tempo jest w porządku.",
@@ -59,12 +56,7 @@ def asks_to_correct(question: str) -> bool:
 def main_chat_continuation(database, user: str, turn: str, question: str, *, rows=None):
     from services.content_language import resolve_content_language
 
-    read = getattr(database, "get_lounge_message_by_client_id", None)
-    row = read(user, turn) if callable(read) else None
     language = resolve_content_language(typed_message=question)
-    if row and (row.get("metadata") or {}).get(REPLY_ID):
-        if retry := retry_reply(database, user, turn, None, language):
-            return retry
     from services.speaking_coach_scope import continues_passage
 
     if rows is None:
@@ -131,15 +123,16 @@ def _signature(user: str, reply: str, meta: dict) -> str | None:
     if not secret:
         return None
     fields = {key: meta.get(key) for key in _SIGNED_FIELDS}
-    if RECORDING_FOCUS in meta:  # Keep earlier offers' signatures valid.
-        fields[RECORDING_FOCUS] = meta[RECORDING_FOCUS]
+    for key in (RECORDING_FOCUS, RESOLUTION, "chat_practice_source"):  # Keep earlier signatures valid.
+        if key in meta:
+            fields[key] = meta[key]
     payload = json.dumps(["willab-chat-practice-v1", user, reply, fields],
                          sort_keys=True, separators=(",", ":"))
     return hmac.digest(secret.encode(), payload.encode(), "sha256").hex()
 
 
 def sign_bot_metadata(user: str, reply: str, meta: dict) -> None:
-    if (META in meta or COMPLETED in meta or RECORDING_FOCUS in meta) and (signature := _signature(user, reply, meta)):
+    if any(key in meta for key in (META, COMPLETED, RECORDING_FOCUS, RESOLUTION)) and (signature := _signature(user, reply, meta)):
         meta[SIGNATURE] = signature
 
 
@@ -202,6 +195,28 @@ def opening_retry_id(database, user: str, reply: str, arc: str, take: str, snipp
     return None
 
 
+def opening_after_completion(database, user: str, row: dict, arc: str, take: str, snippet: str, language: str):
+    """Offer the saved opening example only in response to an explicit audio request."""
+    from services.ai_voice_clip import _practice_allowed, chat_opening_selection, principal_for
+    from services.ai_voice_clone import available_to, voice_for
+
+    meta = _signed_bot_metadata(row, user)
+    if meta.get(COMPLETED) != _completion("pace", take, snippet):
+        return None
+    retry = (meta.get(RESOLUTION) or {}).get("retry_message_id")
+    if not is_uuid(retry) or not available_to(user) or not voice_for(database, user):
+        return None
+    if _practice_allowed(database, principal_for(database, take, user)):
+        return None
+    heard = authorized_retry(database, user, retry, arc, take, snippet)
+    if not heard or not chat_opening_selection(database, take, heard):
+        return None
+    moment = chat_moment_reference(arc, take, snippet, practise=True, intervention="ai_audio", playback=False)
+    plan = {"tool": "ai_audio", "words": heard["transcript"], "retry_message_id": retry}
+    return _offer(moment, plan, _copy(("Posłuchaj, jak może zabrzmieć początek.",
+                                     "Listen to how the opening could sound."), language))
+
+
 def published_pace(database, user: str, arc: str, take: str, language: str,
                    *, snippet: str | None = None, completed_rows: Any = ()) -> tuple[str, dict] | None:
     """Serve the Take's published Sniper only for the same recording and passage."""
@@ -237,25 +252,75 @@ def published_pace(database, user: str, arc: str, take: str, language: str,
 def offer_from_row(row: dict, user: str) -> tuple[dict, dict] | None:
     meta = _signed_bot_metadata(row, user)
     plan, moment = meta.get(META), meta.get("coach_moment")
-    if (not isinstance(plan, dict) or not isinstance(moment, dict) or plan.get("tool") not in ("sniper", "ai_audio")
+    if (not isinstance(plan, dict) or not isinstance(moment, dict)
+            or plan.get("tool") not in ("sniper", "ai_audio", "right_way")
             or not isinstance(plan.get("words"), str)):
         return None
     return moment, plan
 
 
 def repeat_offer(rows: Any, user: str, language: str):
-    latest: dict = next((row for row in reversed(rows or ()) if row.get("role") == "bot"
-                         and row.get("kind") == "text" and not row.get("chat_erased")), {})
+    latest = _open_offer(rows, user)
     current = offer_from_row(latest, user)
     if not current:
         return None
     moment, plan = current
     if plan["tool"] == "sniper":
         return _offer(moment, plan, _copy(_PACE_COPY, language))
+    if plan["tool"] == "right_way":
+        return _offer(moment, plan, _copy(
+            ("Powiedz tę samą myśl w sposób, który właśnie ćwiczyliśmy.",
+             "Try the same point with the delivery we just practised."), language,
+        ))
     return _offer(moment, plan, _copy(
         ("Posłuchaj przykładu i powtórz fragment z mocniejszym początkiem.",
          "Listen to the example, then try the passage with a stronger opening."), language,
     ))
+
+
+def _open_offer(rows, user: str) -> dict:
+    for row in reversed(rows or ()):
+        meta = _signed_bot_metadata(row, user)
+        if META in meta:
+            return row
+        if COMPLETED in meta or isinstance(meta.get(RESOLUTION), dict) and meta[RESOLUTION].get("keep_offer") is False:
+            break
+    return {}
+
+
+def move_on(question: str, rows, user: str, language: str):
+    if normalize(question) not in {
+        "move on", "let s move on", "next", "skip this", "idzmy dalej", "przejdzmy dalej", "pomin ten fragment",
+    }:
+        return None
+    offer = _open_offer(rows, user)
+    if reply := offer.get("client_id"):
+        return _copy(("Dobrze, idźmy dalej. Co chcesz osiągnąć tym wystąpieniem?",
+                      "Let’s move on. What do you want this talk to accomplish?"), language), {
+            RESOLUTION: {"reply_id": reply, "outcome": "stopped", "keep_offer": False},
+        }
+    return None
+
+
+def appraisal_reply(question: str, rows, user: str, language: str):
+    """Keep the speaker's own answer distinct from any audio comparison."""
+    latest = next((row for row in reversed(rows) if row.get("role") == "bot" and row.get("kind") == "text"), {})
+    pending = _signed_bot_metadata(latest, user).get(RESOLUTION)
+    if not isinstance(pending, dict) or pending.get("outcome") != "awaiting_appraisal":
+        return None
+    text = normalize(question)
+    if re.search(r"\b(?:harder|the same|still hard|not (?:any )?easier|not sure|trudniej|tak samo|nadal trudno|nie latwiej|nie wiem)\b", text):
+        response = ("Dzięki, że mówisz, jak to czujesz. Możemy zostawić ten fragment albo wrócić do tego, co Ci pomoże.",
+                    "Thanks for saying how it feels. We can leave this passage here or talk through what would help.")
+    elif re.search(r"\b(?:easier|more manageable|better equipped|latwiej|latwiejsz\w*|bardziej wykonaln\w*)\b", text):
+        response = ("To ważne, że ten moment wydaje Ci się łatwiejszy do opanowania. Możemy iść dalej.",
+                    "You said that moment feels easier to handle now. We can move on.")
+    else:
+        return None
+    return _copy(response, language), {
+        RESOLUTION: {"reply_id": pending["reply_id"], "outcome": "reported_appraisal", "keep_offer": False},
+        "chat_practice_appraisal": {"reply_id": pending["reply_id"], "speaker_report": question[:500]},
+    }
 
 
 def _completion(cue: str, take: str, clip: str) -> dict:
@@ -265,6 +330,91 @@ def _completion(cue: str, take: str, clip: str) -> dict:
 def _completed_pace(rows: Any, user: str, take: str, clip: str) -> bool:
     expected = _completion("pace", take, clip)
     return any(_signed_bot_metadata(row, user).get(COMPLETED) == expected for row in rows)
+
+
+def clip_exercise(turn: str, words: str, *, appraisal: bool) -> dict:
+    return {
+        "chat_practice_source": turn,
+        META: {"tool": "appraisal" if appraisal else "rewrite", "words": words},
+    }
+
+
+def _clip_retry(database, user: str, project: str | None, language: str,
+                reply_id: str, source: dict, original_reply: dict, heard: dict):
+    from services.lounge_voice_reply import read_attempt
+
+    meta = _signed_bot_metadata(original_reply, user)
+    original_id = meta.get("chat_practice_source")
+    plan = meta.get(META)
+    if not is_uuid(original_id) or not isinstance(plan, dict) or plan.get("tool") not in ("rewrite", "appraisal"):
+        return None
+    before = read_attempt(database, user, original_id, (project,))
+    if not before or not _same_personal_chat(database, user, source, before[0]):
+        return None
+    words = plan.get("words")
+    said = heard.get("transcript")
+    original_words = normalize(str(before[1].get("transcript") or ""))
+    outcome = "unresolved"
+    text = _UNHEARD_RETRY
+    extra: dict = {}
+    if isinstance(words, str) and isinstance(said, str) and _same_point(words, said, user, project or "", ""):
+        if plan["tool"] == "appraisal":
+            text = ("Na ile ten moment wydaje Ci się teraz do opanowania?",
+                    "How manageable does that moment feel now?")
+            outcome = "awaiting_appraisal"
+        elif original_words and normalize(said) != original_words:
+            text = ("Udało Ci się powiedzieć tę myśl w nowej wersji. Możemy iść dalej.",
+                    "You got that point across in the revised wording. We can move on.")
+            outcome = "improved"
+            extra[COMPLETED] = {"cue": "wording", "source_turn": original_id}
+    if outcome == "unresolved" and _had_unheard_try(database, user, reply_id):
+        text = _ENOUGH_TRIES
+        outcome = "stopped"
+    return _copy(text, language), {
+        **extra,
+        "chat_voice_focus": {"turn_id": source["client_id"], "source": "clip", "playback": False},
+        RESOLUTION: {"reply_id": reply_id, "outcome": outcome, "keep_offer": outcome == "unresolved"},
+    }
+
+
+_UNHEARD_RETRY = (
+    "Nie udało mi się porównać tej próby. Możesz nagrać ten fragment jeszcze raz albo przejść dalej.",
+    "I couldn’t compare that try. You can record the passage again or move on.",
+)
+_ENOUGH_TRIES = (
+    "Zostawmy ten fragment na teraz. Możemy wrócić do celu wystąpienia.",
+    "Let’s leave this passage here for now. We can go back to what you want the talk to do.",
+)
+
+
+def _had_unheard_try(database, user: str, reply: str) -> bool:
+    read = getattr(database, "get_lounge_messages_page", None)
+    if not callable(read):
+        return False
+    expected = {"reply_id": reply, "outcome": "unresolved", "keep_offer": True}
+    return any(_signed_bot_metadata(row, user).get(RESOLUTION) == expected
+               for row in read(user, limit=40) or ())
+
+
+def recorded_retry(database, user: str, turn: str, project: str | None, question: str):
+    """A linked attempt is evaluated before any earlier quote or general coaching."""
+    from services.content_language import resolve_content_language
+
+    read = getattr(database, "get_lounge_message_by_client_id", None)
+    if not callable(read):
+        return None
+    meta = (read(user, turn) or {}).get("metadata") or {}
+    reply_id = meta.get(REPLY_ID)
+    if not is_uuid(reply_id):
+        return None
+    language = resolve_content_language(typed_message=question)
+    if retry := retry_reply(database, user, turn, project, language):
+        return retry
+    exhausted = _had_unheard_try(database, user, reply_id)
+    return _copy(_ENOUGH_TRIES if exhausted else _UNHEARD_RETRY, language), {
+        RESOLUTION: {"reply_id": reply_id, "outcome": "stopped" if exhausted else "unresolved",
+                     "keep_offer": not exhausted},
+    }
 
 
 def _same_point(original: str, heard: str, user: str, arc: str, take: str) -> bool:
@@ -310,27 +460,30 @@ def _pace_rate(words: list[dict]) -> float | None:
     return len(words) * 60.0 / width if width > 0 else None
 
 
-def pace_landed(original: dict, retry: dict, reading: str) -> bool:
-    """Check the same direction the Sniper taught and avoid rewarding an overshoot."""
-    from config import Config
+def _pace_outcome(original: dict, retry: dict, reading: str) -> str:
+    """Compare the same timed passage and distinguish movement from a steady trace."""
     from services.coach_comment_drafter import metric_observations
     from services.tempo_stretch import stays_inside
 
     timed_retry = _spoken_words(retry)
     before, after = _pace_rate(_spoken_words(original)), _pace_rate(timed_retry)
     if before is None or after is None or reading not in _PROBLEMS:
-        return False
-    if metric_observations({"wpm": after}).get("pace") != "comfortable":
-        return False
-    stretch = {"id": "retry", "transcript": retry["transcript"], "words": timed_retry}
-    if not all(stays_inside([stretch], {"retry"}, side) for side in _PROBLEMS):
-        return False
-    # The established relative pace tolerance keeps small ASR and timing
-    # differences from turning a similar attempt into an improvement.
+        return "unresolved"
+    pace = metric_observations({"wpm": after}).get("pace")
+    if reading == "rushed" and pace == "a bit slow" or reading == "slow" and pace == "a bit fast":
+        return "same"
     change = Config.AI_VOICE_PACE_OVER_MEDIAN_RATIO
-    if reading == "rushed":
-        return before >= after * change
-    return after >= before * change
+    moved = before >= after * change if reading == "rushed" else after >= before * change
+    if not moved:
+        return "same"
+    stretch = {"id": "retry", "transcript": retry["transcript"], "words": timed_retry}
+    if pace == "comfortable" and all(stays_inside([stretch], {"retry"}, side) for side in _PROBLEMS):
+        return "met"
+    return "improved"
+
+
+def pace_landed(original: dict, retry: dict, reading: str) -> bool:
+    return _pace_outcome(original, retry, reading) == "met"
 
 
 def retry_reply(database, user: str, turn: str, project: str | None, language: str) -> tuple[str, dict] | None:
@@ -349,6 +502,8 @@ def retry_reply(database, user: str, turn: str, project: str | None, language: s
     row = database.get_lounge_message_by_client_id(user, reply_id) or {}
     if not _same_personal_chat(database, user, row, source):
         return None
+    if (row.get("metadata") or {}).get("chat_practice_source"):
+        return _clip_retry(database, user, project, language, reply_id, source, row, heard)
     if not (checked := offer_from_row(row, user)):
         return None
     moment, plan = checked
@@ -365,7 +520,30 @@ def retry_reply(database, user: str, turn: str, project: str | None, language: s
     original = owned_chat_moment(database, user, take, snippet)
     if not original or str(original[0].get("arc_id")) != arc or not practice_allowed(database, take):
         return None
-    return _hearing_reply(database, user, source["id"], project, language, moment, plan, original[1], heard)
+    return _take_retry_result(database, user, project, language, moment, plan, original[1], heard, source, reply_id)
+
+
+def _take_retry_result(database, user: str, project: str | None, language: str, moment: dict,
+                       plan: dict, original: dict, heard: dict, source: dict, reply_id: str):
+    answer, metadata = _practice_result(database, user, project, language, moment, plan, original, heard)
+    outcome = "improved" if COMPLETED in metadata else metadata.get("retry_outcome", "unresolved")
+    attempts = plan.get("attempts", 0)
+    if META in metadata and attempts >= 1:
+        answer = _copy(_ENOUGH_TRIES, language)
+        metadata = {}
+    elif META in metadata:
+        metadata[META] = {**metadata[META], "attempts": attempts + 1}
+    resolution = {"reply_id": reply_id, "outcome": outcome, "keep_offer": False}
+    if COMPLETED in metadata and plan["tool"] == "sniper" and is_uuid(source.get("id")):
+        resolution["retry_message_id"] = source["id"]
+    if META not in metadata:
+        metadata["coach_moment"] = chat_moment_reference(
+            moment["arc_id"], moment["take_session_id"], moment["snippet_id"], playback=False,
+        )
+    return answer, {
+        **metadata,
+        RESOLUTION: resolution,
+    }
 
 
 def suite_place(attempt: dict, moment: dict, right: dict) -> str | None:
@@ -397,45 +575,30 @@ def _suite_sentence(heard: dict, original: dict, language: str) -> str | None:
     return None
 
 
-def _with_line(answer: tuple[str, dict] | str, line: str | None):
-    if not line:
-        return answer
-    if isinstance(answer, tuple):
-        text, meta = answer
-        return f"{text} {line}", meta
-    return f"{answer} {line}"
-
-
-def _hearing_reply(database, user: str, message_id: str, project: str | None, language: str,
-                   moment: dict, plan: dict, original: dict, heard: dict) -> tuple[str, dict]:
-    return _with_line(
-        _practice_result(database, user, message_id, project, language, moment, plan, original, heard),
-        _suite_sentence(heard, original, language),
-    )
-
-
-def _practice_result(database, user: str, message_id: str, project: str | None, language: str,
+def _practice_result(database, user: str, project: str | None, language: str,
                      moment: dict, plan: dict, original: dict, heard: dict) -> tuple[str, dict] | str:
     retry = heard.get("metrics") or {}
     arc, take = moment["arc_id"], moment["take_session_id"]
     if not retry or not _same_point(plan["words"], heard.get("transcript") or "", user, arc, take):
-        return _offer(moment, plan, _copy(
-            ("Powtórz ten sam fragment jeszcze raz. Możesz go przeczytać albo powiedzieć własnymi słowami.",
-             "Try the same passage again. Read the line or say it in your own words."), language,
-        ))
+        return _offer(moment, plan, _copy(_UNHEARD_RETRY, language))
     if plan.get("tool") == "right_way":
         return _right_way_try(plan, heard, language, moment)
     if plan["tool"] == "ai_audio":
         return _opening_retry(database, user, project, moment, plan, heard, language)
-    if not pace_landed(original, heard, plan.get("reading", "")):
-        return _offer(moment, plan, _copy(_PACE_COPY, language))
+    outcome = _pace_outcome(original, heard, plan.get("reading", ""))
+    if outcome == "improved":
+        return _copy(("Tempo jest bliżej celu. Możemy iść dalej.",
+                      "The pace is closer to what we wanted. We can move on."), language), {
+            COMPLETED: _completion("pace", take, moment["snippet_id"]),
+        }
+    if outcome != "met":
+        line = _UNHEARD_RETRY if outcome == "unresolved" else (
+            "Jeśli chcesz spróbować jeszcze raz, trzymaj piłeczkę na środku. Możemy też iść dalej.",
+            "If you want one more try, aim to keep the ball in the middle. We can also move on.",
+        )
+        answer, metadata = _offer(moment, plan, _copy(line, language))
+        return answer, {**metadata, "retry_outcome": outcome}
     completed = {COMPLETED: _completion("pace", take, moment["snippet_id"])}
-    if opening := opening_example(database, user, moment, heard):
-        next_plan = {"tool": "ai_audio", "words": opening, "retry_message_id": message_id,
-                     "guidance": _copy(_OPENING_COPY, language)}
-        answer, metadata = _offer({**moment, "intervention": "ai_audio", "playback": False},
-                                  next_plan, _copy(_PACE_DONE, language))
-        return answer, {**metadata, **completed}
     return _copy(_PACE_DONE, language), completed
 
 
@@ -445,6 +608,12 @@ def _right_way_try(plan: dict, heard: dict, language: str, moment: dict) -> tupl
 
     attempt = (heard.get("metrics") or {}).get("vv")
     moved = movement(attempt, plan.get("error_vv"), plan.get("right_vv"))
+    if moved and moved["reading"] == "closer":
+        return _copy(("Ten fragment jest bliżej tego, co ćwiczyliśmy. Możemy iść dalej.",
+                      "That came closer to what we practised. We can move on."), language), {
+            COMPLETED: _completion("delivery", moment["take_session_id"], moment["snippet_id"]),
+            "vv_movement": moved,
+        }
     line = reading_line(moved, language) or _copy((
         "Nagraj ten fragment jeszcze raz.",
         "Record that part once more.",
@@ -453,20 +622,6 @@ def _right_way_try(plan: dict, heard: dict, language: str, moment: dict) -> tupl
     if moved:
         meta = {**meta, "vv_movement": moved}
     return text, meta
-
-
-def opening_example(database, user: str, moment: dict, heard: dict) -> str | None:
-    from services.ai_voice_clone import available_to, voice_for
-    from services.ai_voice_clip import _practice_allowed, chat_opening_selection, principal_for
-    from services.take_door import practice_allowed
-
-    take = moment["take_session_id"]
-    if not available_to(user) or not voice_for(database, user) or not practice_allowed(database, take):
-        return None
-    if _practice_allowed(database, principal_for(database, take, user)):
-        return None
-    selection = chat_opening_selection(database, take, heard)
-    return heard.get("transcript") if selection else None
 
 
 def _opening_retry(database, user: str, project: str | None, moment: dict, plan: dict, heard: dict, language: str):

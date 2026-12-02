@@ -1,10 +1,10 @@
 """STORY As a speaker correcting a recorded passage, I want the Sniper in
-         the reply and the mic to check my retry before the next example.
+         the reply and the mic to check my retry, then let me move on.
 OUTCOME O1 The published passage opens the Sniper with its exact words.
-        O2 A comparable improved retry advances to an opening-emphasis example.
-        O3 An off-cue or unmeasurable retry keeps the same actionable exercise.
+        O2 A comparable improved retry closes the target without another correction.
+        O3 An off-cue or unmeasurable retry offers one optional same-target attempt.
 PROVES O1, O2, O3 -> test_retry_advances_only_after_the_same_passage_lands
-WHY Coach chat instruction, 24 November 2026.
+WHY N741 keeps progress grounded in the retry and stops unnecessary corrections.
 """
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -28,8 +28,8 @@ def _say_at(rate):
             for index, word in enumerate(WORDS.split())]
 
 
-@pytest.mark.parametrize(("retry_wpm", "expected_tool"), [(141, "ai_audio"), (210, "sniper"), (79, "sniper")])
-def test_retry_advances_only_after_the_same_passage_lands(monkeypatch, retry_wpm, expected_tool):
+@pytest.mark.parametrize(("retry_wpm", "outcome"), [(141, "improved"), (166, "improved"), (210, "same"), (79, "same")])
+def test_retry_advances_only_after_the_same_passage_lands(monkeypatch, retry_wpm, outcome):
     original = {"id": SNIPPET, "transcript": WORDS, "words": _say_at(219)}
     database = SimpleNamespace(
         get_ideal_text_document_core=lambda *_: {"id": "snapshot", "source_take_session_id": TAKE},
@@ -55,24 +55,60 @@ def test_retry_advances_only_after_the_same_passage_lands(monkeypatch, retry_wpm
         "arc_id": ARC, "take_session_id": TAKE, "review_focus": {"step": "practise", "snippet_id": SNIPPET},
     }}
     monkeypatch.setattr("services.lounge_voice_reply.read_attempt", Mock(return_value=(source, heard)))
-    opening = Mock(return_value=WORDS)
-    monkeypatch.setattr(chat_practice, "opening_example", opening)
-
     result, next_meta = chat_practice.retry_reply(database, "user", TURN, ARC, "pl")
-    plan = next_meta["chat_practice"]
-    assert plan["tool"] == expected_tool
-    assert plan["words"] == WORDS
-    assert next_meta["coach_moment"]["snippet_id"] == SNIPPET
-    if expected_tool == "ai_audio":
-        assert result.startswith("Świetnie, tempo jest w porządku.")
-        assert plan["retry_message_id"] == MESSAGE
-        assert "dodać nieco energii" in plan["guidance"]
-        opening.assert_called_once()
+    resolution = next_meta[chat_practice.RESOLUTION]
+    assert (resolution["reply_id"], resolution["outcome"], resolution["keep_offer"]) == (REPLY, outcome, False)
+    if outcome == "improved":
+        assert "tempo" in result.lower()
+        assert chat_practice.META not in next_meta
+        assert next_meta[chat_practice.COMPLETED]["snippet_id"] == SNIPPET
+        assert resolution["retry_message_id"] == MESSAGE
+        assert next_meta["coach_moment"]["snippet_id"] == SNIPPET
     else:
         assert "piłeczkę" in result
-        opening.assert_not_called()
+        assert next_meta[chat_practice.META]["words"] == WORDS
+        assert next_meta[chat_practice.META]["attempts"] == 1
+    saved = {"client_id": TURN, "role": "bot", "kind": "text", "metadata": next_meta}
+    chat_practice.sign_bot_metadata("user", TURN, next_meta)
+    if outcome == "improved":
+        assert chat_practice.repeat_offer([offer_row, saved], "user", "pl") is None
     assert chat_practice.retry_reply(database, "someone-else", TURN, ARC, "pl") is None
     assert chat_practice.repeat_offer([offer_row], "user", "pl")[1]["chat_practice"]["words"] == WORDS
     metadata["chat_practice"]["words"] = "An altered offer"
     assert chat_practice.repeat_offer([offer_row], "user", "pl") is None
     assert chat_practice.retry_reply(database, "user", TURN, ARC, "pl") is None
+
+
+@pytest.mark.parametrize(("language", "appraisal", "before_words", "line", "report"), [
+    ("en", False, "There are various options on the table.", "I recommend approving the pilot.", ""),
+    ("pl", True, "Obawiam się pytania o koszty.", "Mam konkretne dane i mogę na nich oprzeć odpowiedź.", "Teraz jest łatwiej."),
+])
+def test_linked_mic_retry_keeps_wording_and_reported_appraisal_separate(
+    monkeypatch, language, appraisal, before_words, line, report,
+):
+    monkeypatch.setattr(chat_practice.Config, "SUPABASE_JWT_SECRET", "unit-test-secret")
+    chat = {"chat_id": "selected", "place": "speaking"}
+    original = {"client_id": MESSAGE, "metadata": chat}
+    retry = {"client_id": TURN, "metadata": {**chat, chat_practice.REPLY_ID: REPLY}}
+    offer = {**chat, **chat_practice.clip_exercise(MESSAGE, line, appraisal=appraisal)}
+    chat_practice.sign_bot_metadata("user", REPLY, offer)
+    bot = {"client_id": REPLY, "role": "bot", "kind": "text", "metadata": offer}
+    database = SimpleNamespace(get_lounge_message_by_client_id=lambda _user, key: {TURN: retry, REPLY: bot}.get(key))
+    audio = {MESSAGE: (original, {"transcript": before_words}),
+             TURN: (retry, {"transcript": line, chat_practice.REPLY_ID: REPLY})}
+    monkeypatch.setattr("services.lounge_voice_reply.read_attempt", lambda _db, _user, key, _projects: audio.get(key))
+
+    answer, metadata = chat_practice.recorded_retry(database, "user", TURN, None, line)
+    assert metadata["chat_voice_focus"]["turn_id"] == TURN
+    assert chat_practice.META not in metadata
+    if appraisal:
+        assert "opanowania" in answer
+        assert chat_practice.COMPLETED not in metadata
+        chat_practice.sign_bot_metadata("user", SNIPPET, metadata)
+        saved = {"client_id": SNIPPET, "role": "bot", "kind": "text", "metadata": metadata}
+        _, transition = chat_practice.appraisal_reply(report, [saved], "user", language)
+        assert transition["chat_practice_appraisal"]["speaker_report"] == report
+        assert chat_practice.COMPLETED not in transition
+    else:
+        assert "move on" in answer
+        assert metadata[chat_practice.COMPLETED]["source_turn"] == MESSAGE
