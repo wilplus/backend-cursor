@@ -1,6 +1,7 @@
 """Provider selection for stateless text chat completions.
 
-Personal conversation turns use Mistral. Outside those turns, a Mistral target is selected only when all of
+Personal conversation turns and the Waiting Room's exact Take instruction use Mistral.
+For other surfaces, a Mistral target is selected only when all of
 the following are true:
 
 * the surface is explicitly named in ``MISTRAL_TEXT_SURFACES``;
@@ -20,7 +21,7 @@ from dataclasses import dataclass
 from typing import Any, Optional
 
 from config import Config
-from services.llm_config import CHEAP_MODEL
+from services.llm_config import CHEAP_MODEL, REAL_TAKE_INSTRUCTION_SURFACE
 
 _mistral_conversation = ContextVar("mistral_conversation", default=False)
 
@@ -50,7 +51,8 @@ def resolve_chat_target(
 ) -> ChatTarget:
     """Return the provider/model target for one already-gated model call."""
     allowed = frozenset(getattr(config, "MISTRAL_TEXT_SURFACES", ()) or ())
-    if _mistral_conversation.get() or (str(surface) in allowed and str(resolved_model) == CHEAP_MODEL):
+    if (_mistral_conversation.get() or surface == REAL_TAKE_INSTRUCTION_SURFACE
+            or (str(surface) in allowed and str(resolved_model) == CHEAP_MODEL)):
         return ChatTarget(
             provider="mistral",
             model=str(getattr(config, "MISTRAL_MODEL", None) or "").strip(),

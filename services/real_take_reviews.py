@@ -441,6 +441,7 @@ def save(database: Any, curator: str, take_id: str, body: dict) -> dict:
                                  start, end) or {}
             selection = real_take_interventions.selected_words(words, start, end)
             proposal = real_take_interventions.propose(selection, snapshot, snapshot.get("cue_directions"))
+            proposal = real_take_interventions.draft_instruction(database, take, selection, proposal)
             # Save the independent observation and the machine snapshot in the
             # same guarded transaction. The proposal never reads the coach's answer.
             nomination = {**{k: v for k, v in snapshot.items() if k != "cue_directions"}, "proposal": proposal}
