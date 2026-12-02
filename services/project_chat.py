@@ -2293,7 +2293,57 @@ def _fill_live_review(context: ProjectChatContext, review: dict) -> None:
 
 
 
+_UNSURE_WHICH_MOMENT = re.compile(
+    r"(?:(?:sam[ao]? )?nie wiem(?: sam[ao]?)?|nie mam pojecia|nie jestem pew(?:ien|na)|"
+    r"trudno powiedziec|ty wybierz|i don t know(?: yet)?|not sure|i m not sure|"
+    r"no idea|you (?:choose|pick)|can you (?:choose|pick))"
+)
+_MOMENT_QUESTION = {
+    "do ktorego momentu chcesz wrocic", "which moment would you like to go back to",
+}
+
+
+def _choosing_review_moment(context: ProjectChatContext, review: Optional[dict]) -> bool:
+    anchor = _dict(_dict(review).get("anchor"))
+    if anchor and (anchor.get("step") != "feedback" or anchor.get("snippet_id")):
+        return False
+    if _dict(review).get("live"):
+        return True
+    latest = next((row for row in reversed(context.project_rows) if row.get("role") == "bot"), {})
+    meta = _dict(latest.get("metadata"))
+    return (meta.get("take_session_id") == context.take_session_id
+            and normalize(str(latest.get("body") or "")) in _MOMENT_QUESTION)
+
+
+def _suggest_review_moment(database, context: ProjectChatContext, state: ProjectChatState,
+                           question: str, language: str, review: Optional[dict]) -> tuple[dict, str] | None:
+    if not (_UNSURE_WHICH_MOMENT.fullmatch(normalize(question)) and _choosing_review_moment(context, review)):
+        return None
+    from services.lounge_clips import read_chat_moment
+
+    published = {m.get("snippet_id") for m in context.feedback_moments}
+    candidates = [item for item in context.recorded_passages
+                  if item.spoken_text and item.sources[0].take_id == context.take_session_id
+                  and item.sources[0].snippet_id]
+    candidates.sort(key=lambda item: (item.sources[0].snippet_id not in published,
+                                      item.source_type != "delivery_cues"))
+    metadata: dict = {"live_take_feedback": True, "review_focus": {"step": "feedback"}}
+    for item in candidates[:4]:
+        source = item.sources[0]
+        if source.snippet_id and read_chat_moment(database, context.user_id, source.take_id, source.snippet_id):
+            metadata["coach_moment"] = chat_moment_reference(
+                context.arc_id, source.take_id, source.snippet_id, playback=True,
+            )
+            text = "Zacznijmy od tego fragmentu. Posłuchaj." if language == "pl" else "Let’s start with this moment. Have a listen."
+            return _reply(context, state, text, fast_path=True, extra_metadata=metadata)
+    text = ("Nie mogę odtworzyć fragmentu tej próby. Możemy przyjrzeć się temu, co w niej mówisz."
+            if language == "pl" else "I couldn’t play a clip from this Take. We can look at what you said in it.")
+    return _reply(context, state, text, fast_path=True, extra_metadata=metadata)
+
+
 def _project_practice_transition(database, context, state, question, target_language, review):
+    if proposal := _suggest_review_moment(database, context, state, question, target_language, review):
+        return proposal
     user = context.user_id
     from services import chat_practice, speaking_coach
 

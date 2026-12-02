@@ -59,6 +59,48 @@ def _existing_guest_principal(repository: ProjectRepository) -> str | None:
     return verify_guest_owner(token, repository.get_principal(principal_id))
 
 
+def _create_or_reuse_project(repository, principal_id, display_name, setup, presentation_ref, chat):
+    if not chat:
+        project = repository.create_project(
+            project_id=str(uuid.uuid4()), owner_principal_id=principal_id,
+            display_name=display_name, setup=setup, presentation_ref=presentation_ref,
+        )
+        return project.id, project.display_name
+
+    # Concurrent requests for the same unlinked chat converge on one project.
+    # An existing link may also come from the normal microphone path.
+    existing = chat.get("arc_id")
+    project_id = str(existing or uuid.uuid5(uuid.NAMESPACE_URL, f"willpowerlab:chat-project:{chat['id']}"))
+    try:
+        row = repository.require_owned_project(project_id, principal_id)
+    except ProjectOwnershipError:
+        if existing:
+            raise
+        try:
+            project = repository.create_project(
+                project_id=project_id, owner_principal_id=principal_id,
+                display_name=display_name, setup=setup, presentation_ref=presentation_ref,
+            )
+        except ProjectOwnershipError:
+            row = repository.require_owned_project(project_id, principal_id)
+        else:
+            return project.id, project.display_name
+    return str(row["id"]), str(row.get("display_name") or display_name)
+
+
+def _chat_project_scope(body: dict, user_id: str | None) -> tuple[dict | None, str]:
+    from services import own_chats, speaking_setup
+
+    chat_id = body.get("own_chat")
+    if chat_id is None:
+        return None, ""
+    chat = own_chats.owned(db, user_id, chat_id) if user_id and isinstance(chat_id, str) and _is_valid_uuid(chat_id) else None
+    if not chat or chat.get("archived_at") or chat.get("deletion_requested_at"):
+        raise LookupError("Chat not found.")
+    topic = speaking_setup.load(db, user_id, chat_id).get("topic")
+    return chat, topic.strip() if isinstance(topic, str) else ""
+
+
 @v2_bp.route("/projects", methods=["POST"])
 @guest_identity_limit
 @optional_auth
@@ -84,10 +126,16 @@ def v2_create_project():
         return jsonify({"code": "INVALID_INPUT",
                         "error": "presentation_ref must be a string"}), 400
 
+    from services import own_chats
+
+    user_id = getattr(request, "user_id", None)
     repository = ProjectRepository(db)
     guest_token = None
     try:
-        user_id = getattr(request, "user_id", None)
+        chat, saved_topic = _chat_project_scope(body, user_id)
+        if saved_topic:
+            display_name = saved_topic[:200]
+            setup = {**setup, "topic": saved_topic}
         if user_id:
             principal = repository.owner_for_user(str(user_id))
         else:
@@ -101,21 +149,23 @@ def v2_create_project():
                 principal = repository.create_guest_owner(
                     issued.principal_id, issued.secret_hash)
                 guest_token = issued.token
-        project = repository.create_project(
-            project_id=str(uuid.uuid4()),
-            owner_principal_id=principal.id,
-            display_name=display_name,
-            setup=setup,
-            presentation_ref=presentation_ref,
+        project_id, name = _create_or_reuse_project(
+            repository, principal.id, display_name, setup, presentation_ref, chat,
         )
+        if chat:
+            linked = own_chats.attach_project(db, user_id, chat["id"], project_id)
+            if not linked or str(linked.get("arc_id")) != project_id:
+                return jsonify({"code": "CHAT_LINK_CONFLICT", "error": "Couldn’t open this chat’s project."}), 409
         payload = {
-            "project_id": project.id,
-            "display_name": project.display_name,
+            "project_id": project_id,
+            "display_name": name,
             "owner_principal_id": principal.id,
         }
         if guest_token:
             payload["guest_owner_token"] = guest_token
         return jsonify(payload), 201
+    except LookupError:
+        return jsonify({"code": "NOT_FOUND", "error": "Chat not found."}), 404
     except ProjectOwnershipError as error:
         return jsonify({"code": "PROJECT_CREATE_FAILED",
                         "error": str(error)}), 500
