@@ -18323,3 +18323,9 @@ The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AN
 In English, say it simply as if you were Steven Pinker. In Polish, say it simply as if you were Mariusz Szczygieł. Use short, everyday sentences and point to something specific the speaker can check in their words or recording. Give one simple action when the speaker has something to try. Keep the speaker’s own voice in lines written for them to say.
 
 The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md) and [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md).
+
+**N745 · The iPhone app does not follow the iPhone's text size, for now (founder, the Claude Code chat, 2 December 2026: "yes switch it off", then "all yes proceed with your build", after the test build cut off the right edge of every screen at "larger text").** Corrects N681 item 1; item 2, the edge swipe back, stays:
+1. **Off for now.** The app shows its pages at the standard size, as the website does in Safari, whatever the iPhone's text size. Was: the app zoomed its web view with the text size (`pageZoom`, up to 1.35 times).
+2. **Why:** on the founder's iPhone at "larger text" the app zoomed the page 1.12 times, and WebKit kept the layout at the screen's full width under that zoom, so the right tenth of every screen was cut off, the menu button and the ends of the bubbles included (measured 2 December 2026: devicePixelRatio 3.35, 428 points laid out, 382 visible). Narrowing the page's viewport to the visible width did not help.
+3. **Later, a decision of its own:** following the text size by enlarging only the text, so the layout wraps inside the screen. It would change how screens look, so it waits for the founder, after the design work under way (N661 item 3).
+No new words. No migration. No rules page: the app's shell has none.
