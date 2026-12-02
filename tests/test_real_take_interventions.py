@@ -28,6 +28,45 @@ WORDS = [
 SCOPE = ["curator", "take", "recording", "grant", "review", "1"]
 
 
+def test_real_take_preview_targets_are_scoped_to_ready_cues_after_observation(monkeypatch):
+    baseline = {"speech_seconds": 60, "cues": {
+        "speech_rate_wpm": {"mean": 156, "sd": 30},
+        "pause_share": {"mean": 0.18, "sd": 0.01},
+        "pitch_sd_st": {"mean": 2.7, "sd": 0.7},
+        "loudness_end_drop_db": {"mean": -3, "sd": 2},
+        "unrelated": {"mean": 0, "sd": 0},
+    }}
+    update = []
+
+    def get_baseline(user):
+        assert user == "speaker"
+        return baseline
+
+    take = {"id": "take", "user_id": "speaker", "created_at": "2026-12-02", "take_index": 1}
+    database = SimpleNamespace(client=FakeSupabaseClient(), get_user_vv_baseline=get_baseline)
+    monkeypatch.setattr(real_take_reviews, "_take", lambda *_: take)
+    monkeypatch.setattr(real_take_reviews, "_source", lambda *_: ([], WORDS, {}))
+    monkeypatch.setattr(real_take_reviews, "_events", lambda *_: update)
+    monkeypatch.setattr(real_take_reviews, "_better_takes", lambda *_: [])
+    assert real_take_reviews.open_take(database, "coach", "take")["feedback_targets"] == {}
+    update.append({
+        "review_id": "review", "version": 0, "start_ms": 1000, "end_ms": 2300,
+        "observation": {"words": "Here's the decision."},
+        "nomination": {"proposal": interventions.propose(WORDS, None)},
+    })
+    targets = real_take_reviews.open_take(database, "coach", "take")["feedback_targets"]
+    assert targets == {
+        "sniper": {"reference": 156, "tolerance": 30},
+        "pause": {"reference": 0.18, "tolerance": 0.04},
+        "pitch": {"reference": 2.7, "tolerance": 0.7},
+        "loudness": {"reference": -3, "tolerance": 2},
+    }
+    baseline["cues"]["pitch_sd_st"]["sd"] = float("nan")
+    assert "pitch" not in real_take_reviews.open_take(database, "coach", "take")["feedback_targets"]
+    baseline["speech_seconds"] = 59
+    assert real_take_reviews.open_take(database, "coach", "take")["feedback_targets"] == {}
+
+
 def test_counts_use_saved_fragment_judgments_across_all_currently_eligible_takes(monkeypatch):
     takes = [{"id": name, "recording_id": f"recording-{name}", "grant": "current",
               "created_at": "2026-12-02", "take_index": 1} for name in ("a", "b", "c", "withdrawn")]
@@ -149,7 +188,8 @@ def test_mistral_writes_the_exact_retry_instruction_after_the_source_permit(monk
 
 def test_waiting_room_saves_the_original_instruction_separately_from_the_coach_edit(monkeypatch):
     take_id = str(uuid.uuid4())
-    take = {"id": take_id, "principal": "speaker", "grant": "training-grant", "recording_id": "recording"}
+    take = {"id": take_id, "user_id": "speaker-account", "principal": "speaker",
+            "grant": "training-grant", "recording_id": "recording"}
     rows = []
     calls = []
 

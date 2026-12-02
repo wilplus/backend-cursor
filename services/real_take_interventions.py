@@ -5,6 +5,7 @@ import base64
 import binascii
 import hashlib
 import json
+import math
 import time
 import uuid
 from typing import Any
@@ -13,6 +14,7 @@ import httpx
 from itsdangerous import BadData, URLSafeSerializer
 
 from config import Config
+from services import vv_baseline
 from services.authorized_provider import AuthorizedProviderAdapter, ProviderCoordinates, protected_provider_scope
 from services.content_language import resolve_content_language
 from services.llm import chat_complete
@@ -33,6 +35,12 @@ _CUE_ACTIONS = {
     "loudness_end_drop_db": ("loudness", "hold_ending", None),
     "pitch_range_st": ("pitch", "more_variation", "less_variation"),
     "pitch_sd_st": ("pitch", "more_variation", "less_variation"),
+}
+_FEEDBACK_CUES = {
+    "sniper": ("speech_rate_wpm", 30.0, 420.0, 25.0),
+    "pause": ("pause_share", 0.0, 1.0, 0.08),
+    "pitch": ("pitch_sd_st", 0.0, 20.0, 1.0),
+    "loudness": ("loudness_end_drop_db", -40.0, 20.0, 3.0),
 }
 # Instruction and listener-facing success criterion for each direction.
 _CUES = {
@@ -72,6 +80,24 @@ def _problem(code="INVALID_INTERVENTION", status=400):
 
 def selected_words(words: list[dict], start: int, end: int) -> list[dict]:
     return [word for word in words if word["end_ms"] > start and word["start_ms"] < end]
+
+
+def feedback_targets(record: dict | None) -> dict[str, dict[str, float]]:
+    """Only the reference and tolerance needed by the private exercise preview."""
+    if not record or not vv_baseline.ready(record):
+        return {}
+    targets = {}
+    for tool, (cue, lower, upper, step) in _FEEDBACK_CUES.items():
+        slot = record["cues"].get(cue)
+        if not isinstance(slot, dict):
+            continue
+        mean, sd = slot.get("mean"), slot.get("sd")
+        if not isinstance(mean, (float, int)) or isinstance(mean, bool) or not lower <= mean <= upper:
+            continue
+        if not isinstance(sd, (float, int)) or isinstance(sd, bool) or not math.isfinite(sd) or sd < 0:
+            continue
+        targets[tool] = {"reference": round(mean, 3), "tolerance": round(max(step / 2, min(sd, step * 3)), 3)}
+    return targets
 
 
 def _assignment(nomination: dict, baseline_cues: dict) -> tuple[str, str, str | None]:

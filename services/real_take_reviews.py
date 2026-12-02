@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from services import acted_examples, moment_picker_vv, real_take_interventions, speaking_patterns
+from services import acted_examples, moment_picker_vv, real_take_interventions, speaking_patterns, vv_baseline
 from services.account_deletion import learning_stopped
 from services.chats import _rows, _table
 from services.pair_consent import consent_for_principal
@@ -294,20 +294,17 @@ def _source(database, take):
     return snippets, words, {"url": url, "duration_ms": max(max(w["end_ms"] for w in words), int(duration * 1000))}
 
 
-def _nominations(database, curator, take, snippets, words):
+def _nominations(database, curator, snippets, words, baseline):
     # Reuse the current VV Picker and acted Library. This read never calls a
     # provider or creates a new proposal. Its score and stored rewrite stay
     # private until the observation on that exact selection has been saved.
     from services.take_error_match import _suites
-    from services.vv_baseline import load
-
     suites = _suites(snippets)
     if not suites:
         return []
     examples = acted_examples.listing(database, curator)["recordings"]
     if not examples:
         return []
-    baseline = load(database, str(take["user_id"]))
     report = moment_picker_vv.for_recording(suites, examples, baseline)
     deviations = (moment_picker_vv.deviations(suites, baseline)
                   or moment_picker_vv._from_library(suites, examples))
@@ -336,7 +333,8 @@ def _better_takes(database, take):
 def open_take(database, curator, take_id):
     take = _take(database, take_id)
     snippets, words, playback = _source(database, take)
-    nominations = _nominations(database, curator, take, snippets, words)
+    baseline = vv_baseline.load(database, str(take["user_id"]))
+    nominations = _nominations(database, curator, snippets, words, baseline)
     reviews = _review_rows(_events(database, curator, [take]))
     better = _better_takes(database, take) if reviews else []
     eligible_links = {str(row["id"]): row for row in better}
@@ -365,7 +363,8 @@ def open_take(database, curator, take_id):
             review["better_take"] = clip
     return {"take": _summary(take), "playback": playback, "words": words,
             "nominations": [{k: n[k] for k in ("id", "start_ms", "end_ms")} for n in nominations],
-            "reviews": reviews, "better_takes": [_summary(row) for row in eligible_links.values()]}
+            "reviews": reviews, "better_takes": [_summary(row) for row in eligible_links.values()],
+            "feedback_targets": real_take_interventions.feedback_targets(baseline) if reviews else {}}
 
 
 def _better_take(database, source, better_id):
@@ -484,7 +483,8 @@ def save(database: Any, curator: str, take_id: str, body: dict) -> dict:
         if existing:
             nomination = existing["nomination"]
         else:
-            snapshot = _snapshot(_nominations(database, curator, take, snippets, words), body.get("nomination_id"),
+            baseline = vv_baseline.load(database, str(take["user_id"]))
+            snapshot = _snapshot(_nominations(database, curator, snippets, words, baseline), body.get("nomination_id"),
                                  start, end) or {}
             selection = real_take_interventions.selected_words(words, start, end)
             proposal = real_take_interventions.propose(selection, snapshot, snapshot.get("cue_directions"))
