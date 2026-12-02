@@ -18317,3 +18317,9 @@ The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AN
 Use the evidence-qualified Picker for spoken Takes. Leave a Take without a matched correction when the evidence falls short. On a paired retry, recognise improvement when comparable measurements get meaningfully nearer to the intended delivery. In the developer preview use a saved speaker reference measured on the same feature definition and time window as the microphone. Use general feedback while a compatible reference is unavailable. Keep acted pairs available to the current matcher and preserve the archived pilot read and deletion paths.
 
 The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md) and [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
+
+**N744 · Use plain wording in English and Polish coaching** (founder, Speaking Coach chat, 2 December 2026). Extends N565 and N741.
+
+In English, say it simply as if you were Steven Pinker. In Polish, say it simply as if you were Mariusz Szczygieł. Use short, everyday sentences and point to something specific the speaker can check in their words or recording. Give one simple action when the speaker has something to try. Keep the speaker’s own voice in lines written for them to say.
+
+The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md) and [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md).
