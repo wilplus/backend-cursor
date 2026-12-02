@@ -2961,11 +2961,11 @@ golden eval set. Do not edit by hand: change the test or the eval, then run the 
 - **O2** An empty PDF is refused as invalid input.
 - **O3** A PDF over the size cap is refused as too large, with the limit in MB as a number and named in the message, so the screen can say it.
 
-### : A presentation take keeps a VV suite on every moment, and a chat try-it says which suite the attempt sits with.
+### : Presentation moments and recorded chat retries keep their VV suites.
 
 `tests/test_presentation_vv_suite.py` · Story
 
-- : The take's scoring pass measures the suite from the audio it already has and does not score memorable moments. The reply names the nearer suite in words.
+- : The Take's scoring pass measures the suite from its audio, and a recorded retry carries the suite used to check its delivery.
 
 ### As a speaker, I want one currency for my practice and my coach's time, so that any package can pay for a call and a bigger one simply lasts longer. (Critical path: payments.)
 
