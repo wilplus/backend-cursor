@@ -257,12 +257,29 @@ def _headers(owner):
 
 
 def _historical_run(database, owner, request_id=None):
-    from services import experiment_baseline as pilot
+    from services import experiment_baseline as pilot, experiments
 
-    return pilot.start_run(database, owner, {
-        "mode": "initial", "request_id": request_id or str(uuid.uuid4()),
-        "consent": CONSENT, "language": "en",
-    })["run"]
+    settings = pilot.protocol("en")
+    assert settings is not None
+    _historic_write(database, "start_experiment_baseline", {
+        "p_user_id": owner, "p_new_volunteer_id": experiments.volunteer_id_for(owner),
+        "p_request_id": request_id or str(uuid.uuid4()), "p_mode": "initial",
+        "p_protocol_version": settings["version"],
+        "p_consent": {**CONSENT, "disclosure": settings["disclosure"]}, "p_prompts": settings["prompts"],
+    })
+    return pilot.status(database, owner, "en")["runs"]["initial"]
+
+
+def _historic_write(database, name, fields):
+    from postgrest.exceptions import APIError
+    from services.experiments import ExperimentsError
+
+    try:
+        return database.client.rpc(name, fields).execute().data
+    except APIError as error:
+        if error.code == "P0001" and error.message in {"PILOT_NOT_FOUND", "PILOT_UNAVAILABLE"}:
+            raise ExperimentsError(error.message, error.message, 404) from error
+        raise
 
 
 def _state(client, owner):
@@ -285,16 +302,21 @@ def _step_url(run, name, step_id=None):
 
 
 def _historical_audio(database, owner, run, audio):
-    from services import experiment_baseline as pilot
-
-    return pilot.save_audio(database, owner, run["id"], run["next_step"]["id"],
-                            audio=audio, content_type="audio/wav", filename="answer.wav")["run"]
+    return _historical_step(database, owner, run, p_audio="\\x" + audio.hex(), p_content_type="audio/wav")
 
 
 def _historical_report(database, owner, run, report):
+    return _historical_step(database, owner, run, **{f"p_{key}": value for key, value in report.items()})
+
+
+def _historical_step(database, owner, run, **fields):
     from services import experiment_baseline as pilot
 
-    return pilot.save_report(database, owner, run["id"], run["next_step"]["id"], report)["run"]
+    _historic_write(database, "save_experiment_baseline_step", {
+        "p_volunteer_id": pilot.volunteer(database, owner), "p_run_id": run["id"],
+        "p_step_id": run["next_step"]["id"], **fields,
+    })
+    return pilot.status(database, owner, "en")["runs"][run["mode"]]
 
 
 def test_archived_pilot_disallows_collection_and_keeps_private_replay(pilot_app, monkeypatch, caplog):
