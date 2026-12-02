@@ -274,7 +274,7 @@
     "master_doc_rag.master_document": {
       "kind": "source_ref",
       "module": "pending",
-      "sha256": "91d370bc2371418d2309b27aadc48e67c9a5d769fd62d79ae6c717eb7ca3aaee"
+      "sha256": "4df471093d3743c00d3889b3be2f0b6b29dc68cf11b27ce919ab1376ac062df1"
     },
     "master_doc_rag.system": {
       "kind": "source_ref",
@@ -299,7 +299,7 @@
     "master_doc_rag_router.classifier": {
       "kind": "source_ref",
       "module": "pending",
-      "sha256": "ca4fe26e42c3dc81ab48ce0a4d1e56494e526302e375bc2f12e06dd0ed330f38"
+      "sha256": "7caf22b0e817ff5c988236c7813b6d5bbc913ba7ef5e4be341d8598971b5e72c"
     },
     "master_document_chunking.frame_long": {
       "kind": "static",
@@ -409,7 +409,7 @@
     "project_chat.system": {
       "kind": "source_ref",
       "module": "pending",
-      "sha256": "ccfbbf1b29e2ec2545b67aa301ed6f66c6469c9fbff2002fc54f4b8f58923cac"
+      "sha256": "b3ab7b2e7233477a04fdb082c60a2f24550fa0c85522cc5adc2229a2d8045b61"
     },
     "project_chat.wording": {
       "kind": "source_ref",
@@ -509,7 +509,7 @@
     "speaking_coach.system": {
       "kind": "source_ref",
       "module": "pending",
-      "sha256": "7976e76b1c9357d86a8b971c6a8623e6ec4d4b72ce6da41aa6e558409917aed6"
+      "sha256": "f05661586ae19d4de472702073c0b294cc18f917c9e6e2b8753cf2aafd3e539d"
     },
     "speaking_coach.wording": {
       "kind": "source_ref",

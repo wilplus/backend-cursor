@@ -658,68 +658,6 @@
   "evals": []
  },
  {
-  "id": "FT-05",
-  "area": "The first Take",
-  "title": "While Take 1 is processed, Will checks what he heard",
-  "status": "built",
-  "screen": "first.wait",
-  "prototype": null,
-  "given": "the speaker has finished their first Take",
-  "when": "it is processed",
-  "then": [
-   "the processing labels sit in a thin row at the top of Will's chat instead of the processing screen",
-   "Will says \"While your feedback is being prepared, check what I heard.\", then one tap each: \"Here's how others will see you\", the plan card, \"Which team are you in?\" (only with no link), the agreement, \"You're set\"",
-   "the walk's row turns orange when the walk is ready; nothing waits for the checks"
-  ],
-  "rules": [
-   "N401 item 3",
-   "N453",
-   "the-plan.md §2 \"Next\""
-  ],
-  "code": [
-   "be:services/way_in.py::OPENER = \"While your feedback is being prepared, check what I heard.\"",
-   "be:routes/v2/plan.py::@v2_bp.route(\"/plan/way-in\", methods=[\"POST\"])",
-   "fe:src/components/willab/plan/WayIn.tsx::export function WayInProcessingRow"
-  ],
-  "tests": [
-   "tests/test_way_in.py",
-   "src/components/willab/plan/wayIn.test.tsx"
-  ],
-  "evals": [],
-  "note": "Built (BE #1854, FE #1337): while Take 1 is processed its wait is a thin row on top of Will's chat, and the way in's beats come in the chat."
- },
- {
-  "id": "FT-06",
-  "area": "The first Take",
-  "title": "\"Here's how others will see you\"",
-  "status": "partly",
-  "screen": "first.wait",
-  "prototype": null,
-  "given": "Take 1's slide 1 (\"Your field\") is heard",
-  "when": "Will shows the profile card",
-  "then": [
-   "the role, one line of About, up to three topics said most, as \"Ask about {topic}\"; the name from sign-up",
-   "\"That's right\" keeps it; \"Change it\" brings \"Tell me what to change.\", answered out loud",
-   "others see the card only after \"That's right\"; the topics go on the person's profile"
-  ],
-  "rules": [
-   "N400",
-   "N453 item 2"
-  ],
-  "code": [
-   "be:services/plan_flow.py::slide 1 is the setup's (N400 item 1)",
-   "be:services/way_in.py::PROFILE = \"Here's how others will see you:\"",
-   "be:services/way_in.py::def profile_card",
-   "fe:src/components/willab/plan/WayIn.tsx::export function WayInProfileCard"
-  ],
-  "tests": [
-   "tests/test_way_in.py",
-   "src/components/willab/plan/wayIn.test.tsx"
-  ],
-  "evals": [],
-  "note": "The card, \"That's right\" / \"Change it\" / \"Tell me what to change.\" are built (BE #1854, FE #1337); the topics are kept in Will's notes, not yet on the profile: that needs the profile-topics migration (N453)."
- },
- {
   "id": "FT-07",
   "area": "The first Take",
   "title": "After Take 1's walk, the plan from its answers",
@@ -784,10 +722,10 @@
   "status": "built",
   "screen": "setup",
   "prototype": null,
-  "given": "the chat offers to record again after the first Take",
+  "given": "the chat offers to record again after an existing guided first Take",
   "when": "the speaker taps \"Record the next take\"",
   "then": [
-   "\"How do you feel?\" with its Skip, then the set-up afresh with the plan's topic",
+   "\"How do you feel?\" with its Skip, then the set-up afresh",
    "the slides step says \"Skip for now\" when no slides were added",
    "the recording screen says \"Take 2 · Slide 1 of 3\"; the project takes its new slides from Take 2"
   ],
@@ -798,7 +736,7 @@
    "N682"
   ],
   "code": [
-   "fe:src/components/willab/Lounge.tsx::onStartPlanRecording(plan.topic, { afterFirstTake: true })",
+   "fe:src/components/willab/Lounge.tsx::onContinueLegacyFirstTake?.()",
    "fe:src/components/willab/RecordingSetup.tsx::export function setupSteps"
   ],
   "tests": [
@@ -2283,7 +2221,7 @@
   ],
   "tests": [],
   "evals": [],
-  "note": "feedback-walk-and-chat.md §3 lists choices N467's page did not show, left as built until the founder rules: the Ideal Text cards' own buttons, \"See your plan\" and \"Choose a date\" (PlanRows.tsx), \"Try processing again\" (Lounge.tsx) and Will's bubbles with ›."
+  "note": "The remaining open choices are listed in feedback-walk-and-chat.md. N739 retired the Plan and its call scheduling."
  },
  {
   "id": "WILL-10",
@@ -2394,571 +2332,6 @@
   ],
   "tests": [],
   "evals": []
- },
- {
-  "id": "PLAN-01",
-  "area": "The plan",
-  "title": "The plan card",
-  "status": "built",
-  "screen": "plan.card",
-  "prototype": null,
-  "given": "the plan is drawn (after Take 1's walk, or a new plan's questions)",
-  "when": "Will shows it",
-  "then": [
-   "\"You're all set. Here's your plan.\" then the card: \"Plan\", its bar, the practice days (\"15 minutes, 3 times a week: Mon, Wed, Fri\" or \"15 minutes every day\") and \"Your deadline: {date}\"",
-   "one typeface, three sizes; text colours that read on white"
-  ],
-  "rules": [
-   "N564",
-   "the-plan.md E1, E4",
-   "N319 item 6",
-   "N161"
-  ],
-  "code": [
-   "fe:src/components/willab/plan/PlanCard.tsx",
-   "be:services/plan.py::def fmt_day",
-   "fe:src/components/willab/plan/PlanCard.tsx::export function PlanBar({ bar }"
-  ],
-  "tests": [
-   "src/components/willab/plan/plan.test.tsx",
-   "tests/test_plan.py"
-  ],
-  "evals": [],
-  "note": "Built as N564 has it (FE #1335, BE #1853): the level's name and its four marks; a date only for someone preparing a talk."
- },
- {
-  "id": "PLAN-02",
-  "area": "The plan",
-  "title": "No date gives two months, said in words",
-  "status": "built",
-  "screen": "plan.card",
-  "prototype": null,
-  "given": "no deadline heard or \"No date yet\"",
-  "when": "the plan is made",
-  "then": [
-   "the plan runs two months, and Will says so: \"That's fine. Let's give it two months, until {date}.\"",
-   "two weeks or less: every day; otherwise three practices a week on the days picked"
-  ],
-  "rules": [
-   "N564",
-   "the-plan.md B2, G1",
-   "N135",
-   "N137"
-  ],
-  "code": [
-   "be:services/plan_flow.py::def _deadline",
-   "be:services/plan_flow.py::def talk_date"
-  ],
-  "tests": [
-   "tests/test_plan.py",
-   "tests/test_plan_flow.py"
-  ],
-  "evals": [],
-  "note": "Built as N564 has it (BE #1853): nobody is asked a deadline; \"No date yet\" gives no date, never two months."
- },
- {
-  "id": "PLAN-03",
-  "area": "The plan",
-  "title": "The diagnosis names the next step of excellence",
-  "status": "built",
-  "screen": "plan.card",
-  "prototype": null,
-  "given": "a plan's first read of the voice and the words",
-  "when": "a level is chosen",
-  "then": [
-   "one of \"Say it once, and it lands\", \"Let your key line land\", \"Pauses that hold the room\", \"A voice that moves\", \"Make it yours\"",
-   "only from what is measured today; \"um\" and \"uh\" don't count for fillers",
-   "nothing on screen says the speaker will be fixed or that something is wrong"
-  ],
-  "rules": [
-   "the-plan.md C1 to C4",
-   "N132",
-   "N134"
-  ],
-  "code": [
-   "be:services/plan.py",
-   "be:services/plan_flow.py::def _set_level"
-  ],
-  "tests": [
-   "tests/test_plan.py"
-  ],
-  "evals": []
- },
- {
-  "id": "PLAN-04",
-  "area": "The plan",
-  "title": "The coach's level always wins, picked blind",
-  "status": "built",
-  "screen": "coach.plan",
-  "prototype": "https://claude.ai/artifact/TEBvGMehRF6wXCvJTEYTUA",
-  "given": "a new plan waiting on a coach",
-  "when": "the coach picks a level",
-  "then": [
-   "the coach hears the voice message and the key line, never the machine's level first",
-   "the coach's level wins and the machine never moves it"
-  ],
-  "rules": [
-   "the-plan.md C5",
-   "coach-panel.md K3, K4",
-   "Never 2",
-   "N213"
-  ],
-  "code": [
-   "be:services/plan_coach.py",
-   "fe:src/components/willab/coachpanel/CoachPlanFlow.tsx"
-  ],
-  "tests": [
-   "src/components/willab/coachpanel/coachPlan.test.tsx",
-   "tests/test_plan_coach.py"
-  ],
-  "evals": []
- },
- {
-  "id": "PLAN-05",
-  "area": "The plan",
-  "title": "Stress and readiness, never shown back",
-  "status": "built",
-  "screen": "plan.rate",
-  "prototype": null,
-  "given": "a plan's first and last practice",
-  "when": "the two 1 to 10 ratings are asked (with the plan's own yes)",
-  "then": [
-   "one question at a time, its scale in the thread under it, the bar under it",
-   "the number they tapped is never shown back; Will speaks of it only in words; the founder and the coach see it"
-  ],
-  "rules": [
-   "the-plan.md D1 to D3",
-   "N178",
-   "Never 1"
-  ],
-  "code": [
-   "be:services/plan_flow.py",
-   "fe:src/components/willab/plan/PlanDock.tsx"
-  ],
-  "tests": [
-   "src/components/willab/plan/plan.test.tsx",
-   "tests/test_plan_flow.py"
-  ],
-  "evals": []
- },
- {
-  "id": "PLAN-06",
-  "area": "The plan",
-  "title": "The plan's own yes before anything personal",
-  "status": "built",
-  "screen": "plan.rate",
-  "prototype": null,
-  "given": "a speaker on a plan",
-  "when": "a personal question (the worry, the ratings, \"How did it go?\", the feelings check) would come",
-  "then": [
-   "Will asks for its own yes once first, with Read more opening Privacy section 4e",
-   "Data & consent turns it on or off and says only what was really deleted"
-  ],
-  "rules": [
-   "the-plan.md D5",
-   "N211",
-   "N217"
-  ],
-  "code": [
-   "be:services/plan_consent.py::PLAN_CONSENT_ENABLED",
-   "fe:src/components/account/PlanConsentCard.tsx"
-  ],
-  "tests": [
-   "tests/test_plan_consent.py",
-   "src/components/account/PlanConsentCard.test.tsx",
-   "src/lib/legal/policySection.test.ts"
-  ],
-  "evals": []
- },
- {
-  "id": "PLAN-07",
-  "area": "The plan",
-  "title": "A practice day's hello",
-  "status": "built",
-  "screen": "plan.day",
-  "prototype": null,
-  "given": "a practice day, the first time the app opens",
-  "when": "Will says hello",
-  "then": [
-   "\"Hi {name}, good to see you back! Today is practice 2 of 9: {level}.\", the bar, and \"See your plan\"",
-   "then \"Today, one thing: …\" with the key line",
-   "never right after a Take, never on a day off; missed days leave no trace (no catch-up, no count)"
-  ],
-  "rules": [
-   "N564",
-   "the-plan.md G4 to G6",
-   "N140",
-   "Never 1 (a plan position is allowed)"
-  ],
-  "code": [
-   "be:services/plan_flow.py::good to see you back!",
-   "be:services/plan_flow.py::plan_bar=_bar(plan)"
-  ],
-  "tests": [
-   "tests/test_plan_flow.py",
-   "src/components/willab/plan/plan.test.tsx"
-  ],
-  "evals": [],
-  "note": "Built as N564 has it (BE #1853, FE #1335): \"Hi {name}, good to see you back!\" with the bar; no practice days."
- },
- {
-  "id": "PLAN-08",
-  "area": "The plan",
-  "title": "This week's level takes the walk's slot that fits it",
-  "status": "built",
-  "screen": "walk.fix",
-  "prototype": null,
-  "given": "a Take on a plan",
-  "when": "the walk's moments are picked",
-  "then": [
-   "the level takes the slot whose tool fits it, never a fourth moment and never their best's paragraph",
-   "a level is reached when its check no longer fires on the whole Take, never shown; two in a row moves it on, three without moving goes to the coach"
-  ],
-  "rules": [
-   "the-plan.md G7, G10",
-   "N209",
-   "N289 item 8"
-  ],
-  "code": [
-   "be:services/plan_walk.py",
-   "be:services/moment_pick.py::def pick"
-  ],
-  "tests": [
-   "tests/test_plan.py",
-   "tests/test_moment_pick.py"
-  ],
-  "evals": []
- },
- {
-  "id": "PLAN-09",
-  "area": "The plan",
-  "title": "After the walk on a plan",
-  "status": "built",
-  "screen": "plan.day",
-  "prototype": null,
-  "given": "a practice's walk ends",
-  "when": "the chain after it is drawn",
-  "then": [
-   "\"That's your 15 minutes for today.\", the goodbye naming the next practice day (\"Good job. See you Monday.\"), then the plan's bar with \"{n} of {total} practices done.\"",
-   "the bar fills with what the speaker did, never a measure of the voice"
-  ],
-  "rules": [
-   "N564",
-   "the-plan.md E3, G13",
-   "N347 item 2",
-   "N537 item 2"
-  ],
-  "code": [
-   "fe:src/components/willab/plan/usePlanLounge.tsx",
-   "be:services/after_take.py::def chain",
-   "be:services/after_take.py::body = closing_line()"
-  ],
-  "tests": [
-   "tests/test_after_take.py",
-   "src/components/willab/plan/plan.test.tsx",
-   "tests/test_plan_flow.py"
-  ],
-  "evals": [],
-  "note": "Built as N564 has it (BE #1853, FE #1335): the goodbye is \"Good job. See you next time.\"; the bar after the walk shows the level and its marks."
- },
- {
-  "id": "PLAN-10",
-  "area": "The plan",
-  "title": "Changing the plan",
-  "status": "built",
-  "screen": "plan.sheet",
-  "prototype": null,
-  "given": "\"See your plan\" → \"Change your plan\"",
-  "when": "the speaker opens it",
-  "then": [
-   "rows: Deadline, Practice days and \"I have a new event\"; the level is not among them (it is the coach's)",
-   "\"I have a new event\" is out of the way while a Take is processing"
-  ],
-  "rules": [
-   "N564",
-   "the-plan.md H1",
-   "N497"
-  ],
-  "code": [
-   "fe:src/components/willab/plan/PlanSheet.tsx",
-   "fe:src/components/willab/plan/PlanRows.tsx",
-   "fe:src/components/willab/plan/PlanSheet.tsx::The Deadline row only for someone preparing a talk"
-  ],
-  "tests": [
-   "src/components/willab/plan/planNewEvent.test.tsx",
-   "src/components/willab/plan/plan.test.tsx"
-  ],
-  "evals": [],
-  "note": "Built as N564 has it (FE #1335): no Practice days row; the Deadline row only for someone preparing a talk."
- },
- {
-  "id": "PLAN-11",
-  "area": "The plan",
-  "title": "A new project on a running plan",
-  "status": "built",
-  "screen": "plan.card",
-  "prototype": null,
-  "given": "a plan already running",
-  "when": "a new project's first Take is processed",
-  "then": [
-   "Will asks \"Is this for {date}?\" after it, never before",
-   "Yes: the ratings it came in place of (the plan's yes first if needed), then \"You're all set. Here's your plan.\" and the card; No: the questions for a new plan"
-  ],
-  "rules": [
-   "the-plan.md H2",
-   "N538",
-   "N178"
-  ],
-  "code": [
-   "be:services/plan_flow.py"
-  ],
-  "tests": [
-   "tests/test_plan_flow.py"
-  ],
-  "evals": []
- },
- {
-  "id": "PLAN-12",
-  "area": "The plan",
-  "title": "The plan's end",
-  "status": "built",
-  "screen": "plan.day",
-  "prototype": null,
-  "given": "the first time the app opens on or after the deadline",
-  "when": "Will greets the speaker",
-  "then": [
-   "\"How did it go?\" as a voice message",
-   "then \"What's next?\": \"I have a new event\" or \"Keep practising\" (a new two-month plan)"
-  ],
-  "rules": [
-   "N564",
-   "the-plan.md I1, I2"
-  ],
-  "code": [
-   "be:services/plan_flow.py::the plan's end (I)"
-  ],
-  "tests": [
-   "tests/test_plan_flow.py",
-   "tests/test_plan_consent.py"
-  ],
-  "evals": [],
-  "note": "Built as N564 has it (BE #1853): the plan ends after the third level, with the summary session, then new levels; never on a date."
- },
- {
-  "id": "PLAN-13",
-  "area": "The plan",
-  "title": "The coach calls, hidden",
-  "status": "built",
-  "screen": "plan.card",
-  "prototype": null,
-  "given": "the ring row plan_calls does not reach the speaker (no row: off for everyone)",
-  "when": "the plan is drawn",
-  "then": [
-   "no kickoff or summary call asks, no \"Book now\", no calendar, no call lines on the card"
-  ],
-  "rules": [
-   "the-plan.md F0",
-   "N315"
-  ],
-  "code": [
-   "fe:src/components/willab/plan/PlanCalendar.tsx"
-  ],
-  "tests": [
-   "src/components/willab/plan/PlanCalendar.test.tsx"
-  ],
-  "evals": []
- },
- {
-  "id": "PLAN-16",
-  "area": "The plan",
-  "title": "A date is asked only of someone preparing a talk",
-  "status": "built",
-  "screen": "will.after",
-  "prototype": null,
-  "given": "a newcomer, while Take 1 is processed",
-  "when": "they say what they want to do here",
-  "then": [
-   "only if they choose to prepare a talk does Will ask \"When is it?\", once, with \"No date yet\"",
-   "anyone else is never asked a date; \"When is your deadline?\" is not asked"
-  ],
-  "rules": [
-   "N564 item 1",
-   "N401 item 3",
-   "N459 item 1",
-   "Never 3"
-  ],
-  "code": [
-   "be:services/way_in.py::if TALK in picked:",
-   "be:services/plan_flow.py::def set_talk_date"
-  ],
-  "tests": [
-   "tests/test_way_in.py",
-   "src/components/willab/plan/wayIn.test.tsx"
-  ],
-  "evals": [],
-  "note": "Built (BE #1854, #1853, FE #1337): only \"Prepare a talk\" is asked a date; nobody is asked \"When is your deadline?\"."
- },
- {
-  "id": "PLAN-17",
-  "area": "The plan",
-  "title": "The training is three levels of four Takes",
-  "status": "built",
-  "screen": "plan.card",
-  "prototype": null,
-  "given": "anyone with a plan",
-  "when": "they record Takes",
-  "then": [
-   "each Take fills one of the current level's four marks; after four, the next level starts",
-   "each level is one of the plan's five, picked from their Takes strongest first, skipping the ones this plan had",
-   "no schedule of practice days; nothing is missed"
-  ],
-  "rules": [
-   "N564 items 2 and 4",
-   "N132",
-   "N209 item 3"
-  ],
-  "code": [
-   "be:services/plan.py::def next_level",
-   "be:services/plan_flow.py::def _next_level",
-   "be:services/plan.py::LEVEL_TAKES = 4"
-  ],
-  "tests": [
-   "tests/test_plan.py",
-   "tests/test_plan_flow.py"
-  ],
-  "evals": [],
-  "note": "Built (BE #1853): three levels of four Takes; the first Take does not fill a mark."
- },
- {
-  "id": "PLAN-18",
-  "area": "The plan",
-  "title": "The bar shows the level and its marks, never points",
-  "status": "built",
-  "screen": "plan.card",
-  "prototype": null,
-  "given": "the plan's bar anywhere it shows",
-  "when": "it is drawn",
-  "then": [
-   "the level's name and its four marks, the done ones filled",
-   "never a points total, a score or a percentage about the speaker"
-  ],
-  "rules": [
-   "N564 item 3",
-   "Never 1",
-   "Never 4"
-  ],
-  "code": [
-   "be:services/plan.py::def bar(",
-   "be:services/plan_flow.py::\"bar\": _bar(plan) if level else None",
-   "fe:src/components/willab/plan/PlanCard.tsx::export function PlanBar({ bar }"
-  ],
-  "tests": [
-   "tests/test_plan.py",
-   "src/components/willab/plan/plan.test.tsx"
-  ],
-  "evals": [],
-  "note": "Built (BE #1853, FE #1335): the level's name and its four marks, never a points total, score or percentage."
- },
- {
-  "id": "PLAN-19",
-  "area": "The plan",
-  "title": "Every Take fills a mark",
-  "status": "built",
-  "screen": "plan.card",
-  "prototype": null,
-  "given": "a speaker with a plan",
-  "when": "they practise a talk, answer a teammate or ask a question",
-  "then": [
-   "each of these Takes fills one mark of the current level"
-  ],
-  "rules": [
-   "N564 item 4"
-  ],
-  "code": [
-   "be:services/plan_flow.py::every Take fills one"
-  ],
-  "tests": [
-   "tests/test_plan_flow.py"
-  ],
-  "evals": [],
-  "note": "Built (BE #1853)."
- },
- {
-  "id": "PLAN-20",
-  "area": "The plan",
-  "title": "After the third level: the summary, then new levels",
-  "status": "built",
-  "screen": "plan.day",
-  "prototype": null,
-  "given": "the twelfth Take's walk has ended",
-  "when": "the plan's third level is done",
-  "then": [
-   "the summary session with the coach is offered (N248)",
-   "then a new set of three levels starts, on the next skills their Takes show"
-  ],
-  "rules": [
-   "N564 item 5",
-   "N248"
-  ],
-  "code": [
-   "be:services/plan_flow.py::summary_card:",
-   "be:services/plan_flow.py::a new set of three"
-  ],
-  "tests": [
-   "tests/test_plan_flow.py"
-  ],
-  "evals": [],
-  "note": "Built (BE #1853)."
- },
- {
-  "id": "PLAN-14",
-  "area": "The plan",
-  "title": "Practice reminders",
-  "status": "not built",
-  "screen": "settings",
-  "prototype": "https://claude.ai/artifact/X4gDmGfHH7ivuoRZ9ufiy9",
-  "given": "a speaker on a plan",
-  "when": "a practice day comes",
-  "then": [
-   "no reminder for now; when it comes: opt-in, at most one a day between 8:00 and 21:00 local, never \"come back\" or a count of missed days"
-  ],
-  "rules": [
-   "the-plan.md G11, G12",
-   "N155"
-  ],
-  "code": [
-   "be:services/life_reminders.py"
-  ],
-  "tests": [],
-  "evals": [],
-  "note": "Deliberately not built (N155); consent-screens.md §2 has the \"Messages\" place in flight (BE #1360)."
- },
- {
-  "id": "PLAN-15",
-  "area": "The plan",
-  "title": "A day line before each day's first message",
-  "status": "built",
-  "screen": "plan.day",
-  "prototype": null,
-  "given": "a chat that spans several days",
-  "when": "it is drawn",
-  "then": [
-   "a small grey day line (\"Monday 26 October\") before the first message of each day, in the speaker's time zone"
-  ],
-  "rules": [
-   "the-plan.md G3",
-   "N169"
-  ],
-  "code": [
-   "fe:src/components/willab/Lounge.tsx",
-   "fe:src/components/willab/plan/dayLines.tsx::export function dayLinesFor",
-   "fe:src/components/willab/Lounge.tsx::dayLinesFor"
-  ],
-  "tests": [
-   "src/components/willab/plan/plan.test.tsx"
-  ],
-  "evals": [],
-  "note": "Built (FE #1335): a day line before the first message of each day, in the speaker's time zone."
  },
  {
   "id": "IT-01",
@@ -4073,38 +3446,6 @@
   ],
   "evals": [],
   "note": "Built (#1862): someone new comes only from the speaker's business community. A community is made from the admin route only for the testing ring; no screen makes one yet (N611 item 2)."
- },
- {
-  "id": "MATCH-06",
-  "area": "Matching",
-  "title": "A newcomer is offered their business's community once",
-  "status": "partly",
-  "screen": "will.after",
-  "prototype": null,
-  "given": "a newcomer who came by the link of someone at a business",
-  "when": "Take 1 is being processed",
-  "then": [
-   "Will offers once to join that business's community, with Join and Not now",
-   "Not now is never asked again on its own; joining is how a person belongs to the community",
-   "the walk is never delayed by it"
-  ],
-  "rules": [
-   "N559 item 1",
-   "Never 3",
-   "Never 4"
-  ],
-  "code": [
-   "fe:src/lib/willab/wayIn.ts::export const COMMUNITY_OFFER_SIGNED = false;",
-   "fe:src/services/api/communityOffer.ts::export async function getCommunityOffer",
-   "be:services/business_community.py::def offer(",
-   "be:services/business_community.py::def answer("
-  ],
-  "tests": [
-   "src/components/willab/plan/wayIn.test.tsx",
-   "tests/test_business_community.py"
-  ],
-  "evals": [],
-  "note": "The data and the routes are merged (#1862). The offer is drawn in the way in (FE #1340) and off until its drafted words are signed (Never 4), so it stays partly. The frontend's switch is not checked from this repo."
  },
  {
   "id": "MATCH-07",
@@ -5249,26 +4590,23 @@
  {
   "id": "PAY-07",
   "area": "Payments/tokens",
-  "title": "Booking a call with the coach",
+  "title": "Old coach booking links are closed",
   "status": "built",
   "screen": "book",
-  "prototype": "https://claude.ai/artifact/X4gDmGfHH7ivuoRZ9ufiy9",
-  "given": "the founder's link or a price link",
-  "when": "a member books",
+  "prototype": null,
+  "given": "a former booking or an old booking link",
+  "when": "someone opens it",
   "then": [
-   "a link without a price books a short kick-off; a price link charges exactly its price, by card, now",
-   "someone signed up with WhatsApp gives their email only when booking; the join link comes on WhatsApp 10 minutes before"
+   "opening an old link cannot create a meeting",
+   "previous confirmations still resolve"
   ],
   "rules": [
-   "N471 item 8",
-   "the-plan.md F4"
+   "N739"
   ],
   "code": [
-   "be:services/booking.py::def send_whatsapp_reminders"
+   "be:routes/v2/booking.py::def booking_confirmation"
   ],
   "tests": [
-   "tests/test_booking_link_length.py",
-   "tests/test_booking_price_link.py",
    "tests/test_booking_email.py",
    "tests/test_booking_whatsapp.py"
   ],
@@ -5526,23 +4864,22 @@
   "area": "Never rules",
   "title": "Never your own 1 to 10 shown back",
   "status": "built",
-  "screen": "plan.rate",
+  "screen": "chat",
   "prototype": null,
-  "given": "the stress and readiness ratings",
-  "when": "the speaker taps a number",
+  "given": "a reply describing delivery",
+  "when": "the coach returns its observation",
   "then": [
-   "the number is never shown back to them, in the chat or the plan; Will speaks of it only in words"
+   "the reply describes delivery in words and withholds numeric scores"
   ],
   "rules": [
    "Never 1",
-   "N178",
-   "the-plan.md D2, D3"
+   "N178"
   ],
   "code": [
-   "fe:src/components/willab/plan/PlanDock.tsx"
+   "be:services/speaking_coach.py::_FORBIDDEN_OUTPUT"
   ],
   "tests": [
-   "src/components/willab/plan/plan.test.tsx"
+   "tests/test_speaking_coach.py"
   ],
   "evals": []
  },
@@ -5642,15 +4979,14 @@
   "when": "anything else wants to be asked",
   "then": [
    "before any Take but the first, only \"How do you feel?\" with its Skip",
-   "the plan's questions come once, inside the first Take; settings asks, matching, requests and the dump screen never stand in front of a Take or its walk",
+   "settings asks, matching and requests never stand in front of a Take or its walk",
    "an unfinished walk never holds the next Take back"
   ],
   "rules": [
    "Never 3",
-   "N401 item 5",
    "N532",
    "N540 item 2",
-   "the-plan.md A4"
+   "N739"
   ],
   "code": [
    "fe:src/components/willab/useWillabFlow.ts",
@@ -5659,7 +4995,6 @@
   "tests": [
    "src/components/willab/useWillabFlow.test.ts",
    "src/components/willab/loungeOpenAsks.test.ts",
-   "src/components/willab/plan/planNewEvent.test.tsx",
    "src/lib/willab/f1LoopContract.test.ts"
   ],
   "evals": []
@@ -7550,39 +6885,6 @@
   "note": "Built at the first share (N503, N534); in Take 1's wait for sharers once built (N573 item 3)."
  },
  {
-  "id": "WID-04",
-  "area": "The first Take",
-  "title": "While Take 1 is processed, one question: what would you like to do here first?",
-  "status": "built",
-  "screen": "first.choice",
-  "prototype": "https://github.com/wilplus/backend-cursor/blob/main/docs/design/your-chat-on-any-website-2026-11-09/your-chat-on-any-website.html",
-  "given": "a newcomer whose Take 1 is being processed, after \"Here's how others will see you:\" and, on a member's link, the business's community",
-  "when": "the wait goes on",
-  "then": [
-   "\"What would you like to do here first?\" with \"Something else\" (first, it opens the typing box), \"Learn from others\", \"Share what I know\" and \"Prepare a talk\"",
-   "several may be tapped, then confirm the picks above the composer; each answer opens its own branch",
-   "a coach's link goes the coach's own way and never sees it; nothing is asked that the five slides answered"
-  ],
-  "rules": [
-   "N487 item 1",
-   "N453",
-   "Never 3",
-   "Never 4",
-   "N572",
-   "N573"
-  ],
-  "code": [
-   "be:services/way_in.py::CHOICES = (SOMETHING_ELSE, LEARN, SHARE, TALK)",
-   "fe:src/components/willab/plan/WayIn.tsx::if (ask.kind === \"choice\") {"
-  ],
-  "tests": [
-   "tests/test_way_in.py",
-   "src/components/willab/plan/wayIn.test.tsx"
-  ],
-  "evals": [],
-  "note": "Built (BE #1854, FE #1337) with N573's signed choices."
- },
- {
   "id": "WID-05",
   "area": "Your chat on any website",
   "title": "The owner confirms what their model will learn, from the five slides",
@@ -8821,179 +8123,6 @@
   "note": "Built (BE #1850, FE #1333): a Take's bubble in Will's chat opens its words behind \"Read it\", one paragraph per slide, from the reader's own Take only."
  },
  {
-  "id": "FT-10",
-  "area": "The first Take",
-  "title": "\"Prepare a talk\" asks when it is, with \"No date yet\"",
-  "status": "built",
-  "screen": "first.talk",
-  "prototype": null,
-  "given": "a newcomer who tapped \"Prepare a talk\" in the first choice",
-  "when": "they send it",
-  "then": [
-   "\"When is it?\" once, with \"No date yet\" (or a date); nobody else is asked a date",
-   "with a date the plan card shows it and the summary session is offered before it"
-  ],
-  "rules": [
-   "N564 items 1 and 6",
-   "N572",
-   "N573"
-  ],
-  "code": [
-   "be:services/way_in.py::WHEN_Q = \"When is it?\"",
-   "fe:src/components/willab/plan/WayIn.tsx::if (ask.beat !== \"talk_date\")"
-  ],
-  "tests": [
-   "tests/test_way_in.py",
-   "src/components/willab/plan/wayIn.test.tsx"
-  ],
-  "evals": [],
-  "note": "Built (BE #1854, FE #1337)."
- },
- {
-  "id": "FT-11",
-  "area": "The first Take",
-  "title": "\"Share what I know\" brings the questions for people who join into the wait",
-  "status": "built",
-  "screen": "first.share",
-  "prototype": null,
-  "given": "a newcomer who tapped \"Share what I know\"",
-  "when": "the wait goes on",
-  "then": [
-   "the questions for people who join (N487), with the languages for someone who spoke two",
-   "until that is built they come at the first share (N503, N534)"
-  ],
-  "rules": [
-   "N572 item 1",
-   "N573 item 3",
-   "N487"
-  ],
-  "code": [
-   "be:services/way_in.py::join_setup.begin(database, user_id)"
-  ],
-  "tests": [
-   "tests/test_way_in.py",
-   "src/components/willab/plan/wayIn.test.tsx"
-  ],
-  "evals": [],
-  "note": "Built (BE #1854, FE #1337)."
- },
- {
-  "id": "FT-12",
-  "area": "The first Take",
-  "title": "The agreement for people in a team or sharing",
-  "status": "built",
-  "screen": "first.agree",
-  "prototype": null,
-  "given": "a newcomer in a team, or one who chose \"Share what I know\"",
-  "when": "the plan card has come",
-  "then": [
-   "the data processing agreement and \"Do you accept it?\" with \"I agree\"",
-   "nobody else is asked it on the way in"
-  ],
-  "rules": [
-   "N572 item 4",
-   "N453 item 5"
-  ],
-  "code": [
-   "be:services/way_in.py::AGREE_Q = \"Do you accept it?\""
-  ],
-  "tests": [
-   "tests/test_way_in.py",
-   "src/components/willab/plan/wayIn.test.tsx"
-  ],
-  "evals": [],
-  "note": "Built for people in a team and for sharers (BE #1854, FE #1337); the acceptance is kept on the plan (facts.way_in.agreed_at) until a consent record for the agreement exists."
- },
- {
-  "id": "FT-13",
-  "area": "The first Take",
-  "title": "One \"You're set.\"; sharers also find their link and their questions",
-  "status": "built",
-  "screen": "first.set",
-  "prototype": null,
-  "given": "a newcomer at the end of the way in",
-  "when": "the agreement (if any) is accepted",
-  "then": [
-   "one \"You're set.\"",
-   "for sharers also \"Copy my link ›\" and \"Your questions for people who join ›\"",
-   "then the walk"
-  ],
-  "rules": [
-   "N572 item 1"
-  ],
-  "code": [
-   "be:services/way_in.py::SET = \"You're set.\"",
-   "be:services/way_in.py::COPY_LINK = \"Copy my link ›\"",
-   "fe:src/lib/willab/wayIn.ts::copyLink: \"Copy my link ›\","
-  ],
-  "tests": [
-   "tests/test_way_in.py",
-   "src/components/willab/plan/wayIn.test.tsx"
-  ],
-  "evals": [],
-  "note": "Built (BE #1854, FE #1337)."
- },
- {
-  "id": "FT-14",
-  "area": "The first Take",
-  "title": "\"Learn from others\": where it leads awaits the founder's OK",
-  "status": "built",
-  "screen": "first.learn",
-  "prototype": null,
-  "given": "a newcomer who tapped \"Learn from others\"",
-  "when": "they send it",
-  "then": [
-   "it takes the place \"Ask my team something\" had in N572's tree",
-   "where it leads is drafted; its new words wait for the founder's OK (Never 4)"
-  ],
-  "rules": [
-   "N573 item 2",
-   "Never 4"
-  ],
-  "code": [
-   "be:services/way_in.py::LEARN: \"Next, ask someone who knows. Tap + to start.\",",
-   "be:services/way_in.py::AFTER_WALK_ORDER = (TALK, SHARE, LEARN, SOMETHING_ELSE)",
-   "fe:src/lib/willab/wayIn.ts::export function recordWaits"
-  ],
-  "tests": [
-   "tests/test_way_in.py",
-   "src/components/willab/plan/wayIn.test.tsx"
-  ],
-  "evals": [],
-  "note": "Built (BE #1854, FE #1337) with N592's approved bubble; \"Record Take 2\" stays faded until the walk is done."
- },
- {
-  "id": "FT-15",
-  "area": "The first Take",
-  "title": "\"Something else\" after the walk: the other choices as taps",
-  "status": "built",
-  "screen": "first.else",
-  "prototype": null,
-  "given": "a newcomer who chose \"Something else\" at \"What would you like to do here first?\"",
-  "when": "the walk of Take 1 ends",
-  "then": [
-   "Will says \"Tell me what you'd like to do, and I'll show you where.\"",
-   "under it, as taps: \"Prepare a talk\", \"Share what I know\", \"Learn from others\", leaving out any already chosen",
-   "one tap shows as their answer and Will says that choice's next line (\"Next, record Take 2 of your talk.\", \"Next, set up your assistant, so people who join you are met your way.\", \"Next, ask someone who knows. Tap + to start.\")",
-   "their own words still answer it, typed or said; the answer is kept in Will's notes"
-  ],
-  "rules": [
-   "N592 item 2",
-   "N604"
-  ],
-  "code": [
-   "be:services/way_in.py::ELSE_TAPS = (TALK, SHARE, LEARN)",
-   "fe:src/components/willab/plan/WayIn.tsx",
-   "be:services/way_in.py::SHARE_IN_YOUR_CHAT = "
-  ],
-  "tests": [
-   "tests/test_way_in.py",
-   "src/components/willab/plan/wayIn.test.tsx"
-  ],
-  "evals": [],
-  "note": "Built with N604: no new words, the taps and lines are N573's and N592's. With the ring row chat_builder, \"Share what I know\" says \"Next, open Your chat below, and set it up.\" and opens nothing (N634 item 3; backend way_in.SHARE_IN_YOUR_CHAT); without it the line is as above."
- },
- {
   "id": "FIRST-02",
   "area": "The first person ever sets up a chat",
   "title": "Will asks what you do, and you type it in Will's chat",
@@ -10121,32 +9250,6 @@
   "code": [],
   "tests": [],
   "evals": []
- },
- {
-  "id": "SMALL-02",
-  "area": "Small pieces",
-  "title": "“Record Take 2” is faded until the walk is done",
-  "status": "built",
-  "screen": "chat.person",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "a speaker has a walk not yet done",
-  "when": "the bar shows “Record Take 2”",
-  "then": [
-   "it is faded until the walk is done, then full black"
-  ],
-  "rules": [
-   "N592",
-   "N616 item 18"
-  ],
-  "code": [
-   "fe:src/components/willab/Lounge.tsx::function recordBarHeld",
-   "fe:src/components/willab/walk/WalkFooter.tsx::disabled:opacity-30"
-  ],
-  "tests": [
-   "src/components/willab/plan/wayIn.test.tsx"
-  ],
-  "evals": [],
-  "note": "Frontend: the bar is held while the way in's walk waits (Lounge.tsx recordBarHeld, N592 item 3)."
  },
  {
   "id": "SMALL-03",

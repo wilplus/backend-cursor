@@ -1,4 +1,9 @@
-"""Retired booking links cannot create meetings. Existing confirmations still resolve."""
+"""
+STORY    As a speaker with a previous booking, I can still read its confirmation.
+OUTCOME  Old booking links cannot create meetings. Existing confirmations still resolve.
+PROVES   test_retired_booking_does_not_open_checkout
+WHY      N739 retires human-coach meetings and keeps prior confirmations.
+"""
 from flask import Flask
 
 from routes.v2 import booking as route
