@@ -17,6 +17,9 @@ from services.processing_authorization import ProcessingAuthorizationError, Proc
 
 TABLE = "real_take_reviews"
 PAGE = 24
+COUNT_PAGE = 100
+FIRST_PICKER_FRAGMENT_TARGET = 200
+_COUNTED_JUDGMENTS = frozenset({"error", "praise", "control"})
 TAKE_FIELDS = "id,user_id,arc_id,project_id,owner_principal_id,recording_id,analysis_state,source,take_index,created_at"
 APPROVED_FIELDS = ("rewrite", "delivery", "appraisal")
 
@@ -178,6 +181,48 @@ def _rejected(version):
     return (version["approved"].get("intervention") or {}).get("decision") == "reject"
 
 
+def _count_pages(query):
+    offset = 0
+    while True:
+        rows = _rows(query.range(offset, offset + COUNT_PAGE - 1))
+        if rows:
+            yield rows
+        if len(rows) < COUNT_PAGE:
+            return
+        offset += COUNT_PAGE
+
+
+def _counted_reviews(database, curator, takes):
+    sources = {str(take["id"]): (take["grant"], str(take["recording_id"])) for take in takes}
+    if not sources:
+        return {}
+    # Only the independent judgment and source coordinates are needed. Never
+    # fetch the draft, transcript or any retained audio to count reviews.
+    query = (_table(database, TABLE).select("review_id,take_id,grant_id,recording_id,kind:observation->>kind")
+             .eq("curator_id", curator).eq("version", 0).is_("withdrawn_at", "null")
+             .in_("take_id", list(sources)).order("review_id"))
+    counted = {}
+    for rows in _count_pages(query):
+        for row in rows:
+            take_id = str(row["take_id"])
+            if row["kind"] in _COUNTED_JUDGMENTS and sources.get(take_id) == (
+                    str(row["grant_id"]), str(row["recording_id"])):
+                counted[str(row["review_id"])] = take_id
+    return counted
+
+
+def progress(database, curator):
+    eligible = set()
+    reviews = {}
+    for raw in _count_pages(_take_query(database).order("created_at", desc=True).order("id")):
+        takes = _eligible(database, raw)
+        eligible.update(str(take["id"]) for take in takes)
+        reviews.update(_counted_reviews(database, curator, takes))
+    reviewed = set(reviews.values())
+    return {"takes_reviewed": len(reviewed), "takes_to_review": len(eligible - reviewed),
+            "reviewed_fragments": len(reviews), "first_picker_target": FIRST_PICKER_FRAGMENT_TARGET}
+
+
 def page(database, curator, room, offset):
     if room == "library":
         # Page observations once per selection. Resolve versions only for
@@ -199,7 +244,9 @@ def page(database, curator, room, offset):
         count = len(originals)
     else:
         raw = _rows(_take_query(database).order("created_at", desc=True).order("id").range(offset, offset + PAGE - 1))
-        items = [{"take": _summary(take)} for take in _eligible(database, raw)]
+        takes = _eligible(database, raw)
+        reviewed = set(_counted_reviews(database, curator, takes).values())
+        items = [{"take": _summary(take), "reviewed": str(take["id"]) in reviewed} for take in takes]
         count = len(raw)
     return {"items": items, "next_offset": offset + count if count == PAGE else None}
 
