@@ -900,6 +900,35 @@ def test_fragment_request_marks_the_exact_older_clip_and_keeps_the_current_take(
     assert reply["row_metadata"]["live_take_feedback"] is True
 
 
+@pytest.mark.parametrize(("question", "expected"), [
+    ("nie wiem sam", "Zacznijmy od tego fragmentu. Posłuchaj."),
+    ("I’m not sure.", "Let’s start with this moment. Have a listen."),
+])
+def test_unsure_during_take_feedback_starts_with_playback(question, expected):
+    database = FakeDB()
+    with (patch("services.llm.chat_complete", side_effect=AssertionError("stay in the Take review")),
+          patch("services.lounge_clips.read_chat_moment", return_value={"audio_url": "owned"}) as playable):
+        reply, _ = project_chat.answer(database, USER, ARC, question, take_session_id=TAKE,
+                                       review_focus={"step": "feedback"}, live_take_feedback=True)
+    assert reply["answer"] == expected
+    assert reply["row_metadata"]["coach_moment"] == {
+        "arc_id": ARC, "take_session_id": TAKE, "snippet_id": "s2", "practise": False, "playback": True,
+    }
+    playable.assert_called_once_with(database, USER, TAKE, "s2")
+
+
+def test_unsure_review_without_audio_does_not_substitute_an_earlier_take():
+    database = FakeDB()
+    with (patch("services.llm.chat_complete", side_effect=AssertionError("stay in the Take review")),
+          patch("services.lounge_clips.read_chat_moment", return_value=None) as playable):
+        reply, _ = project_chat.answer(database, USER, ARC, "nie wiem sam", take_session_id=TAKE,
+                                       review_focus={"step": "feedback"}, live_take_feedback=True)
+    assert "Nie mogę odtworzyć" in reply["answer"]
+    assert reply["row_metadata"]["take_session_id"] == TAKE
+    assert "coach_moment" not in reply["row_metadata"]
+    playable.assert_called_once_with(database, USER, TAKE, "s2")
+
+
 def test_missing_fragment_asks_for_a_few_words_instead_of_guessing():
     database = FakeDB()
     reply, _ = project_chat.answer(database, USER, ARC, "Pokaż mi ten fragment", take_session_id=TAKE)
