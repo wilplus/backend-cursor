@@ -269,6 +269,19 @@ def _shown_followup(question: str) -> bool:
     return bool(asks_how(question) or continues_passage(question) or _SHOWN.search(text))
 
 
+def clear_reply_context(rows):
+    """Keep the conversation and fresh recordings, leaving old clip bindings out."""
+    focus_keys = {"coach_moment", "chat_voice_focus", "chat_practice", "chat_practice_result", "review_focus"}
+    return [row for row in rows if row.get("role") != "bot" or
+            not focus_keys.intersection(row.get("metadata") or {})]
+
+
+def clarify_cleared_reply(question: str, language: str) -> str | None:
+    if _shown_followup(question):
+        return _CHOOSE_CLIP[language != "pl"]
+    return None
+
+
 def _shown_reply(rows, project: str | None, turn: str, *, own_chat_scoped: bool = False) -> dict:
     recent = _conversation_through_turn(rows, project, turn)
     current = next((row.get("metadata") or {} for row in reversed(recent) if row.get("client_id") == turn), {})

@@ -2234,7 +2234,8 @@ def _voice_reply_before_first_take(database, user: str, arc: str, turn: str, que
     }, "project_chat"
 
 
-def _route_chat_voice(database, context: ProjectChatContext, turn: str, question: str, anchor: dict | None):
+def _route_chat_voice(database, context: ProjectChatContext, turn: str, question: str, anchor: dict | None,
+                      clip_reference: str | None = None):
     from services import chat_practice, chat_voice_reference
 
     if retry := chat_practice.recorded_retry(database, context.user_id, turn, context.arc_id, question):
@@ -2244,9 +2245,11 @@ def _route_chat_voice(database, context: ProjectChatContext, turn: str, question
 
     if _SHOW_IDEAL.search(question) or _RECORD_AGAIN.search(question):
         return None, question, anchor
-    if shown := chat_voice_reference.answer_shown_clip(
+    if clip_reference == "selected" and _dict(anchor).get("snippet_id"):
+        return None, question, anchor
+    if not clip_reference and (shown := chat_voice_reference.answer_shown_clip(
         database, context.user_id, turn, question, context.project_rows, project=context.arc_id,
-    ):
+    )):
         text, metadata = shown
         state = derive_state(context, context.project_rows, None)
         return _reply(context, state, text, extra_metadata=metadata), question, anchor
@@ -2266,7 +2269,7 @@ def _route_chat_voice(database, context: ProjectChatContext, turn: str, question
         )
         state = derive_state(context, context.project_rows, None)
         return _reply(context, state, text, extra_metadata=metadata), question, anchor
-    if not _dict(anchor).get("snippet_id"):
+    if not clip_reference and not _dict(anchor).get("snippet_id"):
         cited = next(_cited_project_moments(context.project_rows[-8:], context.arc_id), {})
         if (cited.get("take_session_id") == context.take_session_id
                 and any(p.sources[0].snippet_id == cited["snippet_id"]
@@ -2367,6 +2370,34 @@ def _project_practice_transition(database, context, state, question, target_lang
     return None
 
 
+def _resolve_reply_context(database, context, question, review_focus, user_client_id, clip_reference):
+    from services import chat_voice_reference
+
+    cleared = clip_reference == "cleared"
+    if cleared:
+        context = replace(context, project_rows=tuple(chat_voice_reference.clear_reply_context(context.project_rows)))
+    anchor = None if cleared else review_anchor(review_focus)
+    if user_client_id:
+        reply, question, anchor = _route_chat_voice(database, context, user_client_id, question, anchor, clip_reference)
+        if reply is not None:
+            return context, reply, question, anchor
+    if cleared and (clarify := chat_voice_reference.clarify_cleared_reply(question, _target_language(context, question))):
+        state = derive_state(context, context.project_rows, None)
+        return context, _reply(context, state, clarify, fast_path=True), question, anchor
+    return context, None, question, anchor
+
+
+def _reply_state(database, context, review, clip_reference):
+    from services import will_question
+
+    conversation = bool(review) or clip_reference == "cleared"
+    open_question = None if conversation else will_question.open_question(database, context.user_id, arc_id=context.arc_id)
+    state = derive_state(context, context.project_rows, open_question)
+    if conversation:
+        state = replace(state, phase=ConversationPhase.CONVERSATION, next_slot="", open_question=None)
+    return state, open_question
+
+
 def answer(
     database: Any,
     user_id: str,
@@ -2378,6 +2409,7 @@ def answer(
     live_take_feedback: bool = False,
     user_client_id: Optional[str] = None,
     talk_setup: Optional[dict] = None,
+    clip_reference: str | None = None,
 ) -> tuple[dict, str]:
     """Answer a Project Chat turn without entering the global chat router."""
     question = " ".join((question or "").split()).strip()
@@ -2398,18 +2430,14 @@ def answer(
                           goal=_text(talk_setup.get("goal"), 240) or context.goal)
     from services import will_question
 
-    anchor = review_anchor(review_focus)
-    if user_client_id:
-        reply, question, anchor = _route_chat_voice(database, context, user_client_id, question, anchor)
-        if reply is not None:
-            return reply
+    context, reply, question, anchor = _resolve_reply_context(
+        database, context, question, review_focus, user_client_id, clip_reference)
+    if reply is not None:
+        return reply
     review = _review_focus(database, context, anchor) if anchor else None
     if review and live_take_feedback:
         _fill_live_review(context, review)
-    open_q = None if review else will_question.open_question(database, user, arc_id=arc)
-    state = derive_state(context, context.project_rows, open_q)
-    if review:
-        state = replace(state, phase=ConversationPhase.CONVERSATION, next_slot="", open_question=None)
+    state, open_q = _reply_state(database, context, review, clip_reference)
     target_language = _target_language(context, question)
     if transition := _project_practice_transition(database, context, state, question, target_language, review):
         return transition

@@ -1428,6 +1428,8 @@ def _project_coaching_turn(database, user_id, project_id, question, context, tak
     options = {"review_focus": fields["review_focus"]} if fields.get("review_focus") is not None else {}
     if fields.get("live_take_feedback") is True:
         options["live_take_feedback"] = True
+    if fields.get("clip_reference") in ("selected", "cleared"):
+        options["clip_reference"] = fields["clip_reference"]
     if user_client_id:
         options["user_client_id"] = user_client_id
     setup = speaking_setup.load(database, str(user_id), own_chat_id)
@@ -1506,19 +1508,25 @@ def _coach_recorded_turn(database, user_id, user_client_id, question, history, c
         return _reply(practice[0], row_metadata=practice[1])
     if rows is None and own_chat_id:
         rows = chat_practice.speaking_rows(database, user, own_chat_id=own_chat_id)
-    if shown := chat_voice_reference.answer_shown_clip(
-        database, user, user_client_id, question, rows, own_chat_scoped=bool(own_chat_id),
-    ):
-        return _reply(shown[0], row_metadata=shown[1])
-    if practice := chat_practice.main_chat_continuation(database, user, user_client_id, question, rows=rows):
-        text, metadata = practice
-        return _reply(text, debug={}, row_metadata=metadata)
+    cleared = isinstance(context, dict) and context.get("clip_reference") == "cleared"
+    if cleared:
+        rows = chat_voice_reference.clear_reply_context(
+            rows if rows is not None else chat_practice.speaking_rows(database, user))
+    else:
+        if shown := chat_voice_reference.answer_shown_clip(
+            database, user, user_client_id, question, rows, own_chat_scoped=bool(own_chat_id),
+        ):
+            return _reply(shown[0], row_metadata=shown[1])
+        if practice := chat_practice.main_chat_continuation(database, user, user_client_id, question, rows=rows):
+            text, metadata = practice
+            return _reply(text, debug={}, row_metadata=metadata)
     reference = chat_voice_reference.resolve(database, user, user_client_id, question, rows=rows)
-    if reference is None:
-        return None
     language = resolve_content_language(
-        typed_message=question, fallback=(reference.evidence or {}).get("language"),
+        typed_message=question, fallback=(reference.evidence or {}).get("language") if reference else None,
     )
+    if reference is None:
+        clarify = chat_voice_reference.clarify_cleared_reply(question, language) if cleared else None
+        return _reply(clarify) if clarify else None
     text, metadata = chat_voice_reference.feedback(reference, language, user)
     return {
         "answer": text, "bubbles": [text], "show_record_ui": False, "row_metadata": metadata,
