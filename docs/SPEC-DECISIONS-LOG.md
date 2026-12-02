@@ -18338,4 +18338,6 @@ The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/b
 
 **N747 · A native iPhone chat list and composer** (founder, iPhone App Store chat, 2 December 2026). The founder accepted the preview with one flat list taken from the current chat code. Omit the large Chats title, its reserved space, date sections and a pinned Speaking Coach. Keep each real conversation, its history and its current icon. Opening or creating a chat shows the thread. Back returns to the full list.
 
-Search opens chats, messages and settings. The profile gives access to the existing English/Polish language setting. The composer follows the keyboard and can finish and send a short voice note with one tap. Use the existing moving WillpowerLab mark for waits. The existing Take, consent and processing paths still apply. The founder reviews the corrected design before implementation starts. The rules are on the [Feedback walk and chat page](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
+Search opens chats, messages and settings. The profile gives access to the existing English/Polish language setting. The composer follows the keyboard and can finish and send a short voice note with one tap. Use the existing moving WillpowerLab mark for waits. The existing Take, consent and processing paths still apply. The founder reviews the corrected design before implementation starts.
+
+The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
