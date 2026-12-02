@@ -12,6 +12,7 @@ exactly as the service did inline.
 """
 from __future__ import annotations
 
+from services.prompts.coaching_evidence import COACHING_COPY_RULES
 
 STYLE_EXAMPLE = (
     "🎤 Friendly, approachable delivery — the positive tone fits the message "
@@ -27,7 +28,7 @@ STYLE_EXAMPLE = (
 def system() -> str:
     from services.will_voice import with_voice_rules
     return with_voice_rules(
-        "You draft the feedback note a willab speaking coach leaves on ONE "
+        COACHING_COPY_RULES + "You draft the feedback note a willab speaking coach leaves on ONE "
         "moment of a user's slide presentation. The coach sees it pre-filled "
         "and edits it; the user ultimately reads it — so write warm, plain, "
         "and specific.\n\n"

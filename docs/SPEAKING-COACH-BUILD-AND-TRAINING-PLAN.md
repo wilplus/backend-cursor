@@ -66,6 +66,8 @@ Prioritize the last 15 minutes before a speech, call, or public appearance. If t
 
 N741 makes the selected chat the default recording scope. A named recording or a saved archive choice can widen it for that request. A speaker who accepts a recording invitation readies the small mic and starts it deliberately. The recorded retry uses the identity of the offered exercise from the start of capture. The signed result records which exercise was resolved. The coach recognizes a completed delivery target or meaningful movement, leaves any next correction to a further request, and keeps the original clip available for an explicit audio example. A wording retry uses the new words. A reframe asks how the same moment feels and preserves the speaker’s account separately.
 
+N744 gives the coach one wording rule across chat, recorded replies and Take feedback. Write simply, using Steven Pinker as the reference for English and Mariusz Szczygieł for Polish. Name a detail the speaker can check and offer one concrete action when there is something to try. Keep spoken examples in the speaker’s own voice.
+
 ### Calendar15
 
 Calendar15 sets up a short solo rehearsal with WillpowerLab just before a real speaking event. The speaker sets one deadline in the relevant chat and can use it independently of the multi-Take practice plan. Reuse the standalone date picker (N739) and add time and time zone. The calendar invitation is for the solo rehearsal. The earlier Plan, live coach booking and booking calendar are retired under N739. The General Design workstream owns the rehearsal presentation and final copy. This section is the mechanics proposal and test plan.

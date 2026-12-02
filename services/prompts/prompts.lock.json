@@ -29,7 +29,7 @@
     "coach_comment_draft.system": {
       "kind": "builder",
       "module": "coach_comment_drafter",
-      "sha256": "0080c9546a78328b3dc66df0234197f869e88e9cf72a78fde2f9439e4abfc656"
+      "sha256": "a9d9e9dcb1b3539d64e4b04c31202f2fb7ae10e1fce5719681e5e7a1ad1ad25d"
     },
     "coach_comment_draft.user": {
       "kind": "builder",
@@ -361,10 +361,15 @@
       "module": "pending",
       "sha256": "d68853695c7efa4e6a1cf8ebb0d3cabe1c0702181cf36e9a3f3daad1472ed1b9"
     },
+    "project_chat.copy": {
+      "kind": "static",
+      "module": "coaching_evidence",
+      "sha256": "d6791f5317d5c554d94d6c04e68cab7256a5210c363d4581edad0f3f8c4a4f14"
+    },
     "project_chat.delivery_evidence": {
       "kind": "static",
       "module": "coaching_evidence",
-      "sha256": "d0751497f9a9069180d206f286e8f2d0dc75b1dd54ea690d8c7e7859c0140e46"
+      "sha256": "200be2fc5c015b9bb01417d7c80a4d1923b6d6926389c3e348aab784e270da99"
     },
     "project_chat.later_feedback": {
       "kind": "source_ref",
@@ -384,12 +389,12 @@
     "project_chat.prompt_builder": {
       "kind": "source_ref",
       "module": "pending",
-      "sha256": "460645eb5f4e5999fa997c0eee470e70cbfb44947421ec8ded6f4d4917e70bb9"
+      "sha256": "c017babe1ec2184cddaec5e3ed5daa0ffcea13de599a71205677729ba860e116"
     },
     "project_chat.reflection": {
       "kind": "static",
       "module": "coaching_evidence",
-      "sha256": "d2a3d9757deb8c08033671ca30ce268dc40121b8404135cb9c2e0374d1b03e5f"
+      "sha256": "2eca757fea52c0551c5ba2ba672ecf3fa95acc28416ef12f67ab572c5127dfa4"
     },
     "project_chat.reframe": {
       "kind": "static",
@@ -429,7 +434,7 @@
     "say_it_stronger.system": {
       "kind": "static",
       "module": "say_it_stronger",
-      "sha256": "a47db3415b3e4c0d81cf7a5ede0d39a13c7b2c159d6d33c9f6c20931ec2ff15d"
+      "sha256": "165a709e8b8ec8b0dfce42ec069c71d0ba0a46d31f5a922d8fa963779d87f050"
     },
     "say_it_stronger.user": {
       "kind": "builder",
@@ -476,10 +481,15 @@
       "module": "pending",
       "sha256": "d68853695c7efa4e6a1cf8ebb0d3cabe1c0702181cf36e9a3f3daad1472ed1b9"
     },
+    "speaking_coach.copy": {
+      "kind": "static",
+      "module": "coaching_evidence",
+      "sha256": "d6791f5317d5c554d94d6c04e68cab7256a5210c363d4581edad0f3f8c4a4f14"
+    },
     "speaking_coach.delivery_evidence": {
       "kind": "static",
       "module": "coaching_evidence",
-      "sha256": "d0751497f9a9069180d206f286e8f2d0dc75b1dd54ea690d8c7e7859c0140e46"
+      "sha256": "200be2fc5c015b9bb01417d7c80a4d1923b6d6926389c3e348aab784e270da99"
     },
     "speaking_coach.practice": {
       "kind": "source_ref",
@@ -489,7 +499,7 @@
     "speaking_coach.reflection": {
       "kind": "static",
       "module": "coaching_evidence",
-      "sha256": "d2a3d9757deb8c08033671ca30ce268dc40121b8404135cb9c2e0374d1b03e5f"
+      "sha256": "2eca757fea52c0551c5ba2ba672ecf3fa95acc28416ef12f67ab572c5127dfa4"
     },
     "speaking_coach.reframe": {
       "kind": "static",
@@ -509,7 +519,7 @@
     "speaking_coach.system": {
       "kind": "source_ref",
       "module": "pending",
-      "sha256": "f05661586ae19d4de472702073c0b294cc18f917c9e6e2b8753cf2aafd3e539d"
+      "sha256": "1392a8ec1f7f45a5520ffbb645358d30035aafe38169a11f58be131af250d3a5"
     },
     "speaking_coach.wording": {
       "kind": "source_ref",
@@ -561,6 +571,11 @@
       "module": "verbal_read",
       "sha256": "14ec80153bf161150497b1658fe8e7573ba22360e3eaec48990074f1ef00c6e4"
     },
+    "walk_voice.copy": {
+      "kind": "static",
+      "module": "coaching_evidence",
+      "sha256": "d6791f5317d5c554d94d6c04e68cab7256a5210c363d4581edad0f3f8c4a4f14"
+    },
     "walk_voice.project_praise": {
       "kind": "static",
       "module": "walk_voice",
@@ -569,7 +584,7 @@
     "walk_voice.system": {
       "kind": "static",
       "module": "walk_voice",
-      "sha256": "689d76f8cb265447423a564dc360487a5d0aad6d5edfb0db463a586695b69577"
+      "sha256": "5133355c076c7b18c8a631be9e57deaad37b2d98f358575898ab136cb4899e06"
     },
     "whisper_snippet.priming": {
       "kind": "source_ref",
