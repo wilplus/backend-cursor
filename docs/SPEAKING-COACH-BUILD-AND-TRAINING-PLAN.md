@@ -166,6 +166,8 @@ These counts are pilot estimates. Count reviewed, eligible training items after 
 
 Measure usable speech from the speaker’s normal recordings. The saved chat audio contributes acoustic cues through the existing attachment and erasure path. The Take analysis already maintains a reference across eligible recorded Takes. Both references stay private. Ordinary chat and the first Take are available during collection. The separate questionnaire and Odyssey runner are retired.
 
+N743 keeps a separate versioned microphone reference for the developer preview. Where available, three retained, timed ordinary voice notes made after the current training grant furnish at least two usable windows each for the same cue. Both the saved notes and the local microphone measure three-second PCM windows in the same units. Cadence counts acoustic peaks per second, pauses count qualifying gaps of at least 200 ms, pitch measures semitone spread, and loudness compares the end of the voiced window with its mean. A missing compatible cue opens the general preview. The older VV reference remains available to the Picker. Personal reference data is derived from the retained notes, so removal and consent checks apply on the next read.
+
 ### Improvements before GPU training
 
 1. Add approved Before and After examples to the Library. Where an eligible match exists, the Picker can retrieve the reviewed example and the coach can reuse its approved guidance. An updated Library can improve coverage as soon as the retrieval path uses it.

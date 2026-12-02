@@ -82,7 +82,7 @@ def receipt_payload(raw: object) -> dict | None:
 
 
 def _measure(audio: bytes, transcript: str, *, practice_words: list[dict] | None = None,
-             language: str = "en", suite: bool = False) -> dict:
+             language: str = "en", suite: bool = False, feedback: bool = False) -> dict:
     """Measure a chat recording and include VV cues for retry or baseline use."""
     from services.audio_metrics import SAMPLE_RATE, analyze_pcm_window, decode_audio_to_pcm
     from services.plan_flow import MIN_VOICED_SEC
@@ -104,6 +104,12 @@ def _measure(audio: bytes, transcript: str, *, practice_words: list[dict] | None
                 log.warning("chat try suite was not measured", exc_info=True)
         if metrics.get("voiced_duration_sec", 0) < MIN_VOICED_SEC:
             return {"vv": kept} if kept else {}
+        if feedback:
+            from services import voice_feedback_features
+
+            windows = voice_feedback_features.summarize_recording(pcm, SAMPLE_RATE)
+            if windows:
+                metrics["mic_feedback"] = {"version": voice_feedback_features.VERSION, "windows": windows}
         if practice_words:
             from services.ai_voice_validator import opening_contrast
 
@@ -117,7 +123,8 @@ def _measure(audio: bytes, transcript: str, *, practice_words: list[dict] | None
         return {}
 
 
-def analyze(database, user: str, audio: bytes, receipt: dict, *, baseline_sample: bool = False) -> dict:
+def analyze(database, user: str, audio: bytes, receipt: dict, *, baseline_sample: bool = False,
+            feedback_sample: bool = False) -> dict:
     """Keep the Take's measurements private and preserve the original spoken
     words. A try after an intervention also keeps its VV suite on
     ``metrics``, which is the attempt the reply compares."""
@@ -134,8 +141,8 @@ def analyze(database, user: str, audio: bytes, receipt: dict, *, baseline_sample
         metrics = _measure(
             audio, transcript, practice_words=receipt.get("words") or [],
             language=language, suite=True)
-    elif baseline_sample:
-        metrics = _measure(audio, transcript, language=language, suite=True)
+    elif baseline_sample or feedback_sample:
+        metrics = _measure(audio, transcript, language=language, suite=baseline_sample, feedback=feedback_sample)
     else:
         metrics = _measure(audio, transcript)
     if metrics and voice_confidence.enabled():
