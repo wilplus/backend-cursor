@@ -582,7 +582,7 @@ def _practice_result(database, user: str, project: str | None, language: str,
     if not retry or not _same_point(plan["words"], heard.get("transcript") or "", user, arc, take):
         return _offer(moment, plan, _copy(_UNHEARD_RETRY, language))
     if plan.get("tool") == "right_way":
-        return _right_way_try(plan, heard, language, moment)
+        return _right_way_try(plan, original, heard, language, moment)
     if plan["tool"] == "ai_audio":
         return _opening_retry(database, user, project, moment, plan, heard, language)
     outcome = _pace_outcome(original, heard, plan.get("reading", ""))
@@ -602,12 +602,13 @@ def _practice_result(database, user: str, project: str | None, language: str,
     return _copy(_PACE_DONE, language), completed
 
 
-def _right_way_try(plan: dict, heard: dict, language: str, moment: dict) -> tuple[str, dict]:
+def _right_way_try(plan: dict, original: dict, heard: dict, language: str, moment: dict) -> tuple[str, dict]:
     """Steps 4 and 5. The attempt already has a VV suite. Say closer or further, and store the number."""
     from services.take_error_match import movement, reading_line
 
     attempt = (heard.get("metrics") or {}).get("vv")
-    moved = movement(attempt, plan.get("error_vv"), plan.get("right_vv"))
+    before = (original.get("metrics") or {}).get("vv")
+    moved = movement(attempt, before, plan.get("right_vv"), paired_error=plan.get("error_vv"))
     if moved and moved["reading"] == "closer":
         return _copy(("Ten fragment jest bliżej tego, co ćwiczyliśmy. Możemy iść dalej.",
                       "That came closer to what we practised. We can move on."), language), {

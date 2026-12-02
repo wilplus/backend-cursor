@@ -21,10 +21,15 @@ def test_the_closest_moment_is_named():
     right = {"session_id": "r", "pattern": "Rushing", "role": "correct", "pair_of": "e",
              "clips": [{"vv": _suite(120), "words": "We start."}]}
     moment = _suite(176)
-    chosen = choose({"m1": moment}, [error, right])
+    usual = {"speech_seconds": 60, "cues": {
+        cue: {"mean": value, "sd": 0} for cue, value in _suite(120)["vocal"].items()
+    }}
+    chosen = choose({"m1": moment}, [error, right], usual)
     assert chosen is not None
     assert chosen["snippet_id"] == "m1"
     assert chosen["pattern"] == "Rushing"
+    assert choose({"m1": moment}, [error, right]) is None
+    assert choose({"m1": _suite(70)}, [error, right], usual) is None
 
 
 def test_a_try_stores_how_far_it_moved_and_says_closer_or_further():
@@ -36,3 +41,5 @@ def test_a_try_stores_how_far_it_moved_and_says_closer_or_further():
     assert reading_line(closer, "en") == "That moved closer to the right way."
     assert reading_line(further, "en") == "That moved further from the right way."
     assert "130" not in reading_line(closer, "en")
+    assert movement(_suite(40), error, right)["reading"] == "further"
+    assert movement(_suite(150), _suite(125), right, paired_error=error)["reading"] == "further"

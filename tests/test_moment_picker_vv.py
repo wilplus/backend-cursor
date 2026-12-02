@@ -65,3 +65,5 @@ def test_ordinary_moments_and_short_recordings_get_nothing():
     assert wider["baseline"] is False and wider["normalisation"] == "library"
     assert wider["suggestions"]["a"]["pattern"] == "Rushing"
     assert picker.for_recording(_recording({"fast": _suite(215, 0.01)}), [])["suggestions"] == {}
+    assert picker.suggest({"speech_rate_wpm": 0.1, "pitch_mean_st": 12},
+                          {"Rushing": [{"speech_rate_wpm": 1.8, "pitch_mean_st": 0}]}) is None
