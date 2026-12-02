@@ -62,6 +62,7 @@ class ChatTurnPersistsTests(ChatRouteHarness):
         with (
             patch("services.own_chats.owned", return_value={"archived_at": None}),
             patch("services.own_chats.touch"),
+            patch("services.db.db.get_speaking_setup_rows", return_value=[]),
             patch("services.speaking_coach.answer",
                   return_value=({"answer": "Close with one clear request."}, {"route": "longitudinal"})),
         ):

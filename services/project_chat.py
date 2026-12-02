@@ -2327,6 +2327,7 @@ def answer(
     review_focus: Any = None,
     live_take_feedback: bool = False,
     user_client_id: Optional[str] = None,
+    talk_setup: Optional[dict] = None,
 ) -> tuple[dict, str]:
     """Answer a Project Chat turn without entering the global chat router."""
     question = " ".join((question or "").split()).strip()
@@ -2341,6 +2342,10 @@ def answer(
             if reply := _voice_reply_before_first_take(database, user, arc, user_client_id, question):
                 return reply
         raise
+    if talk_setup:
+        context = replace(context, topic=_text(talk_setup.get("topic"), 240) or context.topic,
+                          audience=_text(talk_setup.get("audience"), 240) or context.audience,
+                          goal=_text(talk_setup.get("goal"), 240) or context.goal)
     from services import will_question
 
     anchor = review_anchor(review_focus)

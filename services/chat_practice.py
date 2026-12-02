@@ -114,7 +114,7 @@ def _signature(user: str, reply: str, meta: dict) -> str | None:
     if not secret:
         return None
     fields = {key: meta.get(key) for key in _SIGNED_FIELDS}
-    for key in (RECORDING_FOCUS, RESOLUTION, "chat_practice_source"):  # Keep earlier signatures valid.
+    for key in (RECORDING_FOCUS, RESOLUTION, "chat_practice_source", "speaking_setup", "speaking_setup_chat"):
         if key in meta:
             fields[key] = meta[key]
     payload = json.dumps(["willab-chat-practice-v1", user, reply, fields],
@@ -123,7 +123,7 @@ def _signature(user: str, reply: str, meta: dict) -> str | None:
 
 
 def sign_bot_metadata(user: str, reply: str, meta: dict) -> None:
-    if any(key in meta for key in (META, COMPLETED, RECORDING_FOCUS, RESOLUTION)) and (signature := _signature(user, reply, meta)):
+    if any(key in meta for key in (META, COMPLETED, RECORDING_FOCUS, RESOLUTION, "speaking_setup")) and (signature := _signature(user, reply, meta)):
         meta[SIGNATURE] = signature
 
 
@@ -137,6 +137,14 @@ def _signed_bot_metadata(row: dict, user: str) -> dict:
         return {}
     expected = _signature(user, reply, meta)
     return meta if expected and hmac.compare_digest(signature, expected) else {}
+
+
+def signed_talk_setup(row: dict, user: str, chat_id: str) -> dict:
+    meta = _signed_bot_metadata(row, user)
+    value = meta.get("speaking_setup")
+    if meta.get("speaking_setup_chat") != chat_id or meta.get("chat_id") != chat_id:
+        return {}
+    return value if isinstance(value, dict) else {}
 
 
 def recent_recording_focus(rows: Any, user: str) -> dict | None:

@@ -1345,6 +1345,7 @@ def answer(
     topic: str | None = None, presentation_id: str | None = None,
     session_has_recording: bool = False,
     evidence_scope: frozenset[str] | None = None,
+    talk_setup: dict | None = None,
 ) -> Optional[tuple[dict[str, Any], dict[str, Any]]]:
     """Answer ordinary conversation, or return ``None`` for legacy fallback.
 
@@ -1358,7 +1359,7 @@ def answer(
     if user_id and not session_has_recording and _bool_setting(app_config, "SPEAKING_COACH_ENABLED", False):
         if advice := _GENERAL_ADVICE.get(normalize(question)):
             return {"answer": advice}, {"route": "general_speaking_advice", "model_calls": 0}
-        if prep := upcoming_talk(question, history):
+        if not talk_setup and (prep := upcoming_talk(question, history)):
             english, polish = _UPCOMING_TALK_REPLIES[prep]
             text = polish if language == "pl" else english
             advice, _, timing_question = text.rpartition(". ")
@@ -1370,13 +1371,14 @@ def answer(
             return {"answer": text, "suggested_action": "start_first_recording"}, {
                 "route": "upcoming_talk", "model_calls": 0,
             }
-    handled = _mode_reply(
+    handled = None if (talk_setup or {}).get("audience") else _mode_reply(
         database, user_id, question, history, language, topic=topic,
         presentation_id=presentation_id or "default",
     )
     return handled or _answer_body(
         database, user_id, question, history=history, app_config=app_config,
         topic=topic, presentation_id=presentation_id, evidence_scope=evidence_scope,
+        talk_setup=talk_setup,
     )
 
 
@@ -1405,6 +1407,7 @@ def _answer_body(
     history: list[dict], app_config: Any = None,
     topic: str | None = None, presentation_id: str | None = None,
     evidence_scope: frozenset[str] | None = None,
+    talk_setup: dict | None = None,
 ) -> Optional[tuple[dict[str, Any], dict[str, Any]]]:
     """The ordinary coach, after the mode machine has had its turn."""
     if not _bool_setting(app_config, "SPEAKING_COACH_ENABLED", False):
@@ -1438,6 +1441,9 @@ def _answer_body(
     system = _with_mode(system, database, user_id, question, history, topic=topic,
                         presentation_id=presentation_id)
     messages = [{"role": "system", "content": system}]
+    if talk_setup:
+        from services.speaking_setup import context_line
+        messages.append({"role": "user", "content": context_line(talk_setup)})
     if not scoped:
         messages.extend(_prompt_history(history))
     elif search_question != question:

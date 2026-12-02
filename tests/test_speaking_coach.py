@@ -282,6 +282,81 @@ def test_selected_chat_stays_silent_until_the_speaker_chooses_audio(ask, accepte
     assert database.takes.calls["many"] == 0
 
 
+
+@pytest.mark.parametrize(("start", "topic", "audience", "goal", "steps", "skip"), [
+    ("I need to prepare for a presentation", "A product launch", "Customers", "Try the beta",
+     ("What are you", "Who will", "What do you", "When will"), "Continue to Practice"),
+    ("Muszę przygotować się do prezentacji", "Premiera produktu", "Klienci", "Zapis na testy",
+     ("O czym", "Kto", "Co chcesz", "Kiedy"), "Przejdź do ćwiczeń"),
+])
+def test_talk_setup_persists_in_the_selected_chat_and_can_be_reopened(
+    monkeypatch, start, topic, audience, goal, steps, skip,
+):
+    from services import chat_practice, chat_query, speaking_setup
+
+    monkeypatch.setattr(chat_practice.Config, "SUPABASE_JWT_SECRET", "setup-test-signer")
+    database = FakeDB(rich=False)
+    history = []
+
+    def save(reply, _intent):
+        _, messages = chat_query._chat_turn_rows(
+            database, USER, "", reply["answer"], row_metadata=reply["row_metadata"],
+            scope_metadata={"chat_id": active_chat},
+        )
+        history.insert(0, messages[-1])
+        return reply
+
+    monkeypatch.setattr(database, "get_speaking_setup_rows", lambda *_: history, raising=False)
+    monkeypatch.setattr(database, "get_lounge_messages_page", lambda *_, **_options: history)
+
+    def send(text):
+        return chat_query.answer_chat(
+            database, user_id=USER, question=text, history=[], context=None, app_config=_config(),
+            finalize=save, own_chat_id=active_chat,
+        )
+
+    active_chat = "my-talk"
+    with patch("services.llm.chat_complete", side_effect=AssertionError("setup uses no model")), \
+            patch("services.own_chats.read_chats", return_value=[]):
+        for text, expected in zip((start, topic, audience, goal), steps):
+            assert expected in send(text)["answer"]
+        assert speaking_setup.load(database, USER, "other-talk") == {}
+        assert speaking_setup.load(database, "other-speaker", active_chat) == {}
+        assert speaking_setup.load(database, USER, active_chat)["audience"] == audience
+        assert send(skip)["row_metadata"]["coaching_mode"] == "practice"
+        edit = "Zmień termin wystąpienia" if "Muszę" in start else "Change speaking date"
+        assert "pick_talk_deadline" in send(edit)["suggested_actions"]
+        assert send("2098-12-01")["row_metadata"]["speaking_setup"]["deadline"] == {"day": "2098-12-01"}
+    assert speaking_setup.load(database, USER, active_chat)["goal"] == goal
+
+
+def test_talk_setup_keeps_a_voice_introduction_and_calendar15_requires_an_exact_instant():
+    from datetime import datetime, timedelta, timezone
+
+    from services import speaking_setup
+    from services.chat_voice_reference import Reference
+
+    now = datetime(2026, 12, 2, 11, 45, tzinfo=timezone.utc)
+    assert speaking_setup.parse_deadline("2026-03-29 02:15 Europe/Warsaw",
+                                         datetime(2026, 3, 1, tzinfo=timezone.utc)) is None
+    assert speaking_setup.parse_deadline("2026-10-25 02:15 Europe/Warsaw",
+                                         datetime(2026, 10, 1, tzinfo=timezone.utc)) is None
+    deadline = speaking_setup.parse_deadline("2026-12-02 13:00 Europe/Warsaw", now)
+    assert speaking_setup.mode({"step": "practice", "deadline": deadline}, now) == "calendar15"
+    assert speaking_setup.mode({"step": "practice", "deadline": deadline}, now - timedelta(seconds=1)) == "practice"
+    assert speaking_setup.mode({"step": "practice", "deadline": deadline}, now + timedelta(minutes=15)) == "practice"
+    assert speaking_setup.mode({"step": "practice", "deadline": {"day": "2026-12-02"}}, now) == "practice"
+
+    evidence = {"transcript": "Chcę opowiedzieć o nowym projekcie.", "language": "pl"}
+    context = {"speaking_setup_intro": True}
+    with patch("services.chat_voice_reference.resolve", return_value=Reference("clip", "", "turn", evidence)):
+        assert speaking_setup.spoken_intro(None, USER, "turn", "edited caption", context, "chat", {}, []) is None
+    with patch("services.chat_voice_reference.resolve",
+               return_value=Reference("clip", "", "turn", evidence, current_recording=True)):
+        intro = speaking_setup.spoken_intro(None, USER, "turn", "edited caption", context, "chat", {}, [])
+    assert intro["answer"] == "Kto będzie Cię słuchać?"
+    assert intro["row_metadata"]["speaking_setup"]["topic"] == evidence["transcript"]
+
 def test_archived_scope_retrieves_an_exactly_named_recording_or_waits_for_permission():
     database = FakeDB()
     chats = [{"id": "archived-chat", "arc_id": "project-a", "title": "Board Update", "archived_at": "yesterday"},

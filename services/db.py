@@ -11637,6 +11637,15 @@ class DatabaseService:
             .order("client_created_at", desc=True).limit(20).execute().data or []
         )
 
+    def get_speaking_setup_rows(self, user_id: str, chat_id: str) -> list[dict]:
+        """Recent signed setup snapshots for one owner and conversation."""
+        return (
+            self.client.table("lounge_messages").select("client_id,role,metadata")
+            .eq("user_id", user_id).eq("chat_erased", False).eq("role", "bot")
+            .eq("metadata->>chat_id", chat_id).eq("metadata->>speaking_setup_chat", chat_id)
+            .order("created_at", desc=True).order("id", desc=True).limit(12).execute().data or []
+        )
+
     def get_project_lounge_messages_page(
         self,
         user_id: str,
