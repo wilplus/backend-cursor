@@ -96,7 +96,8 @@ _ASSESS_DELIVERY = re.compile(
     r"what do you think (?:of|about) (?:my voice|my delivery|how i speak)|"
     r"(?:assess|evaluate) my (?:voice|delivery)|"
     r"jak (?:mowie|brzmie|brzmial[ae]m|brzmi moj glos)|czy (?:brzmie|brzmial[ae]m)|"
-    r"czy mowie (?:zbyt |za )?(?:szybko|wolno|wyraznie))\b"
+    r"czy mowie (?:zbyt |za )?(?:szybko|wolno|wyraznie)|jak oceniasz moj glos|"
+    r"how does my (?:voice|delivery) sound|what does my voice sound like)\b"
 )
 _NO_RECORDING = {
     "en": "I don’t have a recording I can use to assess how you sound. Would you like to record a short clip or get general advice?",
@@ -106,6 +107,26 @@ _GENERAL_ADVICE = {
     "general advice": "Try saying your main point in one short sentence. Pause, then give one example that makes it concrete.",
     "ogolna wskazowka": "Spróbuj powiedzieć najważniejszą myśl w jednym krótkim zdaniu. Zrób pauzę i podaj jeden konkretny przykład.",
 }
+_NO_SCOPED_RECORDING = {
+    "en": "I haven’t heard you speak in this chat yet. Use the mic to record a short clip and I can tell you what I hear.",
+    "pl": "Nie słyszałem jeszcze, jak mówisz w tym czacie. Nagraj krótką próbkę mikrofonem, a powiem Ci, co słyszę.",
+}
+_ARCHIVE_SCOPE = {
+    "en": "Should I include your archived chats in the search for patterns, or focus on this chat?",
+    "pl": "Czy mam uwzględnić zarchiwizowane czaty w szukaniu wzorców, czy skupić się na tym czacie?",
+}
+_RECORD_READY = {
+    "en": "The mic is ready. Tap it when you’re ready to say the line.",
+    "pl": "Mikrofon jest gotowy. Naciśnij go, kiedy zechcesz powiedzieć to zdanie.",
+}
+_MIC_ACCEPT = {"yes", "yes please", "sure", "okay", "ok", "tak", "tak prosze", "jasne", "dobra",
+               "record a short clip", "nagraj krotka probke"}
+_ARCHIVE_ACCEPT = {"include archived chats", "uwzglednij zarchiwizowane czaty"}
+_LOCAL_SCOPE = {"focus on this chat", "skup sie na tym czacie"}
+_FOUND_ACCEPT = {"use this recording", "uzyj tego nagrania"}
+_ASK_TO_RECORD = re.compile(
+    r"\b(?:would you like to|do you want to) record\b|\bczy chcesz nagrac\b|\bchcesz nagrac\b"
+)
 
 _RESPONSE_SCHEMA: dict[str, Any] = {
     "name": "speaking_coach_turn",
@@ -368,7 +389,8 @@ def _index_read(database: Any, user_id: str) -> list[dict]:
     return [row for row in (rows or []) if isinstance(row, dict)]
 
 
-def _visible_arcs(database: Any, arc_ids: list[str], meter: _ReadMeter) -> Optional[set[str]]:
+def _visible_arcs(database: Any, arc_ids: list[str], meter: _ReadMeter,
+                  *, include_archived: bool = False) -> Optional[set[str]]:
     if not arc_ids:
         return set()
     try:
@@ -378,9 +400,11 @@ def _visible_arcs(database: Any, arc_ids: list[str], meter: _ReadMeter) -> Optio
         from services.parallel import run_in_parallel
         erased, archived = run_in_parallel(
             lambda: meter.call(
-                "erased_projects", lambda: service.erased_projects(arc_ids),
+                "erased_projects", lambda: service.erased_projects(arc_ids) | (
+                    set(service.open_for_projects(arc_ids)) if include_archived else set()
+                ),
             ),
-            lambda: meter.call(
+            lambda: set() if include_archived else meter.call(
                 "archived_projects", lambda: service.archived_projects(arc_ids),
             ),
         )
@@ -755,7 +779,7 @@ def _projects_to_read(database: Any, rows: list[dict], scope: TalkScope,
         arcs = [scope.arc_id] if scope.arc_id else []
     else:
         arcs = _ordered_arc_ids(rows, app_config)
-    visible = _visible_arcs(database, arcs, meter) or set()
+    visible = _visible_arcs(database, arcs, meter, include_archived=scope.archived) or set()
     return [arc for arc in arcs if arc in visible]
 
 
@@ -834,7 +858,7 @@ def _uncached_packet(
 
 
 def _cache_allowed(database, entry: _CacheEntry, meter: _ReadMeter) -> bool:
-    if _visible_arcs(database, entry.arcs, meter) != set(entry.arcs):
+    if _visible_arcs(database, entry.arcs, meter, include_archived=entry.scope.archived) != set(entry.arcs):
         return False
     return len(_authorized_sessions(database, entry.takes, meter)) == len(entry.takes)
 
@@ -845,8 +869,23 @@ def build_context(database: Any, user_id: Any, *, app_config: Any = None) -> Con
     return packet
 
 
+def _turn_scope(database, uid, question, history, meter, index_rows, evidence_scope):
+    from services.chat_practice import recent_recording_focus, speaking_rows
+    from services.speaking_coach_scope import continues_passage
+
+    focus = meter.call("speaking_recording_focus", lambda: recent_recording_focus(speaking_rows(database, uid), uid)) \
+        if evidence_scope is None and continues_passage(question) else None
+    scope, search = resolve_scope(index_rows, question, history, focus=focus)
+    if evidence_scope is not None:
+        if len(evidence_scope) == 1 and not scope.arc_id and not scope.recent_pair:
+            scope = replace(scope, requested=True, arc_id=next(iter(evidence_scope)))
+        scope = replace(scope, archived=True)
+    return scope, search
+
+
 def _context_for_turn(
     database: Any, user_id: Any, question: str, history: list[dict], app_config: Any,
+    *, evidence_scope: frozenset[str] | None = None,
 ) -> tuple[ContextPacket, str]:
     started = time.perf_counter()
     uid = str(user_id or "")
@@ -858,7 +897,7 @@ def _context_for_turn(
         ), question
 
     from services.parallel import run_in_parallel
-    memory_reader = getattr(database, "get_speaker_memory", None)
+    memory_reader = getattr(database, "get_speaker_memory", None) if evidence_scope is None else None
     profile, index, memory = run_in_parallel(
         lambda: meter.call("user_profile", lambda: _profile_read(database, uid)),
         lambda: meter.call("project_index", lambda: _index_read(database, uid)),
@@ -866,13 +905,9 @@ def _context_for_turn(
         if callable(memory_reader) else None,
     )
     private_memory = _clip(memory.get("note"), 800) if isinstance(memory, dict) else ""
-    index_rows = [row for row in (index or []) if _done_take(row)]
-    from services.chat_practice import recent_recording_focus, speaking_rows
-    from services.speaking_coach_scope import continues_passage
-
-    focus = meter.call("speaking_recording_focus", lambda: recent_recording_focus(speaking_rows(database, uid), uid)) \
-        if continues_passage(question) else None
-    scope, search = resolve_scope(index_rows, question, history, focus=focus)
+    index_rows = [row for row in (index or []) if _done_take(row)
+                  and (evidence_scope is None or str(row.get("arc_id")) in evidence_scope)]
+    scope, search = _turn_scope(database, uid, question, history, meter, index_rows, evidence_scope)
     practice = bool(scope.arc_id and wants_practice(search))
     fingerprint = hashlib.sha256(
         (_fingerprint(index_rows, profile if isinstance(profile, dict) else None) + private_memory).encode()
@@ -1019,6 +1054,151 @@ def _unavailable_evidence_reply(packet: ContextPacket, question: str, language: 
     return None
 
 
+def asks_delivery(question: str) -> bool:
+    return bool(_ASSESS_DELIVERY.search(normalize(question)))
+
+
+def no_scoped_recording(language: str, *, offer_archive: bool = False) -> dict:
+    actions = ["record_short_clip", "general_speaking_advice"]
+    answer = _NO_SCOPED_RECORDING[language]
+    if offer_archive:
+        actions.append("include_archived_chats")
+        answer += " " + _ARCHIVE_SCOPE[language]
+    return {"answer": answer, "suggested_actions": actions}
+
+
+def recording_action(question: str, rows: list[dict] | tuple[dict, ...], language: str) -> dict | None:
+    """Resolve mic acceptance from the latest saved invitation."""
+    typed = normalize(question)
+    if typed in _GENERAL_ADVICE:
+        return {"answer": _GENERAL_ADVICE[typed]}
+    if typed not in _MIC_ACCEPT:
+        return None
+    latest = next((row for row in reversed(rows) if row.get("role") == "bot"
+                   and row.get("kind") == "text" and not row.get("chat_erased")), {})
+    actions = (latest.get("metadata") or {}).get("suggested_actions") or []
+    offered = isinstance(actions, list) and "record_short_clip" in actions
+    if offered or _ASK_TO_RECORD.search(normalize(str(latest.get("body") or ""))):
+        return {"answer": _RECORD_READY[language], "row_metadata": {"chat_recording_ready": True}}
+    return None
+
+
+def _archived_chats(database, chats):
+    from services.project_deletion import ProjectDeletionService
+
+    archived = ProjectDeletionService(database).archived_projects(
+        [str(chat["arc_id"]) for chat in chats if chat.get("arc_id")],
+    )
+    return [chat for chat in chats if chat.get("archived_at") or str(chat.get("arc_id")) in archived]
+
+
+def _scoped_insight(database, user: str, question: str, language: str, chats, *, allow_takes: bool = False):
+    from services.speaker_insights import scoped_answer
+
+    arcs = frozenset(str(chat["arc_id"]) for chat in chats if chat.get("arc_id"))
+    if allow_takes and arcs:
+        return None, question, arcs
+    if answer := scoped_answer(database, user, question, chats):
+        return {"answer": answer}, question, frozenset()
+    return no_scoped_recording(language), question, frozenset()
+
+
+def _chosen_older_recording(found: dict, takes, question: str, language: str):
+    source = next((row for row in takes if str(row.get("id")) == found.get("take_id")), None)
+    asked = found.get("question")
+    if not source or str(source.get("arc_id")) != found.get("arc_id") or not isinstance(asked, str):
+        return no_scoped_recording(language), question, frozenset()
+    number = source.get("take_index")
+    search = f"{asked} Take {number}" if type(number) is int else asked
+    return None, search, frozenset({str(source["arc_id"])})
+
+
+def _recording_choices(database, user: str, question: str, language: str, chats, takes, own_chat_id):
+    from services.speaker_insights import asks_for_insights
+    from services.speaking_coach_scope import named_recording_projects
+
+    named = named_recording_projects(question, takes, chats)
+    if len(named) == 1:
+        return None, question, frozenset(named)
+    if named:
+        return {"answer": _scope_question("clarify", language)}, question, frozenset()
+    archived = _archived_chats(database, chats)
+    if asks_for_insights(question):
+        if archived:
+            return {
+                "answer": _ARCHIVE_SCOPE[language],
+                "suggested_actions": ["include_archived_chats", "focus_this_chat"],
+                "row_metadata": {"chat_archive_question": question[:1200]},
+            }, question, frozenset()
+        current = [chat for chat in chats if chat.get("id") == own_chat_id]
+        return _scoped_insight(database, user, question, language, current)
+    if asks_delivery(question):
+        if archived:
+            payload = no_scoped_recording(language, offer_archive=True)
+            payload["row_metadata"] = {"chat_archive_question": question[:1200]}
+            return payload, question, frozenset()
+        return (_older_recording_offer(database, question, language, takes, chats, own_chat_id)
+                or no_scoped_recording(language)), question, frozenset()
+    return None, question, frozenset()
+
+
+def personal_recording_scope(database, user: str, question: str, rows, language: str, *, own_chat_id=None):
+    """Resolve archive consent and named sources using the owned index alone."""
+    from services.own_chats import read_chats
+    from services.speaker_insights import asks_for_insights
+
+    text = normalize(question)
+    latest: dict = next((row for row in reversed(rows) if row.get("role") == "bot"
+                   and row.get("kind") == "text" and not row.get("chat_erased")), {})
+    meta = latest.get("metadata") or {}
+    pending = meta.get("chat_archive_question")
+    found = meta.get("chat_found_recording")
+    if not (pending or found or asks_for_insights(question) or asks_delivery(question) or re.search(
+        r"\b(?:take|recording|presentation|nagranie|proba|prezentacja)\b", text,
+    )):
+        return None, question, frozenset()
+    chats = [chat for chat in read_chats(database, user) if not chat.get("deletion_requested_at")]
+    if isinstance(pending, str) and text in _LOCAL_SCOPE:
+        current = [chat for chat in chats if chat.get("id") == own_chat_id]
+        return _scoped_insight(database, user, pending, language, current)
+    if isinstance(pending, str) and text in _ARCHIVE_ACCEPT:
+        return _scoped_insight(database, user, pending, language, _archived_chats(database, chats), allow_takes=True)
+    takes = [row for row in _index_read(database, user) if _done_take(row)]
+    if text in _FOUND_ACCEPT and isinstance(found, dict):
+        return _chosen_older_recording(found, takes, question, language)
+    return _recording_choices(database, user, question, language, chats, takes, own_chat_id)
+
+
+def _older_recording_offer(database, question: str, language: str, takes, chats, own_chat_id):
+    titles = {str(chat["arc_id"]): str(chat.get("title") or "") for chat in chats
+              if chat.get("arc_id") and chat.get("id") != own_chat_id}
+    if not titles:
+        return None
+    available = _visible_arcs(database, list(titles), _ReadMeter(DEFAULT_MAX_DB_READS)) or set()
+    take = max((row for row in takes if str(row.get("arc_id")) in available),
+               key=lambda row: str(row.get("created_at") or ""), default=None)
+    if not take:
+        return None
+    arc = str(take["arc_id"])
+    topic = (take.get("intake_context") or {}).get("topic") if isinstance(take.get("intake_context"), dict) else ""
+    title = _clip(titles[arc] or topic, 120)
+    if not title:
+        return None
+    day = str(take.get("created_at") or "")[:10]
+    label = f"{title} · {day}" if re.fullmatch(r"\d{4}-\d{2}-\d{2}", day) else title
+    answer = (
+        f"Nie słyszałem jeszcze, jak mówisz w tym czacie. Mam starsze nagranie „{label}”. Chcesz go użyć czy nagrać nową próbkę?"
+        if language == "pl" else
+        f"I haven’t heard you speak in this chat yet. I found an older recording, “{label}”. Use that one or record a fresh clip?"
+    )
+    return {
+        "answer": answer,
+        "suggested_actions": ["use_found_recording", "record_short_clip", "general_speaking_advice"],
+        "row_metadata": {"chat_found_recording": {"arc_id": arc, "take_id": str(take["id"]),
+                                                 "question": question[:1200]}},
+    }
+
+
 def _chat_pace_offer(database: Any, user: Any, question: str, language: str,
                      selected: tuple[Evidence, ...], *, exact_snippet: str = "") -> Optional[dict]:
     from services import chat_practice
@@ -1163,6 +1343,7 @@ def answer(
     history: Optional[list[dict]] = None, app_config: Any = None,
     topic: str | None = None, presentation_id: str | None = None,
     session_has_recording: bool = False,
+    evidence_scope: frozenset[str] | None = None,
 ) -> Optional[tuple[dict[str, Any], dict[str, Any]]]:
     """Answer ordinary conversation, or return ``None`` for legacy fallback.
 
@@ -1194,14 +1375,35 @@ def answer(
     )
     return handled or _answer_body(
         database, user_id, question, history=history, app_config=app_config,
-        topic=topic, presentation_id=presentation_id,
+        topic=topic, presentation_id=presentation_id, evidence_scope=evidence_scope,
     )
+
+
+def _answer_context(database, user_id, question, history, app_config, route, evidence_scope):
+    anonymous_context = evidence_scope == frozenset() or (
+        evidence_scope is None and _brief_general_turn(route, question, history)
+    )
+    return _context_for_turn(
+        database, None if anonymous_context else user_id, question, history or [], app_config,
+        evidence_scope=evidence_scope,
+    )
+
+
+def _answer_evidence_gate(packet, question, target_language, route, user_id, evidence_scope):
+    if unavailable := _unavailable_evidence_reply(packet, question, target_language, route, signed_in=bool(user_id)):
+        return unavailable
+    if evidence_scope is not None and asks_delivery(question) and not any(
+        item.source_type == "delivery_cues" for item in packet.evidence
+    ):
+        return no_scoped_recording(target_language), packet.debug()
+    return None
 
 
 def _answer_body(
     database: Any, user_id: Any, question: str, *,
     history: list[dict], app_config: Any = None,
     topic: str | None = None, presentation_id: str | None = None,
+    evidence_scope: frozenset[str] | None = None,
 ) -> Optional[tuple[dict[str, Any], dict[str, Any]]]:
     """The ordinary coach, after the mode machine has had its turn."""
     if not _bool_setting(app_config, "SPEAKING_COACH_ENABLED", False):
@@ -1213,12 +1415,10 @@ def _answer_body(
     from services.content_language import complete_in_language, resolve_content_language
     from services.llm_config import SPEC_SPEAKING_COACH, SPEC_SPEAKING_COACH_TAKE
 
-    packet, search_question = _context_for_turn(
-        database, None if _brief_general_turn(route, question, history) else user_id, question, history or [], app_config,
-    )
     target_language = resolve_content_language(typed_message=question)
-    if unavailable := _unavailable_evidence_reply(packet, question, target_language, route, signed_in=bool(user_id)):
-        return unavailable
+    packet, search_question = _answer_context(database, user_id, question, history, app_config, route, evidence_scope)
+    if blocked := _answer_evidence_gate(packet, question, target_language, route, user_id, evidence_scope):
+        return blocked
 
     ranking_started = time.perf_counter()
     scoped = packet.scope_status == "resolved"

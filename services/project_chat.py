@@ -2193,8 +2193,15 @@ def _review_focus(database: Any, context: ProjectChatContext, anchor: dict) -> d
     }
 
 
+def _project_recording_action(context: ProjectChatContext, state: ProjectChatState, action: dict):
+    payload, intent = _reply(context, state, action["answer"], extra_metadata=action.get("row_metadata"))
+    if "suggested_actions" in action:
+        payload["suggested_actions"] = action["suggested_actions"]
+    return payload, intent
+
+
 def _voice_reply_before_first_take(database, user: str, arc: str, turn: str, question: str):
-    from services import chat_voice_reference
+    from services import chat_practice, chat_voice_reference, speaking_coach
     from services.project_deletion import ProjectDeletionService
 
     owner = database.get_owner_principal_for_user(user)
@@ -2203,12 +2210,21 @@ def _voice_reply_before_first_take(database, user: str, arc: str, turn: str, que
             or arc in visibility.erased_projects([arc]) or arc in visibility.archived_projects([arc])):
         return None
     rows = _project_rows(database, user, arc, [0])
-    if shown := chat_voice_reference.answer_shown_clip(database, user, turn, question, rows, project=arc):
+    language = resolve_content_language(typed_message=question)
+    if retry := chat_practice.recorded_retry(database, user, turn, arc, question):
+        text, metadata = retry
+    elif shown := chat_voice_reference.answer_shown_clip(database, user, turn, question, rows, project=arc):
         text, metadata = shown
     else:
         reference = chat_voice_reference.resolve(database, user, turn, question, project=arc, rows=rows)
         if reference is None:
-            return None
+            action = speaking_coach.recording_action(question, rows, language)
+            if not action and speaking_coach.asks_delivery(question):
+                action = speaking_coach.no_scoped_recording(language)
+            if not action:
+                return None
+            meta = {**(action.get("row_metadata") or {}), "project_chat": True, "arc_id": arc}
+            return {**action, "bubbles": _split_bubbles(action["answer"]), "row_metadata": meta}, "project_chat"
         language = resolve_content_language(typed_message=question, fallback=(reference.evidence or {}).get("language"))
         text, metadata = chat_voice_reference.feedback(reference, language, user, arc)
     return {
@@ -2218,7 +2234,12 @@ def _voice_reply_before_first_take(database, user: str, arc: str, turn: str, que
 
 
 def _route_chat_voice(database, context: ProjectChatContext, turn: str, question: str, anchor: dict | None):
-    from services import chat_voice_reference
+    from services import chat_practice, chat_voice_reference
+
+    if retry := chat_practice.recorded_retry(database, context.user_id, turn, context.arc_id, question):
+        text, metadata = retry
+        state = derive_state(context, context.project_rows, None)
+        return _reply(context, state, text, extra_metadata=metadata), question, anchor
 
     if _SHOW_IDEAL.search(question) or _RECORD_AGAIN.search(question):
         return None, question, anchor
@@ -2228,16 +2249,6 @@ def _route_chat_voice(database, context: ProjectChatContext, turn: str, question
         text, metadata = shown
         state = derive_state(context, context.project_rows, None)
         return _reply(context, state, text, extra_metadata=metadata), question, anchor
-    if any(row.get("client_id") == turn and _dict(row.get("metadata")).get("chat_practice_reply_id")
-           for row in context.project_rows):
-        from services import chat_practice
-
-        if retry := chat_practice.retry_reply(database, context.user_id, turn, context.arc_id,
-                                              _target_language(context, question)):
-            text, metadata = retry
-            state = derive_state(context, context.project_rows, None)
-            return _reply(context, state, text, extra_metadata=metadata), question, anchor
-
     reference = chat_voice_reference.resolve(
         database, context.user_id, turn, question, project=context.arc_id,
         has_take=True, rows=context.project_rows,
@@ -2281,6 +2292,30 @@ def _fill_live_review(context: ProjectChatContext, review: dict) -> None:
 
 
 
+def _project_practice_transition(database, context, state, question, target_language, review):
+    user = context.user_id
+    from services import chat_practice, speaking_coach
+
+    transition = chat_practice.move_on(question, context.project_rows, user, target_language) or chat_practice.appraisal_reply(
+        question, context.project_rows, user, target_language,
+    )
+    if transition:
+        return _reply(context, state, transition[0], extra_metadata=transition[1])
+    if action := speaking_coach.recording_action(question, context.project_rows, target_language):
+        return _project_recording_action(context, state, action)
+    if speaking_coach.asks_delivery(question) and not any(
+        item.source_type == "delivery_cues" for item in context.recorded_passages
+    ) and not (review or {}).get("delivery_observations"):
+        return _project_recording_action(context, state, speaking_coach.no_scoped_recording(target_language))
+    if intervention := _answer_named_intervention(database, context, state, question, target_language, review):
+        return intervention
+    if fragment := _answer_fragment_request(context, state, question, target_language, review):
+        return fragment
+    if pace := _pace_offer(database, context, state, question, target_language, review):
+        return pace
+    return None
+
+
 def answer(
     database: Any,
     user_id: str,
@@ -2320,12 +2355,8 @@ def answer(
     if review:
         state = replace(state, phase=ConversationPhase.CONVERSATION, next_slot="", open_question=None)
     target_language = _target_language(context, question)
-    if intervention := _answer_named_intervention(database, context, state, question, target_language, review):
-        return intervention
-    if fragment := _answer_fragment_request(context, state, question, target_language, review):
-        return fragment
-    if pace := _pace_offer(database, context, state, question, target_language, review):
-        return pace
+    if transition := _project_practice_transition(database, context, state, question, target_language, review):
+        return transition
     if open_q and _signed_setup_answer(question, open_q):
         signed = _answer_signed_will(
             database,

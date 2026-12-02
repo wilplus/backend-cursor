@@ -34,8 +34,10 @@ _ASKS = re.compile(
     r"|\b(my|overall) progress\b|\bam i (getting better|improving)\b"
     r"|\bwhat (have you|do you) (noticed|notice|see) (about|in) me\b"
     r"|\b(my|any) patterns?\b|\bpatterns? (in|across) my\b"
+    r"|\bpatterns?\b.{0,50}\bmy (?:speaking|delivery|voice|recordings?|takes?)\b"
     r"|\bspostrzeżeni|\bwnioski\b|\bjak mi idzie\b|\bmoje postęp|\bmój postęp\b"
-    r"|\bczy robię postęp|\bco (o mnie )?zauważy",
+    r"|\bczy robię postęp|\bco (o mnie )?zauważy"
+    r"|\b(?:wzorce|prawidłowości)\b.{0,40}\b(?:mówię|mówieniu|nagraniach|wystąpieniach)\b",
     re.IGNORECASE,
 )
 
@@ -127,10 +129,42 @@ def answer(database: Any, user_id: Any, question: str) -> Optional[str]:
     falls through to its usual reply)."""
     if not user_id or not asks_for_insights(question):
         return None
+    record = _record(database, str(user_id))
+    return _answer_from_record(str(user_id), question, record)
+
+
+def scoped_answer(database: Any, user: str, question: str, chats: list[dict]) -> Optional[str]:
+    """Compare only saved mic clips from the conversation(s) the speaker chose."""
+    from services.lounge_voice_reply import read_analysis
+    from services.own_chats import chat_of_row
+
+    if not chats:
+        return None
+    evidence = []
+    for row in reversed(_messages(database, user)):
+        if row.get("role") != "user" or not (row.get("metadata") or {}).get("voice_clip"):
+            continue
+        chat = chat_of_row(row, chats)
+        if chat is None:
+            continue
+        project = (row.get("metadata") or {}).get("arc_id")
+        clip = read_analysis(database, user, str(row.get("client_id") or ""), project)
+        delivery = (clip or {}).get("delivery")
+        words = _clip((clip or {}).get("transcript"), _MAX_LINE)
+        if words and delivery:
+            title = next((value.get("title") or "Chat" for value in chats if str(value.get("id")) == chat), "Chat")
+            evidence.append(f'Chat: {title}. Exact spoken words: "{words}". Recorded cues: {delivery!s:.280}')
+        if len(evidence) == 6:
+            break
+    if len(evidence) < 2:
+        return None
+    return _answer_from_record(user, question, "\n".join(evidence))
+
+
+def _answer_from_record(user: str, question: str, record: str) -> Optional[str]:
     from services.content_language import complete_in_language, resolve_content_language
     from services.llm_config import SPEC_SPEAKING_COACH_TAKE
 
-    record = _record(database, str(user_id))
     if not record:
         return None
     system = f"{_SYSTEM}\n\nThe record:\n{record}"
@@ -147,7 +181,7 @@ def answer(database: Any, user_id: Any, question: str) -> Optional[str]:
             system=system,
             user=(question or "").strip(),
             surface="speaker_insights",
-            user_id=str(user_id),
+            user_id=user,
         )
     except Exception as error:  # noqa: BLE001 - preserve authorization hard failures
         from services.processing_authorization import rethrow_processing_authorization

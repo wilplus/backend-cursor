@@ -31,6 +31,7 @@ _DEICTIC = re.compile(
     r"jak (?:brzmi\w*|mowi\w*)|czy (?:brzmi\w*|mowi\w*)|tutaj|tam|w tym|"
     r"w tej|tymi slowami|tak mowie|przed chwila)\b"
 )
+_TYPED_DRAFT = re.compile(r"\b(?:my new (?:ending|opening|version)|moja nowa wersja|moje nowe (?:zakonczenie|otwarcie))\b")
 _QUOTE = re.compile(r'["“„]([^"”\n]+)["”]')
 _REPLAY = re.compile(r"\b(?:play|replay|listen again|hear it|odtworz\w*|odsluch\w*|posluch\w*|pusc\w*)\b")
 _SHOWN = re.compile(r"\b(?:that|this|the same) (?:clip|moment|fragment|passage)\b|\b(?:ten|tym|tego) (?:moment\w*|fragment\w*)\b")
@@ -233,7 +234,9 @@ def _selected_clip(database, user: str, project: str | None, turn: str, question
             return Reference("clip", question, *found)
         if not requested.clip:
             return None
-    follows_clip = focus.get("source") in ("clarify", "clip")
+    follows_clip = focus.get("source") == "clarify" or (
+        focus.get("source") == "clip" and (_shown_followup(question) or _TYPED_DRAFT.search(normalize(question)))
+    )
     if not (sent or requested.clip or requested.delivery and requested.nearby or follows_clip):
         return None
     candidates = [turn] if sent else _candidate_turns(recent, notes, turn, requested.clip, focus)
@@ -314,7 +317,7 @@ def _shown_mic_reply(database, user, project, question, voice, language, ai_audi
 
 
 def _shown_take_reply(database, user, project, question, row, moment, language, ai_audio):
-    from services.chat_practice import asks_how, repeat_offer
+    from services.chat_practice import asks_how, opening_after_completion, repeat_offer
     from services.lounge_clips import chat_moment_reference, owned_chat_moment
     from services.speaking_coach_passages import delivery_description
 
@@ -325,6 +328,8 @@ def _shown_take_reply(database, user, project, question, row, moment, language, 
     if not owned or str(owned[0].get("arc_id") or "") != arc:
         return _CHOOSE_CLIP[language != "pl"], {}
     if ai_audio:
+        if opening := opening_after_completion(database, user, row, arc, take, snippet, language):
+            return opening
         exact = chat_moment_reference(arc, take, snippet, practise=True, intervention="ai_audio", playback=False)
         return _AI_CLIP[language != "pl"], {"coach_moment": exact}
     if asks_how(question) and (saved := repeat_offer([row], user, language)):
@@ -396,6 +401,21 @@ def feedback(reference: Reference, language: str, user: str, project: str | None
         response_format_override=_RESPONSE_SCHEMA,
         surface="project_chat" if project else "speaking_coach", user_id=user, arc_id=project, session_id=take,
     )
+    parsed = _feedback_fields(result)
+    answer = _clean_answer(parsed.get("answer") or "")
+    wording = coach_wording.proposal(parsed.get("wording"), arc_id=project or "", take_id=take or "")
+    if not answer or parsed.get("correction") is True and not wording:
+        return _UNAVAILABLE_COPY.get(language, _UNAVAILABLE_COPY["en"]), metadata
+    if wording:
+        metadata[coach_wording.META] = wording
+        metadata.update(_wording_exercise(reference, wording, evidence, parsed))
+    metadata["coach_moment" if reference.moment else "chat_voice_focus"]["playback"] = parsed.get("playback") is True and bool(
+        delivery or _REPLAY.search(normalize(reference.question))
+    )
+    return answer, metadata
+
+
+def _feedback_fields(result):
     parsed = getattr(result, "parsed", None)
     if not isinstance(parsed, dict):
         try:
@@ -404,13 +424,17 @@ def feedback(reference: Reference, language: str, user: str, project: str | None
             parsed = {}
     if not isinstance(parsed, dict):
         parsed = {}
-    answer = _clean_answer(parsed.get("answer") or "")
-    wording = coach_wording.proposal(parsed.get("wording"), arc_id=project or "", take_id=take or "")
-    if not answer or parsed.get("correction") is True and not wording:
-        return _UNAVAILABLE_COPY.get(language, _UNAVAILABLE_COPY["en"]), metadata
-    if wording:
-        metadata[coach_wording.META] = wording
-    metadata["coach_moment" if reference.moment else "chat_voice_focus"]["playback"] = parsed.get("playback") is True and bool(
-        delivery or _REPLAY.search(normalize(reference.question))
-    )
-    return answer, metadata
+    return parsed
+
+
+def _wording_exercise(reference, wording, evidence, parsed):
+    from services import chat_practice
+    from services.speaking_coach_scope import asks_to_reframe_worry
+
+    words = wording.get("words")
+    appraisal = asks_to_reframe_worry(reference.question)
+    if (reference.clip_turn and not reference.moment and isinstance(words, str)
+            and (appraisal or parsed.get("correction") is True
+                 and normalize(words) != normalize(str(evidence.get("transcript") or "")))):
+        return chat_practice.clip_exercise(reference.clip_turn, words, appraisal=appraisal)
+    return {}
