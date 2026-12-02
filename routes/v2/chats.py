@@ -162,6 +162,13 @@ def v2_chats_read(thread_id):
     return _run("read", lambda: read(db, str(request.user_id), thread_id))
 
 
+@v2_bp.route("/chats/<thread_id>/messages/search", methods=["GET"])
+@require_auth
+def v2_chats_search_messages(thread_id):
+    from services.chats import read
+    return _run("search", lambda: read(db, str(request.user_id), thread_id, preview=True))
+
+
 @v2_bp.route("/chats/<thread_id>/messages", methods=["POST"])
 @limiter.limit("600 per hour", scope="chats_post")
 @require_auth
