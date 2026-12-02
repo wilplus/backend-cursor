@@ -119,6 +119,12 @@ SPEC_SPEAKING_COACH = LLMSpec(
 )
 """Speaking Coach: one grounded generation without an intent classifier."""
 
+REAL_TAKE_INSTRUCTION_SURFACE = "real_take_instruction"
+SPEC_REAL_TAKE_INSTRUCTION = LLMSpec(
+    model=CHEAP_MODEL, temperature=0.25, max_tokens=100, timeout_seconds=8.0,
+)
+"""N727/N736: Mistral writes one instruction for the Picker's exact exercise."""
+
 SPEC_SPEAKING_COACH_TAKE = LLMSpec(
     model=STRONG_MODEL, temperature=0.25, max_tokens=320,
     response_format=None, timeout_seconds=15.0,

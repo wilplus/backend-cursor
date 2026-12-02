@@ -7,12 +7,16 @@ PROVES: test_exact_proposal_uses_one_supported_picker_cue,
     test_rejection_requires_reason_and_keeps_example_out_of_active_revision.
 """
 import base64
+import json
+from types import SimpleNamespace
+import uuid
 
 import numpy as np
 import pytest
 
 from config import Config
 from services import real_take_interventions as interventions, real_take_reviews, vv_suite
+from services.processing_authorization import ProcessingAuthorizationError, ProcessingAuthorizationService
 from services.refusal import Refusal
 
 WORDS = [
@@ -49,6 +53,109 @@ def test_narrowed_or_missed_clip_starts_from_its_own_words():
         assert draft["cue"] is None
         assert draft["exercise"]["tool"] == "rehearse"
         assert draft["exercise"]["line"] == "the decision."
+
+
+def test_mistral_writes_the_exact_retry_instruction_after_the_source_permit(monkeypatch):
+    monkeypatch.setattr(Config, "MISTRAL_TEXT_SURFACES", frozenset())
+    monkeypatch.setattr(Config, "MISTRAL_API_KEY", "synthetic-provider-key")
+    monkeypatch.setattr(Config, "MISTRAL_MODEL", "mistral-small")
+    take = {"id": "take", "principal": "speaker-principal", "recording_id": "recording",
+            "user_id": "speaker", "arc_id": "project"}
+    database = SimpleNamespace(client=None)
+    sequence = []
+    deny = False
+
+    def permit(_service, **kwargs):
+        assert _service.enforced
+        assert kwargs["acquisition_principal_id"] == take["principal"]
+        assert (kwargs["take_id"], kwargs["recording_id"]) == ("take", "recording")
+        assert (kwargs["provider"], kwargs["operation_kind"]) == ("mistral", "feedback_generation")
+        if deny:
+            raise ProcessingAuthorizationError("DENIED", "Not authorized", 403)
+        sequence.append("permit")
+        return {"permit_id": "preview-permit"}
+
+    monkeypatch.setattr(ProcessingAuthorizationService, "issue_provider_permit", permit)
+    monkeypatch.setattr(ProcessingAuthorizationService, "record_provider_event", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr("services.llm_usage.record_chat_usage", lambda **_kwargs: None)
+    suggested = "Connect ‘the’ to ‘decision’ so the takeaway stays in one phrase."
+
+    def completions(**kwargs):
+        sequence.append("mistral")
+        payload = json.loads(kwargs["messages"][1]["content"])
+        assert payload["fragment"] == "the decision."
+        assert (payload["exercise"], payload["direction"]) == ("pause", "shorten")
+        assert (payload["pause_after"], payload["pause_before"]) == ("the", "decision.")
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=suggested))])
+
+    def build(target):
+        assert (target.provider, target.model) == ("mistral", "mistral-small")
+        return SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=completions)))
+
+    monkeypatch.setattr("services.chat_provider.build_chat_client", build)
+    words = WORDS[1:]
+    proposal = interventions.propose(
+        words, {"relation": "exact", "suggestion": {"cues": ["pause_share"]}}, {"pause_share": 2},
+    )
+    saved = interventions.draft_instruction(database, take, words, proposal)
+    assert sequence == ["permit", "mistral"]
+    assert saved["exercise"] == {**proposal["exercise"], "instruction": suggested}
+    assert saved["instruction_draft"]["provider"] == "mistral"
+    assert saved["instruction_draft"]["model"] == "mistral-small"
+    assert saved["instruction_draft"]["prompt_version"] == "real-take-instruction-v1"
+
+    deny = True
+    fallback = interventions.draft_instruction(database, take, words, proposal)
+    assert sequence == ["permit", "mistral"]
+    assert fallback == {**proposal, "instruction_draft": {"provider": "rules"}}
+
+
+def test_waiting_room_saves_the_original_instruction_separately_from_the_coach_edit(monkeypatch):
+    take_id = str(uuid.uuid4())
+    take = {"id": take_id, "principal": "speaker", "grant": "training-grant", "recording_id": "recording"}
+    rows = []
+    calls = []
+
+    def draft(_database, _take, words, proposal):
+        calls.append([word["text"] for word in words])
+        return {**proposal, "instruction_draft": {"provider": "mistral", "model": "mistral-small"},
+                "exercise": {**proposal["exercise"], "instruction": "Keep the decision together."}}
+
+    def rpc(name, payload):
+        assert name == "save_real_take_review"
+        row = {
+            "review_id": payload["p_review"], "version": payload["p_version"],
+            "observation": payload["p_observation"], "nomination": payload["p_nomination"],
+            "approved": payload["p_approved"], "better_take_id": payload["p_better_take"],
+            "better_recording_id": payload["p_better_recording"], "start_ms": payload["p_start"],
+            "end_ms": payload["p_end"],
+        }
+        if row not in rows:
+            rows.append(row)
+        return SimpleNamespace(execute=lambda: SimpleNamespace(data=row))
+
+    database = SimpleNamespace(client=SimpleNamespace(rpc=rpc))
+    monkeypatch.setattr(real_take_reviews, "_take", lambda *_args: take)
+    monkeypatch.setattr(real_take_reviews, "_source", lambda *_args: ([], WORDS, {"duration_ms": 4000}))
+    monkeypatch.setattr(real_take_reviews, "_events", lambda *_args: rows)
+    monkeypatch.setattr(real_take_reviews, "_nominations", lambda *_args: [])
+    monkeypatch.setattr(interventions, "draft_instruction", draft)
+    selection = {
+        "action": "observe", "kind": "error", "description": "My blind observation.",
+        "start_ms": 1300, "end_ms": 2300, "command_id": str(uuid.uuid4()),
+    }
+    original = real_take_reviews.save(database, "coach", take_id, selection)
+    assert real_take_reviews.save(database, "coach", take_id, selection) == original
+    assert calls == [["the", "decision."]]
+    original_exercise = rows[0]["nomination"]["proposal"]["exercise"]
+    corrected = {**original_exercise, "instruction": "Lean on the word ‘decision’."}
+    real_take_reviews.save(database, "coach", take_id, {
+        "action": "approve", "review_id": original["review_id"], "version": 1, "command_id": str(uuid.uuid4()),
+        "intervention": {"exercise": corrected, "decision": "approve"},
+    })
+    [review] = real_take_reviews._review_rows(rows)
+    assert review["proposal"]["exercise"]["instruction"] == "Keep the decision together."
+    assert review["versions"][0]["approved"]["intervention"]["exercise"] == corrected
 
 
 def test_signed_exact_pause_preview_cannot_be_substituted_and_survives_text_edit(monkeypatch):
