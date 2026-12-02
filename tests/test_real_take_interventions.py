@@ -277,6 +277,24 @@ def test_signed_exact_pause_preview_cannot_be_substituted_and_survives_text_edit
     assert correction["example"] == saved["example"]
 
 
+def test_voxtral_correction_is_signed_for_this_review_and_these_bytes(monkeypatch):
+    monkeypatch.setattr(Config, "SUPABASE_JWT_SECRET", "synthetic-test-secret")
+    plan = interventions.propose(WORDS, None)["exercise"]
+    rendered = {"content_type": "audio/mpeg", "source": "voxtral_fragment",
+                "source_claim_id": "10000000-0000-0000-0000-000000000001",
+                "audio": base64.b64encode(b"ID3 corrected").decode()}
+    media = interventions.preview({"exercise": plan}, SCOPE, {}, 1000, 2300, WORDS, voxtral=rendered)
+    signed = {"decision": "approve", "reason": "", "exercise": plan, "example": media}
+    assert interventions.approved(signed, SCOPE, len(WORDS))["example"] == rendered
+    with pytest.raises(Refusal):
+        interventions.approved(signed, [*SCOPE[:-1], "2"], len(WORDS))
+    different_source = {**media, "source_claim_id": "10000000-0000-0000-0000-000000000002"}
+    with pytest.raises(Refusal):
+        interventions.approved({**signed, "example": different_source}, SCOPE, len(WORDS))
+    with pytest.raises(Refusal):
+        interventions.preview({"exercise": plan, "example": rendered}, SCOPE, {}, 1000, 2300, WORDS)
+
+
 def test_rejection_requires_reason_and_keeps_example_out_of_active_revision():
     plan = interventions.propose(WORDS, None)["exercise"]
     admission = {"exercise": plan, "decision": "reject", "reason": ""}

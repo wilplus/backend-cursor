@@ -30,6 +30,7 @@ from routes.v2.blueprint import v2_bp
 from routes.v2.common import _is_valid_uuid
 from services import ai_voice_clip, ai_voice_clone
 from services.db import db
+from services.processing_authorization import ProcessingAuthorizationError
 from services.refusal import Refusal
 
 logger = logging.getLogger(__name__)
@@ -135,6 +136,30 @@ def v2_chat_moment_ai_voice(snippet_id):
     return response
 
 
+@v2_bp.route("/user/lounge/moment/<snippet_id>/voxtral/<arc_id>/<take_id>", methods=["POST"])
+@v2_bp.route("/user/lounge/moment/<snippet_id>/voxtral/<arc_id>/<take_id>/audio", methods=["GET"])
+@require_auth
+@operational_purpose_disabled("personalized_exercise_recommendation")
+@consent_choice_required("personalised_practice")
+def v2_chat_fragment_voxtral(snippet_id, arc_id, take_id):
+    from services import ai_voice_voxtral
+
+    if not all(_is_valid_uuid(value) for value in (snippet_id, arc_id, take_id)):
+        return jsonify({"code": "NOT_FOUND"}), 404
+    try:
+        scope = (db, str(request.user_id), arc_id, take_id, snippet_id)
+        if request.method == "POST":
+            response = jsonify(ai_voice_voxtral.prepare(*scope))
+        else:
+            response = send_file(BytesIO(ai_voice_voxtral.playback(*scope)), mimetype="audio/mpeg", conditional=True)
+    except Refusal as error:
+        return jsonify(error.body), error.status
+    except ProcessingAuthorizationError as error:
+        return jsonify({"code": error.code}), error.status
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
+
+
 @v2_bp.route("/user/confidence-practice/<practice_id>/ai-voice/play", methods=["POST"])
 @require_auth
 @operational_purpose_disabled("personalized_exercise_recommendation")
@@ -151,7 +176,9 @@ def v2_practice_ai_voice_play(practice_id):
 @require_auth
 def v2_user_ai_voice():
     user_id = str(getattr(request, "user_id", ""))
-    if not ai_voice_clone.available_to(user_id):
+    if request.method != "DELETE" and not (
+        ai_voice_clone.available_to(user_id) or ai_voice_clone.available_to(user_id, voxtral=True)
+    ):
         return jsonify({"available": False}), 200
     try:
         if request.method == "POST":

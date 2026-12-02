@@ -30,6 +30,8 @@
 
 ### Waiting Room review of real Takes
 
+For N751, a named AI Audio request for a Take fragment stores one Voxtral example on that exact recorded window. The signed-in speaker can replay it and the eligible Waiting Room reviewer can hear those same bytes after saving the blind observation. A correction produces a separate preview and becomes the playback for that window after the coach approves it. The original remains reviewable. The provider receives only the short voice reference and bounded sentence under the speaker’s practice authorization.
+
 N743 lets the Picker abstain when no measured deviation supports a pair. It removes the short-Take shortcut that compared raw values with signed pair differences. Match strength uses the cues supported by both the pair and the Take. For paired practice, judge meaningful progress toward the approved target from the speaker's own original fragment, with each intended cue compared in normalized units. A retry that overshoots and ends farther away does not complete the exercise.
 
 N740 gives eligible chat Takes the developer Waiting Room. Recorded and imported examples open under **Experiments → Recorded examples**. The Waiting Room counts a Take as reviewed after its first saved judgment other than **Unsure**. Its first Picker collection counter counts each exact fragment once, with a starting target of 200 reviewed fragments. A separately held-out dataset and the eligibility checks still apply before training.

@@ -147,8 +147,8 @@ def test_a_transaction_started_before_withdrawal_cannot_recreate_a_review(db, so
 
 
 def _add_audio_lineage(db, source, take):
-    """The two exact synthetic objects the normal project erasure verifies."""
-    _one(db, """
+    """The exact synthetic object the normal project erasure verifies."""
+    return _one(db, """
         WITH capture AS (
             SELECT id, recording_id FROM public.v2_sessions WHERE id = %(take)s
         ), receipt AS (

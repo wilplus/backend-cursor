@@ -196,7 +196,9 @@ def prepare_chat_example(database: Any, *, arc_id: str, take_id: str,
     )}
 
 
-def _start_chat_practice(database: Any, arc_id: str, take_id: str, snippet_id: str, user_id: str) -> dict:
+def _start_chat_practice(
+    database: Any, arc_id: str, take_id: str, snippet_id: str, user_id: str, *, create=None,
+) -> dict:
     from services.intervention_spend import paragraph_index_at
     from services.practice_start import start_practice
     from services.refusal import Refusal
@@ -214,7 +216,7 @@ def _start_chat_practice(database: Any, arc_id: str, take_id: str, snippet_id: s
     }
     practice, _ = start_practice(
         database, snippet_id=snippet_id, body={"kind": "plain", "evidence": evidence},
-        user_id=user_id, answer=None,
+        user_id=user_id, answer=None, **({"create": create} if create else {}),
     )
     return practice
 

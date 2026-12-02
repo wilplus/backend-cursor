@@ -6,6 +6,8 @@ import uuid
 from datetime import datetime
 from typing import Any
 
+import httpx
+
 from services import acted_examples, moment_picker_vv, real_take_interventions, speaking_patterns, voice_feedback_features, vv_baseline
 from services.account_deletion import learning_stopped
 from services.chats import _rows, _table
@@ -341,6 +343,8 @@ def open_take(database, curator, take_id):
     eligible_links = {str(row["id"]): row for row in better}
     # Recheck saved links outside the suggested page too.
     for review in reviews:
+        if _exact_voxtral_snippet(snippets, review["start_ms"], review["end_ms"]):
+            review["voxtral_example"] = True
         if review["proposal"] is None:
             # Older reviews retain their original nomination and approved text.
             # Render their first structured draft from that saved evidence.
@@ -441,15 +445,79 @@ def _example_scope(take, curator, review_id, version):
     return [curator, str(take["id"]), str(take["recording_id"]), take["grant"], review_id, str(version)]
 
 
-def _example_action(body, take, curator, words, playback, events):
+def _exact_voxtral_snippet(snippets, start, end):
+    exact = [snippet for snippet in snippets if snippet.get("id") and snippet.get("start_offset_ms") == start
+             and snippet.get("duration_ms") == end - start >= 2000]
+    return exact[0] if len(exact) == 1 else None
+
+
+def _shared_voxtral_preview(database, take, snippet, body, words):
+    from services import ai_voice_voxtral
+
+    mode = body.get("voxtral")
+    if not snippet or mode not in ("original", "corrected") or body.get("example") is not None:
+        raise _invalid()
+    user, arc, take_id, snippet_id = map(str, (take["user_id"], take["arc_id"], take["id"], snippet["id"]))
+    ready = ai_voice_voxtral.prepare(database, user, arc, take_id, snippet_id)
+    if ready.get("state") != "ready":
+        raise _unavailable()
+    practice = database.get_confident_voice_practice_by_moment(take_id, snippet_id, user)
+    if not practice:
+        raise _unavailable()
+    saved = ai_voice_voxtral.original(database, str(practice["id"]), audio=True)
+    if not saved or saved.get("state") != "ready":
+        raise _unavailable()
+    if mode == "original":
+        return {"audio": saved["audio"], "content_type": "audio/mpeg", "source": ai_voice_voxtral.SOURCE}
+    plan = real_take_interventions.exercise(body.get("exercise"), len(words))
+    if plan["tool"] not in ("rehearse", "sniper", "pause") or plan["direction"] == "shorten":
+        raise _invalid()
+    try:
+        _, _, source = ai_voice_voxtral._scope(database, user, arc, take_id, snippet_id)
+        rendered = ai_voice_voxtral.render(database, take, source, plan["line"], exercise=plan,
+                                           practice_id=str(practice["id"]), claim_id=saved["claim_id"])
+        return {**rendered, "source_claim_id": saved["claim_id"]}
+    except Refusal:
+        raise
+    except (ValueError, KeyError, httpx.HTTPError, ProcessingAuthorizationError) as error:
+        raise _unavailable() from error
+
+
+def approved_voxtral_example(
+    database, take_id: str, recording_id: str, start: int, end: int, claim_id: str,
+) -> dict | None:
+    """The latest eligible workbench revision for this exact source window."""
+    try:
+        take = _take(database, take_id)
+    except Refusal:
+        return None
+    if str(take["recording_id"]) != recording_id:
+        return None
+    rows = _rows(_table(database, TABLE).select("approved").eq("take_id", take_id)
+                 .eq("recording_id", recording_id).eq("grant_id", take["grant"])
+                 .eq("start_ms", start).eq("end_ms", end).is_("withdrawn_at", "null")
+                 .gt("version", 0).order("created_at", desc=True).limit(1))
+    intervention = ((rows[0].get("approved") or {}).get("intervention") or {}) if rows else {}
+    example = intervention.get("example") or {}
+    if (intervention.get("decision") == "approve" and example.get("source") == "voxtral_fragment"
+            and example.get("source_claim_id") == claim_id):
+        return example
+    return None
+
+
+def _example_action(database, body, take, curator, snippets, words, playback, events):
     review_id = _uuid(body.get("review_id"))
     original, versions = _saved_reviews(events, review_id)
     start, end = original["start_ms"], original["end_ms"]
     if body["action"] == "preview_example":
         scope = _example_scope(take, curator, review_id, max(r["version"] for r in versions) + 1)
-        return real_take_interventions.preview(
-            body, scope, playback, start, end, real_take_interventions.selected_words(words, start, end),
-        )
+        selected = real_take_interventions.selected_words(words, start, end)
+        media = None
+        if body.get("voxtral"):
+            media = _shared_voxtral_preview(database, take, _exact_voxtral_snippet(snippets, start, end), body, selected)
+            if body["voxtral"] == "original":
+                return media
+        return real_take_interventions.preview(body, scope, playback, start, end, selected, voxtral=media)
     requested = body.get("version")
     if type(requested) is not int or requested <= 0:
         raise _invalid()
@@ -457,7 +525,22 @@ def _example_action(body, take, curator, words, playback, events):
     example = ((revision or {}).get("approved", {}).get("intervention") or {}).get("example")
     if not example:
         raise _unavailable()
+    if example.get("source") == "voxtral_fragment":
+        _verify_voxtral_revision(database, take, _exact_voxtral_snippet(snippets, start, end), example)
     return example
+
+
+def _verify_voxtral_revision(database, take, snippet, example):
+    from services import ai_voice_voxtral
+
+    if not snippet:
+        raise _unavailable()
+    user, arc, take_id, snippet_id = map(str, (take["user_id"], take["arc_id"], take["id"], snippet["id"]))
+    ai_voice_voxtral._scope(database, user, arc, take_id, snippet_id)
+    practice = database.get_confident_voice_practice_by_moment(take_id, snippet_id, user)
+    original = ai_voice_voxtral.original(database, str(practice["id"])) if practice else None
+    if not original or original.get("claim_id") != example.get("source_claim_id"):
+        raise _unavailable()
 
 
 def _keep_example(new, previous):
@@ -473,7 +556,7 @@ def save(database: Any, curator: str, take_id: str, body: dict) -> dict:
     snippets, words, playback = _source(database, take)
     events = _events(database, curator, [take])
     if body.get("action") in ("preview_example", "read_example"):
-        return _example_action(body, take, curator, words, playback, events)
+        return _example_action(database, body, take, curator, snippets, words, playback, events)
     command = _uuid(body.get("command_id"))
     nomination = observation = better = better_recording = None
     approved: dict[str, Any] | None = None
@@ -509,6 +592,10 @@ def save(database: Any, curator: str, take_id: str, body: dict) -> dict:
             correction = real_take_interventions.approved(body["intervention"], scope, len(selection))
             previous = next((r["approved"] for r in versions if r["version"] == version - 1), None)
             _keep_example(correction, previous)
+            example = correction.get("example") or {}
+            if example.get("source") == "voxtral_fragment":
+                snippet = _exact_voxtral_snippet(snippets, start, end)
+                _verify_voxtral_revision(database, take, snippet, example)
             approved["intervention"] = correction
         elif not any(approved.values()) and original["observation"]["kind"] == "error":
             raise _invalid()
