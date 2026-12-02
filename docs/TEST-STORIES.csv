@@ -120,6 +120,13 @@ O2  On Take 2 the ""more than on Take 1"" line appears only when that cue
 was weaker on Take 1.
 O3  That line is never said twice in a row; the rotation carries on
 after it.","O1, O2, O3 -> test_two_takes_rotate_and_say_the_later_line_only_when_true","D-FW-3; signed line bank, ""Rotation"" (migration 0438)."
+tests/test_a_live_take_is_smoothed_in_its_own_language.py,Story,"As a speaker, I want my Ideal Text free of my own language's ""um""s, so that it reads as what I meant to say.","O1  Every piece of a live Take is stored with the language Whisper heard,
+and the Ideal Text built from those pieces drops that language's
+hesitations (""um so I think umm we should"" reads ""So I think we
+should"").
+O2  A Take Whisper named no language for keeps the list that is safe in
+every language: ""um"" stays, as it is a word elsewhere.","O1 -> test_an_english_take_reads_without_its_um
+O2 -> test_a_take_whisper_named_no_language_keeps_the_safe_list","Limitations assessment 2026-10-19, L2: the live Take writer stored no language, so every live Take fell back to the cross-language list and kept English ""um"" and ""umm"". Carries forward #1155."
 tests/test_a_model_keeps_its_setup_postgres.py,Story,"As someone starting a model, I want my setup kept with the model from step to step, and a moment of a Take gathered into my model only once, so ✕ loses nothing and a rerun of the gathering adds nothing twice (N566 item 2, MOD-02, MOD-25).","O1  ai_models has a setup that is always an object, empty for a model
 made before it, and the column is locked to the backend as the table is.
 O2  The same moment of a Take goes into one model once; a second model may
