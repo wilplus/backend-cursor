@@ -9,7 +9,6 @@ the bar at the top of the chat, never in the buttons under it (N391).
   consent   the question, answered No | Yes (founder 2026-10-18); one the
             app cannot show still points to the Data & consent page
   promo     their special plan price, pointing to the pricing screen
-  lesson    their lesson price, pointing to the booking page
 
 The home-screen ask is deleted (N391): none is sent, an open one is closed.
 Was: the footer slot the app's own offers use, at the end of a Take.
@@ -28,7 +27,7 @@ from typing import Optional
 
 from services.db import db
 
-KINDS = ("whatsapp", "consent", "promo", "lesson")
+KINDS = ("whatsapp", "consent", "promo")
 #: The opener of the next visit's WhatsApp ask (founder 2026-10-31, N295).
 VISIT_OPENER = "It seems you enjoy using WillpowerLab."
 CONSENT_KEYS = ("processing", "personalised_practice", "sensitive_information",
@@ -116,11 +115,6 @@ def next_for(user_id: str) -> Optional[dict]:
             if not ask["promotion"]:
                 answered(user_id, "promo")
                 continue
-        if ask["kind"] == "lesson":
-            ask["lesson"] = lesson_offer(user_id)
-            if not ask["lesson"] or ask["lesson"]["price_cents"] >= ask["lesson"]["list_price_cents"]:
-                answered(user_id, "lesson")
-                continue
         return ask
     return None
 
@@ -137,20 +131,6 @@ def ask_from_visit(user_id: str, *, since: str, most: int) -> None:
     if since and any(_when(r["created_at"]) >= _when(since) for r in made if r.get("created_at")):
         return
     db.client.table("person_asks").insert({"user_id": user_id, "kind": "whatsapp"}).execute()
-
-
-def lesson_offer(user_id: str) -> Optional[dict]:
-    """This person's 1-on-1 lesson: price, list price and the
-    booking link, or None when the booking page is off."""
-    from services import booking
-    s = booking.get_settings()
-    try:
-        offer = booking.offer_for(s["slug"], user_id)
-    except booking.BookingError:
-        return None
-    return {"slug": s["slug"], "host_name": s["host_name"], "duration_min": s["duration_min"],
-            "price_cents": offer["price_cents"], "list_price_cents": offer["list_price_cents"],
-            "currency": offer["currency"]}
 
 
 def mark(user_id: str, ask_id: str, event: str) -> None:

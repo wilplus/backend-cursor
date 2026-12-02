@@ -21,15 +21,12 @@ already in an archive or history folder.
 The founder's direction in one place (N129, N178). Where a rule below says more, the rule wins.
 
 - **The loop is the product.** Record a Take, get the Ideal Text and evidence-backed feedback, record the next Take.
-- **The plan serves the loop.** Every speaker is diagnosed and gets a plan up to their deadline (N136). The plan
-  chooses what each Feedback walk practises (N129). When the plan and the loop compete, the loop wins: before any
-  Take but the first, the only thing shown is the feelings check, with a Skip (N178).
+- **The former Plan and coach meetings are retired** (N739). Calendar15 is the proposed standalone solo rehearsal in the [Speaking Coach build plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md#calendar15).
 - **Second priority**, never slowing the loop: coach review, Confident Voice and practice.
 - **Built:** the loop and the Feedback walk, the coach panel, and the tempo step for the speakers a ring lets in.
-  **Decided and held:** the plan's diagnosis, practice days, calls and reminders; the founder holds their build (N147).
 - **Next builds:** not named yet (N178).
 - **Hidden, not removed** (built; switched off until the founder turns it on, so it can come back without a rebuild):
-  the plan's coach calls, their asks, calendar and plan-card lines (ring row `plan_calls`, N315); the Life Panel
+  the Life Panel
   (`LIFE_PANEL_ENABLED`); self-judging a practice try (off for launch, frontend flow page §3). The rings panel
   (`/admin/rings`) shows each ring row and its kill switch; `config.py` holds the environment switches.
 
@@ -47,7 +44,6 @@ For coding agents, first: [`CLAUDE.md`](CLAUDE.md) (and [`AGENTS.md`](AGENTS.md)
    - [The recording screens](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/recording-screens.md)
    - [The consent screens and the Data & consent page](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/consent-screens.md)
    - [The AI version of your voice in practice](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ai-voice-practice.md)
-   - [The plan: from the first questions to the deadline](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/the-plan.md), the one page for the diagnosis and the plan (N129 to N178), a rules page, locked once its first part is built (N178) · Founder-Approved: the Claude Code chat, 26 October 2026, "Okay", to the plan having its own flow page (N160)
    - [The principles: the Sunday note and life goals](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/principles.md), a ring 6 feature apart from the speaking coach (N182) · Founder-Approved: the Claude Code chat, 26 October 2026, "Own page, ring 6", to the principles having their own flow page (N182)
    - [Customer requests: a client's customer asks, the answerer replies with a Take](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/customer-requests.md), the widget on a client's site, the answer as a Take, the customer's chat and booking, and what the client's model learns (N223 to N229); its prototypes, as HTML and PDF, in [`docs/design/customer-requests-2026-10-28/`](docs/design/customer-requests-2026-10-28/) · Founder-Approved: the Claude Code chat, 28 October 2026, "Approve as drafted", to the page (N229)
 5. [Learning and the label quorum](docs/LEARNING-AND-QUORUM.md): what the app learns from and how a label settles.
@@ -226,6 +222,9 @@ and [`docs/legal/README.md`](docs/legal/README.md). Every file in them is Refere
 </details>
 
 ## 3. History
+
+- [The former practice Plan](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/the-plan.md) · History, retired by N739.
+
 
 Kept as written, because the rules still cite them.
 
@@ -648,13 +647,13 @@ decisions log. The frontend's table is in its own [`README.md`](https://github.c
 | Dev bugs | `services/dev_bugs.py`, `routes/dev_bugs.py`, `static/dev_bugs.html`, `static/dev_bugs_icons/`, `bin/railway-devbugs-cron.sh`, `Dockerfile.devbugs-cron`, `scripts/gen_dev_bugs_icons.mjs`, `scripts/send_dev_bugs.py` | [`docs/DEV-BUGS-SETUP.md`](docs/DEV-BUGS-SETUP.md) |
 | Dev tasks (dev.willpowerlab.com) | `services/dev_tasks.py`, `routes/dev_tasks.py`, `scripts/backfill_dev_task_images.py`, `scripts/stories_csv.py` | [`docs/DEV-TASKS-PIPELINE-SETUP.md`](docs/DEV-TASKS-PIPELINE-SETUP.md) |
 | The Life Panel | `services/life_*`, `routes/life_routes.py`, `routes/life_reminders_webhook.py`, `bin/railway-life-reminders-cron.sh`, `Dockerfile.life-reminders-cron`, `scripts/generate_life_daily_cards.py` | [`docs/life-checkin-learning-contract.md`](docs/life-checkin-learning-contract.md) |
-| The plan: the questions, the plan card, its three levels of four Takes (N564), the level in the walk, a talk's date and the coach's side; the speaking way in while Take 1 is processed (N572, N573) | `services/plan.py`, `services/plan_flow.py`, `services/way_in.py`, `services/plan_walk.py`, `services/plan_consent.py`, `services/plan_coach.py`, `routes/v2/plan.py`, `routes/v2/coach_plans.py` | [frontend `docs/flows/the-plan.md`](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/the-plan.md) |
+| Retained practice-plan history, privacy access and coach records (N739) | `services/plan.py`, `services/plan_flow.py`, `services/way_in.py`, `services/plan_walk.py`, `services/plan_consent.py`, `services/plan_coach.py`, `routes/v2/plan.py`, `routes/v2/coach_plans.py` | [frontend `docs/flows/the-plan.md`](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/the-plan.md) |
 | Will's learning plan and voice notebook | `services/voice_notebook.py`, `services/sunday_note.py`, `routes/v2/voice_notebook.py`, `services/life_goals.py`, `routes/v2/life_goals.py`, `services/in_control.py`, `services/sales_framing.py`, `services/your_why.py`, `routes/v2/your_why.py`, `services/strengths.py`, `routes/v2/strengths.py`, `services/walk_quote.py`, `routes/v2/walk_quote.py` | [`docs/WILL-LEARNING-PLAN.md`](docs/WILL-LEARNING-PLAN.md) |
 | The golden set for transcripts | `scripts/measure_transcripts.py` | [`scripts/measure_transcripts.md`](scripts/measure_transcripts.md) |
 | The rehearsal tier (tests against a real database) | `scripts/rehearsal_*` | [`docs/REHEARSAL-TIER.md`](docs/REHEARSAL-TIER.md) |
 | Community content from journal posts | `services/community_content.py` | [`docs/WillLab_Community_Content_Strategy.md`](docs/WillLab_Community_Content_Strategy.md) |
 | Accounts, sign-in and projects | `auth.py`, `get_token.py`, `routes/auth.py`, `routes/user.py`, `routes/v2/auth_alias.py`, `routes/v2/user_account.py`, `routes/v2/account_security.py`, `services/account_security.py`, `routes/v2/signup_count.py`, `services/signup_count.py`, `routes/v2/first_visit.py`, `services/first_visit.py`, `routes/v2/login_code.py`, `services/login_code.py`, `routes/v2/user_sessions.py`, `routes/v2/projects.py`, `routes/v2/guest_owner.py`, `services/user_profile.py`, `services/speaker_identity.py`, `services/project_archive.py`, `services/project_ownership.py`, `services/project_repository.py`, `services/project_naming.py`, `services/project_rename.py`, `services/domains.py`, `services/canonical_product.py` | No page |
-| Tokens, prices and payments | `services/token_*`, `routes/token_routes.py`, `routes/v2/admin_tokens.py`, `services/plan_promotions.py`, `services/booking.py`, `routes/v2/booking.py`, `scripts/legacy_commerce_check.sql` | No page |
+| Tokens, prices, payments and prior booking reconciliation | `services/token_*`, `routes/token_routes.py`, `routes/v2/admin_tokens.py`, `services/plan_promotions.py`, `services/booking.py`, `routes/v2/booking.py`, `scripts/legacy_commerce_check.sql` | No page |
 | Arcs (audits and explore sessions) | `services/arc_*`, `services/explore_arc.py`, `services/user_trainings.py`, `routes/v2/arcs.py` | No page |
 | Email, WhatsApp and iPhone push messages | `services/email_*`, `services/assignment_email.py`, `services/unsubscribe_tokens.py`, `services/whatsapp_notify.py`, `services/coach_feedback_notice.py`, `services/homework_digest.py`, `routes/v2/user_whatsapp.py`, `routes/v2/whatsapp_webhook.py`, `services/push_devices.py`, `routes/v2/push_devices.py` | No page |
 | Model and provider calls (OpenAI, prompts, costs) | `services/llm*`, `services/openai_service.py`, `services/transcript_guard.py`, `services/prompts/__init__.py`, `services/prompts/pending.py`, `services/prompts/registry.py`, `services/prompts/prompts.lock.json`, `scripts/llm_usage_report.py`, `scripts/mistral_smoke.py` | No page |

@@ -1267,6 +1267,7 @@ def _prompt_context(context: ProjectChatContext, state: ProjectChatState, passag
 
 
 _SYSTEM = """You are a public-speaking coach in an ongoing conversation about this project.
+Human review can be written. Coaching meetings and meeting bookings are unavailable.
 
 Help this speaker communicate their point to their actual audience. Be capable
 and responsive. The latest message may be a new ending or opening supplied

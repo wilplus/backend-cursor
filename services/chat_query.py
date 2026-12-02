@@ -1236,9 +1236,12 @@ def _retired(row: dict) -> bool:
     ones already in the chat are never read back to Will."""
     meta = row.get("metadata") or row.get("meta") or {}
     baseline_row = row.get("role") in ("bot", "assistant") and any(
-        meta.get(key) for key in ("vv_setup_receipt", "vv_warmup", "baseline_clip")
+        meta.get(key) for key in ("vv_setup_receipt", "vv_warmup", "baseline_clip", "plan")
     )
-    return (baseline_row or (row.get("kind") == "cadence" and meta.get("beat") == 0)
+    handoff = meta.get("human_coach_handoff")
+    booking_offer = (row.get("role") in ("bot", "assistant") and isinstance(handoff, dict)
+                     and handoff.get("book") is True and handoff.get("send") is not True)
+    return (baseline_row or booking_offer or (row.get("kind") == "cadence" and meta.get("beat") == 0)
             or meta.get("note") in ("human_check", "coach_video_shared", "feedback_digest"))
 
 
@@ -1455,6 +1458,8 @@ def _coach_intercept(database, user_id, question, context, history, app_config, 
         claimed = _chat_intent(user_id, question, context, history)
         if claimed:
             return claimed
+    if reply := _retired_meeting_reply(question):
+        return reply, "coach_meeting_retired"
     if user_id and getattr(app_config, "SPEAKING_COACH_ENABLED", False):
         offered = _human_coach_handoff(database, user_id, question, project_id, take_id)
         if offered:
@@ -1496,3 +1501,15 @@ def _human_coach_handoff(database, user_id, question, project_id=None, take_id=N
     if handoff:
         return _reply(handoff["answer"], row_metadata=handoff["row_metadata"])
     return None
+
+
+def _retired_meeting_reply(question: str) -> Optional[dict]:
+    from services.content_language import resolve_content_language
+    from services.human_coach_offer import meeting_requested
+
+    if not meeting_requested(question):
+        return None
+    text = ("Spotkania z trenerem są obecnie niedostępne."
+            if resolve_content_language(typed_message=question) == "pl"
+            else "Meetings with a human coach are currently unavailable.")
+    return _reply(text)

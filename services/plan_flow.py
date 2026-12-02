@@ -1,42 +1,4 @@
-"""The plan's conversation in the Lounge (frontend docs/flows/the-plan.md;
-N129 onward; built one to one with the prototype, N203; ring row ``plan``
-at ring 5, N204). The pure rules are in ``services/plan.py``.
-
-What it writes, as rows of the one Lounge thread (``lounge_messages``,
-kind "text"; the app draws a row by its ``metadata``):
-
-  * the questions before the first Take (B): the voice message, up to three follow-ups (the key line first), the two ratings
-    (never shown back, N178), the two calls while they are on (the ring row
-    ``plan_calls``, N315: hidden, not removed), then "You're all set.
-    Here's your plan." and the plan card (``metadata.plan_card``);
-  * the hello and today's one thing (G4 to G6), once a day, the first time
-    the app opens on a day with no Take yet, after the first Take: there
-    are no practice days and nothing is ever missed (N564 item 2);
-  * after a Take's walk (``after_take``, called once per Take where the
-    walk's summary is written): the last ratings once the plan's twelfth
-    Take is in (D1), a new event's questions, and a speaker with Takes but
-    no plan gets the plan from them, never "When is your deadline?" (A2,
-    N564 item 1); then, under the chat's closing message ("Good job. See
-    you next time."), the plan's bar (``progress``, N319 item 7, N564 item
-    3): the level's name and its four marks;
-  * no row, the level on each Take (G10, N564): every Take fills one of the
-    current level's four marks; after four, the next thing heard on the
-    Takes becomes the level, never one the set already had; three on a
-    level that none reached, a ``stuck`` event for the coach's queue;
-  * the plan's end (I), now after the third level (N564 item 5): the
-    summary session (while the calls are on, N315), then a new set of
-    three levels. A plan already ending on its old deadline still answers
-    "How did it go?" and "What's next?".
-
-Every recording is transcribed under the caller's processing authorization
-(the route's ``phase1_provider_route``), and every AI call runs inside it.
-Every answer is kept for Will (``speaker_memory``, kind "answer").
-
-Tables: speaker_plans, plan_answers, plan_answer_audio, plan_level_events
-(migration the_plan_keeps_each_speakers_plan). Until that migration runs,
-the ring row doesn't exist, ``enabled`` is False for everyone, and nothing
-here is reached.
-"""
+"""Retained practice-plan history and support functions. Product access is retired (N739)."""
 from __future__ import annotations
 
 import logging
@@ -73,14 +35,6 @@ def enabled(database: Any, user_id: Any) -> bool:
 
 #: The steps where Will asks for a call (F1, F2).
 CALL_STEPS = ("kickoff", "summary")
-
-
-def calls_on(database: Any, user_id: Any) -> bool:
-    """Are the plan's two coach calls on for this person (N315)? Hidden, not
-    removed: the ring row ``plan_calls``; with no row they are off for
-    everyone, the founder included. Fails closed (rings)."""
-    from services import rings
-    return bool(user_id) and rings.feature_is_on_for_user(rings.PLAN_CALLS, user_id, database=database)
 
 
 def first_take_on(database: Any, user_id: Any) -> bool:
@@ -258,24 +212,6 @@ def _bar(plan: dict) -> dict:
                  len(_set_levels(plan, facts)) or 1)
 
 
-def _calls(database: Any, user_id: str, plan: dict) -> dict:
-    """The two calls as booked and still confirmed, in the speaker's time."""
-    calls = dict(plan.get("calls") or {})
-    ids = [c.get("booking_id") for c in calls.values() if isinstance(c, dict) and c.get("booking_id")]
-    live = {str(b["id"]): b for b in database.list_user_bookings(str(user_id), ids=ids)} if ids else {}
-    tz = zone(plan.get("time_zone"))
-    out: dict[str, Optional[dict]] = {"kickoff": None, "summary": None}
-    for which in out:
-        c = calls.get(which)
-        b = live.get(str(c.get("booking_id"))) if isinstance(c, dict) else None
-        start = _parse_dt((b or {}).get("start_at"))
-        if start:
-            local = start.astimezone(tz)
-            out[which] = {"starts_at": start.isoformat(), "text": P.fmt_when(local),
-                          "short": P.fmt_when_short(local)}
-    return out
-
-
 def view(database: Any, user_id: str, plan: dict) -> dict:
     """The plan as the app draws it."""
     facts = _facts(plan)
@@ -303,7 +239,6 @@ def view(database: Any, user_id: str, plan: dict) -> dict:
         "key_line": facts.get("key_line"),
         "why_line": P.why_line(level, facts.get("who")) if facts.get("key_line") else None,
         "key_answer_id": facts.get("key_answer_id"),
-        "calls": _calls(database, user_id, plan),
         "first_take_done": done > 0,
         "topic": facts.get("topic") or facts.get("event"),
         # A new event's questions wait for the next Take (A3); a new
@@ -1483,22 +1418,14 @@ def _level_on_take(database: Any, user_id: str, plan: dict, facts: dict, today: 
     return _next_level(database, user_id, plan, facts, readings, take_id)
 
 
-# ── the two calls (F), hidden behind the ring row ``plan_calls`` (N315) ────
+# ── completing legacy plans ──
 
 def _questions_done(database: Any, user_id: str, plan: dict, fields: dict,
                     diagnose: Any) -> tuple[dict, list[tuple]]:
-    """The plan's questions are answered: the level is set (``diagnose``);
-    then, while the calls are on, Will asks for the kickoff call (F1); with
-    them hidden (N315), the plan goes from the last answer straight to
-    "You're all set. Here's your plan." and the card. The calls' code and
-    words stay."""
-    on = calls_on(database, user_id)
-    fields = {**fields, "step": "kickoff"} if on else fields
+    """Keep the saved diagnosis without opening a booking step."""
     if fields:
         plan = _save(database, user_id, plan, fields)
     diagnose(database, user_id, plan)
-    if on:
-        return plan, _kickoff_rows(plan)
     return _all_set(database, user_id, plan)
 
 
@@ -1510,96 +1437,7 @@ def _left_at_a_call(database: Any, user_id: str, plan: dict) -> bool:
         return False
     if _first_plan(plan) and _walk_due(plan, _takes(database, user_id)):
         return False
-    return not calls_on(database, user_id)
-
-
-def _kickoff_rows(plan: dict) -> list[tuple]:
-    if (plan.get("calls") or {}).get("kickoff"):
-        return _summary_rows(plan)
-    return [_bot(P.COPY["kickoff_ask"], "kickoff_ask", plan_ask="book", plan_book="kickoff")]
-
-
-def _summary_rows(plan: dict) -> list[tuple]:
-    return [_bot(P.COPY["summary_ask"], "summary_ask", plan_ask="book", plan_book="summary")]
-
-
-def call_slots(database: Any, user_id: str, which: str, start: datetime,
-               end: datetime) -> list[str]:
-    """Open times for a call: the kickoff before the deadline, the summary
-    after it (F1, F2), from the booking page's own hours."""
-    plan = _open(database, user_id)
-    if which not in ("kickoff", "summary"):
-        raise PlanError("INVALID_CALL", "Which call?")
-    from services import booking
-    try:
-        slots = booking.open_slots(booking.get_settings(), start.astimezone(timezone.utc),
-                                   end.astimezone(timezone.utc))
-    except booking.BookingError as e:
-        raise PlanError(e.code, str(e), e.status)
-    deadline = talk_date(plan)
-    tz = zone(plan.get("time_zone"))
-
-    def fits(s: datetime) -> bool:
-        # With a talk's date, both calls come before it (N564 item 6).
-        return deadline is None or s.astimezone(tz).date() < deadline
-
-    return [s.isoformat().replace("+00:00", "Z") for s in slots if fits(s)]
-
-
-def book_call(database: Any, user_id: str, which: str, start: Any, *, tz: Any = None,
-              name: str = "", email: str = "") -> dict:
-    """Book a call at ``start`` or Skip it (None). Booked as the booking
-    page books: no payment now, what is due is remembered (N157)."""
-    plan = _open(database, user_id)
-    if which not in ("kickoff", "summary"):
-        raise PlanError("INVALID_CALL", "Which call?")
-    calls = dict(plan.get("calls") or {})
-    rows: list[tuple] = []
-    if start and not (calls.get(which) or {}).get("booking_id"):  # booked once, never twice
-        calls[which] = _book(database, user_id, plan, which, str(start), tz=tz, name=name, email=email)
-        local = _parse_dt(calls[which]["start"]).astimezone(zone(plan.get("time_zone")))  # type: ignore[union-attr]
-        rows.append(_bot(P.COPY["booked"].format(when=P.fmt_when(local)), f"booked:{which}:{calls[which]['booking_id']}"))
-    elif not calls.get(which):
-        calls[which] = {"skipped": True}
-    plan = _save(database, user_id, plan, {"calls": calls})
-    if plan.get("step") == "kickoff" and which == "kickoff":
-        plan = _save(database, user_id, plan, {"step": "summary"})
-        # No summary ask once it is booked, or while the calls are hidden (N315).
-        if calls.get("summary") or not calls_on(database, user_id):
-            plan, more = _all_set(database, user_id, plan)
-            rows += more
-        else:
-            rows += _summary_rows(plan)
-    elif plan.get("step") == "summary" and which == "summary":
-        plan, more = _all_set(database, user_id, plan)
-        rows += more
-    return {"plan": plan, "messages": _write(database, user_id, plan["id"], rows)}
-
-
-def _book(database: Any, user_id: str, plan: dict, which: str, start: str, *, tz: Any,
-          name: str, email: str) -> dict:
-    from services import booking
-    at = _parse_dt(start)
-    deadline = talk_date(plan)
-    if at is None:
-        raise PlanError("INVALID_TIME", "That time is not valid.")
-    day = at.astimezone(zone(plan.get("time_zone"))).date()
-    if deadline and day >= deadline:
-        raise PlanError("OUTSIDE_PLAN", "Pick a time that fits the deadline.")
-    try:
-        settings = booking.get_settings()
-        booking.start_checkout(slug=str(settings.get("slug") or ""), user_id=str(user_id),
-                               start_iso=at.isoformat(), name=name, email=email,
-                               guest_timezone=valid_zone(tz) or plan.get("time_zone") or "UTC",
-                               note=f"The plan's {which} call", skip_payment=True)
-    except booking.BookingError as e:
-        raise PlanError(e.code, str(e), e.status)
-    utc = at.astimezone(timezone.utc).isoformat()
-    found = database.list_user_bookings(str(user_id), start_at=utc)
-    booking_id = str(found[0]["id"]) if found else None
-    if not booking_id:
-        raise PlanError("V2_ERROR", "The call was not booked", 500)
-    return {"booking_id": booking_id, "start": utc}
+    return True
 
 
 def _all_set(database: Any, user_id: str, plan: dict) -> tuple[dict, list[tuple]]:
@@ -1634,23 +1472,8 @@ def _move_deadline(database: Any, user_id: str, plan: dict, raw: Any, tz: Any) -
     new = _parse_day(raw)
     if new is None or new <= today:
         raise PlanError("INVALID_DATE", "Pick a day after today.")
-    calls = _calls(database, user_id, plan)
-    tzi = zone(plan.get("time_zone"))
-    for call in (calls.get("kickoff"), calls.get("summary")):
-        if call and _parse_dt(call["starts_at"]).astimezone(tzi).date() >= new:  # type: ignore[union-attr]
-            raise PlanError("OUTSIDE_PLAN", "The deadline stays after the calls.")
     return _save(database, user_id, plan, {"deadline": new.isoformat(), "deadline_given": False,
                                            "facts": {**_facts(plan), "talk": True}})
-
-
-def ask_coach(database: Any, user_id: str) -> dict:
-    """"Ask your coach": the coach is told; the level stays theirs (H1)."""
-    plan = _open(database, user_id)
-    database.insert_plan_level_event({"plan_id": plan["id"], "user_id": str(user_id),
-                                      "level": plan.get("level") or "make_it_yours",
-                                      "reason": "ask_coach", "by_who": "speaker"})
-    rows = [_bot(P.COPY["told_coach"], f"told_coach:{_now().isoformat()}")]
-    return {"plan": plan, "messages": _write(database, user_id, plan["id"], rows)}
 
 
 # ── after a Take's walk (G13, D1, A2, A3) ──────────────────────────────────
@@ -1743,14 +1566,10 @@ def _ask_again(database: Any, user_id: str, plan: dict) -> list[dict]:
     elif step in ("stress", "ready"):
         moment = str(facts.get("rating_moment") or "first")
         rows = [_scale_row(str(step), moment, _round(facts, moment))]
-    elif step in CALL_STEPS and not calls_on(database, user_id):
+    elif step in CALL_STEPS:
         # The calls are hidden (N315): the plan, written once, as it is.
         plan, done = _all_set(database, user_id, plan)
         return _write(database, user_id, plan["id"], done)
-    elif step == "kickoff":
-        rows = _kickoff_rows(plan)
-    elif step == "summary":
-        rows = _summary_rows(plan)
     else:
         rows = []
     # Each row again under its own key, so the thread keeps both.
@@ -1776,12 +1595,6 @@ def _after_active_take(database: Any, user_id: str, plan: dict) -> list[dict]:
     facts = moved.pop("facts", facts)
     fields.update(moved)
     fields["facts"] = facts
-    if facts.get("set_done") and facts.get("set_done") == facts.get("level_take") \
-            and calls_on(database, user_id):
-        # After the third level: the summary session with the coach (N564
-        # item 5, N248), while the calls are on (N315); the new set of three
-        # has begun.
-        rows.append(_bot("", f"summary_card:{facts['set_done']}", plan_summary_call=True))
     moment = _ratings_due(plan, facts, done)
     asking = _awaiting(plan)  # Will is waiting for the plan's yes: nothing new over it
     consent = C.state(database, user_id) if moment else C.GRANTED
@@ -1885,12 +1698,10 @@ def _ratings_due(plan: dict, facts: dict, done: int) -> Optional[str]:
 def _after_how_it_went(database: Any, user_id: str, plan: dict, *,
                        told: bool = True) -> tuple[dict, list[tuple]]:
     """What follows the plan's end: "Thank you for telling me." only when the
-    speaker told Will how it went; the summary call only while the calls are
-    on (N315)."""
+    speaker told Will how it went."""
     plan = _save(database, user_id, plan, {"step": "whats_next"})
     thanks = [_bot(P.COPY["thanks_told"], "thanks_told")] if told else []
-    call = [_bot("", "summary_card", plan_summary_call=True)] if calls_on(database, user_id) else []
-    return plan, thanks + call + [_bot(P.COPY["whats_next"], "whats_next", plan_ask="next")]
+    return plan, thanks + [_bot(P.COPY["whats_next"], "whats_next", plan_ask="next")]
 
 
 def next_plan(database: Any, user_id: str, choice: str, *, tz: Any = None,

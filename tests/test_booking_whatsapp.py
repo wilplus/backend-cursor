@@ -55,7 +55,6 @@ def sent():
             stack.enter_context(patch.object(booking.config, name, value, create=True))
         stack.enter_context(patch.object(wn.httpx, "post", _post))
         stack.enter_context(patch.object(booking, "get_settings", return_value=dict(SETTINGS)))
-        stack.enter_context(patch.object(booking, "user_price", return_value=None))
         yield bodies
 
 

@@ -2,8 +2,7 @@
 import re
 from typing import Any
 
-from services import human_coach_booking as calendar, human_coach_reviews as reviews
-from services.booking import BookingError
+from services import human_coach_reviews as reviews
 from services.content_language import resolve_content_language
 from services.processing_authorization import ProcessingAuthorizationError
 from services.take_review_history import is_ready
@@ -20,6 +19,20 @@ _EXPLICIT = re.compile(
     r")", re.IGNORECASE,
 )
 _NEGATED = re.compile(r"\b(?:don't|do not|never|no need to|nie chc[ęe]|nie wysy[łl]aj)\b", re.IGNORECASE)
+
+
+
+_MEETING = re.compile(
+    r"\b(?:book|schedule|set up)\s+(?:me\s+)?(?:(?:a|the|an)\s+)?(?:call|meeting|session)\b"
+    r"|\b(?:talk|speak|meet)\b.{0,36}\b(?:artur|(?:a\s+)?(?:real\s+)?human|real person)\b"
+    r"|\b(?:porozmawia[ćc]|pogada[ćc]|spotka[ćc])\b.{0,32}\b(?:artur(?:em|a)?|cz[łl]owiekiem|trenerem)\b"
+    r"|\bum[oó]w(?:i[ćc]|isz)?\b.{0,32}\b(?:rozmow[ęeay]|spotkanie|arturem)\b",
+    re.IGNORECASE,
+)
+
+
+def meeting_requested(question: str) -> bool:
+    return bool(_MEETING.search(question)) and not _NEGATED.search(question)
 
 
 def explicit_request(question: str) -> bool:
@@ -61,24 +74,18 @@ def offer(database: Any, user: str, question: str, *, project: str | None = None
             can_send = True
         except (reviews.HandoffError, ProcessingAuthorizationError):
             pass
-    try:
-        calendar.settings()
-        can_book = True
-    except BookingError:
-        can_book = False
-    if not (can_book or can_send):
-        return None
     polish = resolve_content_language(typed_message=question) == "pl"
-    answer = ("Mogę pomóc Ci przyjrzeć się Twojemu głosowi i wystąpieniu. Jeśli chcesz omówić je z człowiekiem, mogę połączyć Cię z Arturem."
-              if polish else "I can help you review your voice and presentation. If you’d like to talk it through with a person, I can connect you with Artur.")
+    if not can_send:
+        return None
+    answer = ("Możesz wysłać to nagranie Arturowi do oceny."
+              if polish else "You can send this Take to Artur for written feedback.")
     return {
         "answer": answer,
         "row_metadata": {
             "human_coach_handoff": {
                 "project_id": project,
-                "take_session_id": take if can_send else None,
-                "book": can_book,
-                "send": can_send,
+                "take_session_id": take,
+                "send": True,
             },
         },
     }

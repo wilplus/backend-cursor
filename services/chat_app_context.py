@@ -49,7 +49,7 @@ VISITOR_BLOCK = (
     "their first Take with the recording button below the chat, or sign "
     "up so you can remember them. Make it one warm line, not a sales "
     "pitch; do not offer anything that needs an account (WhatsApp, "
-    "bookings, their project).\n"
+    "their project).\n"
 )
 
 #: The Lounge's own offer copy (frontend loungeOffers.ts OFFER_PROMPT,
@@ -73,10 +73,6 @@ FEATURES: dict[str, dict[str, str]] = {
     "pricing": {
         "says": "Plans and prices, on the pricing screen.",
         "opens": f"{SITE}/dashboard/pricing",
-    },
-    "booking": {
-        "says": "Book a 60-minute 1-on-1 lesson with Artur.",
-        "opens": f"{SITE}/book/artur",
     },
     "trainings": {
         "says": "See all their presentations and past Takes.",

@@ -66,10 +66,7 @@ ROOTING_COVERAGE = "rooting_coverage"
 #: The walk's tempo step (founder 2026-10-26, N166 step 6). No row until the
 #: founder makes one in the panel; until then only the founder has it.
 TEMPO_STEP = "tempo_step"
-#: The plan's two coach calls, hidden, not removed (founder 2026-10-31,
-#: N315): their asks, their calendar, the plan card's call lines and the
-#: summary call at the plan's end. No row until the founder makes one in the
-#: panel; until then they are off for everyone, the founder included.
+# Retired switch names can still exist in stored ring data.
 PLAN_CALLS = "plan_calls"
 #: The first Take is the onboarding (founder 2026-11-03, N401): a new
 #: speaker's plan begins with Will's hello and "Start your first recording",
@@ -93,10 +90,12 @@ TAKE_MATCH = "take_match"
 #: panel; until then it is off for everyone, the founder included, and the
 #: walk says its signed lines.
 WALK_VOICE = "walk_voice"
+RETIRED_FEATURES = frozenset({"plan", PLAN_CALLS})
+
 GATED_FEATURES: tuple[str, ...] = (
     CANONICAL_TAKE_ROWS, CONFIDENCE_LEARNING_WRITES, EXERCISE_SERVICE,
     EXERCISE_SERVICE_UI, COACH_INLINE_AUTHORING, CONFIDENT_MOMENT_BUNDLES,
-    ROOTING_COVERAGE, TEMPO_STEP, PLAN_CALLS, WALK_INNER_CONTEXT, TAKE_MATCH,
+    ROOTING_COVERAGE, TEMPO_STEP, WALK_INNER_CONTEXT, TAKE_MATCH,
     WALK_VOICE,
 )
 
@@ -267,7 +266,7 @@ def feature_is_on(
 ) -> bool:
     """The check every gated route calls. Fail closed, cached per request."""
     principal = _valid_uuid(principal_id)
-    if not feature or not principal:
+    if not feature or feature in RETIRED_FEATURES or not principal:
         return False
     cache = _request_cache()
     key = ("on", feature, principal)
@@ -294,7 +293,7 @@ def feature_reaches(
     """The reach half only (ring, rule, not killed). For the consent route,
     which is the door that creates the consent the full check would ask for."""
     principal = _valid_uuid(principal_id)
-    if not feature or not principal:
+    if not feature or feature in RETIRED_FEATURES or not principal:
         return False
     cache = _request_cache()
     key = ("reach", feature, principal)
@@ -378,8 +377,12 @@ def features_on_for(principal_id: Any, *, database: Any = None) -> dict:
         return empty
     if not isinstance(payload, dict):
         return empty
-    payload.setdefault("features_on", [])
-    payload.setdefault("pending_announcements", [])
+    payload["features_on"] = [feature for feature in payload.get("features_on", [])
+                              if feature not in RETIRED_FEATURES]
+    payload["pending_announcements"] = [
+        row for row in payload.get("pending_announcements", [])
+        if not isinstance(row, dict) or row.get("feature") not in RETIRED_FEATURES
+    ]
     payload["unavailable"] = False
     return payload
 
@@ -432,6 +435,8 @@ def forget_writer_kill_cache() -> None:
 
 def ring_eligible_principals(feature: str, *, database: Any = None) -> tuple[str, ...]:
     """The principals with a ring row that a feature reaches (no consent)."""
+    if feature in RETIRED_FEATURES:
+        return ()
     try:
         data = _rpc("ring_eligible_principals_v1", {"p_feature": feature},
                     database=database)
@@ -476,6 +481,7 @@ def list_features(*, database: Any = None) -> dict:
         counts = _scalar(_rpc("feature_ring_counts_v1", {}, database=db)) or {}
     except RingsError:
         counts = {}
+    rows = [row for row in rows if row.get("feature") not in RETIRED_FEATURES]
     for row in rows:
         row["counts"] = counts.get(row.get("feature")) if isinstance(counts, dict) else None
         row["announcement"] = announcements.get(row.get("feature"))
@@ -486,6 +492,8 @@ def set_feature_ring(
     feature: str, body: Mapping[str, Any], *, changed_by: str,
     database: Any = None,
 ) -> dict:
+    if feature in RETIRED_FEATURES:
+        raise RingsError("FEATURE_RETIRED", 404)
     rule = body.get("attribute_rule")
     if rule is not None and not isinstance(rule, Mapping):
         raise RingsError("RING_RULE_INVALID", 400)

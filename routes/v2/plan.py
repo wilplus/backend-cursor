@@ -29,7 +29,6 @@ processing authorization (``phase1_provider_route``).
 """
 import io
 import logging
-from datetime import timedelta
 
 import sentry_sdk
 from flask import jsonify, request, send_file
@@ -42,22 +41,11 @@ from services.rate_limits import answering_llm_limit, llm_limit, poll_limit
 
 logger = logging.getLogger(__name__)
 
-MAX_RANGE_DAYS = 62
 
 
 def _first_name():
     from routes.v2.user_account import _first_name as first
     return first(getattr(request, "token_payload", None))
-
-
-def _account():
-    """The name and email the booking keeps for a call."""
-    payload = getattr(request, "token_payload", None) or {}
-    meta = payload.get("user_metadata") if isinstance(payload, dict) else None
-    meta = meta if isinstance(meta, dict) else {}
-    email = str(payload.get("email") or "") if isinstance(payload, dict) else ""
-    name = str(meta.get("full_name") or meta.get("name") or "").strip() or email.split("@")[0]
-    return name, email
 
 
 def _run(work):
@@ -129,11 +117,13 @@ def v2_plan_consent_answer():
     return _run(lambda uid: answer_consent(db, uid, body.get("yes")))
 
 
-def _consent_view(user_id, messages=None):
+def _consent_view(user_id):
     from services import plan_consent as C
-    from services.plan_flow import enabled
-    return {"enabled": bool(C.enabled() and enabled(db, user_id)),
-            "state": C.state(db, user_id), "messages": messages or []}
+
+    saved = db.latest_plan_consent_event(user_id) or {}
+    event = saved.get("event_kind")
+    state = C.GRANTED if event == "grant" else C.DECLINED if event else C.UNANSWERED
+    return {"enabled": state == C.GRANTED, "state": state, "messages": []}
 
 
 @v2_bp.route("/plan/consent", methods=["GET"])
@@ -150,19 +140,17 @@ def v2_plan_consent_state():
 @v2_bp.route("/plan/consent", methods=["POST"])
 @require_auth
 def v2_plan_consent_set():
-    """The card: Turn on, or Turn off (which deletes the personal answers).
-    With the plan waiting on Will's ask, the card answers it."""
+    """Keep withdrawal available for previously saved personal answers."""
     from services import plan_consent as C
-    from services import plan_flow
+
     uid = str(request.user_id)
     body = request.get_json(silent=True) or {}
-    if not (C.enabled() and plan_flow.enabled(db, uid)):
+    if body.get("on") is not False:
         return jsonify({"code": "NOT_FOUND", "error": "Not found."}), 404
-    if not isinstance(body.get("on"), bool):
-        return jsonify({"code": "INVALID_INPUT", "error": "on must be true or false."}), 400
     try:
-        out = plan_flow.set_consent(db, uid, body["on"])
-        return jsonify(_consent_view(uid, out.get("messages"))), 200
+        if _consent_view(uid)["enabled"]:
+            C.withdraw(db, uid)
+        return jsonify(_consent_view(uid)), 200
     except Exception as e:
         logger.error("plan consent change failed: %s", e, exc_info=True)
         sentry_sdk.capture_exception(e)
@@ -177,36 +165,6 @@ def v2_plan_rating():
     return _run(lambda uid: answer_rating(db, uid, body.get("value")))
 
 
-@v2_bp.route("/plan/slots", methods=["GET"])
-@require_auth
-def v2_plan_slots():
-    from services.plan_flow import PlanError, _parse_dt, call_slots, enabled
-    user_id = str(request.user_id)
-    if not enabled(db, user_id):
-        return jsonify({"code": "NOT_FOUND", "error": "Not found."}), 404
-    start, end = _parse_dt(request.args.get("from")), _parse_dt(request.args.get("to"))
-    if not start or not end or end <= start or end - start > timedelta(days=MAX_RANGE_DAYS):
-        return jsonify({"code": "INVALID_RANGE", "error": "from and to must be ISO times"}), 400
-    try:
-        return jsonify({"slots": call_slots(db, user_id, str(request.args.get("which") or ""),
-                                            start, end)}), 200
-    except PlanError as e:
-        return jsonify({"code": e.code, "error": str(e)}), e.status
-    except Exception as e:
-        logger.warning("plan slots failed: %s", e, exc_info=True)
-        return jsonify({"slots": []}), 200
-
-
-@v2_bp.route("/plan/call", methods=["POST"])
-@require_auth
-def v2_plan_call():
-    from services.plan_flow import book_call
-    body = request.get_json(silent=True) or {}
-    name, email = _account()
-    return _run(lambda uid: book_call(db, uid, str(body.get("which") or ""), body.get("start"),
-                                      tz=body.get("tz"), name=name, email=email))
-
-
 @v2_bp.route("/plan", methods=["PUT"])
 @require_auth
 def v2_plan_change():
@@ -214,13 +172,6 @@ def v2_plan_change():
     body = request.get_json(silent=True) or {}
     return _run(lambda uid: change(db, uid, deadline=body.get("deadline"), days=body.get("days"),
                                    tz=body.get("tz")))
-
-
-@v2_bp.route("/plan/ask-coach", methods=["POST"])
-@require_auth
-def v2_plan_ask_coach():
-    from services.plan_flow import ask_coach
-    return _run(lambda uid: ask_coach(db, uid))
 
 
 @v2_bp.route("/plan/next", methods=["POST"])
