@@ -104,6 +104,18 @@ def test_the_gate_read_follows_the_database_and_fails_closed():
     assert never_asked.calls == []
 
 
+
+def test_a_stale_feature_row_cannot_reopen_the_plan_or_coach_calls():
+    database = _Database({
+        "feature_is_on_v1": True,
+        "features_on_for_v1": {"features_on": ["plan", "plan_calls", "tempo_step"]},
+    })
+    for name in ("plan", "plan_calls"):
+        assert not rings.feature_is_on(name, P1, database=database)
+        assert not rings.feature_reaches(name, P1, database=database)
+    assert rings.features_on_for(P1, database=database)["features_on"] == ["tempo_step"]
+
+
 def test_a_one_way_kill_is_felt_at_once_and_cannot_be_undone():
     row = _feature(feature=rings.CONFIDENCE_LEARNING_WRITES, one_way=True)
     database = _Database(feature_rows=[row])

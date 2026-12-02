@@ -46,7 +46,7 @@ from unittest.mock import patch
 from tests.chat_route_fakes import ChatRouteHarness
 from tests.fakes import FakeSupabaseClient
 
-BOOKING = "https://www.willpowerlab.com/book/artur"
+PRICING = "https://www.willpowerlab.com/dashboard/pricing"
 
 
 class ChatAnswersTests(ChatRouteHarness):
@@ -101,10 +101,10 @@ class ChatAnswersTests(ChatRouteHarness):
         self.assertEqual(body["offer"], "whatsapp")
 
     def test_a_feature_with_a_page_comes_with_its_link(self):
-        self.app_action = "booking"
-        body = self.post({"question": "can I book a lesson?"}).get_json()
-        self.assertTrue(body["answer"].endswith(BOOKING))
-        self.assertIn(BOOKING, body["bubbles"])
+        self.app_action = "pricing"
+        body = self.post({"question": "where can I buy tokens?"}).get_json()
+        self.assertTrue(body["answer"].endswith(PRICING))
+        self.assertIn(PRICING, body["bubbles"])
 
     def test_what_a_speaker_tells_will_is_not_marked_for_anyone(self):
         self.debug = {"router_intent": "speaker_feedback"}

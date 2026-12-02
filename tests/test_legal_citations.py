@@ -20,6 +20,7 @@ from __future__ import annotations
 import os
 import re
 import subprocess
+from functools import lru_cache
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -43,6 +44,25 @@ _LINES = re.compile(r":(\d+)(?:-(\d+))?")
 
 # Citations into the frontend repository, which is not checked out here.
 _FRONTEND = ("frontend-cursor/", "src/app/")
+
+# These signed documents describe booking before N739 retired new meetings.
+_BOOKING_CITATION_DOCS = {
+    "25-privacy-terms-3.6-new-features-SIGNED-2026-10-15.md",
+    "29-terms-3.7-privacy-3.8-tokens-and-what-is-live-SIGNED-2026-10-27.md",
+}
+_BOOKING_CITATION_REVISION = "43ff7b5e7c9314de2fd7502e9e433dd12a864dd4"
+
+
+@lru_cache(maxsize=1)
+def _historical_booking_source() -> list[str] | None:
+    result = subprocess.run(
+        ["git", "show", f"{_BOOKING_CITATION_REVISION}:services/booking.py"],
+        cwd=REPO, capture_output=True, text=True,
+    )
+    if result.returncode == 0:
+        return result.stdout.splitlines()
+    assert _is_shallow(REPO), result.stderr
+    return None
 
 
 def _pack_docs() -> list[str]:
@@ -86,13 +106,18 @@ def test_every_cited_line_is_real_and_not_blank():
     """`:177` pointed at a bare `#` for a day. That is the failure to catch."""
     broken = []
     for doc, doc_line, path, lines in _citations():
-        if path.startswith(_FRONTEND):
+        if path.startswith(_FRONTEND) or not lines:
             continue
         full = _resolve(path, doc)
         if full is None:
             continue  # the test above owns missing files
-        with open(full, encoding="utf-8", errors="replace") as handle:
-            source = handle.readlines()
+        if path == "services/booking.py" and os.path.basename(doc) in _BOOKING_CITATION_DOCS:
+            source = _historical_booking_source()
+            if source is None:
+                continue  # shallow clone without the historical commit
+        else:
+            with open(full, encoding="utf-8", errors="replace") as handle:
+                source = handle.readlines()
         for start, end in _LINES.findall(lines):
             first, last = int(start), int(end or start)
             where = f"{os.path.relpath(doc, REPO)}:{doc_line} -> {path}:{start}"

@@ -1,6 +1,6 @@
 """
 STORY    I want to ask Artur for private feedback on the exact Take.
-OUTCOME  I can see both offers, send once, and only Artur can open the review.
+OUTCOME  I can see the exact Take, send once, and only Artur can open the review.
 PROVES   test_direct_request_offers_the_exact_take_without_sending
          test_private_email_keeps_a_stable_delivery_key_on_retry
          test_private_inbox_is_confined_to_the_assigned_reviewer
@@ -24,14 +24,27 @@ def test_direct_request_offers_the_exact_take_without_sending(monkeypatch):
     owns_take = Mock()
     monkeypatch.setattr(reviews, "require_project", owns_project)
     monkeypatch.setattr(reviews, "preview", owns_take)
-    monkeypatch.setattr(human_coach_offer.calendar, "settings", lambda: {})
     assert human_coach_offer.explicit_request("Could I speak with Artur?")
     assert not human_coach_offer.explicit_request("I don't want to book a call.")
-    result = human_coach_offer.offer(db, user, "Could I speak with Artur?", project=project, take=take)
+    for own_event in ("I need to schedule a call for my team.",
+                      "Chcę umówić spotkanie z moim zespołem."):
+        assert not human_coach_offer.meeting_requested(own_event)
+        assert not human_coach_offer.explicit_request(own_event)
+    result = human_coach_offer.offer(db, user, "Could you send this Take to Artur?", project=project, take=take)
     assert result["row_metadata"]["human_coach_handoff"] == {
-        "project_id": project, "take_session_id": take, "book": True, "send": True,
+        "project_id": project, "take_session_id": take, "send": True,
     }
     owns_take.assert_called_once_with(db, user, project, take)
+
+
+@pytest.mark.parametrize("text", ["Can you book a call with Artur?", "Chcę porozmawiać z Arturem."])
+def test_a_coach_meeting_request_has_no_booking_action(text):
+    from services.chat_query import _coach_intercept
+
+    payload, intent = _coach_intercept(Mock(), "speaker", text, {}, [], None)
+    assert intent == "coach_meeting_retired"
+    assert payload.get("suggested_action") is None
+    assert not payload.get("row_metadata")
 
 
 def test_private_email_keeps_a_stable_delivery_key_on_retry(monkeypatch):

@@ -1,12 +1,11 @@
-"""The live calendar and consented private review handoffs (N688)."""
+"""Consented private review handoffs (N688)."""
 import logging
 
 from flask import jsonify, request
 
 from auth import require_auth
 from routes.v2.blueprint import v2_bp
-from services import human_coach_booking as calendar, human_coach_reviews as reviews
-from services.booking import BookingError
+from services import human_coach_reviews as reviews
 from services.db import db
 from services.processing_authorization import ProcessingAuthorizationError
 from services.rate_limits import limiter
@@ -23,7 +22,7 @@ def _private(payload, status=200):
 def _run(work):
     try:
         return _private(work())
-    except (BookingError, reviews.HandoffError, ProcessingAuthorizationError) as error:
+    except (reviews.HandoffError, ProcessingAuthorizationError) as error:
         return _private({"code": error.code, "error": str(error)}, error.status)
     except Exception as error:  # noqa: BLE001 — redact private notes and review links from failures.
         # Review and provider failures can contain the note or a link. Log
@@ -37,19 +36,6 @@ def _body():
     if not isinstance(body, dict):
         raise reviews.HandoffError("INVALID_INPUT", "This request could not be read.", 400)
     return body
-
-
-@v2_bp.route("/human-coach/calendar", methods=["GET", "POST"])
-@require_auth
-@limiter.limit("20/minute")
-def v2_human_coach_calendar():
-    from routes.v2.plan import _account
-
-    user = str(request.user_id)
-    name, email = _account()
-    if request.method == "GET":
-        return _run(lambda: calendar.availability(user, name, email))
-    return _run(lambda: calendar.confirm(db, user, _body(), name, email))
 
 
 @v2_bp.route("/human-coach/projects/<project>/reviews", methods=["GET"])

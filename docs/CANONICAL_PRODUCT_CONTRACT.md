@@ -20,6 +20,8 @@ Historical prompts, handoffs, schemas, routes, names, and tests are evidence of
 past implementations, not competing product definitions. When they conflict
 with this contract, this contract wins.
 
+**N739, 2 December 2026.** The speaker's multi-Take Plan and human-coach meetings are retired. Earlier rules describing the Plan, its coach-call calendar, or booking are historical. The Take loop and written coach review continue. Saved-record access, prior confirmations and deletion remain available. Calendar15 is the separate solo rehearsal proposal in the Speaking Coach build plan.
+
 ## 1. Project, deck, recording, and Take
 
 1. A Project is the canonical rehearsal container. One Project ID equals one

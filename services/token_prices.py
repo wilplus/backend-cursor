@@ -402,7 +402,7 @@ def public_price_list() -> dict:
         "bands": [{"max_seconds": s, "action": a, "price": shown(price_of(a))}
                   for s, a in BANDS],
         # The coach's time, a minute (v4 only; null before).
-        "coach_minute": shown(COACH_MINUTE_V4) if v4_enabled() else None,
+        "coach_minute": None,
         "tiers": {
             name: {"tokens_per_month": shown(tier_row(name)["tokens"]),
                    "coach_reviews_per_month": tier_row(name)["coach_reviews"],

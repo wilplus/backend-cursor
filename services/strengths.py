@@ -380,19 +380,11 @@ def listing(database: Any, user_id: str) -> dict:
 def today(database: Any, user_id: str, now: Optional[datetime] = None) -> list[dict]:
     """The first time the Lounge opens on the day before a talk (N4): "Your
     talk is tomorrow.", one kept strength and the note it came from. The
-    talk's day from the plan's deadline or a note; no date, nothing."""
-    from services import life_store, plan_flow
+    talk's day comes from a saved note."""
+    from services import life_store
     from services.lounge_messages import stamp_after, thread_stamp
     from services.parallel import run_in_parallel
     if not enabled(database, user_id):
-        return []
-
-    # The plan gate and row are independent reads.  The row is also needed
-    # below for its deadline, so read it once and share it with onboarding.
-    plan_on, open_plan = run_in_parallel(
-        lambda: plan_flow.enabled(database, user_id),
-        lambda: database.get_open_plan(str(user_id)))
-    if plan_on and plan_flow.onboarding_from_open_plan(database, user_id, open_plan):
         return []
 
     # Time zone and named talk dates do not depend on one another.  Keeping
@@ -404,9 +396,7 @@ def today(database: Any, user_id: str, now: Optional[datetime] = None) -> list[d
     zone_name = (consent or {}).get("time_zone") if isinstance(consent, dict) else None
     tomorrow = (_local_day(zone_name, now) + timedelta(days=1)).isoformat()
     talks = {t["talk_on"]: t for t in (talk_rows or [])}
-    plan = open_plan if isinstance(open_plan, dict) else {}
-    deadline = str(plan.get("deadline") or "")[:10]
-    if tomorrow not in talks and deadline != tomorrow:
+    if tomorrow not in talks:
         return []
     if (talks.get(tomorrow) or {}).get("reminded_at"):
         return []

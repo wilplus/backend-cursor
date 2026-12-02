@@ -93,13 +93,12 @@ PROVES   O1 -> test_without_the_ring_nothing_happens
                 test_a_new_project_on_a_plan_made_after_earlier_takes_is_asked_about
          O8 -> test_only_a_talk_has_a_date_and_changing_it_says_nothing
          O9 -> test_every_take_fills_a_mark_and_four_start_the_next_level
-         O18 -> test_after_the_third_level_the_summary_session_then_new_levels
+         O18 -> test_after_the_third_level_start_new_levels
          O10 -> test_a_walk_reads_the_level_of_its_takes_time
          O11 -> test_the_principles_wait_while_the_speaker_is_onboarded
          O12 -> test_an_answer_with_nothing_heard_is_asked_again
          O13 -> test_a_correction_is_taken_and_the_question_asked_again
          O14 -> test_a_new_speaker_can_record_before_answering
-         O15 -> test_with_the_calls_on_they_are_asked_before_the_plan
          O16 -> test_with_the_first_take_on_the_questions_are_its_slides
                 test_with_no_first_take_row_a_new_speaker_meets_the_first_take
                 test_a_first_take_with_no_day_asks_no_deadline
@@ -313,9 +312,7 @@ def test_voice_answers_are_kept_and_the_key_line_comes_first(db):
 
 
 def _no_call_asked(db):
-    said = " ".join(bodies(db))
-    return (P.COPY["kickoff_ask"] not in said and P.COPY["summary_ask"] not in said
-            and not any((r["metadata"] or {}).get("plan_ask") == "book" for r in db.thread))
+    return not any((row["metadata"] or {}).get("plan_ask") == "book" for row in db.thread)
 
 
 def test_ratings_are_kept_quietly_and_the_plan_follows(db):
@@ -345,39 +342,6 @@ def test_ratings_are_kept_quietly_and_the_plan_follows(db):
     assert P.COPY["deadline_q"] not in bodies(db)
     assert bodies(db)[-2:] == ["You're all set. Here's your plan.", ""] and _no_call_asked(db)
     assert db.get_open_plan(USER)["status"] == "active"
-
-
-def test_with_the_calls_on_they_are_asked_before_the_plan(db, monkeypatch):
-    _rings(monkeypatch, calls=True)
-    _to_ratings(db)
-    before = len(db.thread)
-    F.answer_rating(db, USER, 7)
-    F.answer_rating(db, USER, 4)
-    assert bodies(db)[before:] == ["Answered", "How ready do you feel for it right now?", "Answered",
-                                   "Every plan starts with a kickoff session with your coach. Would you like "
-                                   "to book it now?"]
-    F.book_call(db, USER, "kickoff", None)
-    F.book_call(db, USER, "summary", None)
-    assert bodies(db)[-3:] == [
-        "Every learning cycle also finishes with a summary session after your deadline. "
-        "Would you like to choose it now?", "You're all set. Here's your plan.", ""]
-    assert db.thread[-1]["metadata"]["plan_card"] is True
-    assert db.get_open_plan(USER)["status"] == "active"
-    # A plan left at the kickoff's ask, then the calls hidden: the Lounge's
-    # next open goes on to the plan, and Skip there asks no summary call.
-    db.plans.clear()
-    db.thread.clear()
-    _to_ratings(db)
-    F.answer_rating(db, USER, 7)
-    F.answer_rating(db, USER, 4)
-    assert db.get_open_plan(USER)["step"] == "kickoff"
-    _rings(monkeypatch, calls=False)
-    out = F.state(db, USER, tz="UTC", first_name="Artur")
-    assert out["wrote"] and out["plan"]["status"] == "active"
-    assert bodies(db)[-2:] == ["You're all set. Here's your plan.", ""]
-    db.update_plan(USER, out["plan"]["id"], {"status": "asking", "step": "kickoff"})
-    F.book_call(db, USER, "kickoff", None)
-    assert P.COPY["summary_ask"] not in bodies(db)
 
 
 def test_the_hello_and_the_bar_show_the_level_and_its_marks(db, monkeypatch):
@@ -588,14 +552,11 @@ def test_every_take_fills_a_mark_and_four_start_the_next_level(db, monkeypatch):
     assert plan["level_by"] == "machine" and plan["level"] not in ("pauses", "say_once", "key_line")
 
 
-def test_after_the_third_level_the_summary_session_then_new_levels(db, monkeypatch):
+def test_after_the_third_level_start_new_levels(db, monkeypatch):
     # N564 item 5: the twelfth Take ends the set of three levels: its last
     # ratings, the summary session while the calls are on (N248, N315), and a
     # new set of three begins on the next skills the Takes show.
-    _rings(monkeypatch, calls=True)
     plan = _active(db)
-    F.book_call(db, USER, "kickoff", None)
-    F.book_call(db, USER, "summary", None)
     plan = db.get_open_plan(USER)
     db.update_plan(USER, plan["id"], {"level": "pauses", "level_by": "machine"})
     for n in range(1, 12):
@@ -605,7 +566,7 @@ def test_after_the_third_level_the_summary_session_then_new_levels(db, monkeypat
     assert plan["step"] == "done" and len(plan["facts"]["set_levels"]) == 3
     third = plan["level"]
     plan = _take(db, plan, 12, FEW_PAUSES)
-    assert any(r["metadata"].get("plan_summary_call") for r in db.thread)
+    assert not any(r["metadata"].get("plan_summary_call") for r in db.thread)
     assert bodies(db)[-1] == "How stressed do you feel about it right now?"  # the last ratings (D1)
     assert plan["facts"]["set_levels"] == [plan["level"]] and plan["level"] != third
     assert F.view(db, USER, plan)["bar"]["level_n"] == 1

@@ -251,10 +251,6 @@ How it works: every iteration is human-led — a real coach (or, only with your 
 
 Occasionally an iteration includes more than analysis — a hands-on task, a resource we've researched specifically for you, or, where it genuinely helps your progress, a concierge gesture arranged on your behalf. These are part of how we personalize the journey, but they're discretionary and matched to need — not a fixed entitlement of every cycle.
 
-Can I just have a 1-on-1 call?
-
-Yes — that's possible. We'll be honest about our bias though: for most work we deliberately prefer asynchronous. It's not a limitation, it's the method — it gives a human time to actually analyse what you sent rather than react to it live, and it's what makes the feedback worth waiting a few hours for. So if your situation fits the normal flow, async will usually serve you better than a call. But some cases genuinely call for a live conversation — and when they do, we're here for it. Book a 60-minute 1-on-1 directly: https://www.willpowerlab.com/book/artur. Sign in and the page shows your price. Either way, you reach a real person. The call is just a different door into the same thing.
-
 Q&A
 
 Why is it asynchronous? Because we have human limitations of time and space. Real analysis takes thought; thoughtful beats instant.
@@ -790,7 +786,7 @@ _CLASSIFIER_SYSTEM = (
     "- app_feature: asks about or for one of the app's own features: "
     "WhatsApp or phone notifications when feedback is in, adding the app "
     "to the home screen, data / consent / privacy choices, plans or "
-    "prices or what they pay, booking a 1-on-1 lesson or call, replacing "
+    "prices or what they pay, replacing "
     "their slides or PDF.\n"
     "- my_project: asks about their OWN talk, project, slides, Takes, "
     "progress, speaking skills, strengths, recurring patterns, approach, "

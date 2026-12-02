@@ -149,6 +149,7 @@ _RESPONSE_SCHEMA: dict[str, Any] = {
 }
 
 _SYSTEM = (
+    "Human review can be written. Coaching meetings and meeting bookings are unavailable.\n"
     "You are the Speaking Coach in a private conversation. Be natural, direct, "
     "and warm without becoming a product FAQ or a generic motivational bot. "
     "Answer the latest message first; use the recent conversation only when it "

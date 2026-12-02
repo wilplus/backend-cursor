@@ -70,10 +70,6 @@ COPY = {
     "stress_hi": "Very stressed",
     "ready_lo": "Not ready",
     "ready_hi": "Fully ready",
-    "kickoff_ask": "Every plan starts with a kickoff session with your coach. Would you like to book it now?",
-    "summary_ask": ("Every learning cycle also finishes with a summary session after your deadline. "
-                    "Would you like to choose it now?"),
-    "booked": "Booked: {when}.",
     "all_set": "You're all set. Here's your plan.",
     # N564 item 7: what stops. Each of the next lines stays signed, unused:
     # "runs_to", "every_day", "days_done", "practice_n" (the hello shows the
@@ -82,7 +78,6 @@ COPY = {
     "runs_to": "Done. Your plan now runs to {date}.",
     "every_day": "Your deadline is close, so you practise every day.",
     "days_done": "Done. You'll practise on {days}.",
-    "told_coach": "I've told your coach. You can talk it over on your next call.",
     "practice_n": "Today is practice {n} of {total}: {level}.",
     # The plan's progress in the chat after the walk, under its bar (N319
     # item 7); was "{n} of {total} practices done. Next: {day}." on the

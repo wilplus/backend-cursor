@@ -39,7 +39,6 @@ class _Db:
     def __init__(self):
         self.thread = {}
         self.notes = []
-        self.plan = None
 
     def insert_lounge_messages(self, user_id, rows):
         for r in rows:
@@ -55,9 +54,6 @@ class _Db:
 
     def get_voice_notebook_consent(self, user_id):
         return {"decision": "yes", "time_zone": "UTC"}
-
-    def get_open_plan(self, user_id):
-        return self.plan
 
     def note(self, text, on, user_id="u"):
         self.notes.append({"id": f"n{len(self.notes) + 1}", "user_id": user_id,
@@ -206,21 +202,20 @@ def test_the_day_before_my_talk_one_strength_comes_back(me):
     store.notes.append({"strength_id": "s1", "body": "The demo crashed and I kept talking",
                         "noted_on": "2026-10-28", "source": "note"})
     db = _Db()
-    on_10 = datetime(2026, 11, 10, 7, 0, tzinfo=timezone.utc)
+    on_10 = datetime(2099, 11, 10, 7, 0, tzinfo=timezone.utc)
     assert st.today(db, "u", now=on_10) == []  # no date, no reminder
     db.note("# Pitch to Nordic on 11 November", "2026-11-05")
     reads.append({"kept": None, "suggest": None, "talk_on": "2099-11-11"})
     st.after_note(db, "u")
     assert "2099-11-11" in store.talks
-    db.plan = {"deadline": "2026-11-11"}
     rows = st.today(db, "u", now=on_10)
     assert [r["body"] for r in rows] == ["Your talk is tomorrow.", "Remember your 💪 Calm when it goes wrong:",
                                          "“The demo crashed and I kept talking”"]
     assert st.today(db, "u", now=on_10) == []  # once
 
 
-def test_today_reuses_plan_and_overlaps_independent_reads(monkeypatch):
-    """The common no-reminder answer stays empty without nine serial reads."""
+def test_today_overlaps_independent_reads_without_consulting_the_retired_plan(monkeypatch):
+    """The reminder reads saved talk dates and the time zone in parallel."""
     from collections import Counter
     from threading import Barrier
 
@@ -229,20 +224,13 @@ def test_today_reuses_plan_and_overlaps_independent_reads(monkeypatch):
     from services import life_store
 
     principal = "11111111-1111-4111-8111-111111111111"
-    plan_wave = Barrier(2, timeout=2)
     local_day_wave = Barrier(2, timeout=2)
     calls: list[str] = []
     writes: list[str] = []
 
-    class _Takes:
-        def list_user_arc_sessions(self, user_id):
-            calls.append("takes")
-            return []
-
     class _TodayDb:
         def __init__(self):
             self.client = self
-            self.takes = _Takes()
 
         def get_owner_principal_for_user(self, user_id):
             calls.append("principal")
@@ -252,15 +240,7 @@ def test_today_reuses_plan_and_overlaps_independent_reads(monkeypatch):
             assert name == "feature_is_on_v1"
             feature = str(params["p_feature"])
             calls.append(f"ring:{feature}")
-            if feature == "plan":
-                plan_wave.wait()
             return SimpleNamespace(execute=lambda: SimpleNamespace(data=True))
-
-        def get_open_plan(self, user_id):
-            calls.append("open_plan")
-            plan_wave.wait()
-            return {"status": "active", "started_at": "2026-11-01T00:00:00+00:00",
-                    "facts": {"mode": "again"}}
 
         def get_voice_notebook_consent(self, user_id):
             calls.append("time_zone")
@@ -285,16 +265,9 @@ def test_today_reuses_plan_and_overlaps_independent_reads(monkeypatch):
         assert st.today(db, "u", now=datetime(2026, 11, 10, 7, 0,
                                               tzinfo=timezone.utc)) == []
 
-    # The production trace made nine reads here: the principal and open plan
-    # were each read twice, and every call waited for the previous one.  The
-    # same answer now needs seven calls; each barrier also proves its pair ran
-    # in one wave rather than sequentially.
     assert Counter(calls) == Counter({
         "principal": 1,
         "ring:strengths": 1,
-        "ring:plan": 1,
-        "open_plan": 1,
-        "takes": 1,
         "time_zone": 1,
         "talk_dates": 1,
     })
