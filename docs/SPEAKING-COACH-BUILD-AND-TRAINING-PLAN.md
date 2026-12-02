@@ -30,6 +30,8 @@
 
 ### Waiting Room review of real Takes
 
+N743 lets the Picker abstain when no measured deviation supports a pair. It removes the short-Take shortcut that compared raw values with signed pair differences. Match strength uses the cues supported by both the pair and the Take. For paired practice, judge meaningful progress toward the approved target from the speaker's own original fragment, with each intended cue compared in normalized units. A retry that overshoots and ends farther away does not complete the exercise.
+
 N740 gives eligible chat Takes the developer Waiting Room. Recorded and imported examples open under **Experiments → Recorded examples**. The Waiting Room counts a Take as reviewed after its first saved judgment other than **Unsure**. Its first Picker collection counter counts each exact fragment once, with a starting target of 200 reviewed fragments. A separately held-out dataset and the eligibility checks still apply before training.
 
 1. Once an eligible Take is ready, put its proposed clips in the Waiting Room. From the same screen the reviewer can open the original Take, even when it has no Picker nomination.

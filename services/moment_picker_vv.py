@@ -29,7 +29,7 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
-RULES_VERSION = "vv-picker-0"
+RULES_VERSION = "vv-picker-1"
 #: A recording's usual needs this many measured clips.
 MIN_CLIPS = 6
 #: The score a moment must reach to look like an error.
@@ -181,13 +181,18 @@ def suggest(deviation: dict[str, float], sigs: dict[str, list[dict[str, float]]]
     """What one moment looks like, or None."""
     if not deviation:
         return None
-    size = min(1.0, math.sqrt(sum(v * v for v in deviation.values()) / len(deviation)))
     best: dict | None = None
+    best_score = THRESHOLD
     for name, pairs in sigs.items():
         for sig in pairs:
-            cosine, cues = _cosine(deviation, sig)
+            comparable = {key: value for key, value in deviation.items() if abs(sig.get(key, 0.0)) > 0.1}
+            if not comparable:
+                continue
+            size = min(1.0, math.sqrt(sum(v * v for v in comparable.values()) / len(comparable)))
+            cosine, cues = _cosine(comparable, sig)
             score = max(cosine, 0.0) * size
-            if score >= THRESHOLD and (best is None or score > best["score"]):
+            if score >= THRESHOLD and (best is None or score > best_score):
+                best_score = score
                 best = {"pattern": name, "score": round(score, 2), "cues": cues}
     return best
 

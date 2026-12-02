@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime, timezone
+from math import hypot
 from typing import Any
 
 _CLOSER = (
@@ -29,23 +30,24 @@ def _copy(lines: tuple[str, str], language: str) -> str:
     return lines[language != "pl"]
 
 
-def movement(attempt: Any, error: Any, right: Any) -> dict | None:
-    """How far the attempt moved from the error toward the right way.
+def movement(attempt: Any, original: Any, right: Any, *, paired_error: Any = None) -> dict | None:
+    """Fraction of the original distance to the intended cues removed by a retry.
 
-    Step 5. ``moved`` is 0 at the error and 1 at the right way. The number
-    is stored. The words are chosen by the caller."""
-    from services.moment_picker_vv import flat
+    An overshoot can be farther from the reference. Each comparison uses
+    the same cue in the original, intent and retry, in comparable units.
+    """
+    from services.moment_picker_vv import SCALES, flat
 
-    heard, was, target = flat(attempt), flat(error), flat(right)
-    keys = heard.keys() & was.keys() & target.keys()
-    if len(keys) < 3:
+    heard, was, target = flat(attempt), flat(original), flat(right)
+    reference = flat(paired_error) if paired_error is not None else was
+    comparable = heard.keys() & was.keys() & target.keys()
+    intended = sorted(key for key in reference.keys() & target.keys()
+                      if abs(reference[key] - target[key]) >= SCALES[key] * 0.25)
+    if len(comparable) < 3 or not intended or not all(key in comparable for key in intended):
         return None
-    toward = {key: target[key] - was[key] for key in keys}
-    step = {key: heard[key] - was[key] for key in keys}
-    span = sum(value * value for value in toward.values())
-    if span < 1e-9:
-        return None
-    moved = sum(step[key] * toward[key] for key in keys) / span
+    before = hypot(*((was[key] - target[key]) / SCALES[key] for key in intended))
+    after = hypot(*((heard[key] - target[key]) / SCALES[key] for key in intended))
+    moved = (before - after) / max(before, 0.25)
     if moved > 0.15:
         reading = "closer"
     elif moved < -0.15:
@@ -106,59 +108,25 @@ def _approved_line(recordings: list[dict], pattern: str, right_words: str) -> st
     return ""
 
 
-def _direct(suites: dict[str, dict], recordings: list[dict]) -> tuple[str, str, float] | None:
-    """Step 2. The closest moment when the take is too short to have a usual."""
-    from services.moment_picker_vv import flat, signatures
-
-    best: tuple[float, str, str] | None = None
-    for name, sigs in signatures(recordings).items():
-        for sig in sigs:
-            for clip, suite in suites.items():
-                heard = flat(suite)
-                keys = heard.keys() & sig.keys()
-                if len(keys) < 3:
-                    continue
-                dot = sum(heard[key] * sig[key] for key in keys)
-                na = sum(heard[key] ** 2 for key in keys) ** 0.5
-                nb = sum(sig[key] ** 2 for key in keys) ** 0.5
-                score = dot / (na * nb) if na and nb else 0.0
-                if best is None or score > best[0]:
-                    best = (score, clip, name)
-    if best is None:
-        return None
-    return best[1], best[2], round(best[0], 3)
-
-
 def choose(suites: dict[str, dict], recordings: list[dict],
            baseline: dict | None = None) -> dict | None:
-    """Step 2. The moment and the error. ``close`` is false when it only comes close.
+    """Use the same qualifying evidence as the Waiting Room Picker."""
+    from services.moment_picker_vv import for_recording
 
-    Step 6. ``baseline`` is the speaker's own VV baseline, when they have one.
-    """
-    from services.moment_picker_vv import THRESHOLD, for_recording
-
-    report = for_recording(suites, recordings, baseline)
-    suggestions = report.get("suggestions") or {}
-    if suggestions:
-        clip, hit = max(suggestions.items(), key=lambda item: item[1]["score"])
-        return {"snippet_id": clip, "pattern": hit["pattern"], "score": hit["score"],
-                "close": hit["score"] >= THRESHOLD}
-    direct = _direct(suites, recordings)
-    if direct is None:
+    suggestions = for_recording(suites, recordings, baseline)["suggestions"]
+    if not suggestions:
         return None
-    clip, pattern, score = direct
-    return {"snippet_id": clip, "pattern": pattern, "score": score, "close": score >= THRESHOLD}
+    clip, hit = max(suggestions.items(), key=lambda item: item[1]["score"])
+    return {"snippet_id": clip, "pattern": hit["pattern"], "score": hit["score"]}
 
 
-def _line(snippet: dict, pattern: str, right_words: str, extra: str, close: bool, language: str) -> str:
+def _line(snippet: dict, pattern: str, right_words: str, extra: str, language: str) -> str:
     """Steps 2 and 3. Which error, the quoted moment, and the right way."""
     quote = _quote(snippet)
-    verb = "looks like" if close else "comes close to"
     if language == "pl":
-        verb = "wygląda na" if close else "jest blisko"
-        text = f"Ten fragment — „{quote}” — {verb} {pattern}. Właściwy sposób: {right_words}"
+        text = f"Ten fragment — „{quote}” — wygląda na {pattern}. Właściwy sposób: {right_words}"
     else:
-        text = f"This part — “{quote}” — {verb} {pattern}. The right way: {right_words}"
+        text = f"This part — “{quote}” — looks like {pattern}. The right way: {right_words}"
     if extra:
         text += (" Albo ta wersja: " if language == "pl" else " Or this version: ") + extra
     return text
@@ -220,7 +188,7 @@ def _announce(database: Any, user_id: str, session_id: str, arc_id: str) -> bool
     sign_bot_metadata(user_id, client_id, metadata)
     database.insert_lounge_messages(user_id, [{
         "client_id": client_id, "role": "bot", "kind": "text",
-        "body": _line(snippet, chosen["pattern"], right_words, extra, chosen["close"], language),
+        "body": _line(snippet, chosen["pattern"], right_words, extra, language),
         "metadata": metadata,
         "client_created_at": datetime.now(timezone.utc).isoformat(),
     }])
