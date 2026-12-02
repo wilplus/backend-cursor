@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 
 from config import Config
-from services import real_take_interventions as interventions, real_take_reviews, vv_suite
+from services import real_take_interventions as interventions, real_take_reviews, voice_feedback_features, vv_suite
 from services.processing_authorization import ProcessingAuthorizationError, ProcessingAuthorizationService
 from services.refusal import Refusal
 from tests.fakes import FakeSupabaseClient
@@ -29,43 +29,56 @@ SCOPE = ["curator", "take", "recording", "grant", "review", "1"]
 
 
 def test_real_take_preview_targets_are_scoped_to_ready_cues_after_observation(monkeypatch):
-    baseline = {"speech_seconds": 60, "cues": {
-        "speech_rate_wpm": {"mean": 156, "sd": 30},
-        "pause_share": {"mean": 0.18, "sd": 0.01},
-        "pitch_sd_st": {"mean": 2.7, "sd": 0.7},
-        "loudness_end_drop_db": {"mean": -3, "sd": 2},
-        "unrelated": {"mean": 0, "sd": 0},
-    }}
     update = []
+    saved = []
+    granted_at = "2026-12-01"
+    expected = {"version": voice_feedback_features.VERSION, "targets": {}}
+    take = {"id": "take", "user_id": "speaker", "created_at": "2026-12-02", "take_index": 1, "granted_at": granted_at}
 
-    def get_baseline(user):
-        assert user == "speaker"
-        return baseline
+    def notes(query):
+        assert ("eq", ("lounge_messages.user_id", "speaker"), {}) in query.calls
+        assert ("gte", ("lounge_messages.created_at", granted_at), {}) in query.calls
+        assert ("eq", ("lounge_messages.chat_erased", False), {}) in query.calls
+        return saved
 
-    take = {"id": "take", "user_id": "speaker", "created_at": "2026-12-02", "take_index": 1}
-    database = SimpleNamespace(client=FakeSupabaseClient(), get_user_vv_baseline=get_baseline)
+    database = SimpleNamespace(client=FakeSupabaseClient({"lounge_voice_replies": notes}))
     monkeypatch.setattr(real_take_reviews, "_take", lambda *_: take)
     monkeypatch.setattr(real_take_reviews, "_source", lambda *_: ([], WORDS, {}))
     monkeypatch.setattr(real_take_reviews, "_events", lambda *_: update)
     monkeypatch.setattr(real_take_reviews, "_better_takes", lambda *_: [])
-    assert real_take_reviews.open_take(database, "coach", "take")["feedback_targets"] == {}
+    for pace in (3.4, 4.0, 4.6):
+        saved.append({"sha256": str(pace), "feedback": {"version": voice_feedback_features.VERSION, "windows": {
+            "sniper": [pace, pace], "pause": [0.18, 0.18], "pitch": [2.4, 2.4],
+            "loudness": [-3, -3],
+        }}})
+    assert real_take_reviews.open_take(database, "coach", "take")["matched_feedback"] == expected
+
     update.append({
         "review_id": "review", "version": 0, "start_ms": 1000, "end_ms": 2300,
         "observation": {"words": "Here's the decision."},
         "nomination": {"proposal": interventions.propose(WORDS, None)},
     })
-    targets = real_take_reviews.open_take(database, "coach", "take")["feedback_targets"]
+    targets = real_take_reviews.open_take(database, "coach", "take")["matched_feedback"]["targets"]
     assert targets == {
-        "sniper": {"reference": 156, "tolerance": 30},
+        "sniper": {"reference": 4.0, "tolerance": 0.49},
         "pause": {"reference": 0.18, "tolerance": 0.04},
-        "pitch": {"reference": 2.7, "tolerance": 0.7},
-        "loudness": {"reference": -3, "tolerance": 2},
+        "pitch": {"reference": 2.4, "tolerance": 0.5},
+        "loudness": {"reference": -3, "tolerance": 1.5},
     }
-    baseline["cues"]["pitch_sd_st"]["sd"] = float("nan")
-    assert "pitch" not in real_take_reviews.open_take(database, "coach", "take")["feedback_targets"]
-    baseline["speech_seconds"] = 59
-    assert real_take_reviews.open_take(database, "coach", "take")["feedback_targets"] == {}
+    saved.pop()
+    saved.append(saved[0])
+    assert real_take_reviews.open_take(database, "coach", "take")["matched_feedback"] == expected
 
+
+def test_saved_feedback_pcm_fixture_matches_the_browser_contract():
+    rate = 16000
+    time = np.arange(3 * rate) / rate
+    gain = (0.12 + 0.075 * np.sin(2 * np.pi * 4 * time)) * np.where(time >= 2.4, 0.65, 1)
+    phase = np.where(time < 1.6, 2 * np.pi * 200 * time, 2 * np.pi * 250 * time)
+    pcm = np.where((time >= 1) & (time < 1.22), 0, gain * np.sin(phase)).astype(np.float32)
+    assert voice_feedback_features.measure_window(pcm, rate) == pytest.approx({
+        "sniper": 10 / 3, "pause": 11 / 150, "pitch": 1.93024, "loudness": -3.0776,
+    }, abs=0.005)
 
 def test_counts_use_saved_fragment_judgments_across_all_currently_eligible_takes(monkeypatch):
     takes = [{"id": name, "recording_id": f"recording-{name}", "grant": "current",

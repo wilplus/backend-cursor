@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from services import acted_examples, moment_picker_vv, real_take_interventions, speaking_patterns, vv_baseline
+from services import acted_examples, moment_picker_vv, real_take_interventions, speaking_patterns, voice_feedback_features, vv_baseline
 from services.account_deletion import learning_stopped
 from services.chats import _rows, _table
 from services.pair_consent import consent_for_principal
@@ -120,7 +120,8 @@ def _eligible(database, rows):
             auth.require_current(principal, operation="ai_conversation", status=authorities[principal])
         except ProcessingAuthorizationError:
             continue
-        allowed.append({**take, "principal": principal, "grant": str(grant["grant_event_id"])})
+        allowed.append({**take, "principal": principal, "grant": str(grant["grant_event_id"]),
+                        "granted_at": str(grant["granted_at"])})
     return allowed
 
 
@@ -361,10 +362,11 @@ def open_take(database, curator, take_id):
             except Refusal:
                 clip = None
             review["better_take"] = clip
+    targets = voice_feedback_features.targets_for_review(database, str(take["user_id"]), take["granted_at"]) if reviews else {}
     return {"take": _summary(take), "playback": playback, "words": words,
             "nominations": [{k: n[k] for k in ("id", "start_ms", "end_ms")} for n in nominations],
             "reviews": reviews, "better_takes": [_summary(row) for row in eligible_links.values()],
-            "feedback_targets": real_take_interventions.feedback_targets(baseline) if reviews else {}}
+            "matched_feedback": {"version": voice_feedback_features.VERSION, "targets": targets}}
 
 
 def _better_take(database, source, better_id):
