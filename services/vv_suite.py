@@ -40,6 +40,7 @@ import numpy as np
 logger = logging.getLogger(__name__)
 
 VERSION = "vv-1"
+PL_VERBAL_RULES = "pl-2"
 SAMPLE_RATE = 16000
 _F0_REF_HZ = 27.5
 
@@ -177,12 +178,12 @@ def vocal(sig: np.ndarray, words: int = 0) -> dict:
 _LISTS = {
     "pl": {
         "fillers": ["yyy", "eee", "yyym", "eem", "hmm", "mmm", "no więc"],
-        "hedges": ["chyba", "myślę, że", "myślę że", "wydaje mi się", "trochę", "raczej", "może", "jakby",
+        "hedges": ["chyba", "myślę, że", "myślę że", "wydaje mi się", "trochę", "raczej", "być może", "jakby",
                    "w sumie", "generalnie", "tak jakby", "powiedzmy", "w pewnym sensie", "nie wiem"],
         "self_repairs": ["to znaczy", "a właściwie", "znaczy się", "czy raczej", "przepraszam, chodziło"],
         "tag_questions": [", prawda?", ", nie?", ", tak?", ", co nie?", ", no nie?"],
         "intensifiers": ["bardzo", "naprawdę", "totalnie", "absolutnie", "strasznie", "mega", "niesamowicie"],
-        "politeness": ["proszę", "przepraszam", "jeśli można", "gdyby", "czy mógłbym", "czy mogłabym"],
+        "politeness": ["proszę", "przepraszam", "jeśli można", "czy mógłbym", "czy mogłabym"],
     },
     "en": {
         "fillers": ["um", "uh", "er", "erm", "hmm", "you know", "like,"],
@@ -232,7 +233,10 @@ def verbal(transcript: str, language: str = "pl") -> dict:
 def measure(sig: np.ndarray, transcript: str = "", language: str = "pl") -> dict:
     """The whole suite of one utterance."""
     said = verbal(transcript, language)
-    return {"version": VERSION, "vocal": vocal(sig, said.get("words", 0)), "verbal": said}
+    suite = {"version": VERSION, "vocal": vocal(sig, said.get("words", 0)), "verbal": said}
+    if language == "pl":
+        suite["verbal_rules"] = PL_VERBAL_RULES
+    return suite
 
 
 # ── a stored clip ────────────────────────────────────────────────────────
@@ -269,17 +273,25 @@ def _clip_pcm(snippet: dict, cache: dict | None = None) -> np.ndarray | None:
     return _window(cache[ref], snippet)
 
 
-def _kept(snippet: dict) -> tuple[dict, dict | None]:
+def _kept(database: Any, snippet: dict, language: str) -> tuple[dict, dict | None]:
     raw = snippet.get("metrics")
     metrics: dict = raw if isinstance(raw, dict) else {}
     kept = metrics.get("vv")
-    return metrics, kept if isinstance(kept, dict) and kept.get("version") == VERSION else None
+    if not isinstance(kept, dict) or kept.get("version") != VERSION:
+        return metrics, None
+    if language == "pl" and kept.get("verbal_rules") != PL_VERBAL_RULES:
+        from services.speaking_patterns import clip_words
+        words = clip_words(snippet)
+        if words:
+            kept = {**kept, "verbal": verbal(words, language), "verbal_rules": PL_VERBAL_RULES}
+            database.update_snippet_metrics_blob(str(snippet["id"]), {**metrics, "vv": kept})
+    return metrics, kept
 
 
 def for_clip(database: Any, snippet: dict, language: str = "pl", cache: dict | None = None) -> dict | None:
     """The clip's suite: the one kept in its metrics, else measured now and
     kept there. None when its audio cannot be read."""
-    metrics, kept = _kept(snippet)
+    metrics, kept = _kept(database, snippet, language)
     if kept:
         return kept
     try:
@@ -315,7 +327,7 @@ def store_signal(database: Any, snippets: list[dict], signal: np.ndarray,
 
     out: dict[str, dict] = {}
     for snippet in snippets:
-        metrics, kept = _kept(snippet)
+        metrics, kept = _kept(database, snippet, language)
         if kept:
             out[str(snippet["id"])] = kept
             continue
