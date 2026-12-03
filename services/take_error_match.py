@@ -85,16 +85,6 @@ def _quote(snippet: dict) -> str:
     return text if len(text) <= 140 else text[:137].rstrip() + "…"
 
 
-def _right_for(recordings: list[dict], pattern: str) -> dict | None:
-    """Step 3. The right-way recording paired with this named error."""
-    errors = {row["session_id"] for row in recordings
-              if row.get("pattern") == pattern and row.get("role", "error") == "error"}
-    for row in recordings:
-        if row.get("role") == "correct" and row.get("pair_of") in errors:
-            return row
-    return None
-
-
 def _approved_line(recordings: list[dict], pattern: str, right_words: str) -> str:
     """Step 3. An approved generated line for this error, when it differs from the pair."""
     for row in recordings:
@@ -117,7 +107,7 @@ def choose(suites: dict[str, dict], recordings: list[dict],
     if not suggestions:
         return None
     clip, hit = max(suggestions.items(), key=lambda item: item[1]["score"])
-    return {"snippet_id": clip, "pattern": hit["pattern"], "score": hit["score"]}
+    return {"snippet_id": clip, "pattern": hit["pattern"], "score": hit["score"], "source_pair": hit["source_pair"]}
 
 
 def _line(snippet: dict, pattern: str, right_words: str, extra: str, language: str) -> str:
@@ -141,9 +131,11 @@ def announce(database: Any, user_id: Any, session_id: Any, arc_id: Any) -> bool:
 
 def _pair_suites(right: dict, recordings: list[dict]) -> tuple[dict, dict] | None:
     """Steps 3 and 5. The error suite and the right-way suite stored with the ask."""
-    error = next((row for row in recordings if row.get("session_id") == right.get("pair_of")), None)
-    error_vv = ((error or {}).get("clips") or [{}])[0].get("vv") if error else None
-    right_vv = ((right.get("clips") or [{}])[0]).get("vv")
+    from services.moment_picker_vv import kept_clip
+
+    error = next((row for row in recordings if row.get("session_id") == right.get("pair_of")), {})
+    error_vv = kept_clip(error).get("vv")
+    right_vv = kept_clip(right).get("vv")
     if isinstance(error_vv, dict) and isinstance(right_vv, dict):
         return error_vv, right_vv
     return None
@@ -164,10 +156,14 @@ def _announce(database: Any, user_id: str, session_id: str, arc_id: str) -> bool
     if not chosen:
         return False
     snippet = next((row for row in snippets if str(row.get("id")) == chosen["snippet_id"]), None)
-    right = _right_for(pairs, chosen["pattern"])
+    from services.moment_picker_vv import kept_clip
+
+    source = chosen["source_pair"]
+    right = next((row for row in pairs if row.get("session_id") == source["right_session_id"]
+                  and row.get("pair_of") == source["error_session_id"]), None)
     if snippet is None or right is None:
         return False
-    right_words = str(((right.get("clips") or [{}])[0]).get("words") or "").strip()
+    right_words = str(kept_clip(right).get("words") or "").strip()
     suites_of = _pair_suites(right, pairs)
     if not right_words or suites_of is None:
         return False
@@ -182,7 +178,7 @@ def _announce(database: Any, user_id: str, session_id: str, arc_id: str) -> bool
     moment = {"arc_id": arc_id, "take_session_id": session_id,
               "snippet_id": chosen["snippet_id"], "practise": True}
     plan = {"tool": "right_way", "words": right_words, "pattern": chosen["pattern"],
-            "error_vv": error_suite, "right_vv": right_suite}
+            "source_pair": source, "error_vv": error_suite, "right_vv": right_suite}
     metadata = {"arc_id": arc_id, "take_session_id": session_id,
                 "coach_moment": moment, META: plan}
     sign_bot_metadata(user_id, client_id, metadata)

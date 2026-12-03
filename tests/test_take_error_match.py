@@ -43,3 +43,35 @@ def test_a_try_stores_how_far_it_moved_and_says_closer_or_further():
     assert "130" not in reading_line(closer, "en")
     assert movement(_suite(40), error, right)["reading"] == "further"
     assert movement(_suite(150), _suite(125), right, paired_error=error)["reading"] == "further"
+
+
+def test_chat_quotes_and_scores_against_the_kept_clips_of_the_winning_pair(monkeypatch):
+    from unittest.mock import Mock
+    from services import acted_examples, intervention_review, take_error_match, vv_baseline
+    from services.chat_practice import META
+
+    def recording(key, role, pace, words, pair_of=None):
+        return {"session_id": key, "role": role, "pair_of": pair_of, "pattern": "Rushing",
+                "snippet_id": key + "-kept", "clips": [
+                    {"snippet_id": key + "-first", "words": "Discarded", "vv": _suite(100)},
+                    {"snippet_id": key + "-kept", "words": words, "vv": _suite(pace)}]}
+
+    recordings = [recording("a", "error", 90, ""), recording("b", "correct", 120, "Wrong pair", "a"),
+                  recording("c", "error", 180, ""), recording("d", "correct", 125, "Keep this", "c")]
+    usual = {"speech_seconds": 60, "cues": {
+        cue: {"mean": value, "sd": 0} for cue, value in _suite(120)["vocal"].items()}}
+    db = Mock()
+    db.get_snippets_by_session.return_value = [{"id": "m", "metrics": {"vv": _suite(176)}}]
+    db.v2_get_session_by_id.return_value = {}
+    monkeypatch.setattr(acted_examples, "listing", lambda *_: {"recordings": recordings})
+    monkeypatch.setattr(intervention_review, "evidence", lambda *_: [])
+    monkeypatch.setattr(vv_baseline, "load", lambda *_: usual)
+    monkeypatch.setattr(vv_baseline, "mark_appraisal", lambda *_: None)
+    assert take_error_match.announce(db, "user", "take", "arc")
+    message = db.insert_lounge_messages.call_args.args[1][0]
+    plan = message["metadata"][META]
+    assert "Keep this" in message["body"]
+    assert plan["words"] == "Keep this"
+    assert plan["error_vv"] == _suite(180) and plan["right_vv"] == _suite(125)
+    assert plan["source_pair"] == {"error_session_id": "c", "right_session_id": "d",
+                                   "error_snippet_id": "c-kept", "right_snippet_id": "d-kept"}
