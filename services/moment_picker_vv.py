@@ -60,25 +60,33 @@ def signature(error: Any, correct: Any) -> dict[str, float]:
     return {key: (a[key] - b[key]) / SCALES[key] for key in a.keys() & b.keys()}
 
 
-def signatures(recordings: list[dict]) -> dict[str, list[dict[str, float]]]:
-    """Every error's signatures, from the Act it listing. The clip the
-    founder kept (N711) carries the suite; otherwise the first clip."""
-    def suite(recording: dict) -> Any:
-        clips = recording.get("clips") or []
-        chosen = str(recording.get("snippet_id") or "")
-        clip = next((item for item in clips if str(item.get("snippet_id")) == chosen), None)
-        if clip is None and clips:
-            clip = clips[0]
-        return (clip or {}).get("vv")
+def kept_clip(recording: dict) -> dict:
+    clips = recording.get("clips") or []
+    chosen = recording.get("snippet_id")
+    if chosen:
+        return next((clip for clip in clips if str(clip.get("snippet_id")) == str(chosen)), {})
+    return clips[0] if clips else {}
+
+
+def signatures(recordings: list[dict], *, sources: dict | None = None) -> dict[str, list[dict[str, float]]]:
+    """Collect signatures and optionally their exact source recordings and clips."""
     errors = {r["session_id"]: r for r in recordings if r.get("role", "error") == "error"}
     out: dict[str, list[dict[str, float]]] = {}
     for right in recordings:
         error = errors.get(str(right.get("pair_of") or "")) if right.get("role") == "correct" else None
         if not error or not error.get("pattern"):
             continue
-        sig = signature(suite(error), suite(right))
+        error_clip, right_clip = kept_clip(error), kept_clip(right)
+        sig = signature(error_clip.get("vv"), right_clip.get("vv"))
         if any(abs(v) > 0.1 for v in sig.values()):
-            out.setdefault(str(error["pattern"]), []).append(sig)
+            pattern = str(error["pattern"])
+            pairs = out.setdefault(pattern, [])
+            if sources is not None:
+                sources[pattern, len(pairs)] = {
+                    "error_session_id": error["session_id"], "right_session_id": right["session_id"],
+                    "error_snippet_id": error_clip.get("snippet_id"), "right_snippet_id": right_clip.get("snippet_id"),
+                }
+            pairs.append(sig)
     return out
 
 
@@ -177,14 +185,15 @@ def _cosine(a: dict[str, float], b: dict[str, float]) -> tuple[float, list[str]]
     return dot / (na * nb), pulls[:3]
 
 
-def suggest(deviation: dict[str, float], sigs: dict[str, list[dict[str, float]]]) -> dict | None:
+def suggest(deviation: dict[str, float], sigs: dict[str, list[dict[str, float]]],
+            *, sources: dict | None = None) -> dict | None:
     """What one moment looks like, or None."""
     if not deviation:
         return None
     best: dict | None = None
     best_score = THRESHOLD
     for name, pairs in sigs.items():
-        for sig in pairs:
+        for index, sig in enumerate(pairs):
             comparable = {key: value for key, value in deviation.items() if abs(sig.get(key, 0.0)) > 0.1}
             if not comparable:
                 continue
@@ -194,6 +203,8 @@ def suggest(deviation: dict[str, float], sigs: dict[str, list[dict[str, float]]]
             if score >= THRESHOLD and (best is None or score > best_score):
                 best_score = score
                 best = {"pattern": name, "score": round(score, 2), "cues": cues}
+                if sources is not None:
+                    best["source_pair"] = sources[name, index]
     return best
 
 
@@ -206,7 +217,8 @@ def for_recording(suites: dict[str, Any], recordings: list[dict],
     acted library when that library has enough measured clips. Library
     pairs keep the signature they already have.
     """
-    sigs = signatures(recordings)
+    sources: dict = {}
+    sigs = signatures(recordings, sources=sources)
     devs = deviations(suites, baseline)
     own = bool(devs)
     if not devs:
@@ -216,5 +228,5 @@ def for_recording(suites: dict[str, Any], recordings: list[dict],
         "errors": {name: len(pairs) for name, pairs in sigs.items()},
         "baseline": own,
         "normalisation": "recording" if own else ("library" if devs else "none"),
-        "suggestions": {clip: s for clip, d in devs.items() if (s := suggest(d, sigs))},
+        "suggestions": {clip: s for clip, d in devs.items() if (s := suggest(d, sigs, sources=sources))},
     }
