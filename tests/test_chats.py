@@ -378,6 +378,19 @@ class ChatsTest(unittest.TestCase):
             self.assertEqual(res.status_code, 401)
         self.assertEqual(self.store.tables, {})
 
+    def test_search_reads_only_my_conversation_without_opening_it(self):
+        chat = self._chat("team")["id"]
+        path = f"/v2/chats/{chat}/messages/search"
+        with patch("services.assistants.meet") as meet, patch("services.chats._mark_demo_question") as seen:
+            response = self._get(path)
+            self.assertEqual(response.status_code, 200)
+            self.assertTrue(response.get_json()["messages"])
+            meet.assert_not_called()
+            seen.assert_not_called()
+        self.assertEqual(self.client.get(path).status_code, 401)
+        self.who = str(uuid.uuid4())
+        self.assertEqual(self._get(path).status_code, 404)
+
     def test_the_list_reads_every_chats_messages_in_one_read(self):
         from services import chats
         self._post("/v2/chats/demo")

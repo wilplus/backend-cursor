@@ -525,7 +525,7 @@ def _words(database: Any, thread_id: str, rows: list[dict]) -> dict[str, str]:
             if a.get("words")}
 
 
-def read(database: Any, user_id: Any, thread_id: Any) -> dict:
+def read(database: Any, user_id: Any, thread_id: Any, *, preview: bool = False) -> dict:
     """GET /v2/chats/<id>/messages: {"messages": [...], "joined_through":
     the first name of whose link the caller joined through, or null}
     (services/chat_links.py), oldest first."""
@@ -536,7 +536,8 @@ def read(database: Any, user_id: Any, thread_id: Any) -> dict:
     thread = str(me["thread_id"])
     # The other person's own chat, met here once (N633 item 2).
     from services import assistants
-    assistants.meet(database, user_id, thread)
+    if not preview:
+        assistants.meet(database, user_id, thread)
     newest = _rows(_table(database, MESSAGES)
                    .select("id,author_member_id,kind,body,meta,created_at")
                    .eq("thread_id", thread).order("created_at", desc=True)
@@ -551,7 +552,8 @@ def read(database: Any, user_id: Any, thread_id: Any) -> dict:
     from services.take_door import doors, mine_only
     newest = [r for r in newest if not _held(r) and not unheard(r)
               and not join_questions.hidden(r, str(me["id"])) and not mine_only(r, str(me["id"]))]
-    _mark_demo_question(database, thread, newest)
+    if not preview:
+        _mark_demo_question(database, thread, newest)
     # These are independent read-only decorations of the already-filtered
     # message page. Keep their results in submission order while overlapping
     # their database waits; the route's response shape and filtering stay
