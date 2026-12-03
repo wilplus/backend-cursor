@@ -75,3 +75,22 @@ def test_an_acted_moment_stores_the_suite_with_its_words():
     assert blob["vv"]["version"] == "vv-1"
     assert blob["vv"]["vocal"] and blob["vv"]["verbal"]["words"]
     assert snippet["transcript"] == "We start in March."
+
+
+def test_polish_modal_verb_and_conditional_are_ordinary_words():
+    ordinary = vv_suite.verbal("On może przyjść. Gdyby padało, zostaniemy w domu.", "pl")
+    assert (ordinary["hedges"], ordinary["politeness"]) == (0, 0)
+    marked = vv_suite.verbal("Być może przyjdzie. Czy mógłbym prosić o termin?", "pl")
+    assert (marked["hedges"], marked["politeness"]) == (1, 1)
+
+
+def test_cached_polish_counts_refresh_from_words_without_reading_audio():
+    db = Mock()
+    old = {"version": "vv-1", "vocal": {"pitch_mean_st": 7}, "verbal": {"hedges": 1}}
+    snippet = {"id": "clip", "metrics": {"vv": old}, "transcript": "On może przyjść."}
+    with patch.object(vv_suite, "_clip_pcm", side_effect=AssertionError("unexpected audio read")):
+        refreshed = vv_suite.for_clip(db, snippet, "pl")
+        assert refreshed["verbal"]["hedges_per_100"] == 0 and refreshed["vocal"] == old["vocal"]
+        snippet["metrics"] = db.update_snippet_metrics_blob.call_args.args[1]
+        assert vv_suite.for_clip(db, snippet, "pl") == refreshed
+    db.update_snippet_metrics_blob.assert_called_once()
