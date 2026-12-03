@@ -18365,3 +18365,11 @@ The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/b
 An AI Audio request for a Take fragment plays the saved Voxtral example for that exact fragment. Reuse that example on repeat requests and after reload. In the AI workbench, show the same example after the coach saves their independent observation, within the existing recording and training permissions. The coach can correct it and approve an exact playable revision. Chat then serves that approved revision for the same fragment, with the original retained for review. Keep generation and review outside the Take’s critical path.
 
 The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md) and [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
+
+**N752 · Record and save an official Take inside its originating chat** (founder, Speaking Coach chat, 3 December 2026). Extends N667, N691, N700, N746 and N747.
+
+Continue to Practice exposes one Start Take action in that conversation. The recorder fills the chat pane, keeps the current slide visible and uses the shared recording composer. With no attached deck, show one speaking prompt. Keep slide navigation and capture timing for an attached deck.
+
+Finish Take returns to the same conversation at its Take card. Keep Setup, the chat title and history, playback, the transcript and feedback together. A live mic Take and an uploaded Take use the same chat and project identity. Retrying a failed save keeps the recording in that chat and reuses the upload identity. A short mic reply remains a chat message. Historical Setup actions give way to the current step.
+
+The rules: [Recording screens](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/recording-screens.md) and [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
