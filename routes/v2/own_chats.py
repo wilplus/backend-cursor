@@ -54,11 +54,20 @@ def v2_own_chats_list():
 @require_auth
 def v2_own_chats_create():
     from services import own_chats
+    from config import Config
     body = request.get_json(silent=True) or {}
     made = own_chats.create_chat(db, request.user_id, body.get("title"))
     if not made:
         return jsonify({"code": "V2_ERROR", "error": "Failed to make the chat"}), 500
     own_chats.touch(db, request.user_id, made.get("id"))
+    if Config.SPEAKING_COACH_ENABLED:
+        from services.speaking_setup import seed_introduction
+
+        language = "pl" if body.get("locale") == "pl" or body.get("title") == "Nowy czat" else "en"
+        try:
+            seed_introduction(db, str(request.user_id), str(made["id"]), language)
+        except Exception as error:  # noqa: BLE001 - a chat still opens if the welcome row could not be saved
+            logger.warning("Introduction welcome not saved: %s", type(error).__name__)
     return jsonify({"chat": _shape(made)}), 201
 
 

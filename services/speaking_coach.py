@@ -96,18 +96,14 @@ _ASSESS_DELIVERY = re.compile(
     r"\b(?:how (?:do|did) i (?:sound|speak|come across)|(?:do|did) i sound|"
     r"what do you think (?:of|about) (?:my voice|my delivery|how i speak)|"
     r"(?:assess|evaluate) my (?:voice|delivery)|"
-    r"jak (?:mowie|brzmie|brzmial[ae]m|brzmi moj glos)|czy (?:brzmie|brzmial[ae]m)|"
+    r"jak (?:mowie|brzmie|brzmial[ae]m|brzmi moj glos)|czy (?:na (?:poczatku|koncu) )?(?:brzmie|brzmial[ae]m)|"
     r"czy mowie (?:zbyt |za )?(?:szybko|wolno|wyraznie)|jak oceniasz moj glos|"
     r"how does my (?:voice|delivery) sound|what does my voice sound like)\b"
 )
-_NO_RECORDING = {
-    "en": "I don’t have a recording I can use to assess how you sound. Would you like to record a short clip or get general advice?",
-    "pl": "Nie mam tu nagrania, na którym mogę oprzeć ocenę. Chcesz nagrać krótką próbkę, czy wolisz ogólną wskazówkę?",
-}
-_GENERAL_ADVICE = {
-    "general advice": "Try saying your main point in one short sentence. Pause, then give one example that makes it concrete.",
-    "ogolna wskazowka": "Spróbuj powiedzieć najważniejszą myśl w jednym krótkim zdaniu. Zrób pauzę i podaj jeden konkretny przykład.",
-}
+_GENERAL_ADVICE_REQUEST = re.compile(
+    r"(?:(?:please |(?:can|could) you )?(?:give|offer|share) (?:me )?(?:some )?)?"
+    r"general (?:speaking )?(?:advice|tips)|(?:daj mi |poprosze o )?ogoln(?:a wskazowk[ae]|e (?:wskazowki|porady))"
+)
 _NO_SCOPED_RECORDING = {
     "en": "I haven’t heard you speak in this chat yet. Use the mic to record a short clip and I can tell you what I hear.",
     "pl": "Nie słyszałem jeszcze, jak mówisz w tym czacie. Nagraj krótką próbkę mikrofonem, a powiem Ci, co słyszę.",
@@ -1045,10 +1041,7 @@ def _unavailable_evidence_reply(packet: ContextPacket, question: str, language: 
     if signed_in and not packet.take_count and _ASSESS_DELIVERY.search(normalize(question)) and (
         packet.scope_status != "clarify" or not packet.has_indexed_takes
     ):
-        return {
-            "answer": _NO_RECORDING.get(language, _NO_RECORDING["en"]),
-            "suggested_actions": ["record_short_clip", "general_speaking_advice"],
-        }, {**packet.debug(), "route": "delivery_without_recording", "model_calls": 0}
+        return no_scoped_recording(language), {**packet.debug(), "route": "delivery_without_recording", "model_calls": 0}
     if packet.scope_status in {"clarify", "unavailable"}:
         debug = {**packet.debug(), "route": route, "model_calls": 0}
         return {"answer": _scope_question(packet.scope_status, language)}, debug
@@ -1059,20 +1052,23 @@ def asks_delivery(question: str) -> bool:
     return bool(_ASSESS_DELIVERY.search(normalize(question)))
 
 
-def no_scoped_recording(language: str, *, offer_archive: bool = False) -> dict:
-    actions = ["record_short_clip", "general_speaking_advice"]
-    answer = _NO_SCOPED_RECORDING[language]
-    if offer_archive:
-        actions.append("include_archived_chats")
-        answer += " " + _ARCHIVE_SCOPE[language]
-    return {"answer": answer, "suggested_actions": actions}
+def no_scoped_recording(language: str) -> dict:
+    return {"answer": _NO_SCOPED_RECORDING[language], "suggested_actions": ["record_short_clip"]}
+
+
+def recording_for_advice(question: str, language: str) -> dict | None:
+    if not _GENERAL_ADVICE_REQUEST.fullmatch(normalize(question)):
+        return None
+    line = ("Nagraj krótką próbkę tego, co chcesz przećwiczyć." if language == "pl"
+            else "Record a short clip of what you want to practise.")
+    return {"answer": line, "suggested_actions": ["record_short_clip"]}
 
 
 def recording_action(question: str, rows: list[dict] | tuple[dict, ...], language: str) -> dict | None:
     """Resolve mic acceptance from the latest saved invitation."""
     typed = normalize(question)
-    if typed in _GENERAL_ADVICE:
-        return {"answer": _GENERAL_ADVICE[typed]}
+    if invitation := recording_for_advice(question, language):
+        return invitation
     if typed not in _MIC_ACCEPT:
         return None
     latest = next((row for row in reversed(rows) if row.get("role") == "bot"
@@ -1134,10 +1130,6 @@ def _recording_choices(database, user: str, question: str, language: str, chats,
         current = [chat for chat in chats if chat.get("id") == own_chat_id]
         return _scoped_insight(database, user, question, language, current)
     if asks_delivery(question):
-        if archived:
-            payload = no_scoped_recording(language, offer_archive=True)
-            payload["row_metadata"] = {"chat_archive_question": question[:1200]}
-            return payload, question, frozenset()
         return (_older_recording_offer(database, question, language, takes, chats, own_chat_id)
                 or no_scoped_recording(language)), question, frozenset()
     return None, question, frozenset()
@@ -1172,7 +1164,7 @@ def personal_recording_scope(database, user: str, question: str, rows, language:
 
 def _older_recording_offer(database, question: str, language: str, takes, chats, own_chat_id):
     titles = {str(chat["arc_id"]): str(chat.get("title") or "") for chat in chats
-              if chat.get("arc_id") and chat.get("id") != own_chat_id}
+              if chat.get("arc_id") and not chat.get("archived_at") and chat.get("id") != own_chat_id}
     if not titles:
         return None
     available = _visible_arcs(database, list(titles), _ReadMeter(DEFAULT_MAX_DB_READS)) or set()
@@ -1194,7 +1186,7 @@ def _older_recording_offer(database, question: str, language: str, takes, chats,
     )
     return {
         "answer": answer,
-        "suggested_actions": ["use_found_recording", "record_short_clip", "general_speaking_advice"],
+        "suggested_actions": ["use_found_recording", "record_short_clip"],
         "row_metadata": {"chat_found_recording": {"arc_id": arc, "take_id": str(take["id"]),
                                                  "question": question[:1200]}},
     }
@@ -1321,20 +1313,16 @@ def _mode_reply(database: Any, user_id: Any, question: str, history: list,
 
 _UPCOMING_TALK_REPLIES = {
     "nerves": (
-        "Say just your first sentence aloud so you have a familiar place to start. When is the speech?",
-        "Powiedz na głos tylko pierwsze zdanie, żeby mieć znajomy punkt wyjścia. Kiedy jest wystąpienie?",
+        "Record a short clip so I can hear the part you want to practise. When is the speech?",
+        "Nagraj krótki fragment, który chcesz przećwiczyć. Kiedy jest wystąpienie?",
     ),
     "prepare": (
-        "Start with the one idea you want the audience to remember. "
         "You can record a first Take here and we’ll work from it. When is the talk?",
-        "Zacznij od jednej myśli, którą mają zapamiętać słuchacze. "
         "Możesz tu nagrać pierwszą próbę i od niej zaczniemy. Kiedy jest wystąpienie?",
     ),
     "timed": (
-        "Start with a short rehearsal. Say your first sentence and the one point you want people to remember. "
-        "If you have time, record a Take here and we can work on that opening together.",
-        "Zrób krótką próbę. Powiedz pierwsze zdanie i jedną myśl, którą mają zapamiętać słuchacze. "
-        "Jeśli masz chwilę, nagraj tu próbę i wspólnie popracujemy nad początkiem.",
+        "You can record a Take here so I can hear the part you want to practise.",
+        "Jeśli chcesz poćwiczyć, nagraj tu próbę, żebym mógł usłyszeć ten fragment.",
     ),
 }
 
@@ -1357,8 +1345,8 @@ def answer(
     history = list(history or [])
     language = resolve_content_language(typed_message=question)
     if user_id and not session_has_recording and _bool_setting(app_config, "SPEAKING_COACH_ENABLED", False):
-        if advice := _GENERAL_ADVICE.get(normalize(question)):
-            return {"answer": advice}, {"route": "general_speaking_advice", "model_calls": 0}
+        if invitation := recording_for_advice(question, language):
+            return invitation, {"route": "delivery_without_recording", "model_calls": 0}
         if not talk_setup and (prep := upcoming_talk(question, history)):
             english, polish = _UPCOMING_TALK_REPLIES[prep]
             text = polish if language == "pl" else english
@@ -1392,10 +1380,10 @@ def _answer_context(database, user_id, question, history, app_config, route, evi
     )
 
 
-def _answer_evidence_gate(packet, question, target_language, route, user_id, evidence_scope):
+def _answer_evidence_gate(packet, question, target_language, route, user_id):
     if unavailable := _unavailable_evidence_reply(packet, question, target_language, route, signed_in=bool(user_id)):
         return unavailable
-    if evidence_scope is not None and asks_delivery(question) and not any(
+    if user_id and asks_delivery(question) and not any(
         item.source_type == "delivery_cues" for item in packet.evidence
     ):
         return no_scoped_recording(target_language), packet.debug()
@@ -1421,7 +1409,7 @@ def _answer_body(
 
     target_language = resolve_content_language(typed_message=question)
     packet, search_question = _answer_context(database, user_id, question, history, app_config, route, evidence_scope)
-    if blocked := _answer_evidence_gate(packet, question, target_language, route, user_id, evidence_scope):
+    if blocked := _answer_evidence_gate(packet, question, target_language, route, user_id):
         return blocked
 
     ranking_started = time.perf_counter()

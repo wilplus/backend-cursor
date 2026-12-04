@@ -196,16 +196,19 @@ class MembershipTest(unittest.TestCase):
         other_chat = "cccccccc-2222-4222-8222-222222222222"
         self.store.table("own_chats").insert({"id": other_chat, "user_id": MARIA, "arc_id": None}).execute()
         payload = {"display_name": "Stale title", "setup": {"topic": "Stale title"}, "own_chat": chat_id}
-        with patch("services.speaking_setup.load", return_value={"topic": "Library volunteers"}):
+        opening = "Chcę opowiedzieć o dłuższych godzinach otwarcia biblioteki. " + "To ważne dla sąsiadów. " * 9
+        with patch("services.speaking_setup.load", return_value={"topic": opening}):
             first = self.client.post("/v2/projects", json=payload, headers=self._as(ARTUR))
             second = self.client.post("/v2/projects", json=payload, headers=self._as(ARTUR))
             refused = self.client.post("/v2/projects", json={**payload, "own_chat": other_chat},
                                        headers=self._as(ARTUR))
         self.assertEqual((first.status_code, second.status_code, refused.status_code), (201, 201, 404))
         self.assertEqual(first.get_json(), second.get_json())
-        self.assertEqual(first.get_json()["display_name"], "Library volunteers")
+        self.assertEqual(first.get_json()["display_name"], "Dłuższych godzinach otwarcia biblioteki")
         project_id = first.get_json()["project_id"]
         self.assertEqual(self.store.count("projects"), 1)
+        self.assertEqual(self.store.table("projects").select("*").eq("id", project_id).execute().data[0]["setup"]["topic"],
+                         "Dłuższych godzinach otwarcia biblioteki")
         self.assertEqual(self.store.table("own_chats").select("*").eq("id", chat_id).execute().data[0]["arc_id"],
                          project_id)
 

@@ -76,7 +76,7 @@ class RouteOutcomeLogTests(unittest.TestCase):
             patch("routes.v2.lab_recording.ProcessingAuthorizationService",
                   return_value=MagicMock()),
             patch("routes.v2.lab_recording._prepare_lab_upload",
-                  return_value=object()),
+                  return_value=SimpleNamespace(session_context={"topic": "Library hours"})),
             patch("routes.v2.lab_recording._persist_lab_take",
                   return_value=SimpleNamespace(session_id="s-42")),
             patch("routes.v2.lab_recording._analysis_response",
