@@ -104,7 +104,7 @@ def test_prepared_clip_is_attached_once_with_its_own_private_analysis(monkeypatc
 
     assert lounge_voice_reply.save(database, USER, TURN, RAW, "audio/webm", receipt) == {"attached": True}
     transcribe.assert_called_once()
-    measured.assert_called_once_with(RAW, SPOKEN)
+    measured.assert_called_once_with(RAW, SPOKEN, language="en", suite=True, feedback=False, practice_words=None)
     saved = lounge_voice_reply.read_analysis(database, USER, TURN, ARC)
     assert saved["transcript"] == SPOKEN
     assert saved["verbal_cues"]["words"] == [timing]
@@ -146,14 +146,25 @@ def test_an_untimed_voice_message_still_saves_without_baseline_credit(monkeypatc
         client=SimpleNamespace(table=lambda _name: table),
         get_lounge_message_by_client_id=lambda _user, _turn: message,
     )
-    monkeypatch.setattr(chat_voice_attempt, "analyze", Mock(return_value={}))
+    from services import audio_metrics, vv_suite
+
+    pcm = [1] * 800
+    suite = {"version": "vv-1", "vocal": {}, "verbal": {"words": len(SPOKEN.split())}}
+    measure = Mock(return_value=suite)
+    monkeypatch.setattr(audio_metrics, "decode_audio_to_pcm", lambda _audio: pcm)
+    monkeypatch.setattr(audio_metrics, "analyze_pcm_window", lambda *_args, **_kwargs: {})
+    monkeypatch.setattr(vv_suite, "measure", measure)
     assert lounge_voice_reply.save(database, USER, TURN, RAW, "audio/webm", prepared["voice_receipt"]) == {"attached": True}
-    assert "warmup" not in table.rows[message["id"]]["analysis"]
+    measure.assert_called_once_with(pcm, SPOKEN, "en")
+    analysis = table.rows[message["id"]]["analysis"]
+    assert analysis["metrics"]["vv"] == suite
+    assert "warmup" not in analysis
 
 
 @pytest.mark.parametrize(("context", "qualifies"), [
     ({}, True),
     ({"chat_id": "fd385266-5c1a-4a76-a5c7-2bd3a4cb69ef"}, True),
+    ({"chat_id": "fd385266-5c1a-4a76-a5c7-2bd3a4cb69ef", "place": None}, True),
     ({"chat": "hosted-chat"}, False),
 ])
 def test_ordinary_voice_message_contributes_once_to_the_personal_reference(monkeypatch, context, qualifies):

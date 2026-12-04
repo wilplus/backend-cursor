@@ -49,7 +49,7 @@ class RecordingLaneRouteTests(unittest.TestCase):
     Lane parsing, Take-id minting, persistence and project binding are real.
     """
 
-    def _post(self, form):
+    def _post(self, form, *, duplicate=None):
         from werkzeug.datastructures import FileStorage
         data = {"audio_file": FileStorage(
             stream=io.BytesIO(b"x" * 32), filename="take.webm",
@@ -57,7 +57,7 @@ class RecordingLaneRouteTests(unittest.TestCase):
         data.update(form)
         project = SimpleNamespace(
             project_id="project-1", idempotency_key="upload-1",
-            duplicate_take=None, principal=SimpleNamespace(id="owner-1"),
+            duplicate_take=duplicate, principal=SimpleNamespace(id="owner-1"),
         )
         auth = MagicMock(enforced=False)
         auth.resolve_acquisition_principal.return_value = "owner-1"
@@ -127,6 +127,18 @@ class RecordingLaneRouteTests(unittest.TestCase):
         self.assertNotEqual(
             again.db.takes.v2_create_recording_session.call_args.args[0],
             created)
+
+    def test_retrying_a_take_with_a_legacy_introduction_saves_a_short_topic_once(self):
+        form = {"topic": "I'll talk about choosing a new mattress. " + "I want to say why I chose it. " * 9}
+        response, status, fakes = self._post(form)
+        self.assertEqual((status, response["topic"]), (202, "Choosing a new mattress"))
+        created = fakes.db.takes.v2_create_recording_session.call_args.args[0]
+        intake = fakes.db.takes.set_session_intake_context.call_args.args[1]
+        self.assertEqual(intake["topic"], response["topic"])
+        repeated, status, fakes = self._post(form, duplicate={"id": created, "take_index": 3, "intake_context": intake})
+        self.assertEqual((status, repeated["session_id"], repeated["duplicate"]), (200, created, True))
+        self.assertEqual(repeated["topic"], response["topic"])
+        fakes.put.assert_not_called()
 
     def test_snippet_rerecord_binds_to_its_take_without_a_take_number(self):
         body, status, fakes = self._post(

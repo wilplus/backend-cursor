@@ -393,10 +393,14 @@ def feedback(reference: Reference, language: str, user: str, project: str | None
     from services import coach_wording, llm
     from services.content_language import complete_in_language
     from services.llm_config import SPEC_SPEAKING_COACH_TAKE
-    from services.speaking_coach import _clean_answer
+    from services.speaking_coach import _clean_answer, asks_delivery
 
     evidence = reference.evidence or {}
     delivery = evidence.get("delivery")
+    if not delivery and asks_delivery(reference.question):
+        request_clip = ("Mam słowa z tej próby. Nagraj krótką próbkę, żebym mógł ocenić brzmienie." if language == "pl"
+                  else "I have the words. Record a short clip so I can tell you how they sound.")
+        return request_clip, {**metadata, "suggested_actions": ["record_short_clip"]}
     user_prompt = json.dumps({
         "question": reference.question,
         "spoken_words": evidence.get("transcript"),

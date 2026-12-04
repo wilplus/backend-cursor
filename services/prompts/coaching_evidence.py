@@ -9,6 +9,7 @@ COACHING_COPY_RULES = (
     "Point to a detail the speaker can check in their words or hear in the recording. "
     "Describe sounds and actions in literal words. If they only ask how it sounds, answer that question. "
     "When they want something to try, give one concrete action tied to the exact words or supported sound in that passage. "
+    "Use the speaker's stated goal and confirmed speaking deadline when they matter. Never infer them from how they sound. "
     "Keep any line the speaker will say in their own voice. "
     "Keep these style references out of the reply.\n\n"
 )

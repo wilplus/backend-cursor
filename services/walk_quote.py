@@ -7,7 +7,6 @@ On a corrected moment's Clearer version, while the speaker practises, the
 walk asks for one quote (``ask``). Will (the model) reads the sentence they
 said and the words they keep, and picks one that answers it, or none:
 
-  * a kept 💪 strength, with the newest note it gathered (N2, N3);
   * the 🔭 vision line of Your why (Q1);
   * a # note that names what is theirs to control (O).
 
@@ -47,12 +46,9 @@ _MAX_NOTE = 600
 
 _PICK = """One speaker just practised a sentence from their talk. You get the
 sentence as they first said it, and words they keep for themselves, each with
-an id: their kept strengths (S1, S2, ...) with a note that shows each one,
-their vision (V), and their own short notes (N1, N2, ...).
+an id, their vision (V) and their own short notes (N1, N2, ...).
 
 Pick at most one id whose words answer the sentence:
-- S: the sentence doubts the speaker ("I'm not a numbers person", "I'm no
-  expert") and the strength plainly shows the opposite;
 - V: the sentence plays the idea down ("just a small project") and the vision
   shows what it is for;
 - N: the sentence leans on something out of their hands ("it all depends on
@@ -131,19 +127,6 @@ def _candidates(database: Any, user_id: str) -> dict[str, dict]:
     from services import life_store
     from services.voice_notebook import recent_notes
     out: dict[str, dict] = {}
-    notes_of: dict[str, dict] = {}
-    for n in life_store.strength_notes(user_id):
-        if _clip(n.get("body"), _MAX_NOTE):
-            notes_of[str(n.get("strength_id"))] = n  # oldest first: the newest wins
-    kept = [s for s in life_store.list_strengths(user_id) if s.get("status") == "kept"]
-    for s in kept:
-        note = notes_of.get(str(s.get("id")))
-        if note and _clip(s.get("title"), 80):
-            out[f"S{len([k for k in out if k.startswith('S')]) + 1}"] = {
-                "kind": "strength", "source_id": str(s["id"]),
-                "title": _clip(s.get("title"), 80),
-                "quote": _clip(note.get("body"), _MAX_NOTE),
-                "said_on": _day(note.get("noted_on"))}
     why = life_store.get_why(user_id)
     vision = _clip(why.get("vision"), _MAX_NOTE)
     if vision:
@@ -165,11 +148,7 @@ def _model(user: str, user_id: str) -> dict:
 
 
 def _line(row: dict) -> str:
-    from services.strengths import COPY as STRENGTHS
-    if row.get("kind") == "strength":
-        return STRENGTHS["again"].format(title=row.get("title") or "")
     return COPY.get(str(row.get("kind")), "")
-
 
 def _shown_quote(row: dict, first: bool) -> Optional[dict]:
     if not row or not row.get("quote") or not _line(row):
@@ -204,9 +183,7 @@ def ask(database: Any, user_id: str, session_id: Any, said: Any) -> Optional[dic
         return None
     lines = [f"SENTENCE: {sentence}"]
     for key, o in options.items():
-        if o["kind"] == "strength":
-            lines.append(f"{key}. strength \"{o['title']}\", shown by: {o['quote']}")
-        elif o["kind"] == "vision":
+        if o["kind"] == "vision":
             lines.append(f"{key}. vision: {o['quote']}")
         else:
             lines.append(f"{key}. ({o['said_on']}) {o['quote']}")

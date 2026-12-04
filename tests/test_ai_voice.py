@@ -1373,7 +1373,8 @@ def test_a_spoken_takes_upload_starts_the_voice_and_a_read_take_or_guest_does_no
         with Flask(__name__).test_request_context(method="POST", data={}), \
                 patch.object(lab_recording, "resolve_take_project", return_value=project), \
                 patch.object(lab_recording, "ProcessingAuthorizationService", return_value=MagicMock()), \
-                patch.object(lab_recording, "_prepare_lab_upload", return_value=SimpleNamespace(recording_kind=kind)), \
+                patch.object(lab_recording, "_prepare_lab_upload", return_value=SimpleNamespace(
+                    recording_kind=kind, session_context={"topic": "Library opening"})), \
                 patch.object(lab_recording, "_persist_lab_take", return_value=persisted), \
                 patch.object(lab_recording, "_analysis_response", return_value=({"state": "queued"}, 202)), \
                 patch("services.ai_voice_clone.after_take") as after_take:

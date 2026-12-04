@@ -54,7 +54,7 @@ _PL_UNACCENTED_WORDS = frozenset({
     "czesc", "hej", "dziekuje", "prosze", "pomoz", "mozemy", "zaczac", "wytlumacz",
 })
 _EN_FIRST_PERSON_QUESTION = re.compile(r"\b(?:do|did|am|can|could|should|would|will) i\b")
-_EN_FIRST_PERSON_INTENT = re.compile(r"^(?:i (?:want|need|would like|have) to|i d like to)\b")
+_EN_FIRST_PERSON_INTENT = re.compile(r"^(?:i (?:want|need|would like|have) to|i d like to|i (?:am|m|will|ll))\b")
 
 
 def normalize_language(value: Any) -> Optional[str]:
