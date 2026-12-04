@@ -40,7 +40,9 @@ def test_retry_advances_only_after_the_same_passage_lands(monkeypatch, retry_wpm
     monkeypatch.setattr("services.tempo_stretch.pick_for_take", lambda *_: {"index": 0, "reading": "rushed"})
     text, metadata = chat_practice.published_pace(database, "user", ARC, TAKE, "pl")
     assert "utrzymać piłeczkę na środku paska" in text
-    assert metadata["chat_practice"] == {"tool": "sniper", "words": WORDS, "reading": "rushed"}
+    assert metadata["chat_practice"] == {"tool": "sniper", "words": WORDS, "reading": "rushed",
+                                          "original_wpm": pytest.approx(219)}
+    original["words"] = _say_at(140)  # A later reanalysis cannot change the offered pace baseline.
     monkeypatch.setattr(chat_practice.Config, "SUPABASE_JWT_SECRET", "unit-test-secret")
     metadata["arc_id"] = ARC
     chat_practice.sign_bot_metadata("user", REPLY, metadata)

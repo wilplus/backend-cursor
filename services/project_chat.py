@@ -253,6 +253,15 @@ _RECORD_AGAIN = re.compile(
     r"nagrać (?:jeszcze raz|ponownie|kolejn\w* (?:take|nagranie))[?!. ]*$",
     re.IGNORECASE,
 )
+# Only an explicit request to rehearse the entire talk should close a passage offer.
+_WHOLE_TAKE = re.compile(
+    r"(?:(?:i want to|i would like to|i d like to|i will|let s|can i|could i) )?"
+    r"(?:practice|practise|rehearse|record|repeat) (?:the |this |my )?"
+    r"(?:whole|entire|full) (?:take|thing|talk|speech|presentation)(?: again)?"
+    r"|(?:(?:chce|chcialbym|chcialabym|moge) )?(?:(?:jeszcze raz|ponownie) )?"
+    r"(?:przecwiczyc|powtorzyc|nagrac) (?:cale nagranie|cale wystapienie|cala prezentacje|calosc)"
+    r"(?: jeszcze raz| ponownie)?"
+)
 _NEXT_TAKE_PRACTICE = re.compile(
     r"\b(?:practi[cs]\w*|rehears\w*|przećwicz\w*|poćwicz\w*)\b[^?!.]{0,70}\b"
     r"(?:(?:next|another) (?:take|recording)|(?:kolejn|następn)\w* nagrani\w*)\b",
@@ -2345,6 +2354,14 @@ def _suggest_review_moment(database, context: ProjectChatContext, state: Project
 
 
 def _project_practice_transition(database, context, state, question, target_language, review):
+    if _WHOLE_TAKE.fullmatch(normalize(question)):
+        from services.chat_practice import end_for_whole_take
+
+        text = "Możesz nagrać kolejną próbę." if target_language == "pl" else "You can record another take."
+        return _reply(context, state, text, fast_path=True, extra_metadata={
+            "live_take_feedback": True, "suggested_action": "record_again",
+            **end_for_whole_take(context.project_rows, context.user_id),
+        })
     if proposal := _suggest_review_moment(database, context, state, question, target_language, review):
         return proposal
     user = context.user_id
@@ -2373,6 +2390,8 @@ def _project_practice_transition(database, context, state, question, target_lang
 def _resolve_reply_context(database, context, question, review_focus, user_client_id, clip_reference):
     from services import chat_voice_reference
 
+    if _WHOLE_TAKE.fullmatch(normalize(question)):
+        return context, None, question, None
     cleared = clip_reference == "cleared"
     if cleared:
         context = replace(context, project_rows=tuple(chat_voice_reference.clear_reply_context(context.project_rows)))
