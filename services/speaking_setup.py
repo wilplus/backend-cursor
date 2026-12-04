@@ -15,6 +15,7 @@ FIELDS = ("topic", "audience", "goal", "deadline")
 BEGIN = {"set up my talk", "ustaw moje wystapienie"}
 EDIT = {"change speaking date", "zmien termin wystapienia"}
 CONTINUE = {"continue to practice", "przejdz do cwiczen"}
+LATER = {"set the date later", "ustaw termin pozniej"}
 _DATE = re.compile(r"(\d{4}-\d{2}-\d{2})(?: (\d{2}:\d{2}) ([A-Za-z0-9_+/-]+))?")
 _QUESTIONS = {
     "topic": ("What are you speaking about?", "O czym będziesz mówić?"),
@@ -76,7 +77,7 @@ def requests_entry(question: str, history: list[dict], saved: dict) -> bool:
 def project_update(question: str, setup: dict) -> bool:
     words = normalize(question)
     return words in EDIT or bool(setup and (_DATE.fullmatch(question.strip()) or
-                                            setup.get("step") == "deadline" and words in CONTINUE))
+                                            setup.get("step") in ("deadline", "ready") and words in CONTINUE | LATER))
 
 
 def load(database: Any, user: str, chat_id: str | None) -> dict:
@@ -104,8 +105,11 @@ def with_mode(reply: tuple[dict, str], saved: dict, *, has_take: bool = False) -
 
 def spoken_intro(database, user: str, turn: str | None, question: str, context,
                  chat_id: str | None, saved: dict, rows) -> dict | None:
-    if (not chat_id or not turn or saved.get("step") not in (None, "topic")
-            or not isinstance(context, dict) or context.get("speaking_setup_intro") is not True):
+    step = saved.get("step")
+    fields = context if isinstance(context, dict) else {}
+    if not chat_id or not turn or fields.get("review_focus") or fields.get("clip_reference") == "selected":
+        return None
+    if step not in FIELDS and not (step is None and fields.get("speaking_setup_intro") is True):
         return None
     from services.chat_voice_reference import resolve
     from services.content_language import resolve_content_language
@@ -117,25 +121,33 @@ def spoken_intro(database, user: str, turn: str | None, question: str, context,
     if not words:
         return None
     language = resolve_content_language(typed_message=words, fallback=reference.evidence.get("language"))
-    return _advance(saved, "topic", words, chat_id, language, datetime.now(timezone.utc))
+    if step is None:
+        return _advance(saved, "topic", words, chat_id, language, datetime.now(timezone.utc))
+    return respond(words, [], chat_id, saved, language)
 
 
 def _prompt(setup: dict, chat_id: str, language: str, now: datetime, *, finished_by_choice: bool = False) -> dict:
     step = setup["step"]
-    actions = ["continue_to_practice"]
-    if step != "practice":
+    actions = []
+    if step in FIELDS:
         answer = _copy(_QUESTIONS[step], language)
         if step == "deadline":
-            actions.insert(0, "pick_talk_deadline")
+            actions = ["pick_talk_deadline"]
+    elif step == "ready":
+        answer = _copy(("Setup is ready.", "Wszystko gotowe do ćwiczeń."), language)
+        actions = ["continue_to_practice"]
     else:
         missing = any(not setup.get(field) for field in FIELDS)
         answer = _copy(("You can start practising. A little more context would help me tailor the feedback.",
                         "Możesz zacząć ćwiczyć. Więcej szczegółów pomoże mi lepiej dopasować uwagi."), language) if missing and finished_by_choice else _copy(
                             ("You’re ready to practise.", "Możesz zacząć ćwiczyć."), language)
-        actions = ["start_first_recording", "edit_talk_setup"]
-        if deadline := setup.get("deadline"):
-            when = " ".join(deadline[key] for key in ("day", "time", "zone") if key in deadline)
-            answer = _copy(("I saved your speaking date.", "Zapisałem termin wystąpienia."), language) + f" {when}\n\n" + answer
+        actions = ["start_first_recording"]
+    if step in ("ready", "practice") and (deadline := setup.get("deadline")):
+        when = " ".join(deadline[key] for key in ("day", "time", "zone") if key in deadline)
+        if step == "ready" or setup.get("editing_deadline"):
+            answer = _copy(("I saved your speaking date.", "Zapisałem termin wystąpienia."), language) + f" {when}"
+    if step != "deadline":
+        setup = {key: value for key, value in setup.items() if key != "editing_deadline"}
     return {"answer": answer, "suggested_actions": actions,
             "row_metadata": {META: setup, SCOPE: chat_id, "coaching_mode": mode(setup, now)}}
 
@@ -143,8 +155,22 @@ def _prompt(setup: dict, chat_id: str, language: str, now: datetime, *, finished
 def _advance(saved: dict, field: str, text: str, chat_id: str, language: str, now: datetime) -> dict:
     value = " ".join(text.split())[:240]
     remaining = FIELDS[FIELDS.index(field) + 1:]
-    next_step = next((name for name in remaining if not saved.get(name)), "practice")
+    next_step = next((name for name in remaining if not saved.get(name)), "ready")
     return _prompt({**saved, field: value, "language": language, "step": next_step}, chat_id, language, now)
+
+
+def _deadline_reply(question: str, words: str, saved: dict, chat_id: str, language: str, now: datetime) -> dict | None:
+    step = saved.get("step")
+    next_step = "practice" if step == "practice" or saved.get("editing_deadline") else "ready"
+    if step in ("deadline", "ready", "practice") and _DATE.fullmatch(question.strip()):
+        if deadline := parse_deadline(question.strip(), now):
+            return _prompt({**saved, "deadline": deadline, "step": next_step}, chat_id, language, now)
+        return _prompt({**saved, "step": "deadline"}, chat_id, language, now) | {"answer": _copy(
+            ("Choose a future date and an unambiguous time, or save just the date.",
+             "Wybierz przyszły termin i jednoznaczną godzinę albo zapisz samą datę."), language)}
+    if step == "deadline" and words in LATER:
+        return _prompt({**saved, "step": next_step}, chat_id, language, now)
+    return None
 
 
 def respond(question: str, history: list[dict], chat_id: str, saved: dict, language: str,
@@ -158,19 +184,17 @@ def respond(question: str, history: list[dict], chat_id: str, saved: dict, langu
             sections = [text.strip()[:360] for text in slides[:8] if isinstance(text, str) and text.strip()]
             if sections:
                 saved = {**saved, "slides": sections}
-        next_step = "deadline" if words in EDIT else next((field for field in FIELDS if not saved.get(field)), "practice")
-        return _prompt({**saved, "step": next_step, "language": language}, chat_id, language, now)
+        editing_deadline = words in EDIT and (saved.get("step") == "practice" or saved.get("editing_deadline"))
+        next_step = "deadline" if words in EDIT else next((field for field in FIELDS if not saved.get(field)), "ready")
+        return _prompt({**saved, "step": next_step, "language": language,
+                        **({"editing_deadline": True} if editing_deadline else {})}, chat_id, language, now)
     language = saved.get("language") or language
-    if step in ("deadline", "practice") and _DATE.fullmatch(question.strip()):
-        if deadline := parse_deadline(question.strip(), now):
-            return _prompt({**saved, "deadline": deadline, "step": "practice"}, chat_id, language, now)
-        return _prompt({**saved, "step": "deadline"}, chat_id, language, now) | {"answer": _copy(
-            ("Choose a future date and an unambiguous time, or save just the date.",
-             "Wybierz przyszły termin i jednoznaczną godzinę albo zapisz samą datę."), language)}
+    if reply := _deadline_reply(question, words, saved, chat_id, language, now):
+        return reply
+    if step in FIELDS + ("ready",) and words in CONTINUE:
+        return _prompt({**saved, "step": "practice"}, chat_id, language, now, finished_by_choice=True)
     if step not in FIELDS:
         return None
-    if words in CONTINUE:
-        return _prompt({**saved, "step": "practice"}, chat_id, language, now, finished_by_choice=True)
     if "?" in question or not words:
         return None
     if step == "deadline":

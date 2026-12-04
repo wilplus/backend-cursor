@@ -1437,8 +1437,8 @@ def _project_coaching_turn(database, user_id, project_id, question, context, tak
         language = resolve_content_language(typed_message=question)
         if reply := speaking_setup.respond(question, [], own_chat_id, setup, language):
             reply["row_metadata"].update({"arc_id": str(project_id), "project_chat": True})
-            reply["suggested_actions"] = [action for action in reply["suggested_actions"]
-                                          if action != "start_first_recording"]
+            if reply["suggested_actions"] == ["start_first_recording"]:
+                reply["suggested_actions"] = ["edit_talk_setup"]
             return _reply(**reply), "project_chat"
     if setup:
         options["talk_setup"] = setup

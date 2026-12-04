@@ -357,6 +357,31 @@ def test_talk_setup_keeps_a_voice_introduction_and_calendar15_requires_an_exact_
     assert intro["answer"] == "Kto będzie Cię słuchać?"
     assert intro["row_metadata"]["speaking_setup"]["topic"] == evidence["transcript"]
 
+def test_spoken_setup_answers_and_each_step_have_one_way_forward():
+    from services import speaking_setup
+    from services.chat_voice_reference import Reference
+
+    chat = "qa-talk"
+    saved = {"step": "audience", "topic": "We need a decision by Friday.", "language": "pl"}
+    spoken = {"transcript": "Zespół projektowy.", "language": "pl"}
+    with patch("services.chat_voice_reference.resolve",
+               return_value=Reference("clip", "", "turn", spoken, current_recording=True)):
+        answer = speaking_setup.spoken_intro(None, USER, "turn", "edited caption", {}, chat, saved, [])
+        assert speaking_setup.spoken_intro(None, USER, "turn", "edited caption",
+                                          {"clip_reference": "selected"}, chat, saved, []) is None
+    assert answer["row_metadata"]["speaking_setup"]["audience"] == "Zespół projektowy."
+    assert answer["suggested_actions"] == []
+    goal = answer["row_metadata"]["speaking_setup"]
+    deadline = speaking_setup.respond("Decyzję w sprawie budżetu.", [], chat, goal, "pl")
+    assert deadline["suggested_actions"] == ["pick_talk_deadline"]
+    setup = deadline["row_metadata"]["speaking_setup"]
+    for value in ("Ustaw termin później", "2098-12-01"):
+        ready = speaking_setup.respond(value, [], chat, setup, "pl")
+        assert ready["suggested_actions"] == ["continue_to_practice"]
+        practice = speaking_setup.respond("Przejdź do ćwiczeń", [], chat, ready["row_metadata"]["speaking_setup"], "pl")
+        assert practice["suggested_actions"] == ["start_first_recording"]
+
+
 def test_archived_scope_retrieves_an_exactly_named_recording_or_waits_for_permission():
     database = FakeDB()
     chats = [{"id": "archived-chat", "arc_id": "project-a", "title": "Board Update", "archived_at": "yesterday"},
