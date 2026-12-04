@@ -74,3 +74,64 @@ def test_saved_pause_shows_the_original_and_demo_in_the_right_order(monkeypatch)
     assert detail["expected"] == "longer"
     assert detail["observed"] == "shorter"
     assert detail["passed"] is False
+
+
+def test_training_preview_exports_the_blind_choice_and_approved_targets_separately(monkeypatch, caplog):
+    from dataclasses import replace
+    from services import real_take_training as training
+
+    take = {"id": str(uuid4()), "user_id": str(uuid4()), "principal": str(uuid4())}
+    review_id, recording = str(uuid4()), str(uuid4())
+    case = chat.Case(str(uuid4()), review_id, {}, [], take=take, take_approval_version=2)
+    fragment = "We should ship the fix today. Customers need the answer now."
+    original = {
+        "take_id": take["id"], "review_id": review_id, "recording_id": recording, "start_ms": 4100, "end_ms": 8600,
+        "observation": {"kind": "error", "description": "The deadline runs into the reason.", "words": fragment},
+        "nomination": {"id": str(uuid4()), "start_ms": 4100, "end_ms": 8600, "relation": "exact",
+                       "proposal": {"version": "exact-take-intervention-1", "exercise": {
+                           "tool": "sniper", "direction": "slower", "line": fragment,
+                           "instruction": "Say the whole sentence more slowly.", "pause_after": None}}},
+    }
+    approved = {"version": 2, "approved": {"intervention": {"decision": "approve", "exercise": {
+        "tool": "pause", "direction": "add", "line": fragment, "goal": "The deadline and reason land separately.",
+        "pause_after": 6, "instruction": "Pause after ‘today’ before you explain why.",
+    }, "example": {"audio": "unused-audio"}}}}
+    monkeypatch.setattr(training, "case_with_review", lambda *_args: (case, original, approved))
+    monkeypatch.setattr(training, "speaker_splits", lambda *_args: {take["principal"]: "test"})
+
+    view = training.preview_or_export(None, case.curator, {"action": "preview"})
+    moment, intervention, writer = view["rows"]
+    assert view["split"] == "test"
+    assert view["approval_version"] == 2 and view["missing"] == []
+    assert moment["target"] == {"decision": "coach", "observation": "The deadline runs into the reason."}
+    assert intervention["target"] == {"tool": "pause", "direction": "add", "pause_after": 6}
+    assert intervention["provenance"]["original_proposal"]["tool"] == "sniper"
+    assert writer["target"]["instruction"] == "Pause after ‘today’ before you explain why."
+    assert writer["input"]["fragment"] == fragment
+    assert writer["provenance"]["original_draft"]["exercise"]["tool"] == "sniper"
+    assert "unused-audio" not in repr(view)
+
+    request = {"action": "export", "fingerprint": view["fingerprint"]}
+    with caplog.at_level("INFO", logger=training.logger.name):
+        assert training.preview_or_export(None, case.curator, request) == view
+    assert "split=test rows=3" in caplog.text
+    approved["approved"]["intervention"]["exercise"]["instruction"] = "Hold one beat after ‘today’."
+    with pytest.raises(Refusal, match="PREVIEW_CHANGED"):
+        training.preview_or_export(None, case.curator, request)
+
+    monkeypatch.setattr(training, "speaker_splits", lambda *_args: {})
+    pending = training.preview_or_export(None, case.curator, {"action": "preview"})
+    assert pending["split"] is None
+    with pytest.raises(Refusal, match="EXPORT_UNAVAILABLE"):
+        training.preview_or_export(None, case.curator, {"action": "export", "fingerprint": pending["fingerprint"]})
+
+    monkeypatch.setattr(training, "case_with_review", lambda *_args: (replace(case, take_approval_version=None), original, None))
+    with pytest.raises(Refusal, match="APPROVAL_REQUIRED"):
+        training.preview_or_export(None, case.curator, {"action": "preview"})
+
+
+def test_katie_audit_chat_is_excluded_from_training_preview():
+    from services import real_take_training as training
+
+    with pytest.raises(Refusal, match="REAL_TAKE_REQUIRED"):
+        training.preview_or_export(None, str(uuid4()), {"action": "preview"})

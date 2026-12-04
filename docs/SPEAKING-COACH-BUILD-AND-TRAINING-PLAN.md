@@ -160,6 +160,12 @@ python tests/evals/run_prompt_evals.py --surface speaking_coach \
 
 Select one completed report per version in Evals. Each report identifies the suite, evaluation cohort, dataset digest, model revision and a verdict for every case in that set. A Picker comparison can use the same report format with `moment_picker` or `intervention_picker` as its suite. Use `held_out` only for a separately held-out dataset. The synthetic coach export is `golden`. Mark cases without a verdict `unscored`; their results do not count as improvement.
 
+### Preview one approved Take
+
+Use **Preview training data** in Chat after approving an eligible real Take. The preview shows the exact saved fragment and approval revision. The Moment Picker row keeps the blind judgment and its saved Picker nomination. The Intervention Picker row uses the explicitly approved exercise and target. The Mistral writer row uses the approved instruction, its intended practice line and the original draft's provenance when available. A missing judgment or instruction leaves that row out.
+
+Download the reviewed rows as JSONL. Recheck source eligibility, the exact preview and the canonical speaker split at download. The JSONL contains text and review coordinates from real Takes. Model training follows its own authorization and release process.
+
 ### First reviews
 
 Start with 20–30 clips across several speakers. Include good delivery, plausible errors and ordinary clips. For each clip, capture the Take and exact fragment, the language, the primary listener-relevant observation in the reviewer's own words, and a Keep, Improve or Skip decision. When a reviewer prefers a different fragment, record that choice. After the blind judgment is saved, capture the proposed and final rephrase, delivery direction and appraisal text separately. Mark each reviewed output as accepted or edited. If a repeat exists, link the exact retry and record which behavior improved, stayed the same or remained unclear.
