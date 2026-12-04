@@ -18381,3 +18381,11 @@ Ask one question at a time. Text and the small microphone both answer that quest
 Stopping a short voice reply sends it automatically. While the reply is processed, its status is a small bubble in the conversation. Show transcription first and audio analysis when the recording is being evaluated. A spoken Setup reply supplies the answer to the current question. Discarding before Stop sends nothing.
 
 The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
+
+**N754 · Add a founder Chat tab to the AI workbench** (founder, dev.willpowerlab chat, 4 December 2026). Extends N729 and N731.
+
+Put Chat beside Evals on the developer site. Keep the existing manual review, recording and Library controls. Open the chat on a passage with a saved blind observation, reuse the project chat recording bar, and save demonstrations as audio attachments with versioned VV measurements where available. Use the confirmed OpenAI API model `gpt-6.2-sol` for this founder chat. Public Will and VerbalB use their existing Mistral routes.
+
+First verify the selected Katie McLaughlin FOSDEM passage as an external audit example with the existing excerpt-level observation. Keep its approved example in the founder's Library and link to it after acceptance. The demonstration is a coach example. A recorded attempt by the original speaker supplies a retry outcome. A saved approval is available for separate evaluation.
+
+The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md).
