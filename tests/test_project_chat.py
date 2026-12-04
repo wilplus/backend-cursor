@@ -1204,3 +1204,24 @@ def test_shown_clip_never_substitutes_a_missing_source_or_overrides_a_user_quote
         rows[-1]["metadata"]["clip_reference_explicit"] = True
         assert answer_shown_clip(database, USER, "reply", "Jak to poprawić?", rows, project=ARC) is None
         owned.assert_called_once()
+
+
+@pytest.mark.parametrize("request_text", [
+    "i want to practice this whole take again",
+    "Chcę przećwiczyć całą prezentację jeszcze raz.",
+])
+def test_whole_take_request_ends_signed_passage_offer(monkeypatch, request_text):
+    from services import chat_practice
+
+    db = FakeDB(audience="listeners", goal="explain the project")
+    reply_id = "82eb645b-ad8c-489d-a7af-b987ae206b67"
+    _, offer = chat_practice.sniper(ARC, TAKE, "opening", "Our opening", "rushed", "en")
+    offer.update(arc_id=ARC, take_session_id=TAKE)
+    monkeypatch.setattr(chat_practice.Config, "SUPABASE_JWT_SECRET", "test-secret")
+    chat_practice.sign_bot_metadata(USER, reply_id, offer)
+    db.project_rows.append({"client_id": reply_id, "kind": "text", "role": "bot", "metadata": offer})
+    reply, _ = project_chat.answer(db, USER, ARC, request_text, take_session_id=TAKE)
+    assert reply["suggested_action"] == "record_again"
+    meta = reply["row_metadata"]
+    assert meta[chat_practice.RESOLUTION] == {"reply_id": reply_id, "outcome": "stopped", "keep_offer": False}
+    assert "coach_moment" not in meta and chat_practice.META not in meta

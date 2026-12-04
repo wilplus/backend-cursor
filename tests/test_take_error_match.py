@@ -75,3 +75,12 @@ def test_chat_quotes_and_scores_against_the_kept_clips_of_the_winning_pair(monke
     assert plan["error_vv"] == _suite(180) and plan["right_vv"] == _suite(125)
     assert plan["source_pair"] == {"error_session_id": "c", "right_session_id": "d",
                                    "error_snippet_id": "c-kept", "right_snippet_id": "d-kept"}
+    assert plan["original_vv"] == _suite(176)
+
+    # Reprocessing the source clip later must not move this offer's baseline.
+    from services.chat_practice import _right_way_try
+    _, result = _right_way_try(
+        plan, {"metrics": {"vv": _suite(125)}}, {"metrics": {"vv": _suite(140)}},
+        "en", message["metadata"]["coach_moment"],
+    )
+    assert result["vv_movement"]["reading"] == "closer"

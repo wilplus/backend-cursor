@@ -178,7 +178,8 @@ def _announce(database: Any, user_id: str, session_id: str, arc_id: str) -> bool
     moment = {"arc_id": arc_id, "take_session_id": session_id,
               "snippet_id": chosen["snippet_id"], "practise": True}
     plan = {"tool": "right_way", "words": right_words, "pattern": chosen["pattern"],
-            "source_pair": source, "error_vv": error_suite, "right_vv": right_suite}
+            "source_pair": source, "original_vv": suites[chosen["snippet_id"]],
+            "error_vv": error_suite, "right_vv": right_suite}
     metadata = {"arc_id": arc_id, "take_session_id": session_id,
                 "coach_moment": moment, META: plan}
     sign_bot_metadata(user_id, client_id, metadata)

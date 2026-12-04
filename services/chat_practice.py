@@ -287,6 +287,11 @@ def _open_offer(rows, user: str) -> dict:
     return {}
 
 
+def end_for_whole_take(rows, user: str) -> dict:
+    reply = _open_offer(rows, user).get("client_id")
+    return {RESOLUTION: {"reply_id": reply, "outcome": "stopped", "keep_offer": False}} if reply else {}
+
+
 def move_on(question: str, rows, user: str, language: str):
     if normalize(question) not in {
         "move on", "let s move on", "next", "skip this", "idzmy dalej", "przejdzmy dalej", "pomin ten fragment",
@@ -529,7 +534,7 @@ def _take_retry_result(database, user: str, project: str | None, language: str, 
     elif META in metadata:
         metadata[META] = {**metadata[META], "attempts": attempts + 1}
     resolution: dict[str, Any] = {"reply_id": reply_id, "outcome": outcome, "keep_offer": False}
-    if COMPLETED in metadata and plan["tool"] == "sniper" and is_uuid(source.get("id")):
+    if is_uuid(source.get("id")):
         resolution["retry_message_id"] = source["id"]
     if META not in metadata:
         metadata["coach_moment"] = chat_moment_reference(
@@ -573,7 +578,7 @@ def _right_way_try(plan: dict, original: dict, heard: dict, language: str, momen
     from services.take_error_match import movement, reading_line
 
     attempt = (heard.get("metrics") or {}).get("vv")
-    before = (original.get("metrics") or {}).get("vv")
+    before = plan.get("original_vv", (original.get("metrics") or {}).get("vv"))
     moved = movement(attempt, before, plan.get("right_vv"), paired_error=plan.get("error_vv"))
     if moved and moved["reading"] == "closer":
         return _copy(("Ten fragment jest bliżej tego, co ćwiczyliśmy. Możemy iść dalej.",

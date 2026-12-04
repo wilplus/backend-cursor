@@ -253,6 +253,15 @@ _RECORD_AGAIN = re.compile(
     r"nagrać (?:jeszcze raz|ponownie|kolejn\w* (?:take|nagranie))[?!. ]*$",
     re.IGNORECASE,
 )
+# Only an explicit request to rehearse the entire talk should close a passage offer.
+_WHOLE_TAKE = re.compile(
+    r"(?:(?:i want to|i would like to|i d like to|i will|let s|can i|could i) )?"
+    r"(?:practice|practise|rehearse|record|repeat) (?:the |this |my )?"
+    r"(?:whole|entire|full) (?:take|thing|talk|speech|presentation)(?: again)?"
+    r"|(?:(?:chce|chcialbym|chcialabym|moge) )?(?:(?:jeszcze raz|ponownie) )?"
+    r"(?:przecwiczyc|powtorzyc|nagrac) (?:cale nagranie|cale wystapienie|cala prezentacje|calosc)"
+    r"(?: jeszcze raz| ponownie)?"
+)
 _NEXT_TAKE_PRACTICE = re.compile(
     r"\b(?:practi[cs]\w*|rehears\w*|przećwicz\w*|poćwicz\w*)\b[^?!.]{0,70}\b"
     r"(?:(?:next|another) (?:take|recording)|(?:kolejn|następn)\w* nagrani\w*)\b",
@@ -2243,7 +2252,7 @@ def _route_chat_voice(database, context: ProjectChatContext, turn: str, question
         state = derive_state(context, context.project_rows, None)
         return _reply(context, state, text, extra_metadata=metadata), question, anchor
 
-    if _SHOW_IDEAL.search(question) or _RECORD_AGAIN.search(question):
+    if _SHOW_IDEAL.search(question) or _RECORD_AGAIN.search(question) or _WHOLE_TAKE.fullmatch(normalize(question)):
         return None, question, anchor
     if clip_reference == "selected" and _dict(anchor).get("snippet_id"):
         return None, question, anchor
@@ -2345,6 +2354,14 @@ def _suggest_review_moment(database, context: ProjectChatContext, state: Project
 
 
 def _project_practice_transition(database, context, state, question, target_language, review):
+    if _WHOLE_TAKE.fullmatch(normalize(question)):
+        from services.chat_practice import end_for_whole_take
+
+        text = "Możesz nagrać kolejną próbę." if target_language == "pl" else "You can record another take."
+        return _reply(context, state, text, fast_path=True, extra_metadata={
+            "live_take_feedback": True, "suggested_action": "record_again",
+            **end_for_whole_take(context.project_rows, context.user_id),
+        })
     if proposal := _suggest_review_moment(database, context, state, question, target_language, review):
         return proposal
     user = context.user_id
