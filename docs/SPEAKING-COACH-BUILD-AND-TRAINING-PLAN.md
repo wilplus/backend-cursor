@@ -147,6 +147,10 @@ The founder workbench is under **AI** at `dev.willpowerlab.com/admin/ai` (N731).
 
 **Chat** opens on a reviewed passage and uses the project chat recorder. The original observation, audio and VV evidence retain their source. A demonstration is a separate coach recording, with a saved transcript and word timing when available. Founder replies use `gpt-6.2-sol` and keep their prompt version. The Katie FOSDEM case is an external audit example with its own Library approval. A private Take conversation follows its source review and recording’s erasure. Curator erasure removes the conversation and demo audio.
 
+**Use Chat to review and test a clip.** Open an eligible Take from Chat, save a blind observation, and then discuss or correct the proposal with the review controls. Accept in Library confirms the saved version in Chat. Use the Library tab to browse approved examples and Waiting Room to browse eligible Takes.
+
+When there is a coach demo, Chat can compare the gap after one word from both recordings’ saved alignment. Show each time under its recording’s name and give the reason when a gap cannot be measured. A comparison saved as a Chat experiment retains the exact demonstration and timings. A single-clip eval records the expected direction and checks it against the measured direction. The Experiments and Evals tabs list the saved items and link back to their Chat. A coach demo and its eval describe a teaching example. The speaker’s retry and the performance of a Picker require their own evidence.
+
 To export the synthetic Polish and English Coach replies regression set, run the existing runner with the provider configured in the eval environment:
 
 ```sh

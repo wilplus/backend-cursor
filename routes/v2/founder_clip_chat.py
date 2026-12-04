@@ -20,7 +20,10 @@ _PATH = "/user/speaking-patterns/founder-chat"
 @require_founder
 def founder_chat_view():
     try:
-        case = founder_clip_chat.case_for(db, str(request.user_id), request.args)
+        curator = str(request.user_id)
+        if kind := request.args.get("activity"):
+            return _json(founder_clip_chat.activity_list(db, curator, kind, request.args.get("offset", "0")))
+        case = founder_clip_chat.case_for(db, curator, request.args)
         return _json(founder_clip_chat.view(db, case))
     except Refusal as error:
         return _json(error.body, error.status)
