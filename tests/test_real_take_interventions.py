@@ -116,6 +116,38 @@ def test_counts_use_saved_fragment_judgments_across_all_currently_eligible_takes
         True, False, False,
     ]
 
+
+def test_waiting_room_compares_legacy_take_times_to_the_current_grant():
+    grant = {"active": True, "grant_event_id": "grant", "granted_at": "2026-01-02T13:00:00+01:00"}
+    takes = [
+        {"id": name, "created_at": created_at, "arc_id": "project", "user_id": "speaker",
+         "recording_id": f"recording-{name}", "take_index": 1}
+        for name, created_at in (
+            ("after", "2026-01-02T12:01:00.123456"),
+            ("at-grant", "2026-01-02T12:00:00"),
+            ("before", "2026-01-02T11:59:59.999999"),
+            ("earlier-offset", "2026-01-02T13:59:59+02:00"),
+            ("date-only", "2026-01-03"),
+        )
+    ]
+    client = FakeSupabaseClient({
+        "v2_sessions": takes,
+        "owner_principals": [{"id": "owner", "user_id": "speaker"}],
+        "processing_recording_attempts": [{"acquisition_principal_id": "owner"}],
+    }, rpc_rows={"get_phase1_processing_authorization_v1": [
+        {"authorized": True, "pooled_learning_eligible": False},
+    ]})
+    database = SimpleNamespace(client=client, get_project_owner_principal=lambda _: "owner",
+                               get_mlc2_training_consent_status=lambda _: grant)
+
+    page = real_take_reviews.page(database, "coach", "waiting", 0)
+    assert [item["take"]["id"] for item in page["items"]] == ["after", "at-grant"]
+    assert real_take_reviews.progress(database, "coach")["takes_to_review"] == 2
+
+    grant["granted_at"] = "2026-01-02T12:00:00"
+    assert real_take_reviews.page(database, "coach", "waiting", 0)["items"] == []
+
+
 @pytest.mark.parametrize(("cue", "delta", "tool", "direction"), [
     ("speech_rate_wpm", 2, "sniper", "slower"),
     ("pause_share", 2, "pause", "shorten"),
