@@ -23,6 +23,7 @@ COUNT_PAGE = 100
 FIRST_PICKER_FRAGMENT_TARGET = 200
 _COUNTED_JUDGMENTS = frozenset({"error", "praise", "control"})
 TAKE_FIELDS = "id,user_id,arc_id,project_id,owner_principal_id,recording_id,analysis_state,source,take_index,created_at"
+INTERVENTION_PAIR = "delivery-demo-or-split-v1"
 APPROVED_FIELDS = ("rewrite", "delivery", "appraisal")
 
 
@@ -354,6 +355,8 @@ def open_take(database, curator, take_id):
     for review in reviews:
         if _exact_voxtral_snippet(snippets, review["start_ms"], review["end_ms"]):
             review["voxtral_example"] = True
+        if review["observation"]["kind"] == "error":
+            review["intervention_pair"] = INTERVENTION_PAIR
         if review["proposal"] is None:
             # Older reviews retain their original nomination and approved text.
             # Render their first structured draft from that saved evidence.
@@ -596,6 +599,13 @@ def save(database: Any, curator: str, take_id: str, body: dict) -> dict:
             raise _invalid()
         version = requested_version
         approved = {name: _text(body.get(name, "")) for name in APPROVED_FIELDS}
+        preference = body.get("intervention_preference")
+        if preference is not None:
+            if (original["observation"]["kind"] != "error" or not isinstance(preference, dict)
+                    or preference.get("pair") != INTERVENTION_PAIR
+                    or preference.get("choice") not in ("delivery_demo", "split_sentence", "either", "neither")):
+                raise _invalid()
+            approved["intervention_preference"] = {"pair": INTERVENTION_PAIR, "choice": preference["choice"]}
         if "intervention" in body:
             scope = _example_scope(take, curator, review_id, version)
             selection = real_take_interventions.selected_words(words, start, end)
