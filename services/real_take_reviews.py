@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import math
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 
 import httpx
@@ -38,18 +38,27 @@ def _conflict():
     return Refusal("REVIEW_CHANGED", "This review changed. Open the saved review and try again.", 409)
 
 
-def _time(value):
+def _time(value: object) -> datetime | None:
     try:
         return datetime.fromisoformat(str(value).replace("Z", "+00:00"))
     except ValueError:
         return None
 
 
-def _after(later, earlier, *, strictly=False):
-    a, b = _time(later), _time(earlier)
-    if a is None or b is None or a.tzinfo is None or b.tzinfo is None:
-        return False
-    return a > b if strictly else a >= b
+def _take_time(value: object) -> datetime | None:
+    # v2_sessions.created_at is a legacy UTC timestamp without time zone.
+    # A date alone is not enough to determine whether a Take had consent.
+    if str(value)[10:11] not in ("T", " "):
+        return None
+    stamp = _time(value)
+    if stamp is not None and stamp.tzinfo is None:
+        return stamp.replace(tzinfo=timezone.utc)
+    return stamp
+
+
+def _at_or_after_grant(created_at: object, granted_at: object) -> bool:
+    recorded, granted = _take_time(created_at), _time(granted_at)
+    return recorded is not None and granted is not None and granted.tzinfo is not None and recorded >= granted
 
 
 def _take_query(database):
@@ -110,7 +119,7 @@ def _eligible(database, rows):
             consent = consent_for_principal(database, principal)
             grants[principal] = consent if consent.get("active") is True and not learning_stopped(database, principal) else {}
         grant = grants[principal]
-        if not grant.get("grant_event_id") or not _after(take["created_at"], grant.get("granted_at")):
+        if not grant.get("grant_event_id") or not _at_or_after_grant(take["created_at"], grant.get("granted_at")):
             continue
         try:
             acquirer = auth.resolve_acquisition_principal(principal, user_id=str(take["user_id"]),
@@ -375,8 +384,9 @@ def open_take(database, curator, take_id):
 
 def _better_take(database, source, better_id):
     better = _take(database, better_id)
+    recorded, original = _take_time(better["created_at"]), _take_time(source["created_at"])
     if (better["user_id"] != source["user_id"] or better["arc_id"] != source["arc_id"]
-            or not _after(better["created_at"], source["created_at"], strictly=True)):
+            or recorded is None or original is None or recorded <= original):
         raise _unavailable()
     return better
 
