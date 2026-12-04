@@ -18373,3 +18373,11 @@ Continue to Practice exposes one Start Take action in that conversation. The rec
 Finish Take returns to the same conversation at its Take card. Keep Setup, the chat title and history, playback, the transcript and feedback together. A live mic Take and an uploaded Take use the same chat and project identity. Retrying a failed save keeps the recording in that chat and reuses the upload identity. A short mic reply remains a chat message. Historical Setup actions give way to the current step.
 
 The rules: [Recording screens](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/recording-screens.md) and [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
+
+**N753 · One Setup step at a time and send short voice replies on Stop** (founder, Speaking Coach chat, 4 December 2026). Extends N746 and N752.
+
+Ask one question at a time. Text and the small microphone both answer that question. Open a single date picker when the speaking date is the next question. The picker can save the date or leave it for later. When Setup is ready, show Continue to Practice alone. In Practice show Start Take.
+
+Stopping a short voice reply sends it automatically. While the reply is processed, its status is a small bubble in the conversation. Show transcription first and audio analysis when the recording is being evaluated. A spoken Setup reply supplies the answer to the current question. Discarding before Stop sends nothing.
+
+The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
