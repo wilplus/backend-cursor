@@ -18407,3 +18407,11 @@ The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AN
 Use native iOS buttons for Upload presentation, Tell me briefly and Load earlier messages in the chat thread. A chosen PDF follows the existing intake, the voice button starts the existing short introduction, and loading history keeps the reader’s place. Preserve each action’s existing availability and language.
 
 The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
+
+**N759 · Use the same chat interactions on iPhone and web** (founder, iPhone chat, 4 December 2026). Extends N749, N756 and N758.
+
+Remove the Archived chats entry from the bottom of the iPhone chat list. Archiving and recovering a conversation remain available through chat management.
+
+Use native iPhone controls for the shared chat interactions. Follow the web chat’s behavior for Calendar (email confirmation, integration and setup), bugs and principles (add a bug, reflect on it and add a principle), Ideal Text (edit and copy), full-slide recording (back, next and finish), attachments, Take review, clip practice and Introduction mode. Keep actions in their originating conversation and use the same availability, wording and saved outcomes on both platforms.
+
+The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
