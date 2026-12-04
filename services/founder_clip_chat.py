@@ -129,13 +129,25 @@ def activity_list(database, curator: str, kind: str, raw_offset: str) -> dict:
     if kind not in _ACTIVITIES or not re.fullmatch(r"[0-9]{1,6}", raw_offset):
         raise Refusal("INVALID_INPUT", "Choose a saved work list.")
     offset = int(raw_offset)
-    rows = (database.client.table(_TABLE).select(_FIELDS).eq("curator_id", curator).eq("kind", "exchange")
-            .eq("detail->>activity", kind).order("sequence", desc=True).range(offset, offset + _ACTIVITY_PAGE).execute().data or [])
-    cases: dict[str | None, Case | None] = {}
+    fields = _FIELDS + ",scope,review_id,source_audio_object_id"
+    rows = (database.client.table(_TABLE).select(fields).eq("curator_id", curator).eq("kind", "exchange")
+            .eq("detail->>activity", kind).order("sequence", desc=True).range(offset, offset + _ACTIVITY_PAGE)
+            .execute().data or [])
+    cases: dict[tuple[str, str | None], Case | None] = {}
     items = []
     for row in rows[:_ACTIVITY_PAGE]:
-        reference = row["detail"]["reference"] or {}
-        key = reference.get("review_id")
+        review_id = row["review_id"]
+        source_id = row["source_audio_object_id"]
+        if review_id is None:
+            if row["scope"] != _KATIE or source_id is not None:
+                continue
+            reference = {}
+        else:
+            saved = row["detail"].get("reference")
+            if not isinstance(saved, dict) or not isinstance(saved.get("take_id"), str):
+                continue
+            reference = {"review_id": review_id, "take_id": saved["take_id"]}
+        key = (row["scope"], reference.get("take_id"))
         if key not in cases:
             try:
                 cases[key] = case_for(database, curator, reference)
@@ -143,7 +155,8 @@ def activity_list(database, curator: str, kind: str, raw_offset: str) -> dict:
                 if error.status != 404:
                     raise
                 cases[key] = None
-        if case := cases[key]:
+        case = cases[key]
+        if case and case.scope == row["scope"] and case.audio_object_id == source_id:
             items.append(_activity(row, case))
     return {"items": items, "next_offset": offset + _ACTIVITY_PAGE if len(rows) > _ACTIVITY_PAGE else None}
 
@@ -177,12 +190,13 @@ def _demo(row: dict) -> dict:
 def view(database, case: Case) -> dict:
     rows = _events(database, case)
     approval = _saved_kind(database, case, "approval") if case.take is None else None
-    activities = (_query(database, case).eq("kind", "exchange").not_.is_("detail->>activity", "null")
+    activities = (_query(database, case, _FIELDS + ",source_audio_object_id")
+                  .eq("kind", "exchange").not_.is_("detail->>activity", "null")
                   .order("sequence", desc=True).limit(100).execute().data or [])
     messages = [_demo(row) if row["kind"] == "demonstration" else _exchange(database, case, rows, row)
                 for row in reversed(rows)]
     return {"clip": case.clip, "messages": messages, "can_ask": bool(Config.OPENAI_API_KEY),
-            "activity": [_activity(row, case) for row in activities],
+            "activity": [_activity(row, case) for row in activities if row["source_audio_object_id"] == case.audio_object_id],
             "take_approval_version": case.take_approval_version,
             "delivery": _DELIVERY if case.take is None else None,
             "approval": approval["detail"] if approval else None}
@@ -372,9 +386,13 @@ def _save_pause(database, case: Case, event_id: str, question: str, token: str, 
 
 def _activity(row: dict, case: Case) -> dict:
     detail = row["detail"]
-    fields = ("comparison_id", "comparison", "reference", "expected", "observed", "passed")
-    return {"id": row["id"], "kind": detail["activity"], "title": case.clip["title"],
+    fields = ("comparison_id", "comparison", "expected", "observed", "passed")
+    return {"id": row["id"], "kind": detail["activity"], "title": case.clip["title"], "reference": _reference(case),
             **{field: detail[field] for field in fields if field in detail}}
+
+
+def _reference(case: Case) -> dict | None:
+    return {"take_id": str(case.take["id"]), "review_id": case.scope} if case.take else None
 
 
 def _save_activity(database, case: Case, kind: str, body: dict) -> None:
@@ -385,10 +403,9 @@ def _save_activity(database, case: Case, kind: str, body: dict) -> None:
     result = exchange["detail"].get("comparison")
     if not result or not result["demo_id"]:
         raise Refusal("COMPARISON_REQUIRED", "Compare an attached coach demonstration first.", 409)
-    reference = {"take_id": str(case.take["id"]), "review_id": case.scope} if case.take else None
     # This is a chat action, saved with the same source and erasure rules
     # as a reply. Give older clients a readable receipt for the action.
-    detail = {"comparison_id": comparison_id, "comparison": result, "reference": reference,
+    detail = {"comparison_id": comparison_id, "comparison": result, "reference": _reference(case),
               "activity": kind, "question": f"Save {kind}", "reply": _comparison_reply(result)}
     if kind == "evaluation":
         expected = body.get("expected")
@@ -401,6 +418,10 @@ def _save_activity(database, case: Case, kind: str, body: dict) -> None:
         detail.update(expected=expected, observed=observed, passed=expected == observed)
     event_id = str(uuid5(UUID(comparison_id), f"{case.curator}:{case.scope}:{kind}"))
     _insert(database, case, event_id, "exchange", detail)
+    if kind == "evaluation":
+        saved = _event(database, case, event_id, "exchange")
+        if saved and saved["detail"].get("expected") != detail["expected"]:
+            raise Refusal("EVAL_ALREADY_SAVED", "This comparison already has an eval. Reload to see its expectation.", 409)
 
 
 def _question_data(case: Case, rows: list[dict], original: dict, question: str,
