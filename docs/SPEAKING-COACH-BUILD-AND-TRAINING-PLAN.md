@@ -145,6 +145,8 @@ The rules begin with the speaker's intended audience and goal, the recording and
 
 The founder workbench is under **AI** at `dev.willpowerlab.com/admin/ai` (N731). Use Waiting Room and Library for collection and approval, Experiments for review and calibration, and Evals for served Picker agreement and comparisons of completed runs. The workbench uses the existing training authorization. Saving a review keeps it for a separately evaluated improvement.
 
+**Chat** opens on a reviewed passage and uses the project chat recorder. The original observation, audio and VV evidence retain their source. A demonstration is a separate coach recording, with a saved transcript and word timing when available. Founder replies use `gpt-6.2-sol` and keep their prompt version. The Katie FOSDEM case is an external audit example with its own Library approval. A private Take conversation follows its source review and recording’s erasure. Curator erasure removes the conversation and demo audio.
+
 To export the synthetic Polish and English Coach replies regression set, run the existing runner with the provider configured in the eval environment:
 
 ```sh

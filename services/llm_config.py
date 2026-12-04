@@ -138,6 +138,10 @@ SPEC_CALIBRATION_CHAT_STRONG = LLMSpec(
     model="gpt-6.2-astra", temperature=1.0, max_tokens=2400, timeout_seconds=45.0, reasoning_effort="medium",
 )
 
+SPEC_FOUNDER_CLIP_CHAT = LLMSpec(
+    model="gpt-6.2-sol", temperature=1.0, max_tokens=1600, timeout_seconds=34.0, reasoning_effort="medium",
+)
+
 SPEC_PROJECT_CHAT = LLMSpec(
     model=CHEAP_MODEL, temperature=0.4, max_tokens=360,
     response_format={"type": "json_object"}, timeout_seconds=15.0,

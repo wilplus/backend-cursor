@@ -1,0 +1,138 @@
+{
+  "source": "FOSDEM 2025 MP4 · CC BY 2.0 BE",
+  "excerpt_ms": [
+    210230,
+    246190
+  ],
+  "excerpt_pcm_sha256": "bf180f71fabc48dcf5460d73f18c5eca0825981f5b48c49952455dca972e6e2e",
+  "start_ms": 220490,
+  "end_ms": 223970,
+  "word_time_source": "Local faster-whisper base.en alignment of the FOSDEM MP4; times are absolute milliseconds and are estimates.",
+  "words": [
+    {
+      "text": "in",
+      "start_ms": 220490,
+      "end_ms": 220810,
+      "confidence": 0.812
+    },
+    {
+      "text": "this",
+      "start_ms": 220810,
+      "end_ms": 220950,
+      "confidence": 0.998
+    },
+    {
+      "text": "case",
+      "start_ms": 220950,
+      "end_ms": 221190,
+      "confidence": 0.996
+    },
+    {
+      "text": "plus,",
+      "start_ms": 221190,
+      "end_ms": 221570,
+      "confidence": 0.81
+    },
+    {
+      "text": "who",
+      "start_ms": 222150,
+      "end_ms": 222330,
+      "confidence": 0.982
+    },
+    {
+      "text": "can",
+      "start_ms": 222330,
+      "end_ms": 222550,
+      "confidence": 0.997
+    },
+    {
+      "text": "see",
+      "start_ms": 222550,
+      "end_ms": 222810,
+      "confidence": 0.999
+    },
+    {
+      "text": "where",
+      "start_ms": 222810,
+      "end_ms": 223090,
+      "confidence": 0.997
+    },
+    {
+      "text": "the",
+      "start_ms": 223090,
+      "end_ms": 223230,
+      "confidence": 0.904
+    },
+    {
+      "text": "problem",
+      "start_ms": 223230,
+      "end_ms": 223490,
+      "confidence": 0.986
+    },
+    {
+      "text": "starts.",
+      "start_ms": 223490,
+      "end_ms": 223970,
+      "confidence": 0.997
+    }
+  ],
+  "vv": {
+    "version": "vv-1",
+    "vocal": {
+      "pitch_mean_st": 35.51,
+      "pitch_sd_st": 4.99,
+      "pitch_p20_st": 32.87,
+      "pitch_p80_st": 39.63,
+      "pitch_range_st": 6.76,
+      "pitch_rising_slope": 107.19,
+      "pitch_falling_slope": -78.9,
+      "pitch_end_slope": 9.47,
+      "jitter_local": 0.0284,
+      "shimmer_local": 0.1228,
+      "hnr_db": 11.04,
+      "f1_hz": 639.0,
+      "f2_hz": 1735.0,
+      "f3_hz": 3065.0,
+      "loudness_mean_db": 58.37,
+      "loudness_sd_db": 9.11,
+      "loudness_slope_db_s": 1.92,
+      "loudness_end_drop_db": 3.06,
+      "alpha_ratio_db": -14.52,
+      "hammarberg_db": 28.79,
+      "spectral_slope_0_500": 52.172,
+      "spectral_slope_500_1500": -24.694,
+      "mfcc1": 94.5,
+      "mfcc2": 26.13,
+      "mfcc3": -2.83,
+      "mfcc4": -26.86,
+      "duration_s": 3.48,
+      "speech_rate_wpm": 189.7,
+      "articulation_rate_wpm": 212.9,
+      "pause_count": 1,
+      "pause_mean_ms": 380.0,
+      "pause_share": 0.109,
+      "words_per_run": 5.5
+    },
+    "verbal": {
+      "words": 11,
+      "sentences": 2,
+      "words_per_sentence": 5.5,
+      "lexical_variety": 1.0,
+      "repetitions": 0,
+      "cut_words": 0,
+      "fillers": 0,
+      "hedges": 0,
+      "self_repairs": 0,
+      "tag_questions": 0,
+      "intensifiers": 0,
+      "politeness": 0,
+      "fillers_per_100": 0.0,
+      "hedges_per_100": 0.0,
+      "repetitions_per_100": 0.0,
+      "self_repairs_per_100": 0.0,
+      "tag_questions_per_100": 0.0,
+      "intensifiers_per_100": 0.0,
+      "politeness_per_100": 0.0
+    }
+  }
+}
