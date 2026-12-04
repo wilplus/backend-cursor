@@ -722,7 +722,9 @@ def test_a_general_improvement_question_cites_the_published_tempo_piece(monkeypa
     assert reply["row_metadata"]["coach_moment"] == {
         "arc_id": ARC, "take_session_id": TAKE, "snippet_id": "tempo", "practise": True, "intervention": "sniper", "playback": False,
     }
-    assert reply["row_metadata"]["chat_practice"] == {"tool": "sniper", "words": words, "reading": "rushed"}
+    assert reply["row_metadata"]["chat_practice"] == {
+        "tool": "sniper", "words": words, "reading": "rushed", "original_wpm": None,
+    }
 
 
 def test_coaching_eval_fixture_reads_only_its_authorised_recordings(monkeypatch):

@@ -245,7 +245,9 @@ def published_pace(database, user: str, arc: str, take: str, language: str,
         return None
     if _completed_pace(completed_rows, user, take, clip_id):
         return None
-    return sniper(arc, take, clip_id, words, chosen["reading"], language)
+    answer, metadata = sniper(arc, take, clip_id, words, chosen["reading"], language)
+    metadata[META]["original_wpm"] = _pace_rate(_spoken_words(clip))
+    return answer, metadata
 
 
 def offer_from_row(row: dict, user: str) -> tuple[dict, dict] | None:
@@ -289,7 +291,7 @@ def _open_offer(rows, user: str) -> dict:
 
 def end_for_whole_take(rows, user: str) -> dict:
     reply = _open_offer(rows, user).get("client_id")
-    return {RESOLUTION: {"reply_id": reply, "outcome": "stopped", "keep_offer": False}} if reply else {}
+    return {RESOLUTION: {"outcome": "stopped", "keep_offer": False, **({"reply_id": reply} if reply else {})}}
 
 
 def move_on(question: str, rows, user: str, language: str):
@@ -464,13 +466,13 @@ def _pace_rate(words: list[dict]) -> float | None:
     return len(words) * 60.0 / width if width > 0 else None
 
 
-def _pace_outcome(original: dict, retry: dict, reading: str) -> str:
+def _pace_outcome(before: float | None, retry: dict, reading: str) -> str:
     """Compare the same timed passage and distinguish movement from a steady trace."""
     from services.coach_comment_drafter import metric_observations
     from services.tempo_stretch import stays_inside
 
     timed_retry = _spoken_words(retry)
-    before, after = _pace_rate(_spoken_words(original)), _pace_rate(timed_retry)
+    after = _pace_rate(timed_retry)
     if before is None or after is None or reading not in _PROBLEMS:
         return "unresolved"
     pace = metric_observations({"wpm": after}).get("pace")
@@ -556,7 +558,8 @@ def _practice_result(database, user: str, project: str | None, language: str,
         return _right_way_try(plan, original, heard, language, moment)
     if plan["tool"] == "ai_audio":
         return _opening_retry(database, user, project, moment, plan, heard, language)
-    outcome = _pace_outcome(original, heard, plan.get("reading", ""))
+    before = plan["original_wpm"] if "original_wpm" in plan else _pace_rate(_spoken_words(original))
+    outcome = _pace_outcome(before, heard, plan.get("reading", ""))
     if outcome == "improved":
         return _copy(("Tempo jest bliżej celu. Możemy iść dalej.",
                       "The pace is closer to what we wanted. We can move on."), language), {
