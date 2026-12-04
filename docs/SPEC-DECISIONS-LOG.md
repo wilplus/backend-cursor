@@ -18389,3 +18389,11 @@ Put Chat beside Evals on the developer site. Keep the existing manual review, re
 First verify the selected Katie McLaughlin FOSDEM passage as an external audit example with the existing excerpt-level observation. Keep its approved example in the founder's Library and link to it after acceptance. The demonstration is a coach example. A recorded attempt by the original speaker supplies a retry outcome. A saved approval is available for separate evaluation.
 
 The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md).
+
+**N755 · Make Chat the founder’s review and testing workspace** (founder, dev.willpowerlab chat, 4 December 2026). Extends N754.
+
+Use Chat to open an eligible Take and save the first observation before showing a picker suggestion or GPT in that passage. Reuse the review controls and the existing recording bar. Accept in Library saves the exact approval and shows confirmation in the same conversation. Open Library to browse the saved example later. Waiting Room, Experiments and Evals give the founder direct access to the items in those views.
+
+Show a pause comparison from the saved word alignment with the original and coach demo labeled. A Chat experiment can preserve the measured comparison. A single-clip eval records an expected direction and whether the same measurement matched it. Keep the saved work tied to its source review and exact demonstration. These actions create workbench records only. Use GPT for coaching discussion.
+
+The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md).
