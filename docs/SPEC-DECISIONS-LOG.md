@@ -18401,3 +18401,9 @@ Every new personal chat starts with Introduction. Read the speaker’s typed or 
 The shared mic sends short replies on Stop. The bubble retains the original recording and its transcript. Coaching highlights the same mic for an official Take. Show the uploaded deck across the pane, or Opening, Main points and Summary for a deckless Take. Save the official Take back in the same chat with its short topic and playback. A long topic from an older client can be repaired on save without asking for another recording. Without usable audio, ask for a clip. Keep feedback anchored in the speaker’s evidence.
 
 The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md), [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md), [Recording screens](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/recording-screens.md) and [Consent screens](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/consent-screens.md).
+
+**N758 · Use native iPhone controls in the chat thread** (founder, iPhone device test, 4 December 2026). Extends N749 and N756. When iOS presents the composer or another chat control, show one usable copy. The native composer owns the draft, attachment, microphone and send controls. Restore the web control when the installed app cannot provide the corresponding native state.
+
+Use native iOS buttons for Upload presentation, Tell me briefly and Load earlier messages in the chat thread. A chosen PDF follows the existing intake, the voice button starts the existing short introduction, and loading history keeps the reader’s place. Preserve each action’s existing availability and language.
+
+The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
