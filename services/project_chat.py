@@ -2252,7 +2252,7 @@ def _route_chat_voice(database, context: ProjectChatContext, turn: str, question
         state = derive_state(context, context.project_rows, None)
         return _reply(context, state, text, extra_metadata=metadata), question, anchor
 
-    if _SHOW_IDEAL.search(question) or _RECORD_AGAIN.search(question) or _WHOLE_TAKE.fullmatch(normalize(question)):
+    if _SHOW_IDEAL.search(question) or _RECORD_AGAIN.search(question):
         return None, question, anchor
     if clip_reference == "selected" and _dict(anchor).get("snippet_id"):
         return None, question, anchor
@@ -2390,6 +2390,8 @@ def _project_practice_transition(database, context, state, question, target_lang
 def _resolve_reply_context(database, context, question, review_focus, user_client_id, clip_reference):
     from services import chat_voice_reference
 
+    if _WHOLE_TAKE.fullmatch(normalize(question)):
+        return context, None, question, None
     cleared = clip_reference == "cleared"
     if cleared:
         context = replace(context, project_rows=tuple(chat_voice_reference.clear_reply_context(context.project_rows)))

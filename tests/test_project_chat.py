@@ -1222,7 +1222,10 @@ def test_whole_take_request_ends_signed_passage_offer(monkeypatch, request_text)
     monkeypatch.setattr(chat_practice.Config, "SUPABASE_JWT_SECRET", "test-secret")
     chat_practice.sign_bot_metadata(USER, reply_id, offer)
     db.project_rows.append({"client_id": reply_id, "kind": "text", "role": "bot", "metadata": offer})
-    reply, _ = project_chat.answer(db, USER, ARC, request_text, take_session_id=TAKE)
+    with patch.object(chat_practice, "recorded_retry") as compare:
+        reply, _ = project_chat.answer(db, USER, ARC, request_text, take_session_id=TAKE,
+                                       user_client_id="linked-turn", clip_reference="cleared")
+    compare.assert_not_called()
     assert reply["suggested_action"] == "record_again"
     meta = reply["row_metadata"]
     assert meta[chat_practice.RESOLUTION] == {"reply_id": reply_id, "outcome": "stopped", "keep_offer": False}
