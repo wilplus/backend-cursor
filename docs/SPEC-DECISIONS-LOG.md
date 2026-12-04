@@ -18389,3 +18389,7 @@ Put Chat beside Evals on the developer site. Keep the existing manual review, re
 First verify the selected Katie McLaughlin FOSDEM passage as an external audit example with the existing excerpt-level observation. Keep its approved example in the founder's Library and link to it after acceptance. The demonstration is a coach example. A recorded attempt by the original speaker supplies a retry outcome. A saved approval is available for separate evaluation.
 
 The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md).
+
+**N756 · iPhone chat controls and profile menu** (founder, iPhone device test, 4 December 2026). Extends N749. Give the chat and profile controls space from the screen edges and show the WillpowerLab mark without an outline. Show the existing hamburger menu entries directly in the profile menu above the language choices, with the same account permissions and actions. Increase the size of conversation text. Taps and screen changes should respond promptly. Native controls may be used for this.
+
+The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
