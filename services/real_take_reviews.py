@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import math
 import uuid
+from bisect import bisect_right
 from datetime import datetime, timezone
 from typing import Any
 
@@ -339,6 +340,25 @@ def _snippet_window(snippet):
     return None
 
 
+def _review_moments(snippets, words):
+    """Partition aligned speech at the Take's own boundaries, without Picker input."""
+    starts = sorted({window[0] for snippet in snippets if (window := _snippet_window(snippet))})
+    moments = []
+    start, end = words[0]["start_ms"], words[0]["end_ms"]
+    piece = bisect_right(starts, start)
+    for word in words[1:]:
+        word_start = word["start_ms"]
+        next_piece = bisect_right(starts, word_start)
+        # A boundary inside a word or overlapping words waits for the next
+        # gap so the same spoken token is never played in two moments.
+        if next_piece > piece and word_start >= end:
+            moments.append({"start_ms": start, "end_ms": end})
+            start, piece = word_start, next_piece
+        end = max(end, word["end_ms"])
+    moments.append({"start_ms": start, "end_ms": end})
+    return moments
+
+
 def _review_set(events):
     # A new observation can contradict a prior claim that the rest was checked.
     return content_hash(sorted(str(row["review_id"]) for row in events if row["version"] == 0))
@@ -415,7 +435,7 @@ def open_take(database, curator, take_id):
     take = _take(database, take_id)
     snippets, words, playback = _source(database, take)
     events = _events(database, curator, [take])
-    reviews = _review_rows(events)
+    reviews = sorted(_review_rows(events), key=lambda row: (row["start_ms"], row["end_ms"]))
     coverage = current_coverage(events)
     legacy = any(review["proposal"] is None for review in reviews)
     nominations = _nominations(database, curator, snippets, words, vv_baseline.load(database, str(take["user_id"]))) if legacy else []
@@ -448,6 +468,7 @@ def open_take(database, curator, take_id):
             review["better_take"] = clip
     targets = voice_feedback_features.targets_for_review(database, str(take["user_id"]), take["granted_at"]) if reviews else {}
     return {"take": _summary(take), "playback": playback, "words": words,
+            "review_moments": _review_moments(snippets, words),
             "reviews": reviews, "better_takes": [_summary(row) for row in eligible_links.values()],
             "coverage": {"review_set": _review_set(events),
                          "review_id": str(coverage["review_id"]) if coverage else None},
