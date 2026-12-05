@@ -149,6 +149,19 @@ def list_chats(database: Any, user_id: Any) -> list[dict]:
     return chats
 
 
+def open_empty(database: Any, user_id: Any, title: str, protected: list[str]) -> tuple[dict, bool]:
+    result = database.client.rpc("open_empty_own_chat", {
+        "p_user": str(user_id), "p_title": title, "p_protect": protected,
+    }).execute().data
+    return result["chat"], result["created"]
+
+
+def start_draft(database: Any, user_id: Any, chat_id: str) -> Optional[dict]:
+    rows = _rows(_table(database).update({"empty_draft": False}).eq("user_id", str(user_id))
+                 .eq("id", chat_id).eq("empty_draft", True))
+    return rows[0] if rows else owned(database, user_id, chat_id)
+
+
 def create_chat(database: Any, user_id: Any, title: Any = None) -> Optional[dict]:
     return _insert(database, {"user_id": str(user_id), "title": clean_title(title) or NEW_CHAT})
 
@@ -164,7 +177,7 @@ def rename_chat(database: Any, user_id: Any, chat_id: Any, title: Any) -> Option
     clean = clean_title(title)
     if not clean or not owned(database, user_id, chat_id):
         return None
-    rows = _rows(_table(database).update({"title": clean})
+    rows = _rows(_table(database).update({"title": clean, "empty_draft": False})
                  .eq("user_id", str(user_id)).eq("id", str(chat_id)))
     return rows[0] if rows else None
 
@@ -174,7 +187,7 @@ def title_if_unnamed(database: Any, user_id: str, chat_id: str, title: str) -> s
     if not title or title in _UNTITLED:
         return None
     try:
-        rows = _rows(_table(database).update({"title": title})
+        rows = _rows(_table(database).update({"title": title, "empty_draft": False})
                      .eq("user_id", user_id).eq("id", chat_id).in_("title", _UNTITLED)
                      .is_("archived_at", "null").is_("deletion_requested_at", "null"))
     except Exception as error:  # noqa: BLE001 - conversation and upload still succeed
@@ -185,7 +198,7 @@ def title_if_unnamed(database: Any, user_id: str, chat_id: str, title: str) -> s
 
 def set_archived(database: Any, user_id: Any, chat_id: Any, archived: bool) -> Optional[dict]:
     """Keep the conversation in storage and change only its visibility."""
-    query = (_table(database).update({"archived_at": _now() if archived else None})
+    query = (_table(database).update({"archived_at": _now() if archived else None, "empty_draft": False})
              .eq("user_id", str(user_id)).eq("id", str(chat_id)))
     if not archived:
         query = query.is_("deletion_requested_at", "null")
@@ -237,7 +250,7 @@ def attach_project(database: Any, user_id: Any, chat_id: Any, arc_id: Any) -> Op
     if chat.get("arc_id"):
         return chat
     try:
-        rows = _rows(_table(database).update({"arc_id": str(arc_id)})
+        rows = _rows(_table(database).update({"arc_id": str(arc_id), "empty_draft": False})
                      .eq("user_id", str(user_id)).eq("id", str(chat_id))
                      .is_("arc_id", "null").is_("archived_at", "null"))
     except Exception as error:  # noqa: BLE001 - another chat holds this project (one per project)

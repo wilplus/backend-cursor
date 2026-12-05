@@ -321,7 +321,15 @@ done
 "${PSQL[@]}" -d postgres -c "CREATE DATABASE willab_vv_warmup_rehearsal" >/dev/null
 
 # lane name | DSN variable | database | modules
+CHAT=willab_iphone_chat_rehearsal
+"${PSQL[@]}" -d postgres -c "CREATE DATABASE $CHAT" >/dev/null || exit 1
+sql_file $CHAT tests/integration/iphone_chat_prerequisites.sql
+for m in an_untouched_chat_reopens_once a_person_searches_their_chat_messages; do
+  sql_file $CHAT migrations/$m.sql; sql_file $CHAT migrations/$m.sql
+done
+
 LANES=(
+  "iphone-chat|IPHONE_CHAT_REHEARSAL_DSN|willab_iphone_chat_rehearsal|tests/test_iphone_chat_drafts_postgres.py"
   "voice warm-up|VV_WARMUP_REHEARSAL_DSN|willab_vv_warmup_rehearsal|tests/test_vv_warmup_postgres.py"
   "private baseline|EXPERIMENT_BASELINE_REHEARSAL_DSN|willab_experiment_baseline_rehearsal|tests/test_experiment_baseline_postgres.py"
   "d5|COACH_GUIDANCE_REHEARSAL_DSN|willab_d3_d5|tests/test_mlc3_coach_inline_authoring_d5_postgres.py"

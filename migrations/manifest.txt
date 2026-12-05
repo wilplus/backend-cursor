@@ -584,3 +584,5 @@
 0546	a_swept_practice_is_not_read_again.sql
 0547	a_take_fragment_keeps_one_voxtral_example.sql
 0548	a_founder_chat_keeps_exact_clip_evidence.sql
+0549	an_untouched_chat_reopens_once.sql
+0550	a_person_searches_their_chat_messages.sql
