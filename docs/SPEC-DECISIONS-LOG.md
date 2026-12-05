@@ -18448,3 +18448,9 @@ The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AN
 6. Search requests matching messages in bounded pages, shows local chat and settings matches immediately and opens the selected message in its original thread.
 
 The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md), [Ideal Text](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ideal-text.md) and [Recording screens](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/recording-screens.md).
+
+**N763 · Keep the chat still when opening attachments and reading back** (founder, iPhone chat, 5 December 2026). Updates N700, N749 and N762.
+
+Remove the archived-chats shortcut and its space from the iPhone chat list. Load earlier messages for the open conversation automatically and keep the reader's place. An exhausted history has no prompt. Keep the native text field in place when the attachment menu opens or closes. Add **Add a principle** alongside the upload actions in eligible personal chats on iPhone and web. Keep the existing personal-principles access, consent and storage rules.
+
+The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md), [Principles](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/principles.md) and [Recording screens](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/recording-screens.md).
