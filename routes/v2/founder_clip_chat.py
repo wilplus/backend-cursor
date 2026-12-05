@@ -6,7 +6,7 @@ from flask import request, send_file
 from routes.admin import require_founder
 from routes.v2.blueprint import v2_bp
 from routes.v2.speaking_calibration import _json
-from services import founder_clip_chat
+from services import founder_clip_chat, real_take_training
 from services.db import db
 from services.processing_authorization import ProcessingAuthorizationError
 from services.rate_limits import llm_limit
@@ -20,7 +20,10 @@ _PATH = "/user/speaking-patterns/founder-chat"
 @require_founder
 def founder_chat_view():
     try:
-        case = founder_clip_chat.case_for(db, str(request.user_id), request.args)
+        curator = str(request.user_id)
+        if kind := request.args.get("activity"):
+            return _json(founder_clip_chat.activity_list(db, curator, kind, request.args.get("offset", "0")))
+        case = founder_clip_chat.case_for(db, curator, request.args)
         return _json(founder_clip_chat.view(db, case))
     except Refusal as error:
         return _json(error.body, error.status)
@@ -43,6 +46,18 @@ def founder_chat_write():
         return _json(error.body, error.status)
     except (ProcessingAuthorizationError, QuestionError) as error:
         return _json({"code": error.code, "error": str(error)}, error.status)
+
+
+@v2_bp.route(_PATH + "/training", methods=["POST"])
+@require_founder
+def founder_training_preview():
+    try:
+        body = request.get_json(silent=True)
+        if not isinstance(body, dict):
+            raise Refusal("INVALID_INPUT", "Choose a saved Take review.")
+        return _json(real_take_training.preview_or_export(db, str(request.user_id), body))
+    except Refusal as error:
+        return _json(error.body, error.status)
 
 
 @v2_bp.route(_PATH + "/audio/<event_id>", methods=["GET"])

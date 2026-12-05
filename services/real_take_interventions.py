@@ -56,7 +56,7 @@ _CUES = {
 _MAX_DEMO_CHARS = 850_000
 _MAX_GUIDED_MS = 15_000
 _TYPES = {"audio/wav", "audio/webm", "audio/mp4", "audio/ogg", "audio/mpeg"}
-_INSTRUCTION_PROMPT_VERSION = "real-take-instruction-v1"
+INSTRUCTION_PROMPT_VERSION = "real-take-instruction-v1"
 _INSTRUCTION_PROMPT = """Write one short, speakable instruction for a public-speaking exercise.
 Use the requested language and address the speaker directly. Ground the instruction in words
 from the fragment or the practice line. Use the supplied exercise and direction. When a pause
@@ -119,11 +119,32 @@ def propose(words: list[dict], nomination: dict | None, cues: dict | None = None
     return {
         "version": VERSION, "cue": cue,
         "rewrite": rewrite,
-        "delivery": instruction if cue else "",
+        "delivery": "",
         "appraisal": " ".join(filter(None, (premise, instruction))),
         "exercise": {"tool": tool, "direction": direction, "line": rewrite or bounded,
                      "instruction": instruction, "goal": goal,
                      "pause_after": boundary},
+    }
+
+
+def instruction_context(words: list[dict], plan: dict) -> dict | None:
+    """The serving input for the note writer, also used to build its examples."""
+    fragment = " ".join(word["text"] for word in words)
+    language = resolve_content_language(typed_message=fragment)
+    direction = plan["direction"]
+    boundary = plan.get("pause_after") if plan["tool"] == "pause" else None
+    if plan["tool"] == "pause" and (type(boundary) is not int or not 1 <= boundary < len(words)):
+        return None
+    default_instruction, _ = _CUES.get(direction, (("", ""), ("", "")))[language == "pl"]
+    return {
+        "language": language,
+        "fragment": fragment,
+        "practice_line": plan["line"],
+        "exercise": plan["tool"],
+        "direction": direction,
+        "pause_after": words[boundary - 1]["text"] if boundary else None,
+        "pause_before": words[boundary]["text"] if boundary else None,
+        "default_instruction": default_instruction,
     }
 
 
@@ -133,21 +154,9 @@ def draft_instruction(database: Any, take: dict, words: list[dict], proposal: di
     if plan["tool"] == "none":
         return proposal
 
-    cue = proposal["cue"]
-    fragment = " ".join(word["text"] for word in words)
-    boundary = plan["pause_after"]
-    context = {
-        "language": resolve_content_language(typed_message=fragment),
-        "fragment": fragment,
-        "practice_line": plan["line"],
-        "exercise": plan["tool"],
-        "direction": plan["direction"],
-        "pause_after": words[boundary - 1]["text"] if boundary else None,
-        "pause_before": words[boundary]["text"] if boundary else None,
-        "default_instruction": plan["instruction"],
-    }
+    context = instruction_context(words, plan)
     fallback = {**proposal, "instruction_draft": {"provider": "rules"}}
-    if not Config.MISTRAL_API_KEY or not Config.MISTRAL_MODEL:
+    if context is None or not Config.MISTRAL_API_KEY or not Config.MISTRAL_MODEL:
         return fallback
     authority = ProcessingAuthorizationService(database, mode="enforce")
     adapter = AuthorizedProviderAdapter(
@@ -171,12 +180,11 @@ def draft_instruction(database: Any, take: dict, words: list[dict], proposal: di
         return fallback
     return {
         **proposal,
-        "delivery": instruction if cue else proposal["delivery"],
         "exercise": {**plan, "instruction": instruction},
         "instruction_draft": {
             "provider": result.provider,
             "model": result.model,
-            "prompt_version": _INSTRUCTION_PROMPT_VERSION,
+            "prompt_version": INSTRUCTION_PROMPT_VERSION,
             "language": context["language"],
             "pause_after": context["pause_after"],
             "pause_before": context["pause_before"],
@@ -348,6 +356,7 @@ def preview(body: dict, scope: list[str], playback: dict, start: int, end: int, 
 
 
 def public_approved(approved_value: dict) -> dict:
+    approved_value = {key: value for key, value in approved_value.items() if key != "coverage"}
     data = approved_value.get("intervention")
     if not isinstance(data, dict):
         return approved_value

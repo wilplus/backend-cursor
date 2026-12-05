@@ -208,8 +208,31 @@ def suggest(deviation: dict[str, float], sigs: dict[str, list[dict[str, float]]]
     return best
 
 
+def _decision_evidence(suites, recordings, baseline, sigs, sources, devs, report):
+    from services.feedback_data_contract import content_hash
+    from services.vv_baseline import ready
+
+    comparisons = [{"pattern": pattern, "source_pair": sources[pattern, index], "signature": signature}
+                   for pattern, pairs in sigs.items() for index, signature in enumerate(pairs)]
+    pool = {clip: {"version": suite.get("version"), "cues": flat(suite)}
+            for clip, suite in library_suites(recordings).items()}
+    reference = "speaker_baseline" if isinstance(baseline, dict) and ready(baseline) else report["normalisation"]
+    return {
+        "source": "review_time_picker",
+        "rules": report["rules"],
+        "threshold": THRESHOLD,
+        "normalisation": reference,
+        "baseline_version": baseline.get("version") if reference == "speaker_baseline" else None,
+        "clips": {clip: {"vv_version": suite.get("version"), "measurements": flat(suite),
+                         "deviation": devs.get(clip) or {}, "suggestion": report["suggestions"].get(clip)}
+                  for clip, suite in suites.items() if isinstance(suite, dict)},
+        "library": {"revision": content_hash({"comparisons": comparisons, "pool": pool}),
+                    "comparisons": comparisons, "normalisation_clips": list(pool)},
+    }
+
+
 def for_recording(suites: dict[str, Any], recordings: list[dict],
-                  baseline: dict | None = None) -> dict:
+                  baseline: dict | None = None, *, retain_evidence: bool = False) -> dict:
     """Suggestions for every clip of one recording.
 
     Step 6. ``baseline`` is the speaker's stored VV baseline and wins when
@@ -223,10 +246,13 @@ def for_recording(suites: dict[str, Any], recordings: list[dict],
     own = bool(devs)
     if not devs:
         devs = _from_library(suites, recordings)
-    return {
+    report = {
         "rules": RULES_VERSION,
         "errors": {name: len(pairs) for name, pairs in sigs.items()},
         "baseline": own,
         "normalisation": "recording" if own else ("library" if devs else "none"),
         "suggestions": {clip: s for clip, d in devs.items() if (s := suggest(d, sigs, sources=sources))},
     }
+    if retain_evidence:
+        report["evidence"] = _decision_evidence(suites, recordings, baseline, sigs, sources, devs, report)
+    return report

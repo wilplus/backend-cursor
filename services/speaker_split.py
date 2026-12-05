@@ -26,6 +26,7 @@ Counts and splits only; nothing here reaches a speaker or a coach (AC-9).
 """
 from __future__ import annotations
 
+import hashlib
 import logging
 from typing import Any, Iterable, Optional
 
@@ -53,6 +54,29 @@ def speaker_splits(database: Any, owner_ids: Iterable[Any]) -> dict[str, str]:
         return {}
     return {str(owner): str(split) for owner, split in rows.items()
             if str(split) in SPLITS}
+
+
+def speaker_export_identity(database: Any, principal: str) -> tuple[str | None, str | None]:
+    """A split and purpose-scoped code for the same canonical speaker binding."""
+    try:
+        binding = (database.client.table("ml_speaker_principals").select("speaker_id")
+                   .eq("acquisition_principal_id", principal).limit(1).execute().data)
+        speaker_id = binding[0]["speaker_id"] if binding else None
+        if not speaker_id:
+            return None, None
+        assignments = (database.client.table("ml_speaker_split_assignments").select("split")
+                       .eq("speaker_id", speaker_id).eq("split_policy_version", SPLIT_POLICY_VERSION)
+                       .limit(1).execute().data)
+    except Exception:  # noqa: BLE001 - an unavailable binding must leave the export gated
+        _log.warning("Take export speaker binding read failed", exc_info=True)
+        return None, None
+    split = assignments[0].get("split") if assignments else None
+    if split not in SPLITS:
+        return None, None
+    # The canonical ID is a random UUID. Scope its hash to this export and
+    # leave the source ID, account and split policy hash inside the app.
+    digest = hashlib.sha256(f"willab-take-training-speaker-v1:{speaker_id}".encode()).hexdigest()
+    return split, f"spk_{digest[:24]}"
 
 
 def release_split_sources(database: Any, release_ids: Iterable[Any]) -> dict[str, str]:

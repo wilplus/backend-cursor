@@ -51,7 +51,10 @@ def test_real_take_preview_targets_are_scoped_to_ready_cues_after_observation(mo
             "sniper": [pace, pace], "pause": [0.18, 0.18], "pitch": [2.4, 2.4],
             "loudness": [-3, -3],
         }}})
-    assert real_take_reviews.open_take(database, "coach", "take")["matched_feedback"] == expected
+    first = real_take_reviews.open_take(database, "coach", "take")
+    assert first["matched_feedback"] == expected
+    assert "nominations" not in first
+    assert first["reviews"] == []
 
     update.append({
         "review_id": "review", "version": 0, "start_ms": 1000, "end_ms": 2300,
@@ -162,6 +165,7 @@ def test_exact_proposal_uses_one_supported_picker_cue(cue, delta, tool, directio
     assert (plan["tool"], plan["direction"]) == (tool, direction)
     assert plan["line"] == "Here's the decision."
     assert plan["instruction"] and plan["goal"] and draft["appraisal"]
+    assert draft["delivery"] == ""
     assert plan["pause_after"] == (2 if tool == "pause" else None)
 
 
@@ -221,6 +225,7 @@ def test_mistral_writes_the_exact_retry_instruction_after_the_source_permit(monk
     saved = interventions.draft_instruction(database, take, words, proposal)
     assert sequence == ["permit", "mistral"]
     assert saved["exercise"] == {**proposal["exercise"], "instruction": suggested}
+    assert saved["delivery"] == ""
     assert saved["instruction_draft"]["provider"] == "mistral"
     assert saved["instruction_draft"]["model"] == "mistral-small"
     assert saved["instruction_draft"]["prompt_version"] == "real-take-instruction-v1"
@@ -258,12 +263,13 @@ def test_waiting_room_saves_the_original_instruction_separately_from_the_coach_e
 
     database = SimpleNamespace(client=SimpleNamespace(rpc=rpc))
     monkeypatch.setattr(real_take_reviews, "_take", lambda *_args: take)
-    monkeypatch.setattr(real_take_reviews, "_source", lambda *_args: ([], WORDS, {"duration_ms": 4000}))
+    clips = [{"id": "unmarked", "start_offset_ms": 1000, "duration_ms": 200},
+             {"id": "marked", "start_offset_ms": 1300, "duration_ms": 1000}]
+    monkeypatch.setattr(real_take_reviews, "_source", lambda *_args: (clips, WORDS, {"duration_ms": 4000}))
     monkeypatch.setattr(real_take_reviews, "_events", lambda *_args: rows)
-    monkeypatch.setattr(real_take_reviews, "_nominations", lambda *_args: [])
     monkeypatch.setattr(interventions, "draft_instruction", draft)
     selection = {
-        "action": "observe", "kind": "error", "description": "My blind observation.",
+        "action": "observe", "kind": "error", "description": "My blind observation.", "blind": True,
         "start_ms": 1300, "end_ms": 2300, "command_id": str(uuid.uuid4()),
     }
     original = real_take_reviews.save(database, "coach", take_id, selection)
@@ -271,13 +277,47 @@ def test_waiting_room_saves_the_original_instruction_separately_from_the_coach_e
     assert calls == [["the", "decision."]]
     original_exercise = rows[0]["nomination"]["proposal"]["exercise"]
     corrected = {**original_exercise, "instruction": "Lean on the word ‘decision’."}
-    real_take_reviews.save(database, "coach", take_id, {
+    stamp = {"spot": "yes", "exercise": "yes", "note": "changed"}
+    approval = {
         "action": "approve", "review_id": original["review_id"], "version": 1, "command_id": str(uuid.uuid4()),
-        "intervention": {"exercise": corrected, "decision": "approve"},
+        "intervention": {"exercise": corrected, "decision": "approve"}, "stamps": stamp,
+    }
+    with pytest.raises(Refusal, match="REVIEW_CHANGED"):
+        real_take_reviews.save(database, "coach", take_id, {**approval, "coverage_fingerprint": "stale"})
+    real_take_reviews.save(database, "coach", take_id, {
+        **approval, "coverage_fingerprint": real_take_reviews._review_set(rows),
     })
     [review] = real_take_reviews._review_rows(rows)
     assert review["proposal"]["exercise"]["instruction"] == "Keep the decision together."
+    assert "picker_evidence" not in review
+    assert rows[0]["nomination"]["picker_evidence"]["source"] == "review_time_picker"
+    assert rows[0]["nomination"]["review_mode"] == "blind"
     assert review["versions"][0]["approved"]["intervention"]["exercise"] == corrected
+    assert review["versions"][0]["approved"]["stamps"] == stamp
+    assert real_take_reviews.current_coverage(rows)["approved"]["coverage"]["windows"] == [{
+        "snippet_id": "unmarked", "start_ms": 1000, "end_ms": 1200, "fragment": "Here's",
+    }]
+
+    follow_up = {**selection, "start_ms": 1000, "end_ms": 1200, "kind": "praise", "command_id": str(uuid.uuid4())}
+    praise = real_take_reviews.save(database, "coach", take_id, follow_up)
+    assert rows[-1]["nomination"]["review_mode"] == "follow_up"
+    assert real_take_reviews.current_coverage(rows) is None
+    with pytest.raises(Refusal, match="INVALID_REAL_TAKE_REVIEW"):
+        real_take_reviews.save(database, "coach", take_id, {
+            **approval, "review_id": praise["review_id"], "command_id": str(uuid.uuid4()),
+        })
+
+
+def test_real_take_words_keep_spoken_repetition_and_remove_duplicate_snippet_boundary():
+    snippets = [
+        {"words": [{"word": "say", "start": 1.0, "end": 1.2}, {"word": "no,", "start": 1.2, "end": 1.42}]},
+        {"words": [{"word": "no", "start": 1.21, "end": 1.43}, {"word": "no.", "start": 1.43, "end": 1.65}]},
+    ]
+    assert real_take_reviews._words(snippets) == [
+        {"text": "say", "start_ms": 1000, "end_ms": 1200},
+        {"text": "no,", "start_ms": 1200, "end_ms": 1420},
+        {"text": "no.", "start_ms": 1430, "end_ms": 1650},
+    ]
 
 
 def test_signed_exact_pause_preview_cannot_be_substituted_and_survives_text_edit(monkeypatch):

@@ -34,11 +34,27 @@ def test_a_moment_that_deviates_like_a_pair_is_suggested_as_its_error():
     sigs = picker.signatures(PAIR)
     assert list(sigs) == ["Rushing"]
     assert sigs["Rushing"][0]["articulation_rate_wpm"] > 0 > sigs["Rushing"][0]["pause_share"]
-    found = picker.for_recording(_recording({"fast": _suite(215, 0.01, pitch_range=2.0)}), PAIR)
+    recording = _recording({"fast": _suite(215, 0.01, pitch_range=2.0)})
+    found = picker.for_recording(recording, PAIR, retain_evidence=True)
     assert found["baseline"] is True and found["errors"] == {"Rushing": 1}
     rushed = found["suggestions"]["fast"]
     assert rushed["pattern"] == "Rushing" and rushed["score"] >= picker.THRESHOLD
     assert "articulation_rate_wpm" in rushed["cues"]
+
+    snapshot = found["evidence"]
+    frozen = snapshot["clips"]["fast"]
+    assert frozen["measurements"]["articulation_rate_wpm"] == 215
+    assert frozen["suggestion"] == rushed
+    assert "fast" not in picker.for_recording(recording, [])["suggestions"]
+    assert snapshot["library"]["revision"] != picker.for_recording(recording, [], retain_evidence=True)["evidence"]["library"]["revision"]
+    comparisons = snapshot["library"]["comparisons"]
+    sigs, sources = {}, {}
+    for pair in comparisons:
+        pattern = pair["pattern"]
+        signatures = sigs.setdefault(pattern, [])
+        sources[pattern, len(signatures)] = pair["source_pair"]
+        signatures.append(pair["signature"])
+    assert picker.suggest(frozen["deviation"], sigs, sources=sources) == rushed
 
 
 def test_the_kept_moment_is_the_one_the_pair_uses():
