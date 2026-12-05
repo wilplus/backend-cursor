@@ -14,7 +14,7 @@ from postgrest.exceptions import APIError
 from werkzeug.utils import secure_filename
 
 from config import Config
-from services import real_take_reviews
+from services import real_take_interventions, real_take_reviews
 from services.authorized_provider import AuthorizedProviderAdapter, ProviderCoordinates, protected_provider_scope
 from services.llm_config import SPEC_FOUNDER_CLIP_CHAT
 from services.processing_authorization import ProcessingAuthorizationService
@@ -67,6 +67,7 @@ class Case:
     evidence: dict | None = None
     audio_object_id: str | None = None
     take_approval_version: int | None = None
+    coverage: dict | None = None
 
 
 def _missing() -> Refusal:
@@ -116,7 +117,7 @@ def case_with_review(database, curator: str, values: Any) -> tuple[Case, dict | 
             raise _missing()
     _, words, playback = real_take_reviews._source(database, take)
     start, end = review["start_ms"], review["end_ms"]
-    selected = [word for word in words if word["start_ms"] >= start and word["end_ms"] <= end]
+    selected = real_take_interventions.selected_words(words, start, end)
     clip = {
         "title": f"Take {take['take_index']}" if take.get("take_index") is not None else "Take",
         "words": review["observation"]["words"], "observation": review["observation"]["description"],
@@ -125,8 +126,11 @@ def case_with_review(database, curator: str, values: Any) -> tuple[Case, dict | 
     revisions = [row for row in events if str(row["review_id"]) == review_id and row["version"] > 0]
     latest = revisions[-1] if revisions else None
     approved = latest["version"] if latest and not real_take_reviews._rejected(latest) else None
+    coverage = real_take_reviews.current_coverage(events)
+    if coverage and str(coverage["review_id"]) != review_id:
+        coverage = None
     case = Case(curator, review_id, clip, selected, take=take, audio_object_id=str(stored["id"]),
-                take_approval_version=approved)
+                take_approval_version=approved, coverage=coverage)
     return case, review, latest
 
 
