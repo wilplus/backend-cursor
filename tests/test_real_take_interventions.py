@@ -320,6 +320,40 @@ def test_real_take_words_keep_spoken_repetition_and_remove_duplicate_snippet_bou
     ]
 
 
+def test_real_take_opens_neutral_moments_in_spoken_order(monkeypatch):
+    take = {"id": "take", "user_id": "speaker", "recording_id": "recording", "take_index": 1,
+            "created_at": "2026-12-05", "granted_at": "2026-12-01"}
+    recording = {"user_id": "speaker", "session_v2_id": "take", "recording_origin": "willab_lab",
+                 "audio_url": "https://example.test/take.wav", "duration": 4}
+    windows = [
+        (2000, 1000, [("Keep", 1.76, 2.26), ("going.", 2.5, 2.75)]),
+        (3000, 1000, [("Done.", 3, 3.5)]),
+        (250, 1750, [("No,", 0.25, 0.5), ("no.", 0.5, 0.75), ("Keep", 1.75, 2.25)]),
+    ]
+    snippets = [
+        {"user_id": "speaker", "recording_id": "recording", "session_id": "take",
+         "start_offset_ms": start, "duration_ms": duration,
+         "words": [{"word": word, "start": a, "end": b} for word, a, b in tokens]}
+        for start, duration, tokens in windows
+    ]
+    database = SimpleNamespace(get_recording=lambda *_args, **_kwargs: recording,
+                               get_snippets_by_session=lambda *_args, **_kwargs: snippets)
+    monkeypatch.setattr(real_take_reviews, "_take", lambda *_args: take)
+    monkeypatch.setattr(real_take_reviews, "_events", lambda *_args: [])
+
+    opened = real_take_reviews.open_take(database, "coach", "take")
+
+    assert opened["reviews"] == []
+    assert "nominations" not in opened
+    assert opened["review_moments"] == [
+        {"start_ms": 250, "end_ms": 2250},
+        {"start_ms": 2500, "end_ms": 2750},
+        {"start_ms": 3000, "end_ms": 3500},
+    ]
+    assert [real_take_reviews._excerpt(opened["words"], span["start_ms"], span["end_ms"])
+            for span in opened["review_moments"]] == ["No, no. Keep", "going.", "Done."]
+
+
 def test_signed_exact_pause_preview_cannot_be_substituted_and_survives_text_edit(monkeypatch):
     monkeypatch.setattr(Config, "SUPABASE_JWT_SECRET", "synthetic-test-secret")
     rate = vv_suite.SAMPLE_RATE
