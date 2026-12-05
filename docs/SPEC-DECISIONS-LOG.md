@@ -18431,3 +18431,9 @@ The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AN
 Version 1.1 goes ahead without the standalone native dump screen in [frontend #1251](https://github.com/wilplus/frontend-cursor/pull/1251). Focus the next UX and UI work on the app that speakers can already use, starting with an audit of the existing experience.
 
 No rules page. This changes the scope of the iPhone release.
+
+**N761 · Review a whole Take one passage at a time in Chat** (founder, dev.willpowerlab chat, 5 December 2026). Extends N755 and N759.
+
+Open an eligible processed Take in Chat. Use its timed passages in recording order. Present a single passage with playback and an empty judgment. Save the coach's observation before offering the next unlabeled passage. Reopening the Take resumes at the first unsaved passage. The coach can open a saved observation to see the Picker's proposal and approve an example, or use the word selector to review different bounds.
+
+The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md) and [AI voice in practice](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ai-voice-practice.md).
