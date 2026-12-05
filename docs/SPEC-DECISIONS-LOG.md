@@ -18425,3 +18425,9 @@ Ask Right spot?, Right exercise? and Right note? separately, each with Yes, Chan
 Keep the review-time Picker measurements and example-library version. The writer export uses the inputs available to the live writer. Use a pseudonymous speaker key to keep one speaker’s Takes together. Verify the review, Library entry and download on a real eligible Take with the founder before using the data for training.
 
 The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md) and [AI voice in practice](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ai-voice-practice.md).
+
+**N760 · Drop the standalone native dump screen from iPhone 1.1** (founder, iPhone chat, 5 December 2026). Updates N661 item 1.
+
+Version 1.1 goes ahead without the standalone native dump screen in [frontend #1251](https://github.com/wilplus/frontend-cursor/pull/1251). Focus the next UX and UI work on the app that speakers can already use, starting with an audit of the existing experience.
+
+No rules page. This changes the scope of the iPhone release.
