@@ -3729,7 +3729,7 @@ golden eval set. Do not edit by hand: change the test or the eval, then run the 
 - **O9** When feedback is missing, the coach uses available passages and one relevant reviewed exercise.
 - **O10** Saved vocal observations reach the coach with the exact spoken passage from the selected Take.
 - **O11** A comparison uses the two requested recent Takes and gives its example in the reply text.
-- **O12** A missing clip can receive a speakable example with a delivery direction from words alone.
+- **O12** An assessment of delivery asks for a clip when only words are available.
 
 *Why:* Speaking Coach redesign and activation, 2026-11-18.
 

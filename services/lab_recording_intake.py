@@ -115,10 +115,16 @@ def parse_session_context(
 ) -> dict:
     """Build and validate the canonical session context from flat fields."""
     from services.intake_context import validate_intake_context_body
+    from services.project_naming import PROJECT_NAME_MAX_LENGTH
+    from services.speaking_intro_answers import short_topic
 
+    topic = form.get("topic")
+    if isinstance(topic, str) and len(topic.strip()) > PROJECT_NAME_MAX_LENGTH:
+        # Older clients kept the opening description in an unfinished upload.
+        topic = short_topic(topic) or "Practice"
     return validate_intake_context_body(
         {
-            "topic": form.get("topic"),
+            "topic": topic,
             "audience": form.get("audience"),
             "strategic_context": form.get("strategic_context"),
             "target_length_seconds": _optional_target_length(form),

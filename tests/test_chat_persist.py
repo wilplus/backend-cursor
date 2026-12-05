@@ -56,6 +56,29 @@ from tests.chat_route_fakes import CHOICE, USER, ChatRouteHarness
 class ChatTurnPersistsTests(ChatRouteHarness):
     __test__ = True
 
+    def test_a_persisted_introduction_can_name_its_chat_once(self):
+        from routes.v2 import coaching
+        from services import speaking_setup
+
+        chat = str(uuid.uuid4())
+        turn = {"question": "I’ll speak about weekend library opening hours.", "own_chat": chat,
+                "persist": True, "client_id": str(uuid.uuid4())}
+        with (
+            patch.object(coaching.config, "SPEAKING_COACH_ENABLED", True),
+            patch("services.own_chats.owned", return_value={"archived_at": None}),
+            patch("services.own_chats.touch"),
+            patch("services.speaking_setup.load", return_value=speaking_setup.initial_introduction("en")),
+            patch("services.speaking_intro_answers.propose_context", return_value={}),
+            patch("services.own_chats.title_if_unnamed", return_value="Weekend library opening hours") as title,
+        ):
+            first = self.post(turn).get_json()
+            again = self.post(turn).get_json()
+        self.assertEqual(first["own_chat_title"], "Weekend library opening hours")
+        self.assertTrue(again["replayed"])
+        self.assertEqual(again["own_chat_title"], first["own_chat_title"])
+        self.assertEqual(title.call_args.args[1:], (USER, chat, "Weekend library opening hours"))
+        title.assert_called_once()
+
     def test_a_completed_personal_turn_cannot_be_replayed_in_another_chat(self):
         chat_a, chat_b = str(uuid.uuid4()), str(uuid.uuid4())
         payload = {"question": "Can I close here?", "persist": True, "client_id": str(uuid.uuid4())}

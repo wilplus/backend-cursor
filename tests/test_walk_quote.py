@@ -91,11 +91,10 @@ DOUBT = "Sorry, I'm not really a numbers person, but revenue grew 18 percent thi
 def test_a_doubt_gets_one_quote_of_my_own_words_per_take(walk):
     store, picks, _ = walk
     db = _Db()
-    picks.append("S1")
+    picks.append("V")
     quote = wq.ask(db, "u", "t4", DOUBT)
-    assert quote == {"kind": "strength", "line": "That's your 💪 clear with numbers again.",
-                     "quote": "Walked the board through the budget. Nobody had a question left.",
-                     "said_on": "2026-10-14", "said": DOUBT, "first": True}
+    assert quote == {"kind": "vision", "line": "That's the voice of your 🔭 vision.",
+                     "quote": store.why["vision"], "said_on": None, "said": DOUBT, "first": True}
     assert wq.ask(db, "u", "t4", DOUBT)["quote"] == quote["quote"]
     assert wq.ask(db, "u", "t4", "It's just a small side project, okay?") is None
     wq.shown(db, "u", "t4")
@@ -108,7 +107,7 @@ def test_a_doubt_gets_one_quote_of_my_own_words_per_take(walk):
 def test_nothing_that_fits_means_no_quote(walk):
     _, picks, _ = walk
     db = _Db()
-    picks.extend([None, "S9"])
+    picks.extend([None, "S1"])
     assert wq.ask(db, "u", "t1", "We launch in March.") is None
     assert wq.ask(db, "u", "t2", DOUBT) is None
 
@@ -117,10 +116,10 @@ def test_not_here_lasts_until_the_switch_turns_it_on(walk):
     _, picks, _ = walk
     db = _Db()
     assert wq.set_on(db, "u", False) == {"available": True, "on": False}
-    picks.append("S1")
+    picks.append("V")
     assert wq.ask(db, "u", "t6", DOUBT) is None
     assert wq.set_on(db, "u", True) == {"available": True, "on": True}
-    assert wq.ask(db, "u", "t6", DOUBT)["line"] == "That's your 💪 clear with numbers again."
+    assert wq.ask(db, "u", "t6", DOUBT)["line"] == "That's the voice of your 🔭 vision."
 
 
 def test_no_ring_no_notebook_or_not_my_take(walk):

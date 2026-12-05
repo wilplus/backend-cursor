@@ -850,6 +850,55 @@ def test_record_again_is_available_after_ideal_text(generated):
     assert reply["row_metadata"]["review_focus"] == focus
 
 
+@pytest.mark.parametrize(("question", "expected"), [
+    ("i want to practice this whole take again", "You can practise the whole Take here."),
+    ("the whole Take", "You can practise the whole Take here."),
+    ("Chcę przećwiczyć całe nagranie jeszcze raz", "Możesz powtórzyć całe nagranie w tym czacie."),
+    ("Całe nagranie.", "Możesz powtórzyć całe nagranie w tym czacie."),
+])
+def test_whole_take_rehearsal_skips_the_previously_selected_fragment(question, expected):
+    database = FakeDB()
+    with patch("services.llm.chat_complete", side_effect=AssertionError("use the whole Take action")):
+        reply, _ = project_chat.answer(
+            database, USER, ARC, question, take_session_id=TAKE,
+            review_focus={"step": "feedback", "snippet_id": "s2"},
+            live_take_feedback=True, clip_reference="selected",
+        )
+    assert reply["answer"] == expected
+    assert reply["suggested_action"] == "record_again"
+    assert reply["row_metadata"]["arc_id"] == ARC
+    assert reply["row_metadata"]["take_session_id"] == TAKE
+    assert "coach_moment" not in reply["row_metadata"]
+
+
+@pytest.mark.parametrize("question", [
+    "How did I sound in the whole Take?", "Can you review the whole Take?",
+    "Play the whole Take", "I want to rehearse the opening again",
+])
+def test_whole_take_rehearsal_does_not_claim_review_or_fragment_requests(question):
+    assert not project_chat.wants_whole_take_rehearsal(question)
+
+
+def test_whole_take_rehearsal_uses_the_project_owned_by_the_current_personal_chat():
+    from services.chat_query import answer_chat
+
+    database = FakeDB()
+    with (patch("services.chat_query.thread_history", return_value=[]),
+          patch("services.chat_practice.speaking_rows", return_value=[]),
+          patch("services.own_chats.owned", return_value={"id": "my-chat", "arc_id": ARC}) as owned,
+          patch("services.llm.chat_complete", side_effect=AssertionError("use the whole Take action"))):
+        reply, _ = answer_chat(
+            database, user_id=USER, question="i want to practice this whole take again",
+            history=[], context={}, own_chat_id="my-chat",
+            app_config=SimpleNamespace(SPEAKING_COACH_ENABLED=True),
+            finalize=lambda response, intent: (response, intent),
+        )
+    owned.assert_called_once_with(database, USER, "my-chat")
+    assert reply["suggested_action"] == "record_again"
+    assert reply["row_metadata"]["arc_id"] == ARC
+    assert reply["row_metadata"]["take_session_id"] == TAKE
+
+
 def test_fragment_follow_ups_use_the_quoted_recording_when_the_first_reply_has_no_clip():
     database = FakeDB(audience="the board", goal="approve the plan")
     snippet = "cars"
@@ -1053,7 +1102,8 @@ def test_chat_recording_can_be_coached_in_an_owned_project_before_its_first_take
     assert database.takes.sessions[ARC] == []
 
 
-def test_successive_recorded_endings_and_a_typed_revision_use_the_latest_attempt():
+@pytest.mark.parametrize("deadline", [None, {"day": "2026-12-11", "time": "13:00", "zone": "Europe/Warsaw"}])
+def test_successive_recorded_endings_and_a_typed_revision_use_the_latest_attempt(deadline):
     database = FakeDB(audience="The board", goal="Approve the plan")
     first = "c89bbfcb-7efc-43b1-a06b-1fa99ea83df1"
     second = "026e028d-0a39-45c5-944e-dd3663c5a18f"
@@ -1069,7 +1119,10 @@ def test_successive_recorded_endings_and_a_typed_revision_use_the_latest_attempt
 
     def generate(**kwargs):
         prompt = json.loads(kwargs["user"])
-        assert prompt["project"] == {"topic": "Board update", "audience": "The board", "goal": "Approve the plan"}
+        expected_context = {"topic": "Board update", "audience": "The board", "goal": "Approve the plan"}
+        if deadline:
+            expected_context["deadline"] = deadline
+        assert prompt["project"] == expected_context
         assert "The old opening." not in kwargs["user"]
         assert "FOREIGN PROJECT SECRET" not in kwargs["user"]
         current = prompt["spoken_words"]
@@ -1096,7 +1149,10 @@ def test_successive_recorded_endings_and_a_typed_revision_use_the_latest_attempt
                 "client_created_at": f"2026-11-18T09:1{index}:00Z",
             })
             project_chat.clear_cache()
-            reply, _ = project_chat.answer(database, USER, ARC, words, take_session_id=TAKE, user_client_id=turn)
+            reply, _ = project_chat.answer(
+                database, USER, ARC, words, take_session_id=TAKE, user_client_id=turn,
+                talk_setup={"deadline": deadline},
+            )
             assert "coach_moment" not in reply["row_metadata"]
             assert reply["row_metadata"]["chat_voice_focus"] == {"source": "clip", "turn_id": turn, "playback": False}
             assert reply["row_metadata"]["coach_wording"]["words"]
@@ -1109,7 +1165,10 @@ def test_successive_recorded_endings_and_a_typed_revision_use_the_latest_attempt
 
         project_chat.clear_cache()
         typed = "My new ending is: please approve the pilot so we can start."
-        reply, _ = project_chat.answer(database, USER, ARC, typed, take_session_id=TAKE, user_client_id="new-typed-turn")
+        reply, _ = project_chat.answer(
+            database, USER, ARC, typed, take_session_id=TAKE, user_client_id="new-typed-turn",
+            talk_setup={"deadline": deadline},
+        )
         prompt = json.loads(model.call_args.kwargs["user"])
         assert prompt["question"] == typed
         assert prompt["recording_is_current_message"] is False

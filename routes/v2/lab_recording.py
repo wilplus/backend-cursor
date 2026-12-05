@@ -213,12 +213,20 @@ def v2_lab_presentation_extract():
             logger.error("presentation store failed: %s", se, exc_info=True)
             return jsonify({"code": "V2_ERROR", "error": "Could not store the presentation."}), 502
         slides = parsed["slides"]
+        chat_title = None
+        user_id, chat_id = getattr(request, "user_id", None), request.form.get("own_chat")
+        if user_id and chat_id and _is_valid_uuid(chat_id):
+            from services.own_chats import title_if_unnamed
+            from services.speaking_intro_answers import presentation_topic
+
+            chat_title = title_if_unnamed(db, str(user_id), chat_id, presentation_topic(slides, f.filename or ""))
         return jsonify({
             "slides": slides,
             "presentation_ref": presentation_ref,
             "slide_count": len(slides),
             "source": parsed["source"],
             "warnings": parsed.get("warnings") or [],
+            **({"own_chat_title": chat_title} if chat_title else {}),
         }), 200
     except Exception as e:
         logger.error("lab/presentation/extract failed: %s", e, exc_info=True)
@@ -599,6 +607,7 @@ def _analysis_response(
 
 def _duplicate_take_response(context: TakeProjectContext) -> dict[str, Any]:
     duplicate = context.duplicate_take or {}
+    intake = duplicate.get("intake_context")
     return {
         "duplicate": True,
         "session_id": duplicate.get("id"),
@@ -606,6 +615,7 @@ def _duplicate_take_response(context: TakeProjectContext) -> dict[str, Any]:
         "arc_id": context.project_id,
         "take_index": duplicate.get("take_index"),
         "take_count": duplicate.get("take_index"),
+        **({"topic": intake["topic"]} if isinstance(intake, dict) and intake.get("topic") else {}),
     }
 
 
@@ -686,6 +696,7 @@ def v2_lab_create_recording():
     if refused is not None:  # by invitation (N471): members only
         return jsonify(refused[0]), refused[1]
     session_id = None
+    topic = None
     try:
         form = request.form or {}
         user_id = getattr(request, "user_id", None)
@@ -709,8 +720,10 @@ def v2_lab_create_recording():
         upload = _prepare_lab_upload(form, project, user_id)
         persisted = _persist_lab_take(upload, user_id)
         session_id = persisted.session_id
+        topic = upload.session_context["topic"]
         payload, status = _analysis_response(upload, persisted, user_id)
         if status < 300:
+            payload["topic"] = topic
             _start_ai_voice(upload, persisted, user_id)
         _log_outcome(status, session_id, payload.get("state") or "accepted",
                      job=payload.get("job_id"))
@@ -738,6 +751,7 @@ def v2_lab_create_recording():
             "error": "That recording is taking longer than expected — "
                      "it's still processing, check back shortly.",
             "session_id": session_id,
+            **({"topic": topic} if topic else {}),
         }), 504
     except Exception as error:
         logger.error("lab/recordings POST failed: %s", error, exc_info=True)

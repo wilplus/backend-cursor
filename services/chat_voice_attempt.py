@@ -83,7 +83,7 @@ def receipt_payload(raw: object) -> dict | None:
 
 def _measure(audio: bytes, transcript: str, *, practice_words: list[dict] | None = None,
              language: str = "en", suite: bool = False, feedback: bool = False) -> dict:
-    """Measure a chat recording and include VV cues for retry or baseline use."""
+    """Measure a chat recording and its private delivery cues."""
     from services.audio_metrics import SAMPLE_RATE, analyze_pcm_window, decode_audio_to_pcm
     from services.plan_flow import MIN_VOICED_SEC
 
@@ -101,7 +101,7 @@ def _measure(audio: bytes, transcript: str, *, practice_words: list[dict] | None
                 from services.vv_suite import measure
                 kept = measure(pcm, transcript, language)
             except Exception:
-                log.warning("chat try suite was not measured", exc_info=True)
+                log.warning("chat recording suite was not measured", exc_info=True)
         if metrics.get("voiced_duration_sec", 0) < MIN_VOICED_SEC:
             return {"vv": kept} if kept else {}
         if feedback:
@@ -125,9 +125,7 @@ def _measure(audio: bytes, transcript: str, *, practice_words: list[dict] | None
 
 def analyze(database, user: str, audio: bytes, receipt: dict, *, baseline_sample: bool = False,
             feedback_sample: bool = False) -> dict:
-    """Keep the Take's measurements private and preserve the original spoken
-    words. A try after an intervention also keeps its VV suite on
-    ``metrics``, which is the attempt the reply compares."""
+    """Keep the original transcript and private VV suite with the saved recording."""
     from services import verbal_cues, voice_confidence
     from services.chat_practice import REPLY_ID
     from services.content_language import resolve_content_language
@@ -135,16 +133,9 @@ def analyze(database, user: str, audio: bytes, receipt: dict, *, baseline_sample
 
     transcript = receipt["transcript"]
     language = resolve_content_language(recording_language=receipt.get("language"), typed_message=transcript)
-    if receipt.get(REPLY_ID):
-        # The try after an intervention: its suite is stored with the attempt
-        # the reply reads. An ordinary message takes the other branch.
-        metrics = _measure(
-            audio, transcript, practice_words=receipt.get("words") or [],
-            language=language, suite=True)
-    elif baseline_sample or feedback_sample:
-        metrics = _measure(audio, transcript, language=language, suite=baseline_sample, feedback=feedback_sample)
-    else:
-        metrics = _measure(audio, transcript)
+    practice_reply = receipt.get(REPLY_ID)
+    metrics = _measure(audio, transcript, language=language, suite=True, feedback=feedback_sample,
+                       practice_words=receipt.get("words") if practice_reply else None)
     if metrics and voice_confidence.enabled():
         baseline, kind = voice_confidence.resolve_confidence_baseline(user, [], database=database)
         voice_confidence.attach_voice_confidence([{"metrics": metrics}], baseline=baseline, baseline_kind=kind)
@@ -159,5 +150,5 @@ def analyze(database, user: str, audio: bytes, receipt: dict, *, baseline_sample
         },
         "metrics": metrics,
         "delivery": delivery_description({"metrics": metrics}),
-        **({REPLY_ID: receipt[REPLY_ID]} if receipt.get(REPLY_ID) else {}),
+        **({REPLY_ID: practice_reply} if practice_reply else {}),
     }

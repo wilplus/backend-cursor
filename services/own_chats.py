@@ -40,6 +40,7 @@ TABLE = "own_chats"
 _COLUMNS = "id,title,arc_id,legacy_place,created_at,last_used_at,archived_at,deletion_requested_at"
 MAX_TITLE = 200
 NEW_CHAT = "New chat"
+_UNTITLED = (NEW_CHAT, "Nowy czat")
 #: The names a carried-on section starts with; the app shows them in the
 #: person's language until they are renamed.
 SECTION_TITLES = {"speaking": NEW_CHAT, "principles": "Principles", "will": "Will"}
@@ -166,6 +167,20 @@ def rename_chat(database: Any, user_id: Any, chat_id: Any, title: Any) -> Option
     rows = _rows(_table(database).update({"title": clean})
                  .eq("user_id", str(user_id)).eq("id", str(chat_id)))
     return rows[0] if rows else None
+
+
+def title_if_unnamed(database: Any, user_id: str, chat_id: str, title: str) -> str | None:
+    """One conditional write lets an earlier title or a manual rename win."""
+    if not title or title in _UNTITLED:
+        return None
+    try:
+        rows = _rows(_table(database).update({"title": title})
+                     .eq("user_id", user_id).eq("id", chat_id).in_("title", _UNTITLED)
+                     .is_("archived_at", "null").is_("deletion_requested_at", "null"))
+    except Exception as error:  # noqa: BLE001 - conversation and upload still succeed
+        logger.info("own_chats automatic title skipped: %s", type(error).__name__)
+        return None
+    return title if rows else None
 
 
 def set_archived(database: Any, user_id: Any, chat_id: Any, archived: bool) -> Optional[dict]:
