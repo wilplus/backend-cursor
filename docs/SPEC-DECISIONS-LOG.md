@@ -18464,3 +18464,13 @@ The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/b
 The attachment button opens the actions available in the active conversation while the native field keeps its place. The three-dot button opens the selected row’s actions. Keep Edit and Archive where allowed and remove Chat data from the iPhone row menu. Keep the existing chats and their data. Separate adjacent messages and keep the header, conversation and composer within their own space. Opening Chats keeps one appearance throughout the transition. Use the existing black-and-white WillpowerLab mark for waiting across the iPhone app, with reduced motion respected.
 
 The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md) and [Recording screens](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/recording-screens.md).
+
+**N766 · Review the whole Take blind before editing its coaching** (founder, dev.willpowerlab chat, 5 December 2026). Updates N761 and extends N759.
+
+In Chat, review the Take's own passages in recording order. Listen and choose Needs feedback, Strength, Nothing needed or Unsure. The coach can mark an additional passage by its words. Keep Picker choices and coaching drafts hidden until all of the Take's passages have a saved observation. Preserve those first observations independently from the proposals and edits.
+
+Then present the Needs feedback and Strength passages one at a time. Prefill the coaching text and applicable intervention parts. Give a strength its own praise text. Offer the proposed exercise, practice instruction and measurable target where supported. Include a rewording when useful. Where the source recording and voice-example permissions support it, offer a playable Voxtral example. The coach can change the exercise or text, record a delivery with the shared recorder, and use a video demonstration for passages without a fitting voice exercise. A coach's demonstration is a reference for an intervention. A later attempt by the original speaker supplies separate evidence of improvement.
+
+Accept saves the exact approval in Library and keeps the review moving in Chat. Keep skipped components out of the training download. Keep the saved blind judgments and the evidence available for offline evaluation. Public Will and VerbalB keep their existing provider routes.
+
+The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md) and [AI voice in practice](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ai-voice-practice.md).
