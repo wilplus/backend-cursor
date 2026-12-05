@@ -18458,3 +18458,9 @@ The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/b
 **N764 · Analyze an attached recording as a Take during Introduction** (founder, dev.willpowerlab chat, 5 December 2026). Extends N747 and updates N757. Sending audio via Upload a recording starts Take analysis in the same personal chat, including during Introduction.
 
 The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
+
+**N765 · Keep the iPhone chat controls and loading consistent** (founder, iPhone chat, 5 December 2026). Updates N749, N756 and N763.
+
+The attachment button opens the actions available in the active conversation while the native field keeps its place. The three-dot button opens the selected row’s actions. Keep Edit and Archive where allowed and remove Chat data from the iPhone row menu. Keep the existing chats and their data. Separate adjacent messages and keep the header, conversation and composer within their own space. Opening Chats keeps one appearance throughout the transition. Use the existing black-and-white WillpowerLab mark for waiting across the iPhone app, with reduced motion respected.
+
+The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md) and [Recording screens](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/recording-screens.md).
