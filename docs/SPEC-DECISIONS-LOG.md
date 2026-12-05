@@ -18389,3 +18389,21 @@ Put Chat beside Evals on the developer site. Keep the existing manual review, re
 First verify the selected Katie McLaughlin FOSDEM passage as an external audit example with the existing excerpt-level observation. Keep its approved example in the founder's Library and link to it after acceptance. The demonstration is a coach example. A recorded attempt by the original speaker supplies a retry outcome. A saved approval is available for separate evaluation.
 
 The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md).
+
+**N756 · iPhone chat controls and profile menu** (founder, iPhone device test, 4 December 2026). Extends N749. Give the chat and profile controls space from the screen edges and show the WillpowerLab mark without an outline. Show the existing hamburger menu entries directly in the profile menu above the language choices, with the same account permissions and actions. Increase the size of conversation text. Taps and screen changes should respond promptly. Native controls may be used for this.
+
+The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
+
+**N757 · Name the Introduction and keep Practice in the same chat** (founder, Speaking Coach chat, 4 December 2026). Updates N746, N747, N752 and N753.
+
+Every new personal chat starts with Introduction. Read the speaker’s typed or spoken description and any slides. Ask one natural follow-up about a missing detail. Take a short topic of up to four words from the description or the uploaded slides and use it to name an untitled chat. Speakers can rename the chat from the existing menu. Keep the full description with the conversation. Record the speaker’s goal, situation and starting readiness before offering Coaching. Confirm a mentioned deadline in the Introduction calendar.
+
+The shared mic sends short replies on Stop. The bubble retains the original recording and its transcript. Coaching highlights the same mic for an official Take. Show the uploaded deck across the pane, or Opening, Main points and Summary for a deckless Take. Save the official Take back in the same chat with its short topic and playback. A long topic from an older client can be repaired on save without asking for another recording. Without usable audio, ask for a clip. Keep feedback anchored in the speaker’s evidence.
+
+The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md), [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md), [Recording screens](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/recording-screens.md) and [Consent screens](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/consent-screens.md).
+
+**N758 · Use native iPhone controls in the chat thread** (founder, iPhone device test, 4 December 2026). Extends N749 and N756. When iOS presents the composer or another chat control, show one usable copy. The native composer owns the draft, attachment, microphone and send controls. Restore the web control when the installed app cannot provide the corresponding native state.
+
+Use native iOS buttons for Upload presentation, Tell me briefly and Load earlier messages in the chat thread. A chosen PDF follows the existing intake, the voice button starts the existing short introduction, and loading history keeps the reader’s place. Preserve each action’s existing availability and language.
+
+The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).

@@ -10,7 +10,7 @@ from utils.ids import is_uuid
 
 TABLE = "lounge_voice_replies"
 MAX_BYTES = 4 * 1024 * 1024
-MIMES = {"audio/webm", "audio/mp4", "audio/ogg", "audio/wav"}
+MIMES = {"audio/webm", "audio/mp4", "audio/ogg", "audio/wav", "audio/mpeg", "audio/x-m4a", "audio/aac", "audio/flac", "audio/x-wav"}
 
 
 def _message(database, user: str, turn: str, *, by_message_id: bool = False) -> dict:
@@ -61,9 +61,8 @@ def save(database, user: str, turn: str, raw: bytes, content_type: str, receipt:
         raise Refusal("VOICE_RECEIPT_INVALID", "This recording could not be verified.", 422)
     meta = row.get("metadata") or {}
     reference_sample = not meta.get("chat") and not meta.get("chat_practice_reply_id") and has_speech_timing(payload)
-    baseline_sample = reference_sample and meta.get("place") == "speaking"
-    feedback_sample = reference_sample and (baseline_sample or is_uuid(meta.get("chat_id")))
-    analysis = analyze(database, user, raw, payload, baseline_sample=baseline_sample, feedback_sample=feedback_sample)
+    baseline_sample = reference_sample and (meta.get("place") == "speaking" or is_uuid(meta.get("chat_id")))
+    analysis = analyze(database, user, raw, payload, baseline_sample=baseline_sample, feedback_sample=baseline_sample)
     if baseline_sample and (evidence := warmup_evidence(analysis)):
         # Keep the existing contribution key for the owner-locked insert and
         # erasure triggers. No chat prompt or self-report is involved.

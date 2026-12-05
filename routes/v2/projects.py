@@ -27,7 +27,6 @@ from services.project_deletion import (
 from services.project_archive import ProjectArchiveError, ProjectArchiveService
 from services.project_naming import (
     PROJECT_NAME_INVALID_MESSAGE,
-    PROJECT_NAME_MAX_LENGTH,
     normalize_project_name,
 )
 from services.project_rename import ProjectRenameError, ProjectRenameService
@@ -100,8 +99,7 @@ def _chat_project_scope(body: dict, user_id: str | None) -> tuple[dict | None, s
     chat = own_chats.owned(db, user_id, chat_id)
     if not chat or chat.get("archived_at") or chat.get("deletion_requested_at"):
         raise LookupError("Chat not found.")
-    topic = speaking_setup.load(db, user_id, chat_id).get("topic")
-    return chat, topic.strip() if isinstance(topic, str) else ""
+    return chat, speaking_setup.recording_topic(speaking_setup.load(db, user_id, chat_id))
 
 
 @v2_bp.route("/projects", methods=["POST"])
@@ -130,7 +128,7 @@ def v2_create_project():
     guest_token = None
     try:
         chat, saved_topic = _chat_project_scope(body, user_id)
-        name = saved_topic[:PROJECT_NAME_MAX_LENGTH].rstrip() or body.get("display_name") or body.get("topic") or "Presentation"
+        name = saved_topic or body.get("display_name") or body.get("topic") or "Presentation"
         try:
             display_name = normalize_project_name(name)
         except ValueError:

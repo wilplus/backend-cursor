@@ -20,9 +20,9 @@ O5  A source change, explicit invalidation or TTL expiry refreshes the derived
   O9  When feedback is missing, the coach uses available passages and one relevant reviewed exercise.
   O10 Saved vocal observations reach the coach with the exact spoken passage from the selected Take.
   O11 A comparison uses the two requested recent Takes and gives its example in the reply text.
-  O12 A missing clip can receive a speakable example with a delivery direction from words alone.
+  O12 An assessment of delivery asks for a clip when only words are available.
 PROVES   O11 -> test_last_two_recordings_get_one_sayable_line_in_speaking_coach_text
-         O12 -> test_missing_audio_can_offer_the_words_and_an_example_delivery
+         O12 -> test_delivery_question_with_only_a_transcript_asks_for_audio
          O1 -> test_routes_without_an_llm_classifier
          O2 -> test_sparse_and_rich_contexts_are_explicit
          O3 -> test_rich_context_is_owner_scoped_and_has_no_project_chat
@@ -231,12 +231,12 @@ def test_chat_librarian_uses_the_coach_before_private_legacy_context():
     assert response["answer"] == "A grounded answer."
 
 
-@pytest.mark.parametrize(("question", "expectation", "choice", "tip"), [
-    ("How do I sound to you?", "record a short clip", "General advice", "main point"),
-    ("jak mówię, twoim zdaniem?", "nagrać krótką próbkę", "Ogólna wskazówka", "najważniejszą myśl"),
-    ("How did I sound in my speech?", "record a short clip", "General advice", "main point"),
+@pytest.mark.parametrize(("question", "expectation", "old_advice_request"), [
+    ("How do I sound to you?", "record a short clip", "General advice"),
+    ("jak mówię, twoim zdaniem?", "Nagraj krótką próbkę", "Ogólna wskazówka"),
+    ("How did I sound in my speech?", "record a short clip", "Could you give me some general speaking tips?"),
 ])
-def test_a_typed_delivery_question_without_a_recording_offers_two_choices(question, expectation, choice, tip):
+def test_a_typed_delivery_question_without_a_recording_only_invites_a_clip(question, expectation, old_advice_request):
     from services import chat_query
 
     speaking_coach.clear_cache()
@@ -244,13 +244,13 @@ def test_a_typed_delivery_question_without_a_recording_offers_two_choices(questi
     history = [{"role": "assistant", "content": "Hi! How can I help?"}]
     with patch("services.llm.chat_complete", side_effect=AssertionError("no delivery generation without a recording")):
         offer, intent = chat_query._librarian(database, USER, question, history, _config())
-        advice, _ = chat_query._librarian(database, USER, choice, history, _config())
+        redirected, _ = chat_query._librarian(database, USER, old_advice_request, history, _config())
     assert intent == "speaking_coach"
     assert expectation in offer["answer"]
-    assert offer["suggested_actions"] == ["record_short_clip", "general_speaking_advice"]
+    assert offer["suggested_actions"] == ["record_short_clip"]
     assert offer["debug"]["model_calls"] == 0
-    assert tip in advice["answer"]
-    assert not advice.get("suggested_actions")
+    assert redirected["suggested_actions"] == ["record_short_clip"]
+    assert redirected["debug"]["model_calls"] == 0
 
 
 @pytest.mark.parametrize(("ask", "accepted", "heard"), [
@@ -277,17 +277,72 @@ def test_selected_chat_stays_silent_until_the_speaker_chooses_audio(ask, accepte
         assert heard in first["answer"]
         rows.append({"role": "bot", "kind": "text", "body": first["answer"], "metadata": first})
         ready = turn(accepted)
-    assert first["suggested_actions"] == ["record_short_clip", "general_speaking_advice"]
+    assert first["suggested_actions"] == ["record_short_clip"]
     assert ready["row_metadata"] == {"chat_recording_ready": True}
     assert database.takes.calls["many"] == 0
+
+
+@pytest.mark.parametrize(("messages", "language", "instruction"), [
+    (("I want to practice my speaking skills", "ok, where do I click to record?"), "en", "Tap the mic to record."),
+    (("Chcę poćwiczyć mówienie.", "Dobra, gdzie mam kliknąć, żeby nagrać?"), "pl",
+     "Naciśnij mikrofon, żeby zacząć nagrywać."),
+])
+def test_recording_requests_ready_the_take_mic_in_the_current_chat(monkeypatch, messages, language, instruction):
+    from services import chat_practice, chat_query, speaking_setup
+
+    monkeypatch.setattr(chat_practice.Config, "SUPABASE_JWT_SECRET", "setup-test-signer")
+    rows = []
+    chat_id = "current-chat"
+    database = SimpleNamespace(get_speaking_setup_rows=lambda *_: rows, get_lounge_messages_page=lambda *_, limit: rows)
+    monkeypatch.setattr("services.own_chats.rows_in_chat", lambda _db, user, selected, stored:
+                        stored if (user, selected) == (USER, chat_id) else [])
+    monkeypatch.setattr("services.chat_query._librarian", lambda *_args, **_kwargs: pytest.fail("Recording is a chat capability"))
+
+    def save(reply, _intent):
+        _, written = chat_query._chat_turn_rows(database, USER, "", reply["answer"], row_metadata=reply["row_metadata"],
+                                               scope_metadata={"chat_id": chat_id})
+        rows.insert(0, written[-1])
+        return reply
+
+    for text in messages:
+        reply = chat_query.answer_chat(
+            database, user_id=USER, question=text, history=[], context=None, own_chat_id=chat_id,
+            app_config=SimpleNamespace(SPEAKING_COACH_ENABLED=False), finalize=save,
+        )
+        assert reply["answer"] == instruction
+        assert reply["row_metadata"]["chat_recording_ready"] == "take"
+        assert reply["row_metadata"]["speaking_setup_chat"] == chat_id
+    assert speaking_setup.load(database, USER, chat_id) == {
+        "language": language, "open_deadline": False, "rehearsal_offer": False, "step": "practice",
+    }
+
+
+@pytest.mark.parametrize(("setup", "context", "last_reply"), [
+    ({"step": "audience", "topic": "Friday decision"}, None, {}),
+    ({}, {"review_focus": {"step": "practise", "snippet_id": "selected-fragment"}}, {}),
+    ({}, None, {"suggested_actions": ["record_short_clip"]}),
+])
+def test_recording_directions_keep_setup_answers_and_fragment_retries_on_the_short_mic(monkeypatch, setup, context, last_reply):
+    from services import chat_query
+
+    database = SimpleNamespace(get_lounge_messages_page=lambda *_, limit:
+                               [{"role": "bot", "kind": "text", "metadata": last_reply}])
+    monkeypatch.setattr("services.speaking_setup.load", lambda *_: setup)
+    monkeypatch.setattr("services.own_chats.rows_in_chat", lambda _db, _user, _chat_id, rows: rows)
+    reply = chat_query.answer_chat(
+        database, user_id=USER, question="Where do I click to record?", history=[], context=context,
+        own_chat_id="current-chat", app_config=_config(), finalize=lambda payload, _intent: payload,
+    )
+    assert reply["answer"] == "Tap the mic to record."
+    assert reply["row_metadata"] == {"chat_recording_ready": True}
 
 
 
 @pytest.mark.parametrize(("start", "topic", "audience", "goal", "steps", "skip"), [
     ("I need to prepare for a presentation", "A product launch", "Customers", "Try the beta",
-     ("What are you", "Who will", "What do you", "When will"), "Continue to Practice"),
+     ("What are you", "Who are you speaking to", "What do you", "When will"), "Continue to Practice"),
     ("Muszę przygotować się do prezentacji", "Premiera produktu", "Klienci", "Zapis na testy",
-     ("O czym", "Kto", "Co chcesz", "Kiedy"), "Przejdź do ćwiczeń"),
+     ("O czym", "Komu", "Co chcesz", "Kiedy"), "Przejdź do ćwiczeń"),
 ])
 def test_talk_setup_persists_in_the_selected_chat_and_can_be_reopened(
     monkeypatch, start, topic, audience, goal, steps, skip,
@@ -323,9 +378,11 @@ def test_talk_setup_persists_in_the_selected_chat_and_can_be_reopened(
         assert speaking_setup.load(database, USER, "other-talk") == {}
         assert speaking_setup.load(database, "other-speaker", active_chat) == {}
         assert speaking_setup.load(database, USER, active_chat)["audience"] == audience
-        assert send(skip)["row_metadata"]["coaching_mode"] == "practice"
+        assert send(skip)["row_metadata"]["coaching_mode"] == "coaching"
         edit = "Zmień termin wystąpienia" if "Muszę" in start else "Change speaking date"
-        assert "pick_talk_deadline" in send(edit)["suggested_actions"]
+        edit_reply = send(edit)
+        assert "pick_talk_deadline" in edit_reply["suggested_actions"]
+        assert edit_reply["row_metadata"]["coaching_mode"] == "coaching"
         assert send("2098-12-01")["row_metadata"]["speaking_setup"]["deadline"] == {"day": "2098-12-01"}
     assert speaking_setup.load(database, USER, active_chat)["goal"] == goal
 
@@ -342,10 +399,13 @@ def test_talk_setup_keeps_a_voice_introduction_and_calendar15_requires_an_exact_
     assert speaking_setup.parse_deadline("2026-10-25 02:15 Europe/Warsaw",
                                          datetime(2026, 10, 1, tzinfo=timezone.utc)) is None
     deadline = speaking_setup.parse_deadline("2026-12-02 13:00 Europe/Warsaw", now)
-    assert speaking_setup.mode({"step": "practice", "deadline": deadline}, now) == "calendar15"
-    assert speaking_setup.mode({"step": "practice", "deadline": deadline}, now - timedelta(seconds=1)) == "practice"
-    assert speaking_setup.mode({"step": "practice", "deadline": deadline}, now + timedelta(minutes=15)) == "practice"
-    assert speaking_setup.mode({"step": "practice", "deadline": {"day": "2026-12-02"}}, now) == "practice"
+    assert speaking_setup.mode({"step": "audience"}, now) == "introduction"
+    assert speaking_setup.mode({}, now, has_take=True) == "coaching"
+    for coaching in ({"step": "practice"}, {"introduction": True, "coaching_started": True, "step": "practice"}):
+        assert speaking_setup.mode({**coaching, "deadline": deadline}, now) == "calendar15"
+        assert speaking_setup.mode({**coaching, "deadline": deadline}, now - timedelta(seconds=1)) == "coaching"
+        assert speaking_setup.mode({**coaching, "deadline": deadline}, now + timedelta(minutes=15)) == "coaching"
+        assert speaking_setup.mode({**coaching, "deadline": {"day": "2026-12-02"}}, now) == "coaching"
 
     evidence = {"transcript": "Chcę opowiedzieć o nowym projekcie.", "language": "pl"}
     context = {"speaking_setup_intro": True}
@@ -354,8 +414,63 @@ def test_talk_setup_keeps_a_voice_introduction_and_calendar15_requires_an_exact_
     with patch("services.chat_voice_reference.resolve",
                return_value=Reference("clip", "", "turn", evidence, current_recording=True)):
         intro = speaking_setup.spoken_intro(None, USER, "turn", "edited caption", context, "chat", {}, [])
-    assert intro["answer"] == "Kto będzie Cię słuchać?"
+    assert intro["answer"] == "Komu chcesz o tym opowiedzieć?"
     assert intro["row_metadata"]["speaking_setup"]["topic"] == evidence["transcript"]
+
+
+@pytest.mark.parametrize(("introduction", "question"), [
+    ("I’ll be on stage. I’m talking about booking tools for libraries.",
+     "Who will be in the audience?"),
+    ("Będę mówić na scenie, chcę opowiedzieć o dłuższych godzinach otwarcia biblioteki.",
+     "Kto będzie na widowni?"),
+    ("Mój projekt dotyczy oszczędzania energii. Poprowadzę konsultację dla pracowników.",
+     "Z kim będziesz na konsultacji?"),
+    ("My consultation is one on one. I’ll talk about returning to work.",
+     "Who will you be speaking with?"),
+    ("Mam prezentację online o budżecie.", "Ile osób mniej więcej dołączy na żywo?"),
+    ("I’m giving an online presentation about pricing. About twenty people will join.",
+     "How many do you expect to have their cameras on?"),
+    ("My talk is on Zoom. Five colleagues will join with their cameras off. I’ll talk about booking tools.",
+     "Who’s joining online?"),
+    ("I’ll talk about training people to present online.",
+     "Who are you speaking to about this?"),
+    ("I'm presenting online about a survey of 20 people.",
+     "Roughly how many people will join live?"),
+])
+def test_setup_asks_one_audience_question_from_the_introduction(introduction, question):
+    from services import speaking_setup
+
+    reply = speaking_setup.respond(introduction, [], "chat", {"step": "topic", "language": "pl"}, "pl")
+    assert reply["answer"] == question
+    assert reply["suggested_actions"] == []
+    setup = reply["row_metadata"]["speaking_setup"]
+    assert setup["step"] == "audience"
+    assert setup["topic"] == introduction
+
+
+@pytest.mark.parametrize("edited_caption", [False, True])
+def test_personal_chat_uses_the_recorded_project_intro_for_its_audience_question(monkeypatch, edited_caption):
+    from services import chat_query
+    from services.chat_voice_reference import Reference
+
+    words = ("I'm going to talk about it briefly. The project is focused on helping sales representatives "
+             "actually manage their nerves and be well prepared for the representation of their company.")
+    evidence = {"transcript": words, "language": "en"}
+    database = SimpleNamespace(get_lounge_messages_page=lambda *_args, **_kwargs: [])
+    monkeypatch.setattr("services.own_chats.read_chats", lambda *_args: [{"id": "chat"}])
+    monkeypatch.setattr("services.speaking_intro_answers.propose_context", lambda *_args: {})
+    monkeypatch.setattr("services.chat_voice_reference.resolve", lambda *_args, **_kwargs:
+                        Reference("clip", "", "turn", evidence, current_recording=True))
+    monkeypatch.setattr("services.chat_query._librarian", lambda *_args, **_kwargs: pytest.fail("Setup owns this turn"))
+    reply = chat_query.answer_chat(
+        database, user_id=USER, question="I’m giving a presentation on Zoom." if edited_caption else words, history=[],
+        context={"speaking_setup_intro": True}, own_chat_id="chat", user_client_id="turn", app_config=_config(),
+        finalize=lambda payload, _intent: payload,
+    )
+    assert reply["answer"] == "Who are you speaking to about this?"
+    assert reply.get("suggested_actions", []) == []
+    assert reply["row_metadata"]["speaking_setup"]["topic"] == words
+
 
 def test_spoken_setup_answers_and_each_step_have_one_way_forward():
     from services import speaking_setup
@@ -377,9 +492,239 @@ def test_spoken_setup_answers_and_each_step_have_one_way_forward():
     setup = deadline["row_metadata"]["speaking_setup"]
     for value in ("Ustaw termin później", "2098-12-01"):
         ready = speaking_setup.respond(value, [], chat, setup, "pl")
+        if value == "2098-12-01":
+            assert ready["suggested_actions"] == ["calendar15_rehearsal"]
+            ready = speaking_setup.respond("Pomiń rozgrzewkę", [], chat, ready["row_metadata"]["speaking_setup"], "pl")
         assert ready["suggested_actions"] == ["continue_to_practice"]
         practice = speaking_setup.respond("Przejdź do ćwiczeń", [], chat, ready["row_metadata"]["speaking_setup"], "pl")
         assert practice["suggested_actions"] == ["start_first_recording"]
+        assert practice["row_metadata"]["chat_recording_ready"] == "take"
+
+
+@pytest.mark.parametrize("deck", [None, ["Slide title that is different from the speaker's topic"]])
+def test_new_chat_intro_carries_its_checklist_into_coaching(monkeypatch, deck):
+    from services import chat_practice, chat_query, speaking_setup
+    from services.chat_voice_reference import Reference
+
+    chat_id = "new-chat"
+    rows = []
+    database = SimpleNamespace(get_speaking_setup_rows=lambda *_args: rows,
+                               get_lounge_messages_page=lambda *_args, **_kwargs: rows)
+    monkeypatch.setattr(chat_practice.Config, "SUPABASE_JWT_SECRET", "introduction-test-signer")
+    monkeypatch.setattr("services.own_chats.read_chats", lambda *_args: [{"id": chat_id}])
+    monkeypatch.setattr("services.chat_query._librarian", lambda *_args, **_kwargs: pytest.fail("Introduction routes the turn"))
+    monkeypatch.setattr("services.speaking_intro_answers.propose_context", lambda *_args: {})
+
+    def save(payload, _intent):
+        _, written = chat_query._chat_turn_rows(database, USER, "", payload["answer"], row_metadata=payload["row_metadata"],
+                                               scope_metadata={"chat_id": chat_id})
+        rows.insert(0, written[-1])
+        return payload
+
+    def send(text, *, turn=None, **context):
+        reply = chat_query.answer_chat(database, user_id=USER, question=text, history=[], context=context,
+                                      own_chat_id=chat_id, user_client_id=turn, app_config=_config(), finalize=save)
+        return reply, speaking_setup.load(database, USER, chat_id)
+
+    reply, state = send("Continue to Coaching", introduction_start=True)
+    assert state["step"] == "topic" and reply["suggested_actions"] == []
+    assert reply["row_metadata"]["coaching_mode"] == "introduction"
+    if deck:
+        reply, state = send("Hi", speaking_setup_slides=deck)
+        assert reply["answer"] == "What do you want to focus on when you present these slides?"
+        assert "topic" not in state
+    topic = "I'll speak on stage about keeping the library open later."
+    if deck:
+        voice = Reference("clip", "", "turn", {"transcript": topic, "language": "en"}, current_recording=True)
+        monkeypatch.setattr("services.chat_voice_reference.resolve", lambda *_args, **_kwargs: voice)
+        reply, state = send("A different caption", turn="turn", introduction_voice=True, speaking_setup_slides=deck)
+    else:
+        reply, state = send(topic)
+    assert state["step"] == "audience" and state["topic"] == topic and state["setting"] == "stage"
+    assert state.get("slides") == deck and reply["answer"] == "Who will be in the audience?"
+    assert bool(state.get("introduced_with_slides")) == bool(deck)
+    for text, step in [("The library board", "goal"), ("Approve the late opening", "format"),
+                       ("Presentation", "duration"), ("Can I use a PDF for my slides?", "duration"),
+                       ("Five to seven minutes", "feeling"), ("Nervous about the questions", "deadline"),
+                       ("Set the date later", "readiness")]:
+        reply, state = send(text)
+        assert state["step"] == step
+    before_question = reply["answer"]
+    assert "Getting there" in reply["row_metadata"]["speaking_choices"]
+    reply, state = send("Getting there")
+    assert state["step"] == "ready" and state["readiness_before"] == "partly"
+    assert state["duration"] == {"min_seconds": 300, "max_seconds": 420}
+    assert reply["answer"].startswith("Introduction complete.")
+    assert state["deadline_deferred"] and reply["suggested_actions"] == ["continue_to_practice"]
+    assert speaking_setup.load(database, USER, "other-chat") == {}
+    reply, state = send("Continue to Coaching")
+    assert reply["row_metadata"]["coaching_mode"] == "coaching"
+    assert reply["row_metadata"]["chat_recording_ready"] == "take"
+    assert speaking_setup.coaching_context(state)["feeling"] == "Nervous about the questions"
+    assert speaking_setup.coaching_context(state)["format"] == "Presentation"
+    assert "readiness_before" not in speaking_setup.coaching_context(state)
+    reply, state = send("Finish practice")
+    assert reply["answer"] == before_question and state["step"] == "readiness_after"
+    reply, state = send("Nearly ready")
+    assert state["step"] == "practice" and state["readiness_change"] == "more_ready"
+    assert "more ready than when we started" in reply["answer"]
+    assert "chat_recording_ready" not in reply["row_metadata"]
+
+
+@pytest.mark.parametrize("language, opening, audience, goal, question", [
+    ("en", "I'll speak to the library board about weekend hours. I want them to approve a Sunday pilot.",
+     "the library board", "approve a Sunday pilot", "Where will you be speaking?"),
+    ("pl", "Będę mówić do rady biblioteki o godzinach otwarcia. Chcę, żeby zatwierdzili próbne otwarcie w niedzielę.",
+     "rady biblioteki", "zatwierdzili próbne otwarcie w niedzielę", "W jakiej sytuacji będziesz mówić?"),
+])
+def test_introduction_reuses_the_audience_and_goal_already_in_the_opening(language, opening, audience, goal, question):
+    from services import speaking_setup
+
+    reply = speaking_setup.introduction_reply(
+        opening, "chat", speaking_setup.initial_introduction(language), language,
+    )
+    state = reply["row_metadata"]["speaking_setup"]
+    assert state["audience"] == audience
+    assert state["goal"] == goal
+    assert state["step"] == "setting"
+    assert reply["answer"] == question
+
+
+@pytest.mark.parametrize("model_available", [True, False])
+def test_spoken_introduction_distinguishes_solo_practice_from_a_possible_later_video(monkeypatch, model_available):
+    from services import chat_query, speaking_setup
+    from services.chat_voice_reference import Reference
+
+    chat_id = "practice-alone"
+    background = "I needed a place to write, with enough room for a notebook and a lamp. " * 16
+    spoken = ("I’ll talk about why I chose this desk. " + background + "I’ll be talking to myself in my room. "
+              "It’s more like a reflective exercise. I just want to sound fluent and confident in English. "
+              "I might use it for a TikTok video later. I can rely on the notes I made yesterday.")
+    evidence = {"transcript": spoken, "language": "en"}
+    database = SimpleNamespace(get_lounge_messages_page=lambda *_args, **_kwargs: [])
+    monkeypatch.setattr("services.own_chats.read_chats", lambda *_args: [{"id": chat_id}])
+    monkeypatch.setattr("services.chat_voice_reference.resolve", lambda *_args, **_kwargs:
+                        Reference("clip", "", "turn", evidence, current_recording=True))
+
+    def read_context(**kwargs):
+        assert json.loads(kwargs["user"])["message"] == spoken
+        if model_available:
+            return SimpleNamespace(parsed={"intent": "answer", "recall": "", "topic_label": "Choosing a writing desk", "facts": [
+                {"field": "audience", "quote": "a TikTok video"},
+                {"field": "feeling", "quote": "I just want to sound fluent and confident in English"},
+                {"field": "topic", "quote": "why I chose this desk"},
+            ]})
+
+    monkeypatch.setattr("services.llm.chat_complete", read_context)
+
+    reply = chat_query.answer_chat(
+        database, user_id=USER, question="The team will hear it on Zoom.", history=[],
+        context={"speaking_setup_intro": True}, own_chat_id=chat_id, user_client_id="turn", app_config=_config(),
+        finalize=lambda payload, _intent: payload,
+    )
+    state = reply["row_metadata"]["speaking_setup"]
+    assert state["audience"] == "myself" and state["setting"] == "solo"
+    assert state["goal"] == "sound fluent and confident in English"
+    assert state["format"] == "reflective exercise"
+    assert len(state["topic_label"].split()) <= 4
+    if model_available:
+        assert state["topic_label"] == "Choosing a writing desk"
+        assert state["topic"] == "why I chose this desk"
+    assert "feeling" not in state
+    assert reply["answer"] == "How long do you want this practice recording to be?"
+
+    reply = speaking_setup.introduction_reply("I feel a bit nervous about hearing my voice.", chat_id, state, "en")
+    state = reply["row_metadata"]["speaking_setup"]
+    assert state["step"] == "duration" and state["feeling"] == "a bit nervous about hearing my voice"
+    reply = speaking_setup.introduction_reply("About two minutes.", chat_id, state, "en")
+    state = reply["row_metadata"]["speaking_setup"]
+    assert state["step"] == "deadline" and state["duration"] == {"min_seconds": 120, "max_seconds": 120}
+    assert reply["answer"] == "Do you have a date in mind for this recording?"
+
+
+def test_introduction_keeps_later_details_while_the_audience_is_still_unknown():
+    from services import speaking_setup
+
+    state = {**speaking_setup.initial_introduction("pl"), "topic": "Godziny otwarcia biblioteki", "step": "audience"}
+    reply = speaking_setup.introduction_reply(
+        "Będę mówić na scenie. Mam na wystąpienie pięć minut. Czuję się spokojnie.", "chat", state, "pl",
+    )
+    state = reply["row_metadata"]["speaking_setup"]
+    assert reply["answer"] == "Kto będzie na widowni?"
+    assert state["step"] == "audience" and "audience" not in state
+    assert state["duration"] == {"min_seconds": 300, "max_seconds": 300}
+    assert state["feeling"] == "spokojnie"
+    reply = speaking_setup.introduction_reply(
+        "Będę mówić do rady biblioteki. Chcę, żeby zatwierdzili próbne otwarcie w niedzielę.", "chat", state, "pl",
+    )
+    state = reply["row_metadata"]["speaking_setup"]
+    assert state["audience"] == "rady biblioteki" and state["step"] == "format"
+    reply = speaking_setup.introduction_reply("Prezentacja.", "chat", state, "pl")
+    assert reply["row_metadata"]["speaking_setup"]["step"] == "deadline"
+
+
+@pytest.mark.parametrize("speech, expected", [
+    ("I'll have 5–7 minutes.", {"min_seconds": 300, "max_seconds": 420}),
+    ("Mam na wystąpienie pół godziny.", {"min_seconds": 1800, "max_seconds": 1800}),
+    ("The meeting is 45 minutes. I speak for 2.5 minutes.", {"min_seconds": 150, "max_seconds": 150}),
+    ("I'm giving a twenty-five-minute talk.", {"min_seconds": 1500, "max_seconds": 1500}),
+    ("I have a 30-minute meeting on Friday.", None),
+])
+def test_speaking_duration_measures_the_speakers_slot(speech, expected):
+    from services.speaking_intro_answers import speech_duration
+
+    assert speech_duration(speech) == expected
+
+
+def test_introduction_can_use_facts_and_pause_for_a_side_question():
+    from services import speaking_intro_answers, speaking_setup
+
+    message = "I cover the pilot. The whole meeting is 45 minutes. Can I share slides?"
+    proposal = speaking_intro_answers._validated_proposal({
+        "intent": "side", "recall": "", "topic_label": "Launching our summer campaign",
+        "facts": [{"field": "topic", "quote": "I cover the pilot"},
+                  {"field": "resource", "quote": "I have practised the whole talk"},
+                  {"field": "duration", "quote": "The whole meeting is 45 minutes"}],
+    }, message)
+    reply = speaking_setup.introduction_reply(message, "chat", speaking_setup.initial_introduction("en"), "en",
+                                              proposal=proposal, turn="speaker-turn")
+    state = reply["row_metadata"]["speaking_setup"]
+    assert "Use the paperclip" in reply["answer"]
+    assert state["step"] == "audience" and state["topic"] == "I cover the pilot"
+    assert state["topic_label"] == "I cover the pilot"
+    assert not state.get("audience") and "resource" not in state and "duration" not in state
+    assert state["sources"]["topic"]["turn"] == "speaker-turn"
+
+
+def test_intro_readiness_skips_and_keeps_delivery_separate():
+    from services import speaking_setup
+
+    saved = {"introduction": True, "coaching_started": True, "step": "practice", "readiness_before": None}
+    reply = speaking_setup.coaching_readiness("Zakończ trening", "chat", saved, "pl")
+    pending = reply["row_metadata"]["speaking_setup"]
+    assert reply["answer"] == "Na ile czujesz, że możesz teraz wystąpić?"
+    assert "Mogę wystąpić" in reply["row_metadata"]["speaking_choices"]
+    assert speaking_setup.coaching_readiness("Mówiłem wolniej", "chat", pending, "pl") is None
+    after = speaking_setup.coaching_readiness("Mogę wystąpić", "chat", pending, "pl")["row_metadata"]["speaking_setup"]
+    assert after["readiness_after"] == "ready" and after["readiness_change"] is None
+
+
+def test_introduction_resumes_after_confirming_a_spoken_deadline():
+    from datetime import datetime, timezone
+
+    from services import speaking_setup
+
+    now = datetime(2026, 12, 4, tzinfo=timezone.utc)
+    chat = "deadline-intro"
+    intro = speaking_setup.initial_introduction("en")
+    reply = speaking_setup.introduction_reply("I have a talk on Friday about the new policy.", chat, intro, "en", now=now)
+    date = reply["row_metadata"]["speaking_setup"]
+    assert date["step"] == "deadline" and date["open_deadline"]
+    assert date["topic"].endswith("the new policy.")
+    reply = speaking_setup.introduction_reply("2026-12-11 13:00 Europe/Warsaw", chat, date, "en", now=now)
+    state = reply["row_metadata"]["speaking_setup"]
+    assert state["step"] == "audience" and state["deadline"]["time"] == "13:00"
+    assert reply["suggested_actions"] == []
 
 
 def test_archived_scope_retrieves_an_exactly_named_recording_or_waits_for_permission():
@@ -391,12 +736,15 @@ def test_archived_scope_retrieves_an_exactly_named_recording_or_waits_for_permis
         rows = [{"kind": "text", "role": "bot", "metadata": offer["row_metadata"]}]
         accepted = speaking_coach.personal_recording_scope(database, USER, "Include archived chats", rows, "en")
         named = speaking_coach.personal_recording_scope(database, USER, "How did I sound in Board Update?", [], "en")
+    with patch("services.own_chats.read_chats", return_value=chats[:1]):
+        no_clip, _, _ = speaking_coach.personal_recording_scope(database, USER, "How do I sound?", [], "en")
     assert offer["suggested_actions"] == ["include_archived_chats", "focus_this_chat"]
     assert scope == frozenset()
     assert accepted[0] is None
     assert accepted[2] == frozenset({"project-a"})
     assert named[0] is None
     assert named[2] == frozenset({"project-a"})
+    assert no_clip["suggested_actions"] == ["record_short_clip"]
     assert database.takes.calls["many"] == 0
 
 
@@ -949,26 +1297,12 @@ def test_last_two_recordings_get_one_sayable_line_in_speaking_coach_text():
     assert result[0]["answer"].split("\n\n")[-1] == "I recommend we start the pilot with support."
 
 
-def test_missing_audio_can_offer_the_words_and_an_example_delivery():
+def test_delivery_question_with_only_a_transcript_asks_for_audio():
     speaking_coach.clear_cache()
     take = _named_take("Pilot", "pilot", 1, "2026-11-21", "Zacznijmy w piątek.")
     database = _saved_projects(take)
 
-    def generate(**kwargs):
-        prompt = kwargs["system"]
-        assert "No recorded delivery observations are available" in prompt
-        source = _reference(prompt, "Zacznijmy w piątek.")
-        wording = kwargs["response_format_override"]["json_schema"]["schema"]["properties"]["wording"]
-        assert wording["properties"]["delivery"]["type"] == "string"
-        assert wording["properties"]["source"]["enum"] == [source]
-        return _result("Z samych słów prośba jest jasna. Spróbuj tak.", [source], wording={
-            "words": "Zacznijmy w piątek.", "delivery": "Zrób krótką pauzę przed „w piątek”.", "source": source,
-        })
-
-    with patch("services.llm.embed", return_value=None), patch("services.llm.chat_complete", generate):
+    with patch("services.llm.chat_complete", side_effect=AssertionError("a transcript has no vocal cues")):
         result = speaking_coach.answer(database, USER, "Czy na końcu brzmiałem pewnie?", app_config=_config())
     assert result is not None
-    assert not result[0].get("row_metadata")
-    assert result[0]["answer"].split("\n\n")[1:] == [
-        "Zacznijmy w piątek.", "Zrób krótką pauzę przed „w piątek”.",
-    ]
+    assert result[0]["suggested_actions"] == ["record_short_clip"]

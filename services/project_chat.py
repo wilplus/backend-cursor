@@ -121,6 +121,10 @@ class ProjectChatContext:
     cache_hit: bool = False
     retrieval_ms: int = 0
     db_reads: int = 0
+    deadline: Optional[dict] = None
+    setting: str = ""
+    speaker_feeling: str = ""
+    event_details: Optional[dict] = None
 
 
 @dataclass(frozen=True)
@@ -253,20 +257,28 @@ _RECORD_AGAIN = re.compile(
     r"nagrać (?:jeszcze raz|ponownie|kolejn\w* (?:take|nagranie))[?!. ]*$",
     re.IGNORECASE,
 )
-# Only an explicit request to rehearse the entire talk should close a passage offer.
-_WHOLE_TAKE = re.compile(
-    r"(?:(?:i want to|i would like to|i d like to|i will|let s|can i|could i) )?"
-    r"(?:practice|practise|rehearse|record|repeat) (?:the |this |my )?"
-    r"(?:whole|entire|full) (?:take|thing|talk|speech|presentation)(?: again)?"
-    r"|(?:(?:chce|chcialbym|chcialabym|moge) )?(?:(?:jeszcze raz|ponownie) )?"
-    r"(?:przecwiczyc|powtorzyc|nagrac) (?:cale nagranie|cale wystapienie|cala prezentacje|calosc)"
-    r"(?: jeszcze raz| ponownie)?"
-)
 _NEXT_TAKE_PRACTICE = re.compile(
     r"\b(?:practi[cs]\w*|rehears\w*|przećwicz\w*|poćwicz\w*)\b[^?!.]{0,70}\b"
     r"(?:(?:next|another) (?:take|recording)|(?:kolejn|następn)\w* nagrani\w*)\b",
     re.IGNORECASE,
 )
+_WHOLE_TAKE = r"(?:(?:the|this|my) )?(?:whole|entire|full) (?:take|recording|talk|presentation)"
+_WHOLE_TAKE_REHEARSAL = re.compile(
+    rf"(?:{_WHOLE_TAKE}|(?:a )?(?:new|another) (?:take|recording|practice)|"
+    rf"(?:(?:i want to|i d like to|can i|can we|let s|please) )?"
+    rf"(?:practi[cs]e|rehearse|record|repeat|redo|do) (?:{_WHOLE_TAKE}|(?:another|the next) take)"
+    rf"(?: (?:again|once more))?|"
+    r"(?:cale (?:nagranie|wystapienie)|cala prezentacje|nowe nagranie|"
+    r"(?:(?:chce|chcialbym|chcialabym|czy moge|mozemy) )?"
+    r"(?:przecwiczyc|pocwiczyc|powtorzyc|nagrac) (?:(?:jeszcze raz|ponownie) )?"
+    r"(?:cale (?:nagranie|wystapienie)|cala prezentacje|kolejne nagranie)(?: (?:jeszcze raz|ponownie))?))"
+)
+
+
+def wants_whole_take_rehearsal(question: str) -> bool:
+    return bool(_WHOLE_TAKE_REHEARSAL.fullmatch(normalize(question)))
+
+
 _ASKS_ABOUT_AUDIENCE = re.compile(r"\b(?:audience|listeners?|odbiorc\w*|słuchacz\w*)\b", re.IGNORECASE)
 _DELIVERY_REFLECTION = re.compile(
     r"\b(?:how (?:did|does) [^?.!]{1,65} sound|jak (?:wybrzm\w*|brzm\w*))\b",
@@ -1242,6 +1254,10 @@ def _prompt_context(context: ProjectChatContext, state: ProjectChatState, passag
             "topic": context.topic,
             "audience": context.audience,
             "desired_impact": context.goal,
+            **({"setting": context.setting} if context.setting else {}),
+            **({"speaker_reported_feeling": context.speaker_feeling} if context.speaker_feeling else {}),
+            **({"speaking_deadline": context.deadline} if context.deadline else {}),
+            **({"event_details": context.event_details} if context.event_details else {}),
             "audience_evidence": context.audience_evidence,
             "desired_impact_evidence": context.goal_evidence,
             "key_line": context.key_line,
@@ -2252,7 +2268,7 @@ def _route_chat_voice(database, context: ProjectChatContext, turn: str, question
         state = derive_state(context, context.project_rows, None)
         return _reply(context, state, text, extra_metadata=metadata), question, anchor
 
-    if _SHOW_IDEAL.search(question) or _RECORD_AGAIN.search(question):
+    if _SHOW_IDEAL.search(question) or _RECORD_AGAIN.search(question) or wants_whole_take_rehearsal(question):
         return None, question, anchor
     if clip_reference == "selected" and _dict(anchor).get("snippet_id"):
         return None, question, anchor
@@ -2274,7 +2290,10 @@ def _route_chat_voice(database, context: ProjectChatContext, turn: str, question
         )
         text, metadata = chat_voice_reference.feedback(
             reference, language, context.user_id, context.arc_id, take=context.take_session_id,
-            context={"topic": context.topic, "audience": context.audience, "goal": context.goal},
+            context={"topic": context.topic, "audience": context.audience, "goal": context.goal,
+                     **({"setting": context.setting} if context.setting else {}),
+                     **({"feeling": context.speaker_feeling} if context.speaker_feeling else {}),
+                     **({"deadline": context.deadline} if context.deadline else {})},
         )
         state = derive_state(context, context.project_rows, None)
         return _reply(context, state, text, extra_metadata=metadata), question, anchor
@@ -2354,14 +2373,6 @@ def _suggest_review_moment(database, context: ProjectChatContext, state: Project
 
 
 def _project_practice_transition(database, context, state, question, target_language, review):
-    if _WHOLE_TAKE.fullmatch(normalize(question)):
-        from services.chat_practice import end_for_whole_take
-
-        text = "Możesz nagrać kolejną próbę." if target_language == "pl" else "You can record another take."
-        return _reply(context, state, text, fast_path=True, extra_metadata={
-            "live_take_feedback": True, "suggested_action": "record_again",
-            **end_for_whole_take(context.project_rows, context.user_id),
-        })
     if proposal := _suggest_review_moment(database, context, state, question, target_language, review):
         return proposal
     user = context.user_id
@@ -2390,7 +2401,7 @@ def _project_practice_transition(database, context, state, question, target_lang
 def _resolve_reply_context(database, context, question, review_focus, user_client_id, clip_reference):
     from services import chat_voice_reference
 
-    if _WHOLE_TAKE.fullmatch(normalize(question)):
+    if wants_whole_take_rehearsal(question):
         return context, None, question, None
     cleared = clip_reference == "cleared"
     if cleared:
@@ -2415,6 +2426,20 @@ def _reply_state(database, context, review, clip_reference):
     if conversation:
         state = replace(state, phase=ConversationPhase.CONVERSATION, next_slot="", open_question=None)
     return state, open_question
+
+
+def _with_talk_setup(context: ProjectChatContext, talk_setup: dict) -> ProjectChatContext:
+    from services.speaking_setup import coaching_context
+
+    brief = coaching_context(talk_setup)
+    return replace(context, topic=_text(talk_setup.get("topic"), 240) or context.topic,
+                      audience=_text(talk_setup.get("audience"), 240) or context.audience,
+                      goal=_text(talk_setup.get("goal"), 240) or context.goal,
+                      setting=_text(talk_setup.get("setting"), 240),
+                      speaker_feeling=_text(talk_setup.get("feeling"), 240),
+                      deadline=brief.get("deadline"),
+                      event_details={key: brief[key] for key in ("format", "duration", "duration_status", "demand", "resource", "slides")
+                                     if key in brief})
 
 
 def answer(
@@ -2444,15 +2469,25 @@ def answer(
                 return reply
         raise
     if talk_setup:
-        context = replace(context, topic=_text(talk_setup.get("topic"), 240) or context.topic,
-                          audience=_text(talk_setup.get("audience"), 240) or context.audience,
-                          goal=_text(talk_setup.get("goal"), 240) or context.goal)
+        context = _with_talk_setup(context, talk_setup)
     from services import will_question
 
     context, reply, question, anchor = _resolve_reply_context(
         database, context, question, review_focus, user_client_id, clip_reference)
     if reply is not None:
         return reply
+    if wants_whole_take_rehearsal(question):
+        from services.chat_practice import end_for_whole_take
+
+        state, _ = _reply_state(database, context, True, None)
+        language = _target_language(context, question)
+        line = ("Możesz powtórzyć całe nagranie w tym czacie." if language == "pl"
+                else "You can practise the whole Take here.")
+        payload, intent = _reply(context, state, line, fast_path=True, extra_metadata={
+            "live_take_feedback": True, "suggested_action": "record_again",
+            **end_for_whole_take(context.project_rows, context.user_id),
+        })
+        return {**payload, "suggested_action": "record_again"}, intent
     review = _review_focus(database, context, anchor) if anchor else None
     if review and live_take_feedback:
         _fill_live_review(context, review)

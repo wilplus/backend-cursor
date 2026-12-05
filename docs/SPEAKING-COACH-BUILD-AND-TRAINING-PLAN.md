@@ -70,11 +70,11 @@ N741 makes the selected chat the default recording scope. A named recording or a
 
 N744 gives the coach one wording rule across chat, recorded replies and Take feedback. Write simply, using Steven Pinker as the reference for English and Mariusz Szczygieł for Polish. Name a detail the speaker can check and offer one concrete action when there is something to try. Keep spoken examples in the speaker’s own voice.
 
-### Setup in the chat
+### Introduction in the chat
 
-N746 puts the topic, audience, goal and deadline in the same personal chat. A request to prepare, an uploaded presentation or a deliberate spoken introduction can start Setup. The coach asks for one detail at a time. Continue to Practice is available on every step, and explains that more context can improve the fit of the feedback. The existing private voice reference continues to learn from ordinary authorized recordings under N734.
+N757 opens Introduction in every new personal chat. Read what the speaker says or types and any attached slides. Ask one natural question about a missing detail. Name an untitled chat with up to four words from the description or slide text, and keep the existing rename action. Preserve the full description in the conversation. The brief records the goal, the situation and the speaker’s own account of readiness before **Continue to Coaching**. The private voice reference learns from eligible authorized recordings under N734.
 
-The authenticated chat stores the speaker's answers and confirmed deadline in signed reply metadata for that conversation. A recording introduction supplies the words from its own saved clip. Draft slide extracts supply bounded context, and the same browser can hand the uploaded deck and saved details to the existing first Take flow. Setup context helps the coach understand the talk. Vocal observations still require an authorized recording and its delivery evidence.
+The authenticated chat stores the speaker's answers and confirmed deadline in signed reply metadata. A spoken reply stores its playable recording and transcript. Coaching opens the recorder with the chat’s deck or the three example slides. Finish the Take in that same chat. Vocal observations require an authorized recording and its delivery evidence. If the speaker asks how they sound and there is no usable recording, ask for a clip.
 
 The shared date picker accepts a date alone or a date with a time and time zone. The speaker can change it from chat. A confirmed future instant qualifies for Calendar15 during the final 15 minutes. The rehearsal entry, calendar synchronization and invitation delivery are planned in the following section.
 
@@ -82,7 +82,7 @@ The shared date picker accepts a date alone or a date with a time and time zone.
 
 Calendar15 sets up a short solo rehearsal with WillpowerLab just before a real speaking event. The speaker sets one deadline in the relevant chat and can use it independently of the multi-Take practice plan. Reuse the standalone date picker (N739) and add time and time zone. The calendar invitation is for the solo rehearsal. The earlier Plan, live coach booking and booking calendar are retired under N739. The General Design workstream owns the rehearsal presentation and final copy. This section is the mechanics proposal and test plan.
 
-#### Setup and editing
+#### Scheduling in Introduction and editing
 
 1. In a new chat, offer the deadline once the speaker identifies an upcoming talk, call or public appearance. The future Calendar15 entry can suggest a date and time given in natural language and confirm the resolved local time. If they only know the day, save it and leave Calendar15 unscheduled until they add the start time. A short action in the same chat also opens setup on demand. Chat, upload and recording stay available throughout.
 2. Show the saved deadline and proposed rehearsal interval together. When the speaker schedules a rehearsal, ask “Which email should I send the rehearsal invite to?” The first field starts empty. For every later rehearsal, ask again and show the last confirmed address as the editable suggestion. The confirmation shows the exact address and rehearsal time. One deliberate **Send invite** confirms both. Typing an address, accepting an earlier invite or opening the app does not authorize a new send. Retain the last confirmed address privately for the next suggestion.
