@@ -159,6 +159,9 @@ def v2_chats_list():
 @require_auth
 def v2_chats_read(thread_id):
     from services.chats import read
+    around = request.args.get("around")
+    if around:
+        return _run("read", lambda: read(db, str(request.user_id), thread_id, around=around))
     return _run("read", lambda: read(db, str(request.user_id), thread_id))
 
 

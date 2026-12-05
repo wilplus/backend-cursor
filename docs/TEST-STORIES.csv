@@ -832,6 +832,7 @@ O5 -> ChatLinksTest::test_as_a_user_without_any_ring_I_get_my_link_and_someone_j
 O6 -> ChatLinksTest::test_the_one_who_joined_sees_whose_link_it_was
 O7 -> ChatLinksTest::test_a_chat_left_without_its_people_gets_them_back
 O8 -> ChatLinksTest::test_a_message_reaches_the_other_persons_iphone","The join link, the chats' second slice (founder 2026-11-02: ""go, build the join link slice""); the intimacy rule (N328); joining is onboarding (N335 item 1)."
+tests/test_chat_message_search.py,Story,A member finds an older visible message in its original conversation.,,,
 tests/test_chat_persist.py,Story,"As a speaker, I want every chat turn saved with its buttons, so that my chat bubbles never disappear when I reload.","O1  POST /v2/chat/query with persist writes my row and the bot's row,
 with the bot's choices in its metadata; posting the same turn again
 writes the same two ids, so the table keeps it once.
@@ -2019,6 +2020,7 @@ test_the_praat_guide_is_slower_and_longer_when_asked,
 test_a_longer_hedgier_line_is_refused,
 test_their_voice_is_cloned_only_for_the_call_and_a_refusal_is_not_replaced,
 test_delivery_directions_change_the_audio_without_rewriting (N723).",
+tests/test_iphone_chat_drafts_postgres.py,Story,A speaker can open New chat twice and keep every draft they have already started.,Overlapping requests share one untouched draft. Sent messages and unfinished edits keep their own chat.,,
 tests/test_iphone_m4a_take.py,Story,"As a speaker recording in the iPhone app, I want my Take (an m4a the phone writes itself, N655, N662) to be heard like a web Take, so that it reaches the Ideal Text and the feedback. (Critical path: record.)","O1  An iPhone m4a, whose index sits at the END of the file as iOS writes
 it, passes the no-speech gate and decodes in full: before, ffmpeg read
 it from stdin, found nothing, and the gate refused it as ""no_audio"".

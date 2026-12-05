@@ -525,7 +525,29 @@ def _words(database: Any, thread_id: str, rows: list[dict]) -> dict[str, str]:
             if a.get("words")}
 
 
-def read(database: Any, user_id: Any, thread_id: Any, *, preview: bool = False) -> dict:
+def visible_to_member(row, me, unheard):
+    from services import join_questions
+    from services.take_door import mine_only
+    return not (_held(row) or unheard(row) or join_questions.hidden(row, me) or mine_only(row, me))
+
+
+def _around_message(database, thread, identifier, latest):
+    """Include the selected older message and its neighbors in the real thread."""
+    if not _uuid(identifier) or any(str(row["id"]) == identifier for row in latest):
+        return latest
+    def query():
+        return _table(database, MESSAGES).select("id,author_member_id,kind,body,meta,created_at").eq("thread_id", thread)
+    target = _rows(query().eq("id", identifier).limit(1))
+    if not target:
+        return latest
+    at = target[0]["created_at"]
+    older = _rows(query().lte("created_at", at).order("created_at", desc=True).order("id", desc=True).limit(16))
+    newer = _rows(query().gte("created_at", at).order("created_at").order("id").limit(16))
+    unique = {row["id"]: row for row in [*latest, *older, *newer, *target]}
+    return sorted(unique.values(), key=lambda row: (row["created_at"], str(row["id"])), reverse=True)
+
+
+def read(database: Any, user_id: Any, thread_id: Any, *, preview: bool = False, around: str | None = None) -> dict:
     """GET /v2/chats/<id>/messages: {"messages": [...], "joined_through":
     the first name of whose link the caller joined through, or null}
     (services/chat_links.py), oldest first."""
@@ -542,6 +564,8 @@ def read(database: Any, user_id: Any, thread_id: Any, *, preview: bool = False) 
                    .select("id,author_member_id,kind,body,meta,created_at")
                    .eq("thread_id", thread).order("created_at", desc=True)
                    .limit(_MAX_MESSAGES))
+    if around:
+        newest = _around_message(database, thread, around, newest)
     # What the person the caller blocked sent while blocked never reaches
     # them (N466 item 2).
     spans = chat_safety.spans_by_member(database, [str(me["id"])]).get(str(me["id"]), [])
@@ -549,9 +573,8 @@ def read(database: Any, user_id: Any, thread_id: Any, *, preview: bool = False) 
     from services import join_questions
     newest = join_questions.as_read(newest)  # N631: a day never chosen is never on the card
     # A Take made here is tagged for its speaker only (services/take_door.py).
-    from services.take_door import doors, mine_only
-    newest = [r for r in newest if not _held(r) and not unheard(r)
-              and not join_questions.hidden(r, str(me["id"])) and not mine_only(r, str(me["id"]))]
+    from services.take_door import doors
+    newest = [r for r in newest if visible_to_member(r, str(me["id"]), unheard)]
     if not preview:
         _mark_demo_question(database, thread, newest)
     # These are independent read-only decorations of the already-filtered

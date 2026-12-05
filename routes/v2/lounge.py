@@ -69,6 +69,21 @@ def v2_user_lounge_moment_get(snippet_id):
     return response
 
 
+@v2_bp.route("/user/chat-message-search", methods=["POST"])
+@require_auth
+def v2_user_chat_message_search():
+    from services.chat_message_search import search
+    body = request.get_json(silent=True) or {}
+    if not isinstance(body, dict):
+        return jsonify({"code": "INVALID_INPUT", "error": "Invalid search."}), 400
+    try:
+        response = jsonify(search(db, str(request.user_id), body.get("q"), body.get("cursor")))
+        response.headers["Cache-Control"] = "private, no-store"
+        return response
+    except ValueError as error:
+        return jsonify({"code": "INVALID_INPUT", "error": str(error)}), 400
+
+
 @v2_bp.route("/user/lounge/messages", methods=["GET"])
 @require_auth
 def v2_user_lounge_messages_get():
@@ -113,6 +128,16 @@ def v2_user_lounge_messages_get():
             placed_page,
             validate_before_cursor,
         )
+
+        target = request.args.get("target")
+        if target is not None:
+            from routes.v2.common import _is_valid_uuid
+            from services.chat_message_search import focused_lounge_message
+            thread = request.args.get("thread")
+            if not _is_valid_uuid(target) or not thread or not _is_valid_uuid(thread):
+                return jsonify({"code": "INVALID_INPUT", "error": "Invalid message target."}), 400
+            found = focused_lounge_message(db, str(request.user_id), thread, target)
+            return jsonify({"messages": found, "has_more": False, "oldest_cursor": None}), 200
 
         limit = parse_limit(request.args.get("limit"))
         try:
