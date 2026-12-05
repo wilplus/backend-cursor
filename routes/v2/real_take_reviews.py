@@ -29,7 +29,7 @@ def waiting_room_real_take(take_id):
     curator = str(request.user_id)
     try:
         if request.method == "GET":
-            return _json(real_take_reviews.open_take(db, curator, take_id))
+            return _json(real_take_reviews.open_take(db, curator, take_id, guided=request.args.get("guided") == "1"))
         body = request.get_json(silent=True)
         if not isinstance(body, dict):
             return _json({"code": "INVALID_REAL_TAKE_REVIEW"}, 400)
