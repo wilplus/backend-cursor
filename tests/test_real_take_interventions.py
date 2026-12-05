@@ -409,3 +409,91 @@ def test_rejection_requires_reason_and_keeps_example_out_of_active_revision():
     rejected = interventions.approved({**admission, "reason": "The original already works."}, SCOPE, len(WORDS))
     assert real_take_reviews._rejected({"approved": {"intervention": rejected}})
     assert "example" not in rejected
+
+
+def test_guided_pass_keeps_drafts_private_and_praise_has_no_exercise(monkeypatch):
+    take = {"id": str(uuid.uuid4()), "recording_id": str(uuid.uuid4()), "user_id": "speaker",
+            "created_at": "2026-12-05", "take_index": 1, "granted_at": "2026-12-01", "grant": "grant"}
+    clips = [{"id": "first", "start_offset_ms": 1000, "duration_ms": 300},
+             {"id": "second", "start_offset_ms": 1300, "duration_ms": 1000}]
+    source = (clips, WORDS, {"duration_ms": 2300})
+    rows = []
+    monkeypatch.setattr(real_take_reviews, "_take", lambda *_: take)
+    monkeypatch.setattr(real_take_reviews, "_source", lambda *_: source)
+    monkeypatch.setattr(real_take_reviews, "_events", lambda *_: rows)
+    monkeypatch.setattr(real_take_reviews, "_better_takes", lambda *_: [])
+    monkeypatch.setattr(real_take_reviews.vv_baseline, "load", lambda *_: None)
+    monkeypatch.setattr(voice_feedback_features, "targets_for_review", lambda *_: {})
+    monkeypatch.setattr(Config, "MISTRAL_API_KEY", None)
+
+    def mark(start, end, kind, description):
+        values = real_take_reviews._observe(None, "coach", take, rows, source, {
+            "start_ms": start, "end_ms": end, "kind": kind, "description": description, "guided": True, "blind": True,
+        })
+        rows.append({**{key.removeprefix("p_"): value for key, value in values.items()},
+                     "review_id": values["p_review"], "start_ms": start, "end_ms": end})
+        return values["p_review"]
+
+    review_id = mark(1000, 1280, "praise", "The opening draws me in.")
+    [original] = rows
+    assert original["observation"]["description"] == "The opening draws me in."
+    assert original["nomination"]["proposal"]["exercise"]["tool"] == "rehearse"
+    incomplete = real_take_reviews.open_take(None, "coach", take["id"])
+    assert incomplete["blind_pass_complete"] is False
+    assert incomplete["reviews"][0]["proposal"] is incomplete["reviews"][0]["coaching"] is None
+    with pytest.raises(Refusal, match="BLIND_PASS_INCOMPLETE"):
+        real_take_reviews.save(None, "coach", take["id"], {"action": "preview_example", "review_id": review_id})
+    with pytest.raises(Refusal, match="BLIND_PASS_INCOMPLETE"):
+        real_take_reviews.save(None, "coach", take["id"], {
+            "action": "approve", "review_id": review_id, "command_id": str(uuid.uuid4()), "version": 1,
+        })
+
+    control = mark(1300, 2300, "control", "")
+    assert all(row["nomination"]["review_mode"] == "blind" for row in rows)
+    complete = real_take_reviews.open_take(None, "coach", take["id"])
+    assert complete["blind_pass_complete"] is True
+    assert complete["reviews"][0]["coaching"]["exercise"]["tool"] == "none"
+    assert "Here's" in complete["reviews"][0]["coaching"]["coaching_text"]
+    assert complete["reviews"][1]["coaching"] is None
+    with pytest.raises(Refusal, match="INVALID_REAL_TAKE_REVIEW"):
+        real_take_reviews.save(None, "coach", take["id"], {"action": "preview_example", "review_id": control})
+
+    video = {"content_type": "video/webm", "video": base64.b64encode(b"\x1a\x45\xdf\xa3fixture").decode()}
+    approval = real_take_reviews._approve(None, "coach", take, rows, source, {
+        "review_id": review_id, "version": 1, "coaching_text": "Keep the inviting start.", "coaching_text_stamp": "changed",
+        "stamps": {"spot": "yes", "exercise": "yes", "note": "skip"},
+        "intervention": {"decision": "approve", "exercise": interventions.empty_exercise()}, "coach_video": video,
+    })["p_approved"]
+    assert approval["coach_video"] == video
+    summary = interventions.public_approved(approval)
+    assert summary["has_coach_video"] and "coach_video" not in summary
+    rows.append({"review_id": review_id, "version": 1, "approved": approval})
+    assert real_take_reviews.save(None, "coach", take["id"], {
+        "action": "read_video", "review_id": review_id, "version": 1,
+    }) == video
+
+
+def test_guided_voxtral_uses_the_reviewed_window_inside_the_authorized_snippet(monkeypatch):
+    from services import ai_voice_voxtral as voxtral
+
+    take = {"user_id": "speaker", "arc_id": "project", "id": "take"}
+    snippet = {"id": "snippet", "start_offset_ms": 1000, "duration_ms": 3000}
+    assert real_take_reviews._voxtral_snippet([snippet], 1200, 3600, within=True) == snippet
+    assert real_take_reviews._voxtral_snippet([snippet], 800, 3600, within=True) is None
+    source = {"start_ms": 1000, "end_ms": 4000, "audio_object_id": "source"}
+    plan = interventions.propose(WORDS, None)["exercise"]
+    calls = []
+    monkeypatch.setattr(real_take_reviews, "_take", lambda *_: take)
+    monkeypatch.setattr(voxtral, "prepare", lambda *_: {"state": "ready"})
+    monkeypatch.setattr(voxtral, "original", lambda *_args, **_kwargs: {"state": "ready", "claim_id": "saved-claim"})
+    monkeypatch.setattr(voxtral, "_scope", lambda *_: (take, snippet, source))
+
+    def render(_database, actual_take, reference, line, **kwargs):
+        calls.append((actual_take, reference, line, kwargs["claim_id"]))
+        return {"audio": "preview"}
+
+    monkeypatch.setattr(voxtral, "render", render)
+    database = SimpleNamespace(get_confident_voice_practice_by_moment=lambda *_: {"id": "practice"})
+    assert real_take_reviews._shared_voxtral_preview(database, take, snippet, {"voxtral": "corrected", "exercise": plan},
+                                                    WORDS, 1200, 3600)["source_claim_id"] == "saved-claim"
+    assert calls == [(take, {**source, "start_ms": 1200, "end_ms": 3600}, plan["line"], "saved-claim")]

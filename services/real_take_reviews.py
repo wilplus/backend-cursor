@@ -29,6 +29,7 @@ APPROVED_FIELDS = ("rewrite", "delivery", "appraisal")
 STAMP_FIELDS = ("spot", "exercise", "note")
 STAMP_CHOICES = ("yes", "changed", "skip")
 NO_EXERCISE_JUDGMENTS = ("praise", "control")
+COACHING_JUDGMENTS = ("error", "praise")
 
 
 def _unavailable():
@@ -162,16 +163,16 @@ def erase_withdrawn(database, principal):
     _table(database, TABLE).delete().eq("principal_id", principal).not_.is_("withdrawn_at", "null").execute()
 
 
-def _scope_events(database, curator, take_ids):
-    return (_table(database, TABLE).select("*").eq("curator_id", curator)
+def _scope_events(database, curator, take_ids, fields="*"):
+    return (_table(database, TABLE).select(fields).eq("curator_id", curator)
             .in_("take_id", take_ids).order("version").order("review_id"))
 
 
-def _events(database, curator, takes):
+def _events(database, curator, takes, fields="*"):
     if not takes:
         return []
     sources = {str(t["id"]): (t["grant"], str(t["recording_id"])) for t in takes}
-    query = _scope_events(database, curator, list(sources))
+    query = _scope_events(database, curator, list(sources), fields)
     return [r for r in _rows(query) if not r.get("withdrawn_at")
             and sources.get(str(r["take_id"])) == (str(r["grant_id"]), str(r["recording_id"]))]
 
@@ -188,6 +189,9 @@ def _review_rows(events):
             reviews[key] = {"id": key, "start_ms": row["start_ms"], "end_ms": row["end_ms"],
                             "observation": row["observation"], "nomination": nomination,
                             "proposal": snapshot.get("proposal"), "versions": []}
+            if snapshot.get("guided"):
+                reviews[key]["guided"] = True
+                reviews[key]["coaching"] = snapshot.get("coaching")
         elif key in reviews:
             reviews[key]["versions"].append({"version": row["version"],
                                             "approved": real_take_interventions.public_approved(row["approved"]),
@@ -252,14 +256,17 @@ def page(database, curator, room, offset):
         ids = sorted({str(r["take_id"]) for r in originals})
         takes = _eligible(database, _rows(_take_query(database).in_("id", ids))) if ids else []
         by_id = {str(t["id"]): t for t in takes}
-        reviews = {r["id"]: r for r in _review_rows(_events(database, curator, takes))}
+        rows = _events(database, curator, takes,
+                       "review_id,take_id,grant_id,recording_id,version,withdrawn_at,observation,decision:approved->intervention->>decision")
+        observations = {str(row["review_id"]): row["observation"] for row in rows if row["version"] == 0}
+        latest = {str(row["review_id"]): row for row in rows if row["version"] > 0}
         items = []
         for original in originals:
-            review = reviews.get(str(original["review_id"]))
-            if review and review["versions"] and not _rejected(review["versions"][-1]):
+            key = str(original["review_id"])
+            observation, version = observations.get(key), latest.get(key)
+            if observation and version and version["decision"] != "reject":
                 items.append({"take": _summary(by_id[str(original["take_id"])]),
-                              "review_id": review["id"], "words": review["observation"]["words"],
-                              "kind": review["observation"]["kind"]})
+                              "review_id": key, "words": observation["words"], "kind": observation["kind"]})
         count = len(originals)
     else:
         raw = _rows(_take_query(database).order("created_at", desc=True).order("id").range(offset, offset + PAGE - 1))
@@ -359,6 +366,20 @@ def _review_moments(snippets, words):
     return moments
 
 
+def _guided_observation(row):
+    return row["version"] == 0 and (row.get("nomination") or {}).get("guided") is True
+
+
+def blind_pass_complete(moments, events):
+    observed = {(row["start_ms"], row["end_ms"]) for row in events if row["version"] == 0}
+    return bool(moments) and all((moment["start_ms"], moment["end_ms"]) in observed for moment in moments)
+
+
+def require_complete_pass(snippets, words, events, requested=False):
+    if (requested or any(_guided_observation(row) for row in events)) and not blind_pass_complete(_review_moments(snippets, words), events):
+        raise Refusal("BLIND_PASS_INCOMPLETE", "Finish the first pass before opening coaching drafts.", 409)
+
+
 def _review_set(events):
     # A new observation can contradict a prior claim that the rest was checked.
     return content_hash(sorted(str(row["review_id"]) for row in events if row["version"] == 0))
@@ -431,44 +452,60 @@ def _better_takes(database, take):
                      .order("created_at", desc=True).limit(PAGE)))
 
 
-def open_take(database, curator, take_id):
+def _resolve_review_history(database, take, review, eligible_links):
+    # A saved link can point outside the current list of subsequent Takes.
+    for version in review["versions"]:
+        link = version["better_take_id"]
+        if link:
+            try:
+                linked = eligible_links.get(str(link)) or _better_take(database, take, str(link))
+                if str(linked["recording_id"]) != str(version["better_recording_id"]):
+                    raise _unavailable()
+                eligible_links[str(link)] = linked
+            except Refusal:
+                version["better_take_id"] = None
+        version.pop("better_recording_id", None)
+    if review["versions"] and (link := review["versions"][-1]["better_take_id"]):
+        try:
+            _, _, clip = _source(database, eligible_links[str(link)])
+        except Refusal:
+            clip = None
+        review["better_take"] = clip
+
+
+def open_take(database, curator, take_id, *, guided=False):
     take = _take(database, take_id)
     snippets, words, playback = _source(database, take)
     events = _events(database, curator, [take])
     reviews = sorted(_review_rows(events), key=lambda row: (row["start_ms"], row["end_ms"]))
+    moments = _review_moments(snippets, words)
+    guided = guided or any(_guided_observation(row) or "coaching_text_stamp" in (row.get("approved") or {}) for row in events)
+    if guided and not blind_pass_complete(moments, events):
+        return {"take": _summary(take), "playback": playback, "words": words, "review_moments": moments,
+                "blind_pass_complete": False, "better_takes": [], "reviews": [
+                    {**review, "nomination": None, "proposal": None, "coaching": None, "versions": []} for review in reviews
+                ]}
     coverage = current_coverage(events)
     legacy = any(review["proposal"] is None for review in reviews)
     nominations = _nominations(database, curator, snippets, words, vv_baseline.load(database, str(take["user_id"]))) if legacy else []
     better = _better_takes(database, take) if reviews else []
     eligible_links = {str(row["id"]): row for row in better}
-    # Recheck saved links outside the suggested page too.
     for review in reviews:
-        if _exact_voxtral_snippet(snippets, review["start_ms"], review["end_ms"]):
+        if _voxtral_snippet(snippets, review["start_ms"], review["end_ms"], within=guided):
             review["voxtral_example"] = True
         if review["proposal"] is None:
             # Older reviews retain their original nomination and approved text.
             # Render their first structured draft from that saved evidence.
             _fill_legacy_proposal(review, words, nominations)
-        for version in review["versions"]:
-            link = version["better_take_id"]
-            if link:
-                try:
-                    linked = eligible_links.get(str(link)) or _better_take(database, take, str(link))
-                    if str(linked["recording_id"]) != str(version["better_recording_id"]):
-                        raise _unavailable()
-                    eligible_links[str(link)] = linked
-                except Refusal:
-                    version["better_take_id"] = None
-            version.pop("better_recording_id", None)
-        if review["versions"] and (link := review["versions"][-1]["better_take_id"]):
-            try:
-                _, _, clip = _source(database, eligible_links[str(link)])
-            except Refusal:
-                clip = None
-            review["better_take"] = clip
+        if guided and review["observation"]["kind"] in COACHING_JUDGMENTS and not review.get("coaching"):
+            selection = real_take_interventions.selected_words(words, review["start_ms"], review["end_ms"])
+            review["coaching"] = real_take_interventions.draft_coaching(
+                None, take, selection, review["proposal"], review["observation"]["kind"],
+            )
+        _resolve_review_history(database, take, review, eligible_links)
     targets = voice_feedback_features.targets_for_review(database, str(take["user_id"]), take["granted_at"]) if reviews else {}
     return {"take": _summary(take), "playback": playback, "words": words,
-            "review_moments": _review_moments(snippets, words),
+            "review_moments": moments, **({"blind_pass_complete": True} if guided else {}),
             "reviews": reviews, "better_takes": [_summary(row) for row in eligible_links.values()],
             "coverage": {"review_set": _review_set(events),
                          "review_id": str(coverage["review_id"]) if coverage else None},
@@ -505,7 +542,12 @@ def _observation(body, words, playback):
     if (type(start) is not int or type(end) is not int or not 0 <= start < end <= playback["duration_ms"]
             or kind not in speaking_patterns.KINDS or not (excerpt := _excerpt(words, start, end))):
         raise _invalid()
-    return start, end, {"kind": kind, "description": _text(body.get("description"), required=True), "words": excerpt}
+    description = _text(body.get("description", ""))
+    if not description:
+        if body.get("guided") is not True or kind in COACHING_JUDGMENTS:
+            raise _invalid()
+        description = {"control": "Nothing needed", "unsure": "Unsure"}[kind]
+    return start, end, {"kind": kind, "description": description, "words": excerpt}
 
 
 def _review_mode(body, events):
@@ -554,18 +596,26 @@ def _example_scope(take, curator, review_id, version):
     return [curator, str(take["id"]), str(take["recording_id"]), take["grant"], review_id, str(version)]
 
 
-def _exact_voxtral_snippet(snippets, start, end):
-    exact = [snippet for snippet in snippets if snippet.get("id") and snippet.get("start_offset_ms") == start
-             and snippet.get("duration_ms") == end - start >= 2000]
-    return exact[0] if len(exact) == 1 else None
+def _voxtral_snippet(snippets, start, end, *, within=False):
+    exact = [snippet for snippet in snippets if snippet.get("id") and _snippet_window(snippet) == (start, end)]
+    if within and not exact and end - start >= 2000:
+        exact = [snippet for snippet in snippets if snippet.get("id") and (window := _snippet_window(snippet))
+                 and window[0] <= start < end <= window[1]]
+    return exact[0] if len(exact) == 1 and end - start >= 2000 else None
 
 
-def _shared_voxtral_preview(database, take, snippet, body, words):
+def _shared_voxtral_preview(database, take, snippet, body, words, start, end):
     from services import ai_voice_voxtral
 
     mode = body.get("voxtral")
     if not snippet or mode not in ("original", "corrected") or body.get("example") is not None:
         raise _invalid()
+    if mode == "original" and _snippet_window(snippet) != (start, end):
+        raise _unavailable()
+    plan = real_take_interventions.exercise(body.get("exercise"), len(words)) if mode == "corrected" else None
+    if plan and (plan["tool"] not in ("rehearse", "sniper", "pause") or plan["direction"] == "shorten"
+                 or (plan["tool"] == "pause" and plan["line"] != " ".join(word["text"] for word in words))):
+        raise _unavailable()
     user, arc, take_id, snippet_id = map(str, (take["user_id"], take["arc_id"], take["id"], snippet["id"]))
     ready = ai_voice_voxtral.prepare(database, user, arc, take_id, snippet_id)
     if ready.get("state") != "ready":
@@ -578,13 +628,16 @@ def _shared_voxtral_preview(database, take, snippet, body, words):
         raise _unavailable()
     if mode == "original":
         return {"audio": saved["audio"], "content_type": "audio/mpeg", "source": ai_voice_voxtral.SOURCE}
-    plan = real_take_interventions.exercise(body.get("exercise"), len(words))
-    if plan["tool"] not in ("rehearse", "sniper", "pause") or plan["direction"] == "shorten":
-        raise _invalid()
     try:
         _, _, source = ai_voice_voxtral._scope(database, user, arc, take_id, snippet_id)
-        rendered = ai_voice_voxtral.render(database, take, source, plan["line"], exercise=plan,
+        # A word-aligned selection may trim silence from one authorized
+        # snippet. The permit remains tied to that snippet's exact source.
+        if not source["start_ms"] <= start < end <= source["end_ms"]:
+            raise _unavailable()
+        rendered = ai_voice_voxtral.render(database, take, {**source, "start_ms": start, "end_ms": end}, plan["line"], exercise=plan,
                                            practice_id=str(practice["id"]), claim_id=saved["claim_id"])
+        ai_voice_voxtral._scope(database, user, arc, take_id, snippet_id)
+        _take(database, take_id)
         return {**rendered, "source_claim_id": saved["claim_id"]}
     except Refusal:
         raise
@@ -618,24 +671,36 @@ def _example_action(database, body, take, curator, snippets, words, playback, ev
     review_id = _uuid(body.get("review_id"))
     original, versions = _saved_reviews(events, review_id)
     start, end = original["start_ms"], original["end_ms"]
+    guided = body.get("guided") is True or _guided_observation(original)
+    coaching = guided and original["observation"]["kind"] in COACHING_JUDGMENTS
+    require_complete_pass(snippets, words, events, guided)
     if body["action"] == "preview_example":
+        if guided and not coaching:
+            raise _invalid()
         scope = _example_scope(take, curator, review_id, max(r["version"] for r in versions) + 1)
         selected = real_take_interventions.selected_words(words, start, end)
         media = None
         if body.get("voxtral"):
-            media = _shared_voxtral_preview(database, take, _exact_voxtral_snippet(snippets, start, end), body, selected)
+            snippet = _voxtral_snippet(snippets, start, end, within=coaching)
+            media = _shared_voxtral_preview(database, take, snippet, body, selected, start, end)
             if body["voxtral"] == "original":
                 return media
-        return real_take_interventions.preview(body, scope, playback, start, end, selected, voxtral=media)
+        return real_take_interventions.preview(body, scope, playback, start, end, selected, voxtral=media,
+                                               standalone_demo=coaching)
     requested = body.get("version")
     if type(requested) is not int or requested <= 0:
         raise _invalid()
     revision = next((row for row in versions if row["version"] == requested), None)
-    example = ((revision or {}).get("approved", {}).get("intervention") or {}).get("example")
+    approval = (revision or {}).get("approved", {})
+    if body["action"] == "read_video":
+        if not approval.get("coach_video"):
+            raise _unavailable()
+        return approval["coach_video"]
+    example = (approval.get("intervention") or {}).get("example")
     if not example:
         raise _unavailable()
     if example.get("source") == "voxtral_fragment":
-        _verify_voxtral_revision(database, take, _exact_voxtral_snippet(snippets, start, end), example)
+        _verify_voxtral_revision(database, take, _voxtral_snippet(snippets, start, end, within=coaching), example)
     return example
 
 
@@ -674,13 +739,28 @@ def _observe(database, curator, take, events, source, body):
         snapshot = _snapshot(nominations, body.get("nomination_id"), start, end) or {}
         selection = real_take_interventions.selected_words(words, start, end)
         proposal = real_take_interventions.propose(selection, snapshot, snapshot.get("cue_directions"))
-        proposal = real_take_interventions.draft_instruction(database, take, selection, proposal)
+        guided = body.get("guided") is True
+        mode = _review_mode(body, events)
+        if guided:
+            if body.get("blind") is not True or body.get("nomination_id"):
+                raise _invalid()
+            if not any(row["version"] == 0 and not _guided_observation(row) for row in events) and not blind_pass_complete(
+                _review_moments(snippets, words), events,
+            ):
+                mode = "blind"
+            if observation["kind"] in COACHING_JUDGMENTS:
+                draft = real_take_interventions.draft_instruction(database, take, selection, proposal) if observation["kind"] == "error" else proposal
+                coaching = real_take_interventions.draft_coaching(database, take, selection, draft, observation["kind"])
+            else:
+                coaching = None
+        else:
+            proposal = real_take_interventions.draft_instruction(database, take, selection, proposal)
         # Keep the independent observation and the machine snapshot in the
         # same guard. The proposal never reads the coach's answer.
         nomination = {**{key: value for key, value in snapshot.items() if key != "cue_directions"},
                       "proposal": proposal, "picker_evidence": picker_evidence,
                       "word_tokens": [word["text"] for word in selection],
-                      "review_mode": _review_mode(body, events)}
+                      "review_mode": mode, **({"guided": True, "coaching": coaching} if guided else {})}
     return {"p_review": review, "p_version": 0, "p_start": start, "p_end": end,
             "p_observation": observation, "p_nomination": nomination, "p_approved": None,
             "p_better_take": None, "p_better_recording": None}
@@ -693,7 +773,7 @@ def _approved_stamps(stamps):
     return stamps
 
 
-def _approved_intervention(database, take, curator, original, versions, source, version, intervention):
+def _approved_intervention(database, take, curator, original, versions, source, version, intervention, *, guided=False):
     snippets, words, _ = source
     start, end = original["start_ms"], original["end_ms"]
     scope = _example_scope(take, curator, str(original["review_id"]), version)
@@ -710,7 +790,7 @@ def _approved_intervention(database, take, curator, original, versions, source, 
     _keep_example(correction, previous)
     example = correction.get("example") or {}
     if example.get("source") == "voxtral_fragment":
-        snippet = _exact_voxtral_snippet(snippets, start, end)
+        snippet = _voxtral_snippet(snippets, start, end, within=guided)
         _verify_voxtral_revision(database, take, snippet, example)
     return correction
 
@@ -718,6 +798,10 @@ def _approved_intervention(database, take, curator, original, versions, source, 
 def _approve(database, curator, take, events, source, body):
     review = _uuid(body.get("review_id"))
     original, versions = _saved_reviews(events, review)
+    guided = body.get("guided") is True or _guided_observation(original)
+    require_complete_pass(*source[:2], events, guided)
+    if guided and original["observation"]["kind"] not in COACHING_JUDGMENTS:
+        raise _invalid()
     version = body.get("version")
     if type(version) is not int or not 1 <= version <= 2_147_483_647:
         raise _invalid()
@@ -726,10 +810,12 @@ def _approve(database, curator, take, events, source, body):
         approved["stamps"] = _approved_stamps(body["stamps"])
     if "intervention" in body:
         approved["intervention"] = _approved_intervention(
-            database, take, curator, original, versions, source, version, body["intervention"],
+            database, take, curator, original, versions, source, version, body["intervention"], guided=guided,
         )
     elif not any(approved.values()) and original["observation"]["kind"] == "error":
         raise _invalid()
+    if guided and not _rejected({"approved": approved}):
+        _approve_coaching(body, approved, versions, version)
     if "coverage_fingerprint" in body:
         fingerprint = body["coverage_fingerprint"]
         if _rejected({"approved": approved}):
@@ -751,16 +837,39 @@ def _approve(database, curator, take, events, source, body):
             "p_better_take": better, "p_better_recording": better_recording}
 
 
+def _approve_coaching(body, approved, versions, version):
+    intervention = approved.get("intervention")
+    text_stamp = body.get("coaching_text_stamp")
+    if not intervention or "stamps" not in approved or text_stamp not in STAMP_CHOICES:
+        raise _invalid()
+    approved["coaching_text_stamp"] = text_stamp
+    approved["coaching_text"] = _text(body.get("coaching_text", ""), required=text_stamp != "skip")
+    if intervention["exercise"]["tool"] != "none":
+        if body.get("coach_video") is not None:
+            raise _invalid()
+        return
+    if "coach_video" in body:
+        if body["coach_video"] is not None:
+            approved["coach_video"] = real_take_interventions.coach_video(body["coach_video"])
+    else:
+        previous = next((row["approved"] for row in versions if row["version"] == version - 1), None)
+        if previous and "coach_video" in previous:
+            approved["coach_video"] = previous["coach_video"]
+
+
 def save(database: Any, curator: str, take_id: str, body: dict) -> dict:
     take = _take(database, take_id)
     source = _source(database, take)
     events = _events(database, curator, [take])
     action = body.get("action")
-    if action in ("preview_example", "read_example"):
+    if action in ("preview_example", "read_example", "read_video"):
         snippets, words, playback = source
         return _example_action(database, body, take, curator, snippets, words, playback, events)
     command = _uuid(body.get("command_id"))
     if action == "observe":
+        snippets, words, _ = source
+        if any(_guided_observation(row) for row in events) and not blind_pass_complete(_review_moments(snippets, words), events):
+            body = {**body, "guided": True}
         values = _observe(database, curator, take, events, source, body)
     elif action == "approve":
         values = _approve(database, curator, take, events, source, body)

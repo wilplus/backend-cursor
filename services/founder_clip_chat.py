@@ -115,7 +115,8 @@ def case_with_review(database, curator: str, values: Any) -> tuple[Case, dict | 
                    .eq("audio_object_id", stored["id"]).limit(1).execute().data)
         if expired:
             raise _missing()
-    _, words, playback = real_take_reviews._source(database, take)
+    snippets, words, playback = real_take_reviews._source(database, take)
+    real_take_reviews.require_complete_pass(snippets, words, events)
     start, end = review["start_ms"], review["end_ms"]
     selected = real_take_interventions.selected_words(words, start, end)
     clip = {
