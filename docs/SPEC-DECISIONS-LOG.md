@@ -18437,3 +18437,14 @@ No rules page. This changes the scope of the iPhone release.
 Open an eligible processed Take in Chat. Use its timed passages in recording order. Present a single passage with playback and an empty judgment. Save the coach's observation before offering the next unlabeled passage. Reopening the Take resumes at the first unsaved passage. The coach can open a saved observation to see the Picker's proposal and approve an example, or use the word selector to review different bounds.
 
 The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md) and [AI voice in practice](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ai-voice-practice.md).
+
+**N762 · Implement the six iPhone UX audit changes** (founder, iPhone chat, 5 December 2026). Extends N749, N756 and N758.
+
+1. Give the two opening actions and the history link enough room to show their existing labels and icons. Stack the opening actions when needed.
+2. Opening New chat again reuses an untouched empty chat. Typing, recording, attaching a file or naming the chat keeps it separate.
+3. Explicit Cancel in the whole Ideal Text editor returns to the last saved revision, even when the editor was cleared. Back keeps the existing save behavior. An intended save failure keeps the draft.
+4. Use the selected English or Polish language for account actions, Take processing recovery and their accessibility labels. A Language search result opens the language choices.
+5. The short-message recorder shows real input level from its existing recorder when available, or a recording indicator and elapsed time. Keep Stop, Discard and one-tap Send.
+6. Search requests matching messages in bounded pages, shows local chat and settings matches immediately and opens the selected message in its original thread.
+
+The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md), [Ideal Text](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ideal-text.md) and [Recording screens](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/recording-screens.md).
