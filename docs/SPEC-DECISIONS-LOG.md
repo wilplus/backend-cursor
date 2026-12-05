@@ -18454,3 +18454,7 @@ The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/b
 Remove the archived-chats shortcut and its space from the iPhone chat list. Load earlier messages for the open conversation automatically and keep the reader's place. An exhausted history has no prompt. Keep the native text field in place when the attachment menu opens or closes. Add **Add a principle** alongside the upload actions in eligible personal chats on iPhone and web. Keep the existing personal-principles access, consent and storage rules.
 
 The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md), [Principles](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/principles.md) and [Recording screens](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/recording-screens.md).
+
+**N764 · Analyze an attached recording as a Take during Introduction** (founder, dev.willpowerlab chat, 5 December 2026). Extends N747 and updates N757. Sending audio via Upload a recording starts Take analysis in the same personal chat, including during Introduction.
+
+The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
