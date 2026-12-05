@@ -18390,6 +18390,14 @@ First verify the selected Katie McLaughlin FOSDEM passage as an external audit e
 
 The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md).
 
+**N755 · Make Chat the founder’s review and testing workspace** (founder, dev.willpowerlab chat, 4 December 2026). Extends N754.
+
+Use Chat to open an eligible Take and save the first observation before showing a picker suggestion or GPT in that passage. Reuse the review controls and the existing recording bar. Accept in Library saves the exact approval and shows confirmation in the same conversation. Open Library to browse the saved example later. Waiting Room, Experiments and Evals give the founder direct access to the items in those views.
+
+Show a pause comparison from the saved word alignment with the original and coach demo labeled. A Chat experiment can preserve the measured comparison. A single-clip eval records an expected direction and whether the same measurement matched it. Keep the saved work tied to its source review and exact demonstration. These actions create workbench records only. Use GPT for coaching discussion.
+
+The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md).
+
 **N756 · iPhone chat controls and profile menu** (founder, iPhone device test, 4 December 2026). Extends N749. Give the chat and profile controls space from the screen edges and show the WillpowerLab mark without an outline. Show the existing hamburger menu entries directly in the profile menu above the language choices, with the same account permissions and actions. Increase the size of conversation text. Taps and screen changes should respond promptly. Native controls may be used for this.
 
 The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
@@ -18407,3 +18415,13 @@ The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AN
 Use native iOS buttons for Upload presentation, Tell me briefly and Load earlier messages in the chat thread. A chosen PDF follows the existing intake, the voice button starts the existing short introduction, and loading history keeps the reader’s place. Preserve each action’s existing availability and language.
 
 The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
+
+**N759 · Collect independent founder judgments for each coaching decision** (founder, dev.willpowerlab chat, 5 December 2026). Updates N729 and extends N755.
+
+Start with an empty judgment and hide Picker choices in the Waiting Room and Chat until the first independent observation is saved. When the founder confirms that they checked the whole Take, use entirely unmarked candidate passages as explicit examples where no change was needed.
+
+Ask Right spot?, Right exercise? and Right note? separately, each with Yes, Changed or Skip. Skip keeps the approved example in Library and omits that component from the training download. Strength and Nothing needed carry no exercise. Changing the exercise clears the previous retry note and asks for a note for the new exercise.
+
+Keep the review-time Picker measurements and example-library version. The writer export uses the inputs available to the live writer. Use a pseudonymous speaker key to keep one speaker’s Takes together. Verify the review, Library entry and download on a real eligible Take with the founder before using the data for training.
+
+The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md) and [AI voice in practice](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ai-voice-practice.md).
