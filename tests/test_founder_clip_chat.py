@@ -76,131 +76,238 @@ def test_saved_pause_shows_the_original_and_demo_in_the_right_order(monkeypatch)
     assert detail["passed"] is False
 
 
-def test_training_preview_exports_the_blind_choice_and_approved_targets_separately(monkeypatch, caplog):
-    from dataclasses import replace
-    from services import real_take_training as training
+def test_synthetic_take_runs_from_blind_review_to_pilot_jsonl(monkeypatch, tmp_path):
+    import base64
+    import io
+    import json
+    import wave
+    from types import SimpleNamespace
 
-    take = {"id": str(uuid4()), "user_id": str(uuid4()), "principal": str(uuid4())}
-    review_id, recording = str(uuid4()), str(uuid4())
-    fragment = "We should ship the fix today. Customers need the answer now."
-    case = chat.Case(str(uuid4()), review_id, {}, [{"text": word} for word in fragment.split()],
-                     take=take, take_approval_version=2)
-    speaker_code = "spk_123456789012345678901234"
-    original = {
-        "take_id": take["id"], "review_id": review_id, "recording_id": recording, "start_ms": 4100, "end_ms": 8600,
-        "observation": {"kind": "error", "description": "The deadline runs into the reason.", "words": fragment},
-        "nomination": {"id": str(uuid4()), "start_ms": 4100, "end_ms": 8600, "relation": "exact",
-                       "review_mode": "blind", "word_tokens": fragment.split(),
-                       "picker_evidence": {"rules": "vv-picker-1", "library": {"revision": "fixed"}},
-                       "proposal": {"version": "exact-take-intervention-1", "exercise": {
-                           "tool": "sniper", "direction": "slower", "line": fragment,
-                           "instruction": "Say the whole sentence more slowly.", "pause_after": None}}},
+    from flask import Flask
+
+    import auth
+    from config import Config
+    from routes import admin
+    from routes.v2 import founder_clip_chat, real_take_reviews, register_domains
+    from routes.v2.blueprint import v2_bp
+    from tests.fakes import FakeResult, FakeSupabaseClient
+
+    take_id, recording, principal, speaker, reviewer, user, project, grant, audio_id = (str(uuid4()) for _ in range(9))
+    frontend = "112233445566"
+    backend = "aba" * 13 + "a"
+    text = [
+        "We ship today because customers need it.", "That contrast makes the choice clear.", "The checklist has three lines.",
+        "Maybe that wording belongs here.", "The reason needs context.", "This slide lists two dates.",
+    ]
+    snippets = []
+    for index, phrase in enumerate(text, 1):
+        start = index * 3
+        snippets.append({"id": str(uuid4()), "session_id": take_id, "user_id": user, "recording_id": recording,
+                         "start_offset_ms": start * 1000, "duration_ms": 2400,
+                         "words": [{"word": word, "start": start + offset / 4, "end": start + offset / 4 + 0.125}
+                                   for offset, word in enumerate(phrase.split())]})
+    take = {"id": take_id, "arc_id": project, "user_id": user, "recording_id": recording, "source": "audit_upload",
+            "analysis_state": "ready", "created_at": "2026-12-02T10:00:00Z", "take_index": 1}
+    review_events, claims = [], []
+    split = [{"split": "test"}]
+    consent = {"active": True, "grant_event_id": grant, "granted_at": "2026-12-01T10:00:00Z",
+               "consent_policy_version": "synthetic-v1"}
+
+    def save_review(query):
+        names = {"review_id": "review", "take_id": "take", "recording_id": "recording", "grant_id": "grant",
+                 "better_take_id": "better_take", "better_recording_id": "better_recording", "start_ms": "start",
+                 "end_ms": "end", "version": "version", "observation": "observation", "nomination": "nomination",
+                 "approved": "approved"}
+        row = {name: query.payload["p_" + param] for name, param in names.items()}
+        row["decision"] = ((row["approved"] or {}).get("intervention") or {}).get("decision")
+        review_events.append(row)
+        return FakeResult(row)
+
+    class FixtureStore(FakeSupabaseClient):
+        def table(self, name):
+            self.tables.pop(name, None)
+            return super().table(name)
+
+    store = FixtureStore({
+        "v2_sessions": lambda query: [] if any(method == "gt" for method, *_ in query.calls) else [take],
+        "owner_principals": [{"id": principal, "user_id": user}],
+        "processing_recording_attempts": [{"id": recording, "acquisition_principal_id": principal}],
+        "processing_audio_objects": [{"id": audio_id}],
+        "retention_cleaner_audio_claims": claims,
+        "real_take_reviews": lambda _: sorted(review_events, key=lambda row: row["version"]),
+        "ml_speaker_principals": [{"speaker_id": speaker}],
+        "ml_speaker_split_assignments": split,
+    }, rpc_rows={
+        "get_phase1_processing_authorization_v1": [{"authorized": True, "pooled_learning_eligible": False}],
+        "save_real_take_review": save_review,
+    })
+    playback_url = "https://synthetic.invalid/take.wav"
+    database = SimpleNamespace(
+        client=store, get_project_owner_principal=lambda _: principal,
+        get_mlc2_training_consent_status=lambda _: consent.copy(),
+        get_recording=lambda *_args, **_kwargs: {
+            "session_v2_id": take_id, "user_id": user, "recording_origin": "willab_lab",
+            "audio_url": playback_url, "duration": 21,
+        },
+        get_snippets_by_session=lambda *_args, **_kwargs: snippets,
+    )
+    for module in (real_take_reviews, founder_clip_chat):
+        monkeypatch.setattr(module, "db", database)
+    monkeypatch.setattr(Config, "CODE_COMMIT_SHA", backend)
+    monkeypatch.setattr(Config, "ADMIN_EMAIL", "coach@example.invalid")
+    monkeypatch.setattr(Config, "MISTRAL_API_KEY", None)
+    monkeypatch.setattr(Config, "SUPABASE_JWT_SECRET", "synthetic-example-secret")
+    monkeypatch.setattr(admin, "is_admin", lambda _: True)
+    monkeypatch.setattr(auth, "verify_supabase_token", lambda token: {
+        "sub": reviewer, "email": f"{token}@example.invalid",
+    })
+    register_domains()
+    app = Flask(__name__)
+    app.config["TESTING"] = True
+    app.register_blueprint(v2_bp, url_prefix="/v2")
+    client = app.test_client()
+    headers = {"Authorization": "Bearer coach"}
+    root = "/v2/user/speaking-patterns"
+    desk = f"{root}/real-takes"
+    detail = f"{desk}/{take_id}"
+    export_url = f"{root}/founder-chat/training"
+    request = {"take_id": take_id, "scope": "take", "frontend_build": frontend}
+
+    def post(path, json_body, status=200):
+        response = client.post(path, headers=headers, json=json_body)
+        assert response.status_code == status, response.get_json()
+        return response.get_json()
+
+    def judge(window, kind, description=""):
+        return post(detail, {"action": "observe", "guided": True, "blind": True, "kind": kind, "description": description,
+                             "command_id": str(uuid4()), "frontend_build": frontend, **window})["review_id"]
+
+    def approve(review, **fields):
+        return post(detail, {"action": "approve", "guided": True, "review_id": review, "version": 1,
+                             "command_id": str(uuid4()), **fields})
+
+    initial = client.get(detail + "?guided=1", headers=headers).get_json()
+    assert initial["playback"]["url"] == playback_url and initial["blind_pass_complete"] is False
+    first, strength, quiet, unsure, rejected, overlap = initial["review_moments"]
+    feedback_id = judge(first, "error", "The deadline and the reason run together.")
+    blinded = client.get(detail, headers=headers).get_json()
+    [saved] = blinded["reviews"]
+    assert saved["nomination"] is saved["proposal"] is saved["coaching"] is None
+    blocked = post(detail, {"action": "preview_example", "review_id": feedback_id}, 409)
+    assert blocked["code"] == "BLIND_PASS_INCOMPLETE"
+    assert post(export_url, {**request, "action": "preview"}, 409)["code"] == "BLIND_PASS_INCOMPLETE"
+
+    praise_id = judge(strength, "praise", "The contrast helps the listener.")
+    quiet_id = judge(quiet, "control")
+    unsure_id = judge(unsure, "unsure")
+    reject_id = judge(rejected, "error", "The turn is difficult to follow.")
+    unsure_fragment_id = judge({"start_ms": overlap["start_ms"], "end_ms": overlap["start_ms"] + 375}, "unsure")
+    overlap_id = judge(overlap, "control")
+    revealed = client.get(detail + "?guided=1", headers=headers).get_json()
+    assert revealed["blind_pass_complete"]
+    packages = {item["id"]: item["coaching"] for item in revealed["reviews"] if item.get("coaching")}
+    assert set(packages) == {feedback_id, praise_id, reject_id}
+    exact_request = {"action": "preview", "take_id": take_id, "review_id": feedback_id}
+    assert post(export_url, exact_request, 409)["code"] == "APPROVAL_REQUIRED"
+
+    exercise = {"tool": "pause", "direction": "add", "line": text[0], "pause_after": 3,
+                "instruction": "Pause after today before giving the reason.", "goal": "Let the deadline land separately."}
+    with io.BytesIO() as raw:
+        with wave.open(raw, "wb") as wav:
+            wav.setparams((1, 2, 8000, 0, "NONE", "not compressed"))
+            wav.writeframes(b"\x00\x00" * 800)
+        audio = base64.b64encode(raw.getvalue()).decode()
+    example = post(detail, {"action": "preview_example", "review_id": feedback_id,
+                            "example": {"content_type": "audio/wav", "audio": audio}, "exercise": exercise})
+    approve(feedback_id, coaching_text="Give the deadline a moment to land.", coaching_text_stamp="changed",
+            stamps={"spot": "yes", "exercise": "changed", "note": "changed"},
+            intervention={"decision": "approve", "exercise": exercise, "example": example})
+    approve(praise_id, coaching_text="Keep making that contrast clear.", coaching_text_stamp="changed",
+            stamps={"spot": "yes", "exercise": "skip", "note": "skip"},
+            intervention={"decision": "approve", "exercise": packages[praise_id]["exercise"]})
+    approval = approve(reject_id, intervention={"decision": "reject", "reason": "The suggested exercise misses the point.",
+                                                 "exercise": packages[reject_id]["exercise"]})
+    assert approval["version"] == 1
+    library = client.get(desk + "?room=library", headers=headers).get_json()
+    assert {item["review_id"] for item in library["items"]} == {feedback_id, praise_id}
+    restored = post(detail, {"action": "read_example", "review_id": feedback_id, "version": 1})
+    assert restored["audio"] == audio
+
+    preview = post(export_url, {**request, "action": "preview"})
+    download_request = {**request, "action": "export", "format": "pilot-jsonl-v1", "fingerprint": preview["fingerprint"]}
+    response = post(export_url, download_request)
+    manifest, *rows = [json.loads(line) for line in response["jsonl"].splitlines()]
+    assert rows == preview["rows"]
+    assert response["filename"] == "take-training-pilot-partial.jsonl"
+    assert manifest["purpose"] == "coach_pilot" and manifest["coverage"] == "partial"
+    assert manifest["scope"] == "take" and manifest["type"] == "manifest" and manifest["row_count"] == 7
+    assert {**preview["manifest"], "exported_at": manifest["exported_at"]} == manifest
+    assert manifest["training_consent"] == {"grant_event_id": grant, "granted_at": consent["granted_at"],
+                                            "policy_version": "synthetic-v1"}
+    assert manifest["export_builds"] == {"backend": backend, "frontend": frontend}
+    assert {row["speaker_code"] for row in rows} == {manifest["speaker_code"]}
+    assert {row["split"] for row in rows} == {"test"}
+    assert audio not in response["jsonl"] and playback_url not in response["jsonl"]
+    assert reviewer not in response["jsonl"] and principal not in response["jsonl"]
+
+    by_review = {item["review_id"]: item for item in manifest["judgments"]}
+    assert by_review[unsure_id]["exclusion"] == by_review[unsure_fragment_id]["exclusion"] == "unsure"
+    assert by_review[unsure_fragment_id]["window"] == "additional_fragment"
+    assert by_review[overlap_id]["exclusion"] == "overlapping_judgment"
+    assert by_review[reject_id]["approval_decision"] == "reject"
+    assert by_review[reject_id]["exclusion"] == "rejected"
+    assert by_review[praise_id]["stamps"]["exercise"] == "skip"
+    assert by_review[feedback_id]["rubric_version"] == "founder-take-two-pass-v1"
+    by_case = {(row["source"]["review_id"], row.get("task", row["component"])): row for row in rows}
+    moment = by_case[feedback_id, "moment_picker"]
+    assert moment["input"] == {"fragment": text[0], "language": "en"}
+    assert moment["target"] == {"decision": "coach", "observation": "The deadline and the reason run together."}
+    assert moment["provenance"]["picker_evidence"]["source"] == "review_time_picker"
+    intervention = by_case[feedback_id, "intervention_picker"]
+    assert intervention["input"] == {**moment["input"], "moment_decision": "coach"}
+    assert intervention["target"] == {"tool": "pause", "direction": "add", "pause_after": 3}
+    writer = by_case[feedback_id, "retry_instruction"]
+    assert writer["input"] == {**moment["input"], "practice_line": text[0], "exercise": "pause", "direction": "add",
+                                "pause_after": "today", "pause_before": "because",
+                                "default_instruction": "Leave one beat at the marked boundary."}
+    assert writer["target"] == {"instruction": exercise["instruction"]}
+    assert writer["provenance"]["original_draft"]["provider"] == "rules"
+    assert by_case[praise_id, "coaching_text"]["input"] == {
+        "fragment": text[1], "language": "en", "intent": "praise", "measured_cue": None, "measured_direction": None,
     }
-    stamps = {"spot": "changed", "exercise": "changed", "note": "changed"}
-    approved = {"version": 2, "approved": {"stamps": stamps, "intervention": {"decision": "approve", "exercise": {
-        "tool": "pause", "direction": "add", "line": fragment, "goal": "The deadline and reason land separately.",
-        "pause_after": 6, "instruction": "Pause after ‘today’ before you explain why.",
-    }, "example": {"audio": "unused-audio"}}}}
-    monkeypatch.setattr(training, "case_with_review", lambda *_args: (case, original, approved))
-    monkeypatch.setattr(training, "speaker_export_identity", lambda *_args: ("test", speaker_code))
+    assert by_case[quiet_id, "moment_picker"]["target"]["decision"] == "leave_alone"
+    assert by_case[quiet_id, "moment_picker"]["source"]["approval_version"] is None
+    assert preview["whole_take_negative_count"] == 1
+    (tmp_path / response["filename"]).write_text(response["jsonl"], encoding="utf-8")
 
-    exercise = approved["approved"]["intervention"]["exercise"]
-    corrected_instruction = exercise["instruction"]
-    exercise["instruction"] = original["nomination"]["proposal"]["exercise"]["instruction"]
-    stale = training.preview_or_export(None, case.curator, {"action": "preview"})
-    assert [row["component"] for row in stale["rows"]] == ["moment_picker", "intervention_picker"]
-    assert stale["missing"] == ["mistral_coaching_writer"]
-    assert training.preview_or_export(None, case.curator, {
-        "action": "export", "fingerprint": stale["fingerprint"],
-    }) == stale
+    exact_review = post(export_url, exact_request)
+    assert exact_review["manifest"]["scope"] == "review"
+    assert {row["source"]["review_id"] for row in exact_review["rows"]} == {feedback_id}
+    assert post(export_url, {**download_request, "format": None}, 409)["code"] == "EXPORT_FORMAT_REQUIRED"
+    assert client.post(export_url, headers={"Authorization": "Bearer someone-else"}, json=download_request).status_code == 403
+    split.clear()
+    unassigned = post(export_url, {**request, "action": "preview"})
+    assert post(export_url, {**download_request, "fingerprint": unassigned["fingerprint"]}, 409)["code"] == "EXPORT_UNAVAILABLE"
+    split.append({"split": "test"})
+    claims.append({"audio_object_id": audio_id})
+    assert post(export_url, download_request, 404)["code"] == "NOT_FOUND"
+    claims.clear()
+    consent["active"] = False
+    assert post(export_url, download_request, 404)["code"] == "NOT_FOUND"
+    consent["active"] = True
 
-    exercise["instruction"] = corrected_instruction
-    view = training.preview_or_export(None, case.curator, {"action": "preview"})
-    moment, intervention, writer = view["rows"]
-    assert view["split"] == "test" and view["speaker_code"] == speaker_code
-    assert {row["speaker_code"] for row in view["rows"]} == {speaker_code}
-    assert view["approval_version"] == 2 and view["missing"] == []
-    assert moment["target"] == {"decision": "coach", "observation": "The deadline runs into the reason."}
-    assert intervention["target"] == {"tool": "pause", "direction": "add", "pause_after": 6}
-    assert intervention["provenance"]["original_proposal"]["tool"] == "sniper"
-    assert writer["target"]["instruction"] == "Pause after ‘today’ before you explain why."
-    assert moment["provenance"]["label"] == "blind_coach"
-    assert moment["provenance"]["picker_evidence"]["library"]["revision"] == "fixed"
-    assert writer["input"] == {
-        "fragment": fragment, "language": "en", "practice_line": fragment,
-        "exercise": "pause", "direction": "add", "pause_after": "today.", "pause_before": "Customers",
-        "default_instruction": "Leave one beat at the marked boundary.",
-    }
-    assert writer["provenance"]["original_draft"]["exercise"]["tool"] == "sniper"
-    assert "unused-audio" not in repr(view)
-
-    request = {"action": "export", "fingerprint": view["fingerprint"]}
-    with caplog.at_level("INFO", logger=training.logger.name):
-        assert training.preview_or_export(None, case.curator, request) == view
-    assert "split=test rows=3" in caplog.text
-
-    for field, component in zip(stamps, training._COMPONENTS):
-        stamps[field] = "skip"
-        partial = training.preview_or_export(None, case.curator, {"action": "preview"})
-        assert partial["missing"] == [component]
-        assert [row["component"] for row in partial["rows"]] == [name for name in training._COMPONENTS if name != component]
-        stamps[field] = "changed"
-    approved["approved"].pop("stamps")
-    assert training.preview_or_export(None, case.curator, {"action": "preview"})["rows"] == []
-    approved["approved"]["stamps"] = stamps
-
-    approved["approved"]["intervention"]["exercise"]["instruction"] = "Hold one beat after ‘today’."
-    with pytest.raises(Refusal, match="PREVIEW_CHANGED"):
-        training.preview_or_export(None, case.curator, request)
-
-    monkeypatch.setattr(training, "speaker_export_identity", lambda *_args: (None, None))
-    pending = training.preview_or_export(None, case.curator, {"action": "preview"})
-    assert pending["split"] is None
-    with pytest.raises(Refusal, match="EXPORT_UNAVAILABLE"):
-        training.preview_or_export(None, case.curator, {"action": "export", "fingerprint": pending["fingerprint"]})
-
-    monkeypatch.setattr(training, "case_with_review", lambda *_args: (replace(case, take_approval_version=None), original, None))
-    with pytest.raises(Refusal, match="APPROVAL_REQUIRED"):
-        training.preview_or_export(None, case.curator, {"action": "preview"})
-
-
-def test_whole_take_signoff_adds_only_frozen_unmarked_windows_to_export(monkeypatch):
-    from dataclasses import replace
-    from services import real_take_reviews as reviews, real_take_training as training
-
-    take = {"id": str(uuid4()), "user_id": str(uuid4()), "principal": str(uuid4())}
-    review_id, recording = str(uuid4()), str(uuid4())
-    original = {
-        "version": 0, "take_id": take["id"], "review_id": review_id, "recording_id": recording,
-        "start_ms": 200, "end_ms": 900, "observation": {"kind": "error", "description": "Too fast.", "words": "go now"},
-        "nomination": {"picker_evidence": {"rules": "fixture-vv", "library": {"revision": "fixture-library"}}},
-    }
-    approved = {"version": 1, "review_id": review_id, "approved": {"stamps": {
-        "spot": "skip", "exercise": "skip", "note": "skip",
-    }}}
-    originals = [original, {**original, "review_id": str(uuid4()), "start_ms": 2700, "end_ms": 3300}]
-    approved["approved"]["coverage"] = {"review_set": reviews._review_set(originals), "windows": [{
-        "snippet_id": "unmarked", "start_ms": 1100, "end_ms": 2600, "fragment": "We are ready.",
-    }]}
-    events = [*originals, approved]
-    case = chat.Case(str(uuid4()), review_id, {}, [], take=take, take_approval_version=1)
-    monkeypatch.setattr(training, "case_with_review", lambda *_args: (
-        replace(case, coverage=reviews.current_coverage(events)), original, approved,
-    ))
-    monkeypatch.setattr(training, "speaker_export_identity", lambda *_args: ("train", "spk_fixture"))
-
-    view = training.preview_or_export(None, case.curator, {"action": "preview"})
-    [negative] = view["rows"]
-    assert view["whole_take_negative_count"] == 1
-    assert negative["source"]["snippet_id"] == "unmarked"
-    assert negative["target"] == {"decision": "leave_alone"}
-    assert negative["provenance"]["label"] == "unmarked_after_whole_take_review"
-    assert negative["provenance"]["picker_evidence"]["rules"] == "fixture-vv"
-
-    events.append({**original, "review_id": str(uuid4()), "start_ms": 1400, "end_ms": 1800})
-    with pytest.raises(Refusal, match="PREVIEW_CHANGED"):
-        training.preview_or_export(None, case.curator, {"action": "export", "fingerprint": view["fingerprint"]})
-    assert training.preview_or_export(None, case.curator, {"action": "preview"})["rows"] == []
+    # A revision that only changes an audit decision must still invalidate the preview.
+    post(detail, {"action": "approve", "guided": True, "review_id": reject_id, "version": 2, "command_id": str(uuid4()),
+                  "intervention": {"decision": "reject", "reason": "Still no suitable intervention.",
+                                   "exercise": packages[reject_id]["exercise"]}})
+    assert post(export_url, download_request, 409)["code"] == "PREVIEW_CHANGED"
+    snippets[2]["words"][0]["word"] = "A"
+    changed_words = post(export_url, {**request, "action": "preview"})
+    assert changed_words["whole_take_negative_count"] == 0
+    assert next(item for item in changed_words["manifest"]["judgments"]
+                if item["review_id"] == quiet_id)["exclusion"] == "alignment_changed"
+    review_events[0]["nomination"].pop("guided")
+    assert post(export_url, {**request, "action": "preview"}, 409)["code"] == "GUIDED_PASS_REQUIRED"
 
 
 def test_take_exports_share_one_code_across_the_speakers_principals():

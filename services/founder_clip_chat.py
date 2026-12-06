@@ -106,15 +106,7 @@ def case_with_review(database, curator: str, values: Any) -> tuple[Case, dict | 
     review = next((row for row in events if str(row["review_id"]) == review_id and row["version"] == 0), None)
     if not review:
         raise _missing()
-    from services.ai_voice_voxtral import _source_object
-    stored = _source_object(database, take["principal"], take["recording_id"])
-    if not stored:
-        raise _missing()
-    for relation in ("processing_audio_object_deletion_events", "retention_cleaner_audio_claims"):
-        expired = (database.client.table(relation).select("audio_object_id")
-                   .eq("audio_object_id", stored["id"]).limit(1).execute().data)
-        if expired:
-            raise _missing()
+    audio_object_id = real_take_reviews.retained_audio_id(database, take)
     snippets, words, playback = real_take_reviews._source(database, take)
     real_take_reviews.require_complete_pass(snippets, words, events)
     start, end = review["start_ms"], review["end_ms"]
@@ -130,7 +122,7 @@ def case_with_review(database, curator: str, values: Any) -> tuple[Case, dict | 
     coverage = real_take_reviews.current_coverage(events)
     if coverage and str(coverage["review_id"]) != review_id:
         coverage = None
-    case = Case(curator, review_id, clip, selected, take=take, audio_object_id=str(stored["id"]),
+    case = Case(curator, review_id, clip, selected, take=take, audio_object_id=audio_object_id,
                 take_approval_version=approved, coverage=coverage)
     return case, review, latest
 
