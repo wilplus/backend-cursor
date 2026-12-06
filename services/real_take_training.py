@@ -9,7 +9,7 @@ from services.content_language import resolve_content_language
 from services import real_take_reviews
 from services.feedback_data_contract import content_hash
 from services.real_take_interventions import (
-    COACHING_PROMPT_VERSION, INSTRUCTION_PROMPT_VERSION, coaching_context, instruction_context, selected_words,
+    INSTRUCTION_PROMPT_VERSION, LEGACY_COACHING_PROMPT_VERSION, coaching_context, instruction_context, selected_words,
 )
 from services.real_take_reviews import NO_EXERCISE_JUDGMENTS
 from services.refusal import Refusal
@@ -70,16 +70,19 @@ def _writer_row(common, exercise, snapshot, words, stamp):
     }
 
 
-def _coaching_row(common, approved, proposal, decision, words):
+def _coaching_row(common, approved, proposal, observation, words):
     stamp = approved.get("coaching_text_stamp")
     text = approved.get("coaching_text", "")
     if not proposal or stamp not in _CONFIRMED or not text:
         return None
     draft = proposal.get("coaching_draft") or {}
-    context = coaching_context(words, "praise" if decision == "praise" else "feedback", proposal)
+    version = draft.get("prompt_version") or LEGACY_COACHING_PROMPT_VERSION
+    note = observation["description"] if version != LEGACY_COACHING_PROMPT_VERSION else None
+    intent = "praise" if observation["kind"] == "praise" else "feedback"
+    context = coaching_context(words, intent, proposal, coach_observation=note)
     return {**common, "component": "mistral_coaching_writer", "task": "coaching_text",
             "input": context, "target": {"coaching_text": text, "rewrite": approved.get("rewrite", "")},
-            "provenance": {"label": "approved_coaching_text", "stamp": stamp, "prompt_version": COACHING_PROMPT_VERSION,
+            "provenance": {"label": "approved_coaching_text", "stamp": stamp, "prompt_version": version,
                            "original_draft": {**_pick(draft, _DRAFT_VERSION_KEYS),
                                               "coaching_text": proposal["coaching_text"], "rewrite": proposal["rewrite"]}}}
 
@@ -127,7 +130,7 @@ def _rows(original, approved, words, split, speaker_code):
     note = stamps.get("note")
     if note in _CONFIRMED and (writer := _writer_row(common, exercise, snapshot, words, note)):
         rows.append(writer)
-    if decision in ("coach", "praise") and (coaching_row := _coaching_row(common, approved_fields, coaching, decision, words)):
+    if decision in ("coach", "praise") and (coaching_row := _coaching_row(common, approved_fields, coaching, observation, words)):
         rows.append(coaching_row)
     return rows
 
