@@ -5,6 +5,7 @@ import base64
 import binascii
 import hashlib
 import json
+import re
 import time
 import uuid
 from dataclasses import replace
@@ -15,6 +16,7 @@ from itsdangerous import BadData, URLSafeSerializer
 
 from config import Config
 from services.authorized_provider import AuthorizedProviderAdapter, ProviderCoordinates, protected_provider_scope
+from services.coach_feedforward import SOURCE as COACH_FEEDFORWARD
 from services.content_language import resolve_content_language
 from services.llm import chat_complete
 from services.llm_config import REAL_TAKE_INSTRUCTION_SURFACE, SPEC_REAL_TAKE_INSTRUCTION
@@ -57,6 +59,7 @@ _CUES = {
 _MAX_DEMO_CHARS = 850_000
 _MAX_VIDEO_CHARS = 3_120_000
 _MAX_GUIDED_MS = 15_000
+COACH_RECORDING = "coach_recording"
 _TYPES = {"audio/wav", "audio/webm", "audio/mp4", "audio/ogg", "audio/mpeg"}
 INSTRUCTION_PROMPT_VERSION = "real-take-instruction-v1"
 COACHING_PROMPT_VERSION = "real-take-coaching-package-v1"
@@ -311,21 +314,21 @@ def _media(data: Any) -> dict:
         raw = base64.b64decode(audio, validate=True)
     except (ValueError, binascii.Error) as error:
         raise _problem() from error
+    kind = data.get("source")
     source = {}
     if mime == "audio/mpeg":
-        claim = data.get("source_claim_id")
-        try:
-            if not isinstance(claim, str) or str(uuid.UUID(claim)) != claim:
-                raise ValueError("Invalid source claim")
-        except ValueError as error:
-            raise _problem() from error
-        source = {"source": "voxtral_fragment", "source_claim_id": claim}
+        source = _generated_source(data)
+    elif kind == COACH_RECORDING:
+        source = {"source": COACH_RECORDING}
+    elif kind is not None:
+        raise _problem()
+
     valid = {
         "audio/wav": raw[:4] == b"RIFF" and raw[8:12] == b"WAVE",
         "audio/webm": raw.startswith(b"\x1a\x45\xdf\xa3"),
         "audio/mp4": raw[4:8] == b"ftyp",
         "audio/ogg": raw.startswith(b"OggS"),
-        "audio/mpeg": data.get("source") == "voxtral_fragment" and (
+        "audio/mpeg": (
             raw.startswith(b"ID3") or len(raw) >= 2 and raw[0] == 255 and raw[1] & 224 == 224
         ),
     }
@@ -334,9 +337,75 @@ def _media(data: Any) -> dict:
     return {"audio": audio, "content_type": mime, **source}
 
 
+def _generated_source(data: dict) -> dict:
+    source = data.get("source")
+    field = "source_audio_object_id" if source == COACH_FEEDFORWARD else "source_claim_id"
+    key = data.get(field)
+    if source not in ("voxtral_fragment", COACH_FEEDFORWARD):
+        raise _problem()
+    try:
+        if not isinstance(key, str) or str(uuid.UUID(key)) != key:
+            raise ValueError("Invalid source claim")
+    except ValueError as error:
+        raise _problem() from error
+    if source == "voxtral_fragment":
+        return {"source": source, field: key}
+    fingerprint = data.get("speaker_voice_fingerprint")
+    duration = data.get("duration_ms")
+    if (not isinstance(fingerprint, str) or not re.fullmatch(r"[a-f0-9]{64}", fingerprint)
+            or type(duration) is not int or not 0 < duration <= Config.AI_VOICE_MAX_CLIP_SECONDS * 1000):
+        raise _problem()
+    return {
+        "source": source, field: key, "speaker_voice_fingerprint": fingerprint, "duration_ms": duration,
+        "model": _clean(data.get("model"), 100, required=True),
+        "delivery_direction": _clean(data.get("delivery_direction", ""), 500),
+        "coach_demo": coach_demo(data.get("coach_demo")),
+    }
+
+
+def coach_demo(value: Any) -> dict:
+    if not isinstance(value, dict) or value.get("content_type") == "audio/mpeg":
+        raise _problem("COACH_AUDIO_UNAVAILABLE", 422)
+    media = _media(value)
+    if media.get("source") != COACH_RECORDING and media["content_type"] == "audio/wav":
+        raise _problem("COACH_AUDIO_UNAVAILABLE", 422)
+    return media
+
+
+def _media_hash(media: dict) -> str:
+    return hashlib.sha256(media["audio"].encode()).hexdigest()
+
+
 def _claim(scope: list[str], plan: dict, media: dict) -> list:
-    source = [media["source"], media["source_claim_id"]] if "source" in media else []
-    return [*scope, audio_key(plan), media["content_type"], hashlib.sha256(media["audio"].encode()).hexdigest(), *source]
+    source = media.get("source")
+    claim = [*scope, audio_key(plan), media["content_type"], _media_hash(media)]
+    if source == "voxtral_fragment":
+        claim.extend([source, media["source_claim_id"]])
+    elif source == COACH_FEEDFORWARD:
+        demo = media["coach_demo"]
+        claim.extend([source, media["source_audio_object_id"], media["speaker_voice_fingerprint"],
+                      media["duration_ms"], media["model"], media["delivery_direction"],
+                      demo["content_type"], demo.get("source"), _media_hash(demo)])
+    elif source == COACH_RECORDING:
+        claim.append(source)
+    return claim
+
+
+def signed_example(media: dict, scope: list[str], plan: dict) -> dict:
+    checked = _media(media)
+    return {**checked, "receipt": _signer().dumps(_claim(scope, plan, checked))}
+
+
+def checked_example(value: Any, scope: list[str], plan: dict) -> dict:
+    media = _media(value)
+    receipt = _clean(value.get("receipt"), 8192, required=True)
+    try:
+        claim = _signer().loads(receipt)
+    except BadData as error:
+        raise _problem("PREVIEW_CHANGED", 409) from error
+    if claim != _claim(scope, plan, media):
+        raise _problem("PREVIEW_CHANGED", 409)
+    return media
 
 
 def audio_key(plan: dict) -> str:
@@ -353,15 +422,7 @@ def approved(value: Any, scope: list[str], word_count: int) -> dict:
     plan = exercise(value.get("exercise"), word_count)
     result = {"exercise": plan, "decision": decision, "reason": reason}
     if decision == "approve" and value.get("example") is not None:
-        example = _media(value["example"])
-        receipt = _clean(value["example"].get("receipt"), 8192, required=True)
-        try:
-            claim = _signer().loads(receipt)
-        except BadData as error:
-            raise _problem("PREVIEW_CHANGED", 409) from error
-        if claim != _claim(scope, plan, example):
-            raise _problem("PREVIEW_CHANGED", 409)
-        result["example"] = example
+        result["example"] = checked_example(value["example"], scope, plan)
     return result
 
 
@@ -425,10 +486,10 @@ def preview(body: dict, scope: list[str], playback: dict, start: int, end: int, 
     elif demo is not None:
         if isinstance(demo, dict) and demo.get("source"):
             raise _problem()
-        media = _media(demo)
+        media = {**_media(demo), "source": COACH_RECORDING}
     else:
         media = _guided(plan, playback, start, end, words)
-    return {**media, "receipt": _signer().dumps(_claim(scope, plan, media))}
+    return signed_example(media, scope, plan)
 
 
 def public_approved(approved_value: dict) -> dict:

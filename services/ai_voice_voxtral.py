@@ -238,8 +238,16 @@ def _state(row: dict | None, arc: str, take: str, snippet: str) -> dict:
             "url": f"/v2/user/lounge/moment/{snippet}/voxtral/{arc}/{take}/audio"}
 
 
-def prepare(database, user: str, arc: str, take_id: str, snippet_id: str) -> dict:
+def _coach_example(database, take_id: str, snippet: dict, source: dict) -> dict | None:
+    from services.real_take_reviews import approved_coach_example
+
+    return approved_coach_example(database, take_id, source, snippet)
+
+
+def prepare(database, user: str, arc: str, take_id: str, snippet_id: str, *, prefer_approved=False) -> dict:
     take, snippet, source = _scope(database, user, arc, take_id, snippet_id)
+    if prefer_approved and (example := _coach_example(database, take_id, snippet, source)):
+        return _state({"state": "ready", "duration_ms": example["duration_ms"]}, arc, take_id, snippet_id)
     line = " ".join(str(snippet.get("transcript") or "").split())
     if not 1 <= len(line) <= 600:
         raise _unavailable()
@@ -274,6 +282,8 @@ def playback(database, user: str, arc: str, take_id: str, snippet_id: str) -> by
     from services.real_take_reviews import approved_voxtral_example
 
     take, snippet, source = _scope(database, user, arc, take_id, snippet_id)
+    if example := _coach_example(database, take_id, snippet, source):
+        return base64.b64decode(example["audio"], validate=True)
     practice = database.get_confident_voice_practice_by_moment(take_id, snippet_id, user)
     row = original(database, str(practice["id"]), audio=True) if practice else None
     if not row or row["state"] != "ready" or not _matches(row, source):

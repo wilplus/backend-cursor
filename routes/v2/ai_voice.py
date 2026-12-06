@@ -149,7 +149,7 @@ def v2_chat_fragment_voxtral(snippet_id, arc_id, take_id):
     try:
         scope = (db, str(request.user_id), arc_id, take_id, snippet_id)
         if request.method == "POST":
-            response = jsonify(ai_voice_voxtral.prepare(*scope))
+            response = jsonify(ai_voice_voxtral.prepare(*scope, prefer_approved=True))
         else:
             response = send_file(BytesIO(ai_voice_voxtral.playback(*scope)), mimetype="audio/mpeg", conditional=True)
     except Refusal as error:

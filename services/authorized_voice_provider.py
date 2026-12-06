@@ -77,10 +77,12 @@ class AuthorizedVoiceProvider:
             lambda: self.client.speak(voice_id=voice_id, body=body))
 
     def convert(self, *, owner_key: str, voice_id: str, audio: bytes, filename: str,
-                content_type: str) -> Speech:
-        """The founder's own recording, re-voiced in their clone (N706)."""
+                content_type: str, coach_demo: bool = False) -> Speech:
+        """Convert a recording to the requested, authorized target voice."""
+        surface = "coach_feedforward" if coach_demo else "practice_example_revoice"
+        content = ["coach_recording_audio", "speaker_voice_reference"] if coach_demo else ["speaker_recording_audio"]
         return self._call(
-            "practice_example_revoice", ["speaker_recording_audio"], owner_key,
+            surface, content, owner_key,
             lambda: self.client.convert(voice_id=voice_id, audio=audio, filename=filename,
                                         content_type=content_type))
 

@@ -272,14 +272,14 @@ def _check_duration(duration: float, original: Optional[float], *,
 
 
 def validate(*, audio: bytes, transcription: Optional[dict], spoken_words: list[str],
-             exercise: dict, original_wpm: Optional[float],
+             exercise: Optional[dict], original_wpm: Optional[float],
              original_duration_s: Optional[float], decode=None,
              sample_rate: int = 16000, language: str) -> dict:
     """The brief's result shape: ``passed``, ``exercise``, ``measurements``,
     ``failed_checks``, ``reason`` (the first failed check), ``version``."""
     language = require_language(language)
     problem = str((exercise or {}).get("exercise") or "")
-    opening_emphasis = problem == "stress" and bool(exercise.get("opening_emphasis"))
+    opening_emphasis = problem == "stress" and bool((exercise or {}).get("opening_emphasis"))
     result: dict[str, Any] = {"passed": False, "exercise": problem,
                               "measurements": {}, "failed_checks": [],
                               "reason": None, "version": VALIDATOR_VERSION,
@@ -326,13 +326,14 @@ def validate(*, audio: bytes, transcription: Optional[dict], spoken_words: list[
                 m["word_error_rate"] = round(wer, 3)
                 if wer > MAX_WORD_ERROR_RATE:
                     failed.append("words_changed")
-                verdict = check_exercise(
-                    problem, words=_timed_words(transcription), dbs=dbs,
-                    phrase=(exercise or {}).get("target_phrase"),
-                    original_wpm=original_wpm, language=language,
-                    opening_emphasis=opening_emphasis)
-                m.update(verdict["measurements"])
-                failed.extend(verdict["failed"])
+                if exercise is not None:
+                    verdict = check_exercise(
+                        problem, words=_timed_words(transcription), dbs=dbs,
+                        phrase=exercise.get("target_phrase"),
+                        original_wpm=original_wpm, language=language,
+                        opening_emphasis=opening_emphasis)
+                    m.update(verdict["measurements"])
+                    failed.extend(verdict["failed"])
     result["passed"] = not failed
     result["reason"] = failed[0] if failed else None
     return result

@@ -1081,6 +1081,8 @@ test_without_a_number_one_email_counts_every_moment
 O3 -> test_nothing_goes_when_the_speaker_already_opened_it
 O4 -> test_a_later_sitting_counts_only_its_own_moments
 O5 -> test_the_iphone_push_goes_with_the_message_inside_the_job","Founder 2026-10-26, N171 items 3 and 4 and N174 item 2: ""Today, if a coach answers 5 moments and leaves a note, the speaker's phone buzzes 6 times and 6 emails arrive."""
+tests/test_coach_feedforward.py,Story,: A coach's performance guides a private example in the Take owner's voice.,": The provider receives the coach's delivery with the speaker's voice identity,
+and the app checks the exact words and honors withdrawal before serving the example.",,
 tests/test_coach_founder_closes_moments.py,Story,"As the founder, I want to delete a speaker's waiting moments from the coach queue, so that the queue holds only moments worth a coach's ear.","O1  A closed moment leaves every coach's queue and stops counting as
 waiting; the reach alarm still hears the Take.
 O2  Delete closes exactly what the speaker's row counts as waiting (never

@@ -680,16 +680,85 @@ def approved_voxtral_example(
         return None
     if str(take["recording_id"]) != recording_id:
         return None
-    rows = _rows(_table(database, TABLE).select("approved").eq("take_id", take_id)
-                 .eq("recording_id", recording_id).eq("grant_id", take["grant"])
-                 .eq("start_ms", start).eq("end_ms", end).is_("withdrawn_at", "null")
-                 .gt("version", 0).order("created_at", desc=True).limit(1))
-    intervention = ((rows[0].get("approved") or {}).get("intervention") or {}) if rows else {}
+    intervention = _latest_intervention(database, take, [(start, end)])
     example = intervention.get("example") or {}
     if (intervention.get("decision") == "approve" and example.get("source") == "voxtral_fragment"
             and example.get("source_claim_id") == claim_id):
         return example
     return None
+
+
+def _latest_intervention(database, take, windows):
+    query = (_table(database, TABLE).select("approved").eq("take_id", take["id"])
+             .eq("recording_id", take["recording_id"]).eq("grant_id", take["grant"])
+             .is_("withdrawn_at", "null").gt("version", 0))
+    if len(windows) == 1:
+        start, end = windows[0]
+        query = query.eq("start_ms", start).eq("end_ms", end)
+    else:
+        query = query.or_(",".join(f"and(start_ms.eq.{start},end_ms.eq.{end})" for start, end in windows))
+    rows = _rows(query.order("created_at", desc=True).limit(1))
+    return ((rows[0].get("approved") or {}).get("intervention") or {}) if rows else {}
+
+
+def approved_coach_example(database, take_id, source, snippet):
+    from services import coach_feedforward
+
+    try:
+        take = _take(database, take_id)
+    except Refusal:
+        return None
+    if str(take["recording_id"]) != source["recording_id"]:
+        return None
+    window = (source["start_ms"], source["end_ms"])
+    windows = [window]
+    words = _words([snippet])
+    if words:
+        aligned = (words[0]["start_ms"], max(word["end_ms"] for word in words))
+        if window[0] <= aligned[0] < aligned[1] <= window[1] and aligned != window:
+            windows.append(aligned)
+    intervention = _latest_intervention(database, take, windows)
+    example = intervention.get("example") or {}
+    if (intervention.get("decision") == "approve" and example.get("source") == coach_feedforward.SOURCE
+            and coach_feedforward.current(database, take, source["audio_object_id"], example)):
+        return example
+    return None
+
+
+def _coach_voice_preview(database, take, curator, body, versions, words, scope):
+    from services import coach_feedforward
+
+    plan = real_take_interventions.exercise(body.get("exercise"), len(words))
+    line = " ".join(word["text"] for word in words)
+    if plan["tool"] != "none" and plan["line"] != line:
+        raise Refusal("COACH_WORDS_CHANGED", "Use the selected words for a delivery example in the speaker’s voice.", 422)
+    direction = _text(body.get("delivery_direction", ""))
+    if len(direction) > 500:
+        raise _invalid()
+    if body.get("example") is not None and body.get("version") is None:
+        example = real_take_interventions.checked_example(body["example"], scope, plan)
+    else:
+        version = body.get("version")
+        if body.get("example") is not None or type(version) is not int or version <= 0:
+            raise _invalid()
+        saved = next((row.get("approved") for row in versions if row["version"] == version), None) or {}
+        previous = saved.get("intervention") or {}
+        if (previous.get("decision") != "approve" or not previous.get("example")
+                or real_take_interventions.audio_key(previous["exercise"]) != real_take_interventions.audio_key(plan)):
+            raise _unavailable()
+        example = previous["example"]
+    demo = real_take_interventions.coach_demo(example.get("coach_demo", example))
+    audio_object_id = retained_audio_id(database, take)
+    audio = coach_feedforward.render(database, curator, take, audio_object_id, words, demo, direction)
+    _verify_coach_voice(database, _take(database, str(take["id"])), audio)
+    return real_take_interventions.signed_example(audio, scope, plan)
+
+
+def _verify_coach_voice(database, take, example):
+    from services import coach_feedforward
+
+    if not coach_feedforward.current(database, take, retained_audio_id(database, take), example):
+        raise Refusal("SPEAKER_VOICE_UNAVAILABLE", "The speaker’s AI voice or source recording is unavailable.", 409)
 
 
 def _example_action(database, body, take, curator, snippets, words, playback, events):
@@ -699,11 +768,15 @@ def _example_action(database, body, take, curator, snippets, words, playback, ev
     guided = body.get("guided") is True or _guided_observation(original)
     coaching = guided and original["observation"]["kind"] in COACHING_JUDGMENTS
     require_complete_pass(snippets, words, events, guided)
-    if body["action"] == "preview_example":
+    if body["action"] in ("preview_example", "preview_coach_voice"):
         if guided and not coaching:
             raise _invalid()
         scope = _example_scope(take, curator, review_id, max(r["version"] for r in versions) + 1)
         selected = real_take_interventions.selected_words(words, start, end)
+        if body["action"] == "preview_coach_voice":
+            if not _guided_observation(original) or not coaching:
+                raise _invalid()
+            return _coach_voice_preview(database, take, curator, body, versions, selected, scope)
         media = None
         if body.get("voxtral"):
             snippet = _voxtral_snippet(snippets, start, end, within=coaching)
@@ -726,6 +799,8 @@ def _example_action(database, body, take, curator, snippets, words, playback, ev
         raise _unavailable()
     if example.get("source") == "voxtral_fragment":
         _verify_voxtral_revision(database, take, _voxtral_snippet(snippets, start, end, within=coaching), example)
+    elif example.get("source") == real_take_interventions.COACH_FEEDFORWARD:
+        _verify_coach_voice(database, take, example)
     return example
 
 
@@ -824,6 +899,8 @@ def _approved_intervention(database, take, curator, original, versions, source, 
     if example.get("source") == "voxtral_fragment":
         snippet = _voxtral_snippet(snippets, start, end, within=guided)
         _verify_voxtral_revision(database, take, snippet, example)
+    elif example.get("source") == real_take_interventions.COACH_FEEDFORWARD:
+        _verify_coach_voice(database, take, example)
     return correction
 
 
@@ -894,7 +971,7 @@ def save(database: Any, curator: str, take_id: str, body: dict) -> dict:
     source = _source(database, take)
     events = _events(database, curator, [take])
     action = body.get("action")
-    if action in ("preview_example", "read_example", "read_video"):
+    if action in ("preview_example", "preview_coach_voice", "read_example", "read_video"):
         snippets, words, playback = source
         return _example_action(database, body, take, curator, snippets, words, playback, events)
     command = _uuid(body.get("command_id"))

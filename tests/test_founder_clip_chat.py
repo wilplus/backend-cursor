@@ -90,6 +90,7 @@ def test_synthetic_take_runs_from_blind_review_to_pilot_jsonl(monkeypatch, tmp_p
     from routes import admin
     from routes.v2 import founder_clip_chat, real_take_reviews, register_domains
     from routes.v2.blueprint import v2_bp
+    from services import coach_feedforward
     from tests.fakes import FakeResult, FakeSupabaseClient
 
     take_id, recording, principal, speaker, reviewer, user, project, grant, audio_id = (str(uuid4()) for _ in range(9))
@@ -195,6 +196,7 @@ def test_synthetic_take_runs_from_blind_review_to_pilot_jsonl(monkeypatch, tmp_p
     assert saved["nomination"] is saved["proposal"] is saved["coaching"] is None
     blocked = post(detail, {"action": "preview_example", "review_id": feedback_id}, 409)
     assert blocked["code"] == "BLIND_PASS_INCOMPLETE"
+    assert post(detail, {"action": "preview_coach_voice", "review_id": feedback_id}, 409)["code"] == "BLIND_PASS_INCOMPLETE"
     assert post(export_url, {**request, "action": "preview"}, 409)["code"] == "BLIND_PASS_INCOMPLETE"
 
     praise_id = judge(strength, "praise", "The contrast helps the listener.")
@@ -233,6 +235,28 @@ def test_synthetic_take_runs_from_blind_review_to_pilot_jsonl(monkeypatch, tmp_p
     restored = post(detail, {"action": "read_example", "review_id": feedback_id, "version": 1})
     assert restored["audio"] == audio
 
+    speaker_audio = base64.b64encode(b"ID3 synthetic feedforward").decode()
+    monkeypatch.setattr(coach_feedforward, "_speaker_voice", lambda *_: "synthetic-speaker-voice")
+
+    def render(db, curator, scoped_take, source_object, words, demo, direction):
+        assert (db, curator, scoped_take["user_id"], source_object) == (database, reviewer, user, audio_id)
+        assert " ".join(word["text"] for word in words) == text[0]
+        assert demo == restored and direction == "Make the deadline more energetic."
+        return {"source": coach_feedforward.SOURCE, "audio": speaker_audio, "content_type": "audio/mpeg",
+                "source_audio_object_id": audio_id, "duration_ms": 2000, "model": "synthetic-sts",
+                "speaker_voice_fingerprint": coach_feedforward._voice_fingerprint("synthetic-speaker-voice"),
+                "coach_demo": demo, "delivery_direction": direction}
+
+    monkeypatch.setattr(coach_feedforward, "render", render)
+    coached = post(detail, {"action": "preview_coach_voice", "review_id": feedback_id,
+                            "exercise": exercise, "version": 1, "delivery_direction": "Make the deadline more energetic."})
+    approved_example = {"decision": "approve", "exercise": exercise, "example": coached}
+    approve(feedback_id, version=2, coaching_text="Give the deadline a moment to land.", coaching_text_stamp="changed",
+            stamps={"spot": "yes", "exercise": "changed", "note": "changed"}, intervention=approved_example)
+    reopened = post(detail, {"action": "read_example", "review_id": feedback_id, "version": 2})
+    assert reopened["audio"] == speaker_audio
+    assert reopened["coach_demo"]["audio"] == audio
+
     preview = post(export_url, {**request, "action": "preview"})
     download_request = {**request, "action": "export", "format": "pilot-jsonl-v1", "fingerprint": preview["fingerprint"]}
     response = post(export_url, download_request)
@@ -247,7 +271,7 @@ def test_synthetic_take_runs_from_blind_review_to_pilot_jsonl(monkeypatch, tmp_p
     assert manifest["export_builds"] == {"backend": backend, "frontend": frontend}
     assert {row["speaker_code"] for row in rows} == {manifest["speaker_code"]}
     assert {row["split"] for row in rows} == {"test"}
-    assert audio not in response["jsonl"] and playback_url not in response["jsonl"]
+    assert all(value not in response["jsonl"] for value in (audio, speaker_audio, playback_url))
     assert reviewer not in response["jsonl"] and principal not in response["jsonl"]
 
     by_review = {item["review_id"]: item for item in manifest["judgments"]}
