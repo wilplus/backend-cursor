@@ -18482,3 +18482,9 @@ The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AN
 3. **"On stage tomorrow" is a stage.** The next question asks who is in the audience. The evaluative question is asked once. The following message is kept as who is listening and where.
 
 No new words. The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
+
+**N768 · Dismiss the iPhone keyboard, move the whole chat on Back, and show one launch mark** (founder, iPhone screenshots, 6 December 2026). Extends N661, N681, N749 and N765.
+
+The keyboard dismisses while reading or leaving a chat and keeps the unsent draft. An edge swipe moves the navigation bar, conversation and composer together. Cancelling leaves the chat open. On cold start, the single monochrome launch mark gives way to the first usable screen. The existing recording guard applies.
+
+The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
