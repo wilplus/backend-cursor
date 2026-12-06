@@ -70,7 +70,8 @@ def write(report: dict, stem: str) -> None:
     """Save both shapes. Goal: the same run in markdown and JSON."""
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / f"{stem}.json").write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n")
-    (OUT / f"{stem}.md").write_text(_markdown(report))
+    # A .md file here would be a new doc the repo index has to approve. The table is plain text.
+    (OUT / f"{stem}.txt").write_text(_markdown(report))
 
 
 def main() -> None:

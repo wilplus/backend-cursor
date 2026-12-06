@@ -10,4 +10,4 @@ Six personas talk to the live services: the introduction in `speaking_setup`, th
 python tests/chat_scripts/run.py
 ```
 
-Results are `tests/chat_scripts/results/latest.md` and `latest.json`. The moment-picker check uses the synthetic VV suites from `tests/test_moment_picker_vv.py`. There is no recorded warm-up audio in the repo.
+Results are `tests/chat_scripts/results/latest.txt` (the table) and `latest.json`. The moment-picker check uses the synthetic VV suites from `tests/test_moment_picker_vv.py`. There is no recorded warm-up audio in the repo.
