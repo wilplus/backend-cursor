@@ -1031,6 +1031,14 @@ def test_fragment_voxtral_uses_one_saved_example_and_its_approved_revision(monke
     latest.assert_called_with(db, TAKE, "recording", 4000, 9000, saved["claim_id"])
     assert ai_voice_voxtral.original(db, "practice", audio=True)["audio"] == original
 
+    coach_audio = b"ID3 coach-guided output"
+    coached = Mock(return_value={"audio": base64.b64encode(coach_audio).decode(), "duration_ms": 1900})
+    monkeypatch.setattr(real_take_reviews, "approved_coach_example", coached)
+    assert ai_voice_voxtral.prepare(*arguments, prefer_approved=True)["duration_ms"] == 1900
+    assert ai_voice_voxtral.playback(*arguments) == coach_audio
+    coached.assert_called_with(db, TAKE, source, snippet)
+    render.assert_called_once()
+
 
 def test_a_voice_already_gone_at_elevenlabs_counts_as_deleted():
     """ElevenLabs answers a missing voice with a 400 "voice_not_found", not
