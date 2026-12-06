@@ -29,7 +29,7 @@ TAKE_FIELDS = "id,user_id,arc_id,project_id,owner_principal_id,recording_id,anal
 APPROVED_FIELDS = ("rewrite", "delivery", "appraisal")
 STAMP_FIELDS = ("spot", "exercise", "note")
 STAMP_CHOICES = ("yes", "changed", "skip")
-NO_EXERCISE_JUDGMENTS = ("praise", "control")
+NO_EXERCISE_JUDGMENTS = ("control",)
 COACHING_JUDGMENTS = ("error", "praise")
 GUIDED_RUBRIC_VERSION = "founder-take-two-pass-v1"
 _FRONTEND_BUILD = re.compile(r"(?:[a-f0-9]{12,40}|local-[0-9]{1,16})")
@@ -891,7 +891,8 @@ def _approved_intervention(database, take, curator, original, versions, source, 
         saved_words = (original["nomination"] or {}).get("word_tokens")
         if tool == "pause" and saved_words is not None and saved_words != [word["text"] for word in selection]:
             raise _conflict()
-        if tool != "none" and original["observation"]["kind"] in NO_EXERCISE_JUDGMENTS:
+        kind = original["observation"]["kind"]
+        if tool != "none" and (kind in NO_EXERCISE_JUDGMENTS or (kind == "praise" and not guided)):
             raise _invalid()
     previous = next((row["approved"] for row in versions if row["version"] == version - 1), None)
     _keep_example(correction, previous)
