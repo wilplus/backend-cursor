@@ -176,12 +176,17 @@ def mark_appraisal(database: Any, user_id: str) -> None:
 
 
 def remember_listener(database: Any, user_id: str, presentation_id: str,
-                      listener: str, setting: str, *, followup: bool = False) -> None:
-    """Step 7. Keep who listens, and where, for this presentation."""
+                      listener: str, setting: str, *, followup: bool = False,
+                      asked: bool = False) -> None:
+    """Step 7. Keep who listens, and where, for this presentation.
+
+    ``asked`` means the question has been put and the answer has not arrived.
+    """
     record = load(database, user_id) or blank()
     listeners = dict(record.get("listeners") or {})
     listeners[presentation_id or "default"] = {
-        "listener": listener.strip(), "setting": setting.strip(), "followup": followup,
+        "listener": listener.strip(), "setting": setting.strip(),
+        "followup": followup, "asked": asked,
     }
     save(database, user_id, {"listeners": listeners})
 
@@ -194,6 +199,8 @@ def listener_for(record: Any, presentation_id: str) -> dict | None:
     if not isinstance(listeners, dict):
         return None
     found = listeners.get(presentation_id or "default")
-    if not isinstance(found, dict) or not str(found.get("listener") or "").strip():
+    if not isinstance(found, dict):
+        return None
+    if not str(found.get("listener") or "").strip() and not found.get("asked"):
         return None
     return found

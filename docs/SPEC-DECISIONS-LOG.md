@@ -18474,3 +18474,11 @@ Then present the Needs feedback and Strength passages one at a time. Prefill the
 Accept saves the exact approval in Library and keeps the review moving in Chat. Keep skipped components out of the training download. Keep the saved blind judgments and the evidence available for offline evaluation. Public Will and VerbalB keep their existing provider routes.
 
 The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md) and [AI voice in practice](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ai-voice-practice.md).
+
+**N767 · The chat script run stays outside the unit tests** (founder, 29 November 2026, asked for that separate run; resumed 6 December 2026). Extends N734.
+
+1. **The run is not part of the build.** It lives in `tests/chat_scripts` and is not collected with the unit tests. Six personas walk the current introduction, the evaluative listener question, and an appraisal reply. A written judge scores each reply. A model judge is added only when a key is set.
+2. **The retired lines stay retired.** N734 removed the warm-up questions and the automatic breathing tip. The Polish lines from N720 and N721 ("Kiedy przed chwilą czułeś się najbardziej rozbudzony" and "Wydychaj powoli raz, i zacznij zdanie trochę wolniej.") are not in the live copy, so they are not put back, and they are not replaced on screen.
+3. **"On stage tomorrow" is a stage.** The next question asks who is in the audience. The evaluative question is asked once. The following message is kept as who is listening and where.
+
+No new words. The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).

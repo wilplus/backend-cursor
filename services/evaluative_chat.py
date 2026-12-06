@@ -76,6 +76,7 @@ def reply(database: Any, user_id: str, question_text: str, history: list,
             remember_listener(database, user_id, presentation_id, question_text, question_text)
             return None
     else:
+        remember_listener(database, user_id, presentation_id, "", "", asked=True)
         text = question(topic, language)
     return {
         "answer": text,

@@ -110,7 +110,7 @@ _OWN_EVENT_FRAME = re.compile(
     r"|mam|mamy|poprowadze|prezentuje|wystapie|opowiem|moja prezentacja|moje wystapienie)\b"
 )
 _ONE_ON_ONE = re.compile(r"\b(?:one on one|1 on 1|1 na 1|w cztery oczy|indywidualn\w* konsultacj\w*)\b")
-_STAGE = re.compile(r"\b(?:on (?:a |the )?stage|na scenie)(?:$| ,| (?:at|in|for|and|przed|podczas|dla|i|w)\b)")
+_STAGE = re.compile(r"\b(?:on (?:a |the )?stage|na scenie)\b")
 _CONSULTATION = re.compile(r"\b(?:consultation|konsultacj\w*)\b")
 _REMOTE = re.compile(r"\b(?:online|virtually|webinar\w*|zdalnie|virtual (?:talk|presentation|meeting)|video (?:call|meeting)|"
                      r"zdaln\w* (?:spotkani\w*|prezentacj\w*)|(?:on|over|via|na|przez) (?:zoom|teams|google meet))\b")
