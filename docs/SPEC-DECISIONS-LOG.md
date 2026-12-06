@@ -18494,3 +18494,9 @@ The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/b
 Keep the initial generated example guided by the exercise instructions. When the coach records how the selected words should sound, use their delivery as the reference for a new example in the speaker’s authorized AI voice. Let the coach add a written delivery direction when useful. The coach can compare and approve the generated example. The speaker hears the approved audio for the matching fragment.
 
 The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md).
+
+**N770 · Let the coach add a practice exercise for a Strength** (founder, workbench review, 6 December 2026). Updates N759 and N766.
+
+In the guided coaching review, a Strength starts with No exercise. The coach can choose an exercise to help the speaker repeat what worked. Keep the original Strength judgment and the praise text. Confirm the exercise and any retry instruction through the existing review choices. Nothing needed carries no exercise.
+
+The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md).
