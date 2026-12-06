@@ -227,6 +227,11 @@ def test_synthetic_take_runs_from_blind_review_to_pilot_jsonl(monkeypatch, tmp_p
     approve(praise_id, coaching_text="Keep making that contrast clear.", coaching_text_stamp="changed",
             stamps={"spot": "yes", "exercise": "skip", "note": "skip"},
             intervention={"decision": "approve", "exercise": packages[praise_id]["exercise"]})
+    practice = {"tool": "rehearse", "direction": "say_it", "line": text[1], "pause_after": None,
+                "instruction": "Keep the same pace and energy.", "goal": "Repeat the clear contrast."}
+    approve(praise_id, version=2, coaching_text="Keep making that contrast clear.", coaching_text_stamp="changed",
+            stamps={"spot": "yes", "exercise": "changed", "note": "changed"},
+            intervention={"decision": "approve", "exercise": practice})
     approval = approve(reject_id, intervention={"decision": "reject", "reason": "The suggested exercise misses the point.",
                                                  "exercise": packages[reject_id]["exercise"]})
     assert approval["version"] == 1
@@ -264,7 +269,7 @@ def test_synthetic_take_runs_from_blind_review_to_pilot_jsonl(monkeypatch, tmp_p
     assert rows == preview["rows"]
     assert response["filename"] == "take-training-pilot-partial.jsonl"
     assert manifest["purpose"] == "coach_pilot" and manifest["coverage"] == "partial"
-    assert manifest["scope"] == "take" and manifest["type"] == "manifest" and manifest["row_count"] == 7
+    assert manifest["scope"] == "take" and manifest["type"] == "manifest" and manifest["row_count"] == 9
     assert {**preview["manifest"], "exported_at": manifest["exported_at"]} == manifest
     assert manifest["training_consent"] == {"grant_event_id": grant, "granted_at": consent["granted_at"],
                                             "policy_version": "synthetic-v1"}
@@ -280,7 +285,8 @@ def test_synthetic_take_runs_from_blind_review_to_pilot_jsonl(monkeypatch, tmp_p
     assert by_review[overlap_id]["exclusion"] == "overlapping_judgment"
     assert by_review[reject_id]["approval_decision"] == "reject"
     assert by_review[reject_id]["exclusion"] == "rejected"
-    assert by_review[praise_id]["stamps"]["exercise"] == "skip"
+    assert by_review[praise_id]["judgment"] == "praise"
+    assert by_review[praise_id]["stamps"]["exercise"] == "changed"
     assert by_review[feedback_id]["rubric_version"] == "founder-take-two-pass-v1"
     by_case = {(row["source"]["review_id"], row.get("task", row["component"])): row for row in rows}
     moment = by_case[feedback_id, "moment_picker"]
@@ -296,6 +302,11 @@ def test_synthetic_take_runs_from_blind_review_to_pilot_jsonl(monkeypatch, tmp_p
                                 "default_instruction": "Leave one beat at the marked boundary."}
     assert writer["target"] == {"instruction": exercise["instruction"]}
     assert writer["provenance"]["original_draft"]["provider"] == "rules"
+    strength_exercise = by_case[praise_id, "intervention_picker"]
+    assert strength_exercise["input"] == {"fragment": text[1], "language": "en", "moment_decision": "praise"}
+    assert strength_exercise["target"] == {"tool": "rehearse", "direction": "say_it", "pause_after": None}
+    strength_note = by_case[praise_id, "retry_instruction"]
+    assert strength_note["target"] == {"instruction": practice["instruction"]}
     assert by_case[praise_id, "coaching_text"]["input"] == {
         "fragment": text[1], "language": "en", "intent": "praise", "measured_cue": None, "measured_direction": None,
     }
