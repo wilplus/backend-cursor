@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+import re
 import uuid
 from bisect import bisect_right
 from datetime import datetime, timezone
@@ -12,7 +13,7 @@ import httpx
 from services import acted_examples, moment_picker_vv, real_take_interventions, speaking_patterns, voice_feedback_features, vv_baseline
 from services.account_deletion import learning_stopped
 from services.chats import _rows, _table
-from services.feedback_data_contract import content_hash
+from services.feedback_data_contract import code_commit, content_hash
 from services.pair_consent import consent_for_principal
 from services.project_deletion import ProjectDeletionService
 from services.refusal import Refusal
@@ -30,6 +31,8 @@ STAMP_FIELDS = ("spot", "exercise", "note")
 STAMP_CHOICES = ("yes", "changed", "skip")
 NO_EXERCISE_JUDGMENTS = ("praise", "control")
 COACHING_JUDGMENTS = ("error", "praise")
+GUIDED_RUBRIC_VERSION = "founder-take-two-pass-v1"
+_FRONTEND_BUILD = re.compile(r"(?:[a-f0-9]{12,40}|local-[0-9]{1,16})")
 
 
 def _unavailable():
@@ -138,7 +141,7 @@ def _eligible(database, rows):
         except ProcessingAuthorizationError:
             continue
         allowed.append({**take, "principal": principal, "grant": str(grant["grant_event_id"]),
-                        "granted_at": str(grant["granted_at"])})
+                        "granted_at": str(grant["granted_at"]), "grant_policy": grant.get("consent_policy_version")})
     return allowed
 
 
@@ -370,6 +373,10 @@ def _guided_observation(row):
     return row["version"] == 0 and (row.get("nomination") or {}).get("guided") is True
 
 
+def guided_blind_observation(row):
+    return _guided_observation(row) and row["nomination"].get("review_mode") == "blind"
+
+
 def blind_pass_complete(moments, events):
     observed = {(row["start_ms"], row["end_ms"]) for row in events if row["version"] == 0}
     return bool(moments) and all((moment["start_ms"], moment["end_ms"]) in observed for moment in moments)
@@ -378,6 +385,18 @@ def blind_pass_complete(moments, events):
 def require_complete_pass(snippets, words, events, requested=False):
     if (requested or any(_guided_observation(row) for row in events)) and not blind_pass_complete(_review_moments(snippets, words), events):
         raise Refusal("BLIND_PASS_INCOMPLETE", "Finish the first pass before opening coaching drafts.", 409)
+
+
+def retained_audio_id(database, take):
+    from services.ai_voice_voxtral import _source_object
+
+    stored = _source_object(database, take["principal"], take["recording_id"])
+    if not stored:
+        raise _unavailable()
+    for relation in ("processing_audio_object_deletion_events", "retention_cleaner_audio_claims"):
+        if _rows(_table(database, relation).select("audio_object_id").eq("audio_object_id", stored["id"]).limit(1)):
+            raise _unavailable()
+    return str(stored["id"])
 
 
 def _review_set(events):
@@ -554,6 +573,12 @@ def _review_mode(body, events):
     if body.get("blind") is not True or body.get("nomination_id"):
         return "legacy"
     return "follow_up" if any(row["version"] == 0 for row in events) else "blind"
+
+
+def workbench_builds(body):
+    frontend = body.get("frontend_build")
+    return {"frontend": frontend if isinstance(frontend, str) and _FRONTEND_BUILD.fullmatch(frontend) else None,
+            "backend": code_commit()}
 
 
 def _snapshot(nominations, selected, start, end):
@@ -744,9 +769,13 @@ def _observe(database, curator, take, events, source, body):
         if guided:
             if body.get("blind") is not True or body.get("nomination_id"):
                 raise _invalid()
-            if not any(row["version"] == 0 and not _guided_observation(row) for row in events) and not blind_pass_complete(
+            # Earlier single-passage work or an approval proves this Take
+            # has crossed the reveal boundary, even if its timings change.
+            if any(not guided_blind_observation(row) for row in events) or blind_pass_complete(
                 _review_moments(snippets, words), events,
             ):
+                mode = "follow_up"
+            else:
                 mode = "blind"
             if observation["kind"] in COACHING_JUDGMENTS:
                 draft = real_take_interventions.draft_instruction(database, take, selection, proposal) if observation["kind"] == "error" else proposal
@@ -755,12 +784,15 @@ def _observe(database, curator, take, events, source, body):
                 coaching = None
         else:
             proposal = real_take_interventions.draft_instruction(database, take, selection, proposal)
-        # Keep the independent observation and the machine snapshot in the
-        # same guard. The proposal never reads the coach's answer.
+        # Keep the independent observation and machine snapshot in the same guard.
+        # The coaching package uses the judgment kind, never the description.
         nomination = {**{key: value for key, value in snapshot.items() if key != "cue_directions"},
                       "proposal": proposal, "picker_evidence": picker_evidence,
                       "word_tokens": [word["text"] for word in selection],
-                      "review_mode": mode, **({"guided": True, "coaching": coaching} if guided else {})}
+                      "review_mode": mode}
+        if guided:
+            nomination.update(guided=True, coaching=coaching, rubric_version=GUIDED_RUBRIC_VERSION,
+                              observation_builds=workbench_builds(body))
     return {"p_review": review, "p_version": 0, "p_start": start, "p_end": end,
             "p_observation": observation, "p_nomination": nomination, "p_approved": None,
             "p_better_take": None, "p_better_recording": None}

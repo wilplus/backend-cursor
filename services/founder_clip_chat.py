@@ -67,7 +67,6 @@ class Case:
     evidence: dict | None = None
     audio_object_id: str | None = None
     take_approval_version: int | None = None
-    coverage: dict | None = None
 
 
 def _missing() -> Refusal:
@@ -93,28 +92,16 @@ def _public_case(curator: str) -> Case:
 
 
 def case_for(database, curator: str, values: Any) -> Case:
-    return case_with_review(database, curator, values)[0]
-
-
-def case_with_review(database, curator: str, values: Any) -> tuple[Case, dict | None, dict | None]:
     take_id, review_id = values.get("take_id"), values.get("review_id")
     if take_id is None and review_id is None:
-        return _public_case(curator), None, None
+        return _public_case(curator)
     take = real_take_reviews._take(database, _uuid(take_id))
     review_id = _uuid(review_id)
     events = real_take_reviews._events(database, curator, [take])
     review = next((row for row in events if str(row["review_id"]) == review_id and row["version"] == 0), None)
     if not review:
         raise _missing()
-    from services.ai_voice_voxtral import _source_object
-    stored = _source_object(database, take["principal"], take["recording_id"])
-    if not stored:
-        raise _missing()
-    for relation in ("processing_audio_object_deletion_events", "retention_cleaner_audio_claims"):
-        expired = (database.client.table(relation).select("audio_object_id")
-                   .eq("audio_object_id", stored["id"]).limit(1).execute().data)
-        if expired:
-            raise _missing()
+    audio_object_id = real_take_reviews.retained_audio_id(database, take)
     snippets, words, playback = real_take_reviews._source(database, take)
     real_take_reviews.require_complete_pass(snippets, words, events)
     start, end = review["start_ms"], review["end_ms"]
@@ -127,12 +114,8 @@ def case_with_review(database, curator: str, values: Any) -> tuple[Case, dict | 
     revisions = [row for row in events if str(row["review_id"]) == review_id and row["version"] > 0]
     latest = revisions[-1] if revisions else None
     approved = latest["version"] if latest and not real_take_reviews._rejected(latest) else None
-    coverage = real_take_reviews.current_coverage(events)
-    if coverage and str(coverage["review_id"]) != review_id:
-        coverage = None
-    case = Case(curator, review_id, clip, selected, take=take, audio_object_id=str(stored["id"]),
-                take_approval_version=approved, coverage=coverage)
-    return case, review, latest
+    return Case(curator, review_id, clip, selected, take=take, audio_object_id=audio_object_id,
+                take_approval_version=approved)
 
 
 def activity_list(database, curator: str, kind: str, raw_offset: str) -> dict:
