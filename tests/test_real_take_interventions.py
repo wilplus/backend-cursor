@@ -453,7 +453,7 @@ def test_guided_pass_keeps_drafts_private_and_praise_has_no_exercise(monkeypatch
     complete = real_take_reviews.open_take(None, "coach", take["id"])
     assert complete["blind_pass_complete"] is True
     assert complete["reviews"][0]["coaching"]["exercise"]["tool"] == "none"
-    assert "Here's" in complete["reviews"][0]["coaching"]["coaching_text"]
+    assert complete["reviews"][0]["coaching"]["coaching_text"] == "The opening draws me in."
     assert complete["reviews"][1]["coaching"] is None
     with pytest.raises(Refusal, match="INVALID_REAL_TAKE_REVIEW"):
         real_take_reviews.save(None, "coach", take["id"], {"action": "preview_example", "review_id": control})

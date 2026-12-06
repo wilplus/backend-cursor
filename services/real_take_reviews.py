@@ -519,7 +519,7 @@ def open_take(database, curator, take_id, *, guided=False):
         if guided and review["observation"]["kind"] in COACHING_JUDGMENTS and not review.get("coaching"):
             selection = real_take_interventions.selected_words(words, review["start_ms"], review["end_ms"])
             review["coaching"] = real_take_interventions.draft_coaching(
-                None, take, selection, review["proposal"], review["observation"]["kind"],
+                None, take, selection, review["proposal"], review["observation"],
             )
         _resolve_review_history(database, take, review, eligible_links)
     targets = voice_feedback_features.targets_for_review(database, str(take["user_id"]), take["granted_at"]) if reviews else {}
@@ -854,13 +854,13 @@ def _observe(database, curator, take, events, source, body):
                 mode = "blind"
             if observation["kind"] in COACHING_JUDGMENTS:
                 draft = real_take_interventions.draft_instruction(database, take, selection, proposal) if observation["kind"] == "error" else proposal
-                coaching = real_take_interventions.draft_coaching(database, take, selection, draft, observation["kind"])
+                coaching = real_take_interventions.draft_coaching(database, take, selection, draft, observation)
             else:
                 coaching = None
         else:
             proposal = real_take_interventions.draft_instruction(database, take, selection, proposal)
         # Keep the independent observation and machine snapshot in the same guard.
-        # The coaching package uses the judgment kind, never the description.
+        # The coach's note informs only the coaching draft, not the Picker snapshot.
         nomination = {**{key: value for key, value in snapshot.items() if key != "cue_directions"},
                       "proposal": proposal, "picker_evidence": picker_evidence,
                       "word_tokens": [word["text"] for word in selection],

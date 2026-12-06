@@ -91,6 +91,7 @@ def test_synthetic_take_runs_from_blind_review_to_pilot_jsonl(monkeypatch, tmp_p
     from routes.v2 import founder_clip_chat, real_take_reviews, register_domains
     from routes.v2.blueprint import v2_bp
     from services import coach_feedforward
+    from services.processing_authorization import ProcessingAuthorizationService
     from tests.fakes import FakeResult, FakeSupabaseClient
 
     take_id, recording, principal, speaker, reviewer, user, project, grant, audio_id = (str(uuid4()) for _ in range(9))
@@ -199,7 +200,38 @@ def test_synthetic_take_runs_from_blind_review_to_pilot_jsonl(monkeypatch, tmp_p
     assert post(detail, {"action": "preview_coach_voice", "review_id": feedback_id}, 409)["code"] == "BLIND_PASS_INCOMPLETE"
     assert post(export_url, {**request, "action": "preview"}, 409)["code"] == "BLIND_PASS_INCOMPLETE"
 
-    praise_id = judge(strength, "praise", "The contrast helps the listener.")
+    praise_note = "A firm, steady voice on 'choice clear' makes the contrast land."
+    praise_draft = "Your voice stayed firm on ‘choice clear’. Keep that same steadiness when you land a contrast."
+    draft_context = {"fragment": text[1], "language": "en", "intent": "praise", "measured_cue": None,
+                     "measured_direction": None, "coach_observation": praise_note}
+    provider_steps = []
+
+    def permit(service, **values):
+        assert service.enforced
+        assert (values["acquisition_principal_id"], values["take_id"], values["recording_id"]) == (
+            principal, take_id, recording,
+        )
+        assert (values["provider"], values["operation_kind"]) == ("mistral", "feedback_generation")
+        provider_steps.append("permit")
+        return {"permit_id": "coaching-draft-permit"}
+
+    def complete(**values):
+        provider_steps.append("draft")
+        assert json.loads(values["messages"][1]["content"]) == draft_context
+        assert values["response_format"]["type"] == "json_schema"
+        content = json.dumps({"coaching_text": praise_draft, "rewrite": ""})
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=content))])
+
+    with monkeypatch.context() as writer:
+        writer.setattr(Config, "MISTRAL_API_KEY", "synthetic-provider-key")
+        writer.setattr(Config, "MISTRAL_MODEL", "synthetic-mistral")
+        writer.setattr(ProcessingAuthorizationService, "issue_provider_permit", permit)
+        writer.setattr(ProcessingAuthorizationService, "record_provider_event", lambda *_args, **_kwargs: None)
+        writer.setattr("services.llm_usage.record_chat_usage", lambda **_kwargs: None)
+        writer.setattr("services.chat_provider.build_chat_client",
+                       lambda _: SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=complete))))
+        praise_id = judge(strength, "praise", praise_note)
+    assert provider_steps == ["permit", "draft"]
     quiet_id = judge(quiet, "control")
     unsure_id = judge(unsure, "unsure")
     reject_id = judge(rejected, "error", "The turn is difficult to follow.")
@@ -209,6 +241,10 @@ def test_synthetic_take_runs_from_blind_review_to_pilot_jsonl(monkeypatch, tmp_p
     assert revealed["blind_pass_complete"]
     packages = {item["id"]: item["coaching"] for item in revealed["reviews"] if item.get("coaching")}
     assert set(packages) == {feedback_id, praise_id, reject_id}
+    assert packages[feedback_id]["coaching_text"] == "The deadline and the reason run together."
+    assert packages[feedback_id]["rewrite"] == ""
+    assert packages[praise_id]["coaching_text"] == praise_draft
+    assert packages[praise_id]["rewrite"] == ""
     exact_request = {"action": "preview", "take_id": take_id, "review_id": feedback_id}
     assert post(export_url, exact_request, 409)["code"] == "APPROVAL_REQUIRED"
 
@@ -307,9 +343,15 @@ def test_synthetic_take_runs_from_blind_review_to_pilot_jsonl(monkeypatch, tmp_p
     assert strength_exercise["target"] == {"tool": "rehearse", "direction": "say_it", "pause_after": None}
     strength_note = by_case[praise_id, "retry_instruction"]
     assert strength_note["target"] == {"instruction": practice["instruction"]}
-    assert by_case[praise_id, "coaching_text"]["input"] == {
-        "fragment": text[1], "language": "en", "intent": "praise", "measured_cue": None, "measured_direction": None,
+    coaching = by_case[praise_id, "coaching_text"]
+    assert coaching["input"] == draft_context
+    assert coaching["target"] == {"coaching_text": "Keep making that contrast clear.", "rewrite": ""}
+    assert coaching["provenance"]["original_draft"] == {
+        "provider": "mistral", "model": "synthetic-mistral", "prompt_version": "real-take-coaching-package-v2",
+        "coaching_text": praise_draft, "rewrite": "",
     }
+    assert by_case[feedback_id, "coaching_text"]["input"]["coach_observation"] == moment["target"]["observation"]
+    assert by_case[feedback_id, "coaching_text"]["provenance"]["original_draft"]["provider"] == "rules"
     assert by_case[quiet_id, "moment_picker"]["target"]["decision"] == "leave_alone"
     assert by_case[quiet_id, "moment_picker"]["source"]["approval_version"] is None
     assert preview["whole_take_negative_count"] == 1
@@ -318,6 +360,13 @@ def test_synthetic_take_runs_from_blind_review_to_pilot_jsonl(monkeypatch, tmp_p
     exact_review = post(export_url, exact_request)
     assert exact_review["manifest"]["scope"] == "review"
     assert {row["source"]["review_id"] for row in exact_review["rows"]} == {feedback_id}
+    original = next(row for row in review_events if row["review_id"] == feedback_id and row["version"] == 0)
+    # Load the earlier saved rule-draft format from before contextual drafting.
+    original["nomination"]["coaching"]["coaching_draft"] = {"provider": "rules"}
+    archived = post(export_url, exact_request)
+    [archived_draft] = [row for row in archived["rows"] if row.get("task") == "coaching_text"]
+    assert "coach_observation" not in archived_draft["input"]
+    assert archived_draft["provenance"]["prompt_version"] == "real-take-coaching-package-v1"
     assert post(export_url, {**download_request, "format": None}, 409)["code"] == "EXPORT_FORMAT_REQUIRED"
     assert client.post(export_url, headers={"Authorization": "Bearer someone-else"}, json=download_request).status_code == 403
     split.clear()
