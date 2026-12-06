@@ -18488,3 +18488,9 @@ No new words. The rules: [Feedback walk and chat](https://github.com/wilplus/fro
 The keyboard dismisses while reading or leaving a chat and keeps the unsent draft. An edge swipe moves the navigation bar, conversation and composer together. Cancelling leaves the chat open. On cold start, the single monochrome launch mark gives way to the first usable screen. The existing recording guard applies.
 
 The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
+
+**N769 · Use a coach recording to guide feedforward in the speaker’s voice** (founder, workbench feedforward review, 6 December 2026). Extends N751 and N766.
+
+Keep the initial generated example guided by the exercise instructions. When the coach records how the selected words should sound, use their delivery as the reference for a new example in the speaker’s authorized AI voice. Let the coach add a written delivery direction when useful. The coach can compare and approve the generated example. The speaker hears the approved audio for the matching fragment.
+
+The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md).
