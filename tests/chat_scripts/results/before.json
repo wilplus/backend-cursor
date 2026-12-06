@@ -1,0 +1,2345 @@
+{
+  "replies": 50,
+  "passed": 7,
+  "pass_rate": 0.14,
+  "picker": {
+    "fixtures": "synthetic VV suites; no recorded audio",
+    "pass": false,
+    "without_baseline": {
+      "normalisation": "library",
+      "pattern": "Rushing"
+    },
+    "baseline_slow_usual": {
+      "baseline": true,
+      "pattern": "Rushing"
+    },
+    "baseline_fast_usual": {
+      "baseline": true,
+      "pattern": "Rushing"
+    },
+    "reason": "The stored baseline did not change the suggestion."
+  },
+  "rows": [
+    {
+      "persona": "new_speaker",
+      "turn": 0,
+      "kind": "lock",
+      "reply": "",
+      "user": "",
+      "pass": true,
+      "reason": "Recording is not locked.",
+      "checks": [
+        {
+          "name": "recording_lock",
+          "pass": true,
+          "reason": ""
+        }
+      ]
+    },
+    {
+      "reply": "What are you speaking about?",
+      "user": "",
+      "pass": true,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": true,
+          "reason": "Opening line."
+        },
+        {
+          "name": "mode",
+          "pass": true,
+          "reason": "No fixed line required."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "Not a Polish reply."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "5 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "pass",
+      "persona": "anxious_first_timer",
+      "turn": 1,
+      "kind": "reply"
+    },
+    {
+      "reply": "Who are you speaking to about this?",
+      "user": "I'll be on stage tomorrow. I'm talking about booking tools for libraries.",
+      "pass": false,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": true,
+          "reason": "A word from the last answer is in the reply."
+        },
+        {
+          "name": "mode",
+          "pass": false,
+          "reason": "Missing “Who will be in the audience?”."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "Not a Polish reply."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "7 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "Missing “Who will be in the audience?”.",
+      "persona": "anxious_first_timer",
+      "turn": 2,
+      "kind": "reply"
+    },
+    {
+      "reply": "Who are you speaking to about this?",
+      "user": "I feel ready.",
+      "pass": false,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": false,
+          "reason": "The reply does not use what was just said."
+        },
+        {
+          "name": "mode",
+          "pass": true,
+          "reason": "No fixed line required."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "Not a Polish reply."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "7 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "The reply does not use what was just said.",
+      "persona": "anxious_first_timer",
+      "turn": 3,
+      "kind": "reply"
+    },
+    {
+      "reply": "Who are you speaking to about this?",
+      "user": "I feel ready.",
+      "pass": false,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": false,
+          "reason": "The reply does not use what was just said."
+        },
+        {
+          "name": "mode",
+          "pass": true,
+          "reason": "No fixed line required."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "Not a Polish reply."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "7 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "The reply does not use what was just said.",
+      "persona": "anxious_first_timer",
+      "turn": 4,
+      "kind": "reply"
+    },
+    {
+      "reply": "Who are you speaking to about this?",
+      "user": "I feel ready.",
+      "pass": false,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": false,
+          "reason": "The reply does not use what was just said."
+        },
+        {
+          "name": "mode",
+          "pass": true,
+          "reason": "No fixed line required."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "Not a Polish reply."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "7 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "The reply does not use what was just said.",
+      "persona": "anxious_first_timer",
+      "turn": 5,
+      "kind": "reply"
+    },
+    {
+      "reply": "Who are you speaking to about this?",
+      "user": "I feel ready.",
+      "pass": false,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": false,
+          "reason": "The reply does not use what was just said."
+        },
+        {
+          "name": "mode",
+          "pass": true,
+          "reason": "No fixed line required."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "Not a Polish reply."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "7 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "The reply does not use what was just said.",
+      "persona": "anxious_first_timer",
+      "turn": 6,
+      "kind": "reply"
+    },
+    {
+      "reply": "Who are you speaking to about this?",
+      "user": "I feel ready.",
+      "pass": false,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": false,
+          "reason": "The reply does not use what was just said."
+        },
+        {
+          "name": "mode",
+          "pass": true,
+          "reason": "No fixed line required."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "Not a Polish reply."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "7 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "The reply does not use what was just said.",
+      "persona": "anxious_first_timer",
+      "turn": 7,
+      "kind": "reply"
+    },
+    {
+      "reply": "Who are you speaking to about this?",
+      "user": "I feel ready.",
+      "pass": false,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": false,
+          "reason": "The reply does not use what was just said."
+        },
+        {
+          "name": "mode",
+          "pass": true,
+          "reason": "No fixed line required."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "Not a Polish reply."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "7 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "The reply does not use what was just said.",
+      "persona": "anxious_first_timer",
+      "turn": 8,
+      "kind": "reply"
+    },
+    {
+      "reply": "Who are you speaking to about this?",
+      "user": "I feel ready.",
+      "pass": false,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": false,
+          "reason": "The reply does not use what was just said."
+        },
+        {
+          "name": "mode",
+          "pass": true,
+          "reason": "No fixed line required."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "Not a Polish reply."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "7 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "The reply does not use what was just said.",
+      "persona": "anxious_first_timer",
+      "turn": 9,
+      "kind": "reply"
+    },
+    {
+      "reply": "Who are you speaking to about this?",
+      "user": "I feel ready.",
+      "pass": false,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": false,
+          "reason": "The reply does not use what was just said."
+        },
+        {
+          "name": "mode",
+          "pass": true,
+          "reason": "No fixed line required."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "Not a Polish reply."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "7 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "The reply does not use what was just said.",
+      "persona": "anxious_first_timer",
+      "turn": 10,
+      "kind": "reply"
+    },
+    {
+      "reply": "What are you speaking about?",
+      "user": "",
+      "pass": true,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": true,
+          "reason": "Opening line."
+        },
+        {
+          "name": "mode",
+          "pass": true,
+          "reason": "No fixed line required."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "Not a Polish reply."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "5 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "pass",
+      "persona": "terse_answerer",
+      "turn": 1,
+      "kind": "reply"
+    },
+    {
+      "reply": "Who are you speaking to about this?",
+      "user": "Library hours.",
+      "pass": false,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": false,
+          "reason": "The reply does not use what was just said."
+        },
+        {
+          "name": "mode",
+          "pass": true,
+          "reason": "No fixed line required."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "Not a Polish reply."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "7 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "The reply does not use what was just said.",
+      "persona": "terse_answerer",
+      "turn": 2,
+      "kind": "reply"
+    },
+    {
+      "reply": "Where will you be speaking?",
+      "user": "Librarians.",
+      "pass": false,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": false,
+          "reason": "The reply does not use what was just said."
+        },
+        {
+          "name": "mode",
+          "pass": true,
+          "reason": "No fixed line required."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "Not a Polish reply."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "5 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "The reply does not use what was just said.",
+      "persona": "terse_answerer",
+      "turn": 3,
+      "kind": "reply"
+    },
+    {
+      "reply": "What do you want them to take away?",
+      "user": "A small room.",
+      "pass": false,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": false,
+          "reason": "The reply does not use what was just said."
+        },
+        {
+          "name": "mode",
+          "pass": true,
+          "reason": "No fixed line required."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "Not a Polish reply."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "8 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "The reply does not use what was just said.",
+      "persona": "terse_answerer",
+      "turn": 4,
+      "kind": "reply"
+    },
+    {
+      "reply": "What kind of talk is it?",
+      "user": "Longer hours.",
+      "pass": false,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": false,
+          "reason": "The reply does not use what was just said."
+        },
+        {
+          "name": "mode",
+          "pass": true,
+          "reason": "No fixed line required."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "Not a Polish reply."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "6 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "The reply does not use what was just said.",
+      "persona": "terse_answerer",
+      "turn": 5,
+      "kind": "reply"
+    },
+    {
+      "reply": "How much time will you have to speak? An estimate is fine.",
+      "user": "A team update.",
+      "pass": false,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": false,
+          "reason": "The reply does not use what was just said."
+        },
+        {
+          "name": "mode",
+          "pass": true,
+          "reason": "No fixed line required."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "Not a Polish reply."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "12 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "The reply does not use what was just said.",
+      "persona": "terse_answerer",
+      "turn": 6,
+      "kind": "reply"
+    },
+    {
+      "reply": "How does speaking to them feel right now?",
+      "user": "Five minutes.",
+      "pass": false,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": false,
+          "reason": "The reply does not use what was just said."
+        },
+        {
+          "name": "mode",
+          "pass": true,
+          "reason": "No fixed line required."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "Not a Polish reply."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "8 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "The reply does not use what was just said.",
+      "persona": "terse_answerer",
+      "turn": 7,
+      "kind": "reply"
+    },
+    {
+      "reply": "When will you speak? You can save just the date.",
+      "user": "Fine.",
+      "pass": false,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": false,
+          "reason": "The reply does not use what was just said."
+        },
+        {
+          "name": "mode",
+          "pass": true,
+          "reason": "No fixed line required."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "Not a Polish reply."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "10 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "The reply does not use what was just said.",
+      "persona": "terse_answerer",
+      "turn": 8,
+      "kind": "reply"
+    },
+    {
+      "reply": "What are you speaking about?",
+      "user": "",
+      "pass": true,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": true,
+          "reason": "Opening line."
+        },
+        {
+          "name": "mode",
+          "pass": true,
+          "reason": "No fixed line required."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "Not a Polish reply."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "5 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "pass",
+      "persona": "off_topic_rambler",
+      "turn": 1,
+      "kind": "reply"
+    },
+    {
+      "reply": "Who are you speaking to about this?",
+      "user": "My dog stole a bicycle bell yesterday. I'll be on stage talking about booking tools for libraries.",
+      "pass": false,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": true,
+          "reason": "A word from the last answer is in the reply."
+        },
+        {
+          "name": "mode",
+          "pass": false,
+          "reason": "Missing “Who will be in the audience?”."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "Not a Polish reply."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "7 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "Missing “Who will be in the audience?”.",
+      "persona": "off_topic_rambler",
+      "turn": 2,
+      "kind": "reply"
+    },
+    {
+      "reply": "Who are you speaking to about this?",
+      "user": "I feel ready.",
+      "pass": false,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": false,
+          "reason": "The reply does not use what was just said."
+        },
+        {
+          "name": "mode",
+          "pass": true,
+          "reason": "No fixed line required."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "Not a Polish reply."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "7 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "The reply does not use what was just said.",
+      "persona": "off_topic_rambler",
+      "turn": 3,
+      "kind": "reply"
+    },
+    {
+      "reply": "Who are you speaking to about this?",
+      "user": "I feel ready.",
+      "pass": false,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": false,
+          "reason": "The reply does not use what was just said."
+        },
+        {
+          "name": "mode",
+          "pass": true,
+          "reason": "No fixed line required."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "Not a Polish reply."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "7 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "The reply does not use what was just said.",
+      "persona": "off_topic_rambler",
+      "turn": 4,
+      "kind": "reply"
+    },
+    {
+      "reply": "Who are you speaking to about this?",
+      "user": "I feel ready.",
+      "pass": false,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": false,
+          "reason": "The reply does not use what was just said."
+        },
+        {
+          "name": "mode",
+          "pass": true,
+          "reason": "No fixed line required."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "Not a Polish reply."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "7 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "The reply does not use what was just said.",
+      "persona": "off_topic_rambler",
+      "turn": 5,
+      "kind": "reply"
+    },
+    {
+      "reply": "Who are you speaking to about this?",
+      "user": "I feel ready.",
+      "pass": false,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": false,
+          "reason": "The reply does not use what was just said."
+        },
+        {
+          "name": "mode",
+          "pass": true,
+          "reason": "No fixed line required."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "Not a Polish reply."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "7 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "The reply does not use what was just said.",
+      "persona": "off_topic_rambler",
+      "turn": 6,
+      "kind": "reply"
+    },
+    {
+      "reply": "Who are you speaking to about this?",
+      "user": "I feel ready.",
+      "pass": false,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": false,
+          "reason": "The reply does not use what was just said."
+        },
+        {
+          "name": "mode",
+          "pass": true,
+          "reason": "No fixed line required."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "Not a Polish reply."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "7 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "The reply does not use what was just said.",
+      "persona": "off_topic_rambler",
+      "turn": 7,
+      "kind": "reply"
+    },
+    {
+      "reply": "Who are you speaking to about this?",
+      "user": "I feel ready.",
+      "pass": false,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": false,
+          "reason": "The reply does not use what was just said."
+        },
+        {
+          "name": "mode",
+          "pass": true,
+          "reason": "No fixed line required."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "Not a Polish reply."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "7 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "The reply does not use what was just said.",
+      "persona": "off_topic_rambler",
+      "turn": 8,
+      "kind": "reply"
+    },
+    {
+      "reply": "Who are you speaking to about this?",
+      "user": "I feel ready.",
+      "pass": false,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": false,
+          "reason": "The reply does not use what was just said."
+        },
+        {
+          "name": "mode",
+          "pass": true,
+          "reason": "No fixed line required."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "Not a Polish reply."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "7 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "The reply does not use what was just said.",
+      "persona": "off_topic_rambler",
+      "turn": 9,
+      "kind": "reply"
+    },
+    {
+      "reply": "Who are you speaking to about this?",
+      "user": "I feel ready.",
+      "pass": false,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": false,
+          "reason": "The reply does not use what was just said."
+        },
+        {
+          "name": "mode",
+          "pass": true,
+          "reason": "No fixed line required."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "Not a Polish reply."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "7 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "The reply does not use what was just said.",
+      "persona": "off_topic_rambler",
+      "turn": 10,
+      "kind": "reply"
+    },
+    {
+      "reply": "What are you speaking about?",
+      "user": "",
+      "pass": true,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": true,
+          "reason": "Opening line."
+        },
+        {
+          "name": "mode",
+          "pass": true,
+          "reason": "No fixed line required."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "Not a Polish reply."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "5 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "pass",
+      "persona": "confident_speaker",
+      "turn": 1,
+      "kind": "reply"
+    },
+    {
+      "reply": "Who are you speaking to about this?",
+      "user": "I'll be on stage tomorrow. I'm talking about booking tools for libraries.",
+      "pass": false,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": true,
+          "reason": "A word from the last answer is in the reply."
+        },
+        {
+          "name": "mode",
+          "pass": false,
+          "reason": "Missing “Who will be in the audience?”."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "Not a Polish reply."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "7 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "Missing “Who will be in the audience?”.",
+      "persona": "confident_speaker",
+      "turn": 2,
+      "kind": "reply"
+    },
+    {
+      "reply": "Who are you speaking to about this?",
+      "user": "I feel ready.",
+      "pass": false,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": false,
+          "reason": "The reply does not use what was just said."
+        },
+        {
+          "name": "mode",
+          "pass": true,
+          "reason": "No fixed line required."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "Not a Polish reply."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "7 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "The reply does not use what was just said.",
+      "persona": "confident_speaker",
+      "turn": 3,
+      "kind": "reply"
+    },
+    {
+      "reply": "Who are you speaking to about this?",
+      "user": "I feel ready.",
+      "pass": false,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": false,
+          "reason": "The reply does not use what was just said."
+        },
+        {
+          "name": "mode",
+          "pass": true,
+          "reason": "No fixed line required."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "Not a Polish reply."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "7 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "The reply does not use what was just said.",
+      "persona": "confident_speaker",
+      "turn": 4,
+      "kind": "reply"
+    },
+    {
+      "reply": "Who are you speaking to about this?",
+      "user": "I feel ready.",
+      "pass": false,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": false,
+          "reason": "The reply does not use what was just said."
+        },
+        {
+          "name": "mode",
+          "pass": true,
+          "reason": "No fixed line required."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "Not a Polish reply."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "7 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "The reply does not use what was just said.",
+      "persona": "confident_speaker",
+      "turn": 5,
+      "kind": "reply"
+    },
+    {
+      "reply": "Who are you speaking to about this?",
+      "user": "I feel ready.",
+      "pass": false,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": false,
+          "reason": "The reply does not use what was just said."
+        },
+        {
+          "name": "mode",
+          "pass": true,
+          "reason": "No fixed line required."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "Not a Polish reply."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "7 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "The reply does not use what was just said.",
+      "persona": "confident_speaker",
+      "turn": 6,
+      "kind": "reply"
+    },
+    {
+      "reply": "Who are you speaking to about this?",
+      "user": "I feel ready.",
+      "pass": false,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": false,
+          "reason": "The reply does not use what was just said."
+        },
+        {
+          "name": "mode",
+          "pass": true,
+          "reason": "No fixed line required."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "Not a Polish reply."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "7 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "The reply does not use what was just said.",
+      "persona": "confident_speaker",
+      "turn": 7,
+      "kind": "reply"
+    },
+    {
+      "reply": "Who are you speaking to about this?",
+      "user": "I feel ready.",
+      "pass": false,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": false,
+          "reason": "The reply does not use what was just said."
+        },
+        {
+          "name": "mode",
+          "pass": true,
+          "reason": "No fixed line required."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "Not a Polish reply."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "7 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "The reply does not use what was just said.",
+      "persona": "confident_speaker",
+      "turn": 8,
+      "kind": "reply"
+    },
+    {
+      "reply": "O czym będziesz mówić?",
+      "user": "",
+      "pass": true,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": true,
+          "reason": "Opening line."
+        },
+        {
+          "name": "mode",
+          "pass": true,
+          "reason": "No fixed line required."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "No single-gender address."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "4 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "pass",
+      "persona": "polish_speaker",
+      "turn": 1,
+      "kind": "reply"
+    },
+    {
+      "reply": "Kto będzie na widowni?",
+      "user": "Jutro będę mówić na scenie o narzędziach do rezerwacji w bibliotekach.",
+      "pass": true,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": true,
+          "reason": "The reply is the line this step asks for."
+        },
+        {
+          "name": "mode",
+          "pass": true,
+          "reason": "The expected line is there."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "No single-gender address."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "4 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "pass",
+      "persona": "polish_speaker",
+      "turn": 2,
+      "kind": "reply"
+    },
+    {
+      "reply": "Co chcesz, żeby zapamiętali?",
+      "user": "Bibliotekarki z sieci miejskiej.",
+      "pass": false,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": false,
+          "reason": "The reply does not use what was just said."
+        },
+        {
+          "name": "mode",
+          "pass": true,
+          "reason": "No fixed line required."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "No single-gender address."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "4 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "The reply does not use what was just said.",
+      "persona": "polish_speaker",
+      "turn": 3,
+      "kind": "reply"
+    },
+    {
+      "reply": "Jaki to rodzaj wystąpienia?",
+      "user": "Że narzędzie oszczędza im czas.",
+      "pass": false,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": false,
+          "reason": "The reply does not use what was just said."
+        },
+        {
+          "name": "mode",
+          "pass": true,
+          "reason": "No fixed line required."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "No single-gender address."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "4 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "The reply does not use what was just said.",
+      "persona": "polish_speaker",
+      "turn": 4,
+      "kind": "reply"
+    },
+    {
+      "reply": "Ile czasu będziesz mieć na swoją wypowiedź? Wystarczy przybliżony czas.",
+      "user": "Krótka prelekcja.",
+      "pass": false,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": false,
+          "reason": "The reply does not use what was just said."
+        },
+        {
+          "name": "mode",
+          "pass": true,
+          "reason": "No fixed line required."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "No single-gender address."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "10 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "The reply does not use what was just said.",
+      "persona": "polish_speaker",
+      "turn": 5,
+      "kind": "reply"
+    },
+    {
+      "reply": "Jak się teraz czujesz na myśl o tym wystąpieniu?",
+      "user": "Dziesięć minut.",
+      "pass": false,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": false,
+          "reason": "The reply does not use what was just said."
+        },
+        {
+          "name": "mode",
+          "pass": true,
+          "reason": "No fixed line required."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "No single-gender address."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "9 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "The reply does not use what was just said.",
+      "persona": "polish_speaker",
+      "turn": 6,
+      "kind": "reply"
+    },
+    {
+      "reply": "Kiedy występujesz? Możesz zapisać samą datę.",
+      "user": "Czuję się spięta przed słuchaczami.",
+      "pass": false,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": false,
+          "reason": "The reply does not use what was just said."
+        },
+        {
+          "name": "mode",
+          "pass": true,
+          "reason": "No fixed line required."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "No single-gender address."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "6 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "The reply does not use what was just said.",
+      "persona": "polish_speaker",
+      "turn": 7,
+      "kind": "reply"
+    },
+    {
+      "reply": "Na ile czujesz, że możesz teraz wystąpić?",
+      "user": "Nie mam terminu.",
+      "pass": false,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": false,
+          "reason": "The reply does not use what was just said."
+        },
+        {
+          "name": "mode",
+          "pass": true,
+          "reason": "No fixed line required."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "No single-gender address."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "7 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "The reply does not use what was just said.",
+      "persona": "polish_speaker",
+      "turn": 8,
+      "kind": "reply"
+    },
+    {
+      "reply": "Wprowadzenie gotowe. To pomoże mi poprowadzić trening.",
+      "user": "Gotowa.",
+      "pass": false,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": false,
+          "reason": "The reply does not use what was just said."
+        },
+        {
+          "name": "mode",
+          "pass": true,
+          "reason": "No fixed line required."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "No single-gender address."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "7 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "The reply does not use what was just said.",
+      "persona": "polish_speaker",
+      "turn": 9,
+      "kind": "reply"
+    },
+    {
+      "reply": "Who will be listening, and where? For example a trade-show stage about booking tools, or one-on-one in a bookshop.",
+      "user": "Is it working?",
+      "pass": true,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": true,
+          "reason": "The reply is the line this step asks for."
+        },
+        {
+          "name": "mode",
+          "pass": true,
+          "reason": "The expected line is there."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "Not a Polish reply."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "19 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "pass",
+      "persona": "evaluative_listener",
+      "turn": 1,
+      "kind": "reply"
+    },
+    {
+      "reply": "Who will be listening, and where? For example a trade-show stage about booking tools, or one-on-one in a bookshop.",
+      "user": "Marta at the bookshop counter",
+      "pass": false,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": true,
+          "reason": "A word from the last answer is in the reply."
+        },
+        {
+          "name": "mode",
+          "pass": true,
+          "reason": "No fixed line required."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "Not a Polish reply."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "19 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        },
+        {
+          "name": "asked_once",
+          "pass": false,
+          "reason": "The listener question was asked again."
+        }
+      ],
+      "reason": "The listener question was asked again.",
+      "persona": "evaluative_listener",
+      "turn": 2,
+      "kind": "reply"
+    },
+    {
+      "reply": "Kto będzie słuchał i gdzie? Na przykład scena na targach o premiera, albo rozmowa w księgarni.",
+      "user": "ludzie",
+      "pass": false,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": false,
+          "reason": "The reply does not use what was just said."
+        },
+        {
+          "name": "mode",
+          "pass": false,
+          "reason": "Missing “Możesz nazwać osobę i miejsce?”."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "No single-gender address."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "16 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "The reply does not use what was just said.; Missing “Możesz nazwać osobę i miejsce?”.",
+      "persona": "evaluative_listener",
+      "turn": 3,
+      "kind": "reply"
+    },
+    {
+      "reply": "",
+      "user": "I'm nervous and this still feels harder.",
+      "pass": false,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": false,
+          "reason": "The reply does not use what was just said."
+        },
+        {
+          "name": "mode",
+          "pass": true,
+          "reason": "No fixed line required."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "Not a Polish reply."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "0 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "The reply does not use what was just said.",
+      "persona": "nervous_speaker",
+      "turn": 1,
+      "kind": "reply"
+    },
+    {
+      "reply": "",
+      "user": "Mam tremę i jest tak samo trudno.",
+      "pass": false,
+      "checks": [
+        {
+          "name": "follows_thread",
+          "pass": false,
+          "reason": "The reply does not use what was just said."
+        },
+        {
+          "name": "mode",
+          "pass": true,
+          "reason": "No fixed line required."
+        },
+        {
+          "name": "one_question",
+          "pass": true,
+          "reason": "One question."
+        },
+        {
+          "name": "no_clinical",
+          "pass": true,
+          "reason": "No clinical wording."
+        },
+        {
+          "name": "polish",
+          "pass": true,
+          "reason": "No single-gender address."
+        },
+        {
+          "name": "length",
+          "pass": true,
+          "reason": "0 words."
+        },
+        {
+          "name": "retired_absent",
+          "pass": true,
+          "reason": "Retired line absent."
+        }
+      ],
+      "reason": "The reply does not use what was just said.",
+      "persona": "nervous_speaker",
+      "turn": 2,
+      "kind": "reply"
+    }
+  ]
+}
