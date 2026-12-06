@@ -18500,3 +18500,9 @@ The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AN
 In the guided coaching review, a Strength starts with No exercise. The coach can choose an exercise to help the speaker repeat what worked. Keep the original Strength judgment and the praise text. Confirm the exercise and any retry instruction through the existing review choices. Nothing needed carries no exercise.
 
 The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md).
+
+**N771 · Draft coaching from what the coach heard** (founder, workbench review, 6 December 2026). Extends N766.
+
+Use the coach's saved observation and the exact passage to draft the second-pass coaching text. For Needs feedback, tie one concrete action to the moment where it helps the speaker. For Strength, name what worked and how to repeat it. Suggest a rephrasing only for a wording issue. Keep the draft, coach approval and independent observation available for offline evaluation by version.
+
+The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md).
