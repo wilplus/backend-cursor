@@ -18514,3 +18514,9 @@ The founder approved the designs for Calendar, Bugs and principles, Ideal Text, 
 When Introduction is complete, open Coaching automatically in the same chat. Keep the other reviewed Introduction screens and the summary. The speaker can then start a Take with the existing microphone. Omit the extra Continue to Coaching tap.
 
 The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md) and [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
+
+**N773 · Continue or finish guided practice in the web chat** (founder, Speaking Coach chat, 8 December 2026). Extends N747, N750 and N757.
+
+Keep the transcript and waveform together in the Take bubble. The highlighted mic records a retry of the coach's current exact fragment. The quoted timestamp opens that source in the same chat. Finish practice clears the cue, restores the regular mic and offers the readiness check.
+
+The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
