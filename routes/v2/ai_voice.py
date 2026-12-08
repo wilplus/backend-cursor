@@ -148,10 +148,12 @@ def v2_chat_fragment_voxtral(snippet_id, arc_id, take_id):
         return jsonify({"code": "NOT_FOUND"}), 404
     try:
         scope = (db, str(request.user_id), arc_id, take_id, snippet_id)
+        verbatim = request.args.get("verbatim") == "1"
         if request.method == "POST":
-            response = jsonify(ai_voice_voxtral.prepare(*scope, prefer_approved=True))
+            response = jsonify(ai_voice_voxtral.prepare(*scope, prefer_approved=True, verbatim=verbatim))
         else:
-            response = send_file(BytesIO(ai_voice_voxtral.playback(*scope)), mimetype="audio/mpeg", conditional=True)
+            audio = ai_voice_voxtral.playback(*scope, verbatim=verbatim)
+            response = send_file(BytesIO(audio), mimetype="audio/mpeg", conditional=True)
     except Refusal as error:
         return jsonify(error.body), error.status
     except ProcessingAuthorizationError as error:

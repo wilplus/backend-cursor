@@ -99,7 +99,9 @@ def read_chat_moment(database: Any, user_id: str, take_id: str,
         return None
     practice_id = _chat_moment_practice(database, user_id, take_id, snippet_id) if include_practice else None
     return {
-        "arc_id": str(take["arc_id"]), "take_index": take.get("take_index"),
+        "arc_id": str(take["arc_id"]), "take_session_id": take_id, "snippet_id": snippet_id,
+        "take_index": take.get("take_index"),
+        "transcript": str(snippet.get("transcript") or snippet.get("transcription_text") or "").strip(),
         "audio_url": url, "start_offset_ms": start, "duration_ms": length,
         **({"practice_id": practice_id} if practice_id else {}),
     }
