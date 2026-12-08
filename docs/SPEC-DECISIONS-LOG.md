@@ -18506,3 +18506,11 @@ The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AN
 Use the coach's saved observation and the exact passage to draft the second-pass coaching text. For Needs feedback, tie one concrete action to the moment where it helps the speaker. For Strength, name what worked and how to repeat it. Suggest a rephrasing only for a wording issue. Keep the draft, coach approval and independent observation available for offline evaluation by version.
 
 The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md).
+
+**N772 · Review the eight iPhone flows and open Coaching after Introduction** (founder, iPhone design review, 8 December 2026). Updates N757 and extends N758 and N765.
+
+The founder approved the designs for Calendar, Bugs and principles, Ideal Text, Full slide and Attachments. Take review and Clip practice both need a redesign for approval. In each flow, present one primary action at a time and use simple, native iPhone interactions. The approved Calendar review covers setup, calendar connection and email confirmation. The Bugs and principles review includes adding a bug, reflecting and saving a principle. Approval records a design decision. A provider receipt or saved entry still requires a successful operation.
+
+When Introduction is complete, open Coaching automatically in the same chat. Keep the other reviewed Introduction screens and the summary. The speaker can then start a Take with the existing microphone. Omit the extra Continue to Coaching tap.
+
+The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md) and [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
