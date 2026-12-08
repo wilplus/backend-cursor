@@ -29,6 +29,7 @@ TAKE_FIELDS = "id,user_id,arc_id,project_id,owner_principal_id,recording_id,anal
 APPROVED_FIELDS = ("rewrite", "delivery", "appraisal")
 STAMP_FIELDS = ("spot", "exercise", "note")
 STAMP_CHOICES = ("yes", "changed", "skip")
+REWRITE_STAMPS = (*STAMP_CHOICES, "keep_original")
 NO_EXERCISE_JUDGMENTS = ("control",)
 COACHING_JUDGMENTS = ("error", "praise")
 GUIDED_RUBRIC_VERSION = "founder-take-two-pass-v1"
@@ -629,7 +630,7 @@ def _voxtral_snippet(snippets, start, end, *, within=False):
     return exact[0] if len(exact) == 1 and end - start >= 2000 else None
 
 
-def _shared_voxtral_preview(database, take, snippet, body, words, start, end):
+def _shared_voxtral_preview(database, take, snippet, body, words, start, end, *, delivery=None):
     from services import ai_voice_voxtral
 
     mode = body.get("voxtral")
@@ -660,7 +661,8 @@ def _shared_voxtral_preview(database, take, snippet, body, words, start, end):
         if not source["start_ms"] <= start < end <= source["end_ms"]:
             raise _unavailable()
         rendered = ai_voice_voxtral.render(database, take, {**source, "start_ms": start, "end_ms": end}, plan["line"], exercise=plan,
-                                           practice_id=str(practice["id"]), claim_id=saved["claim_id"])
+                                           practice_id=str(practice["id"]), claim_id=saved["claim_id"],
+                                           **({"delivery": delivery} if delivery is not None else {}))
         ai_voice_voxtral._scope(database, user, arc, take_id, snippet_id)
         _take(database, take_id)
         return {**rendered, "source_claim_id": saved["claim_id"]}
@@ -880,7 +882,8 @@ def _approved_stamps(stamps):
     return stamps
 
 
-def _approved_intervention(database, take, curator, original, versions, source, version, intervention, *, guided=False):
+def _approved_intervention(database, take, curator, original, versions, source, version, intervention, *,
+                           guided=False, skip_feedforward=False):
     snippets, words, _ = source
     start, end = original["start_ms"], original["end_ms"]
     scope = _example_scope(take, curator, str(original["review_id"]), version)
@@ -895,7 +898,10 @@ def _approved_intervention(database, take, curator, original, versions, source, 
         if tool != "none" and (kind in NO_EXERCISE_JUDGMENTS or (kind == "praise" and not guided)):
             raise _invalid()
     previous = next((row["approved"] for row in versions if row["version"] == version - 1), None)
-    _keep_example(correction, previous)
+    if skip_feedforward and "example" in correction:
+        raise _invalid()
+    if not skip_feedforward:
+        _keep_example(correction, previous)
     example = correction.get("example") or {}
     if example.get("source") == "voxtral_fragment":
         snippet = _voxtral_snippet(snippets, start, end, within=guided)
@@ -916,11 +922,15 @@ def _approve(database, curator, take, events, source, body):
     if type(version) is not int or not 1 <= version <= 2_147_483_647:
         raise _invalid()
     approved = {name: _text(body.get(name, "")) for name in APPROVED_FIELDS}
+    skip_feedforward = body.get("feedforward_skipped", False)
+    if guided and type(skip_feedforward) is not bool:
+        raise _invalid()
     if "stamps" in body:
         approved["stamps"] = _approved_stamps(body["stamps"])
     if "intervention" in body:
         approved["intervention"] = _approved_intervention(
             database, take, curator, original, versions, source, version, body["intervention"], guided=guided,
+            skip_feedforward=guided and skip_feedforward,
         )
     elif not any(approved.values()) and original["observation"]["kind"] == "error":
         raise _invalid()
@@ -954,6 +964,17 @@ def _approve_coaching(body, approved, versions, version):
         raise _invalid()
     approved["coaching_text_stamp"] = text_stamp
     approved["coaching_text"] = _text(body.get("coaching_text", ""), required=text_stamp != "skip")
+    if "rewrite_stamp" in body:
+        rewrite_stamp = body["rewrite_stamp"]
+        if rewrite_stamp not in REWRITE_STAMPS or bool(approved["rewrite"]) != (rewrite_stamp in ("yes", "changed")):
+            raise _invalid()
+        approved["rewrite_stamp"] = rewrite_stamp
+    if "feedforward_skipped" in body:
+        approved["feedforward_skipped"] = body["feedforward_skipped"]
+    if approved.get("feedforward_skipped"):
+        if body.get("coach_video") is not None:
+            raise _invalid()
+        return
     if intervention["exercise"]["tool"] != "none":
         if body.get("coach_video") is not None:
             raise _invalid()
@@ -967,6 +988,46 @@ def _approve_coaching(body, approved, versions, version):
             approved["coach_video"] = previous["coach_video"]
 
 
+def _feedforward_action(database, curator, take, source, events, body):
+    from services import feedforward_experiment
+
+    snippets, words, _ = source
+    review_id = _uuid(body.get("review_id"))
+    original, versions = _saved_reviews(events, review_id)
+    if not _guided_observation(original) or original["observation"]["kind"] not in COACHING_JUDGMENTS:
+        raise _invalid()
+    require_complete_pass(snippets, words, events, True)
+    start, end = original["start_ms"], original["end_ms"]
+    selected = real_take_interventions.selected_words(words, start, end)
+    last = max(versions, key=lambda row: row["version"])
+    scope = _example_scope(take, curator, review_id, last["version"] + 1)
+    previous = (last.get("approved") or {}).get("intervention") or {}
+    approval_exercise = previous.get("exercise") or real_take_interventions.empty_exercise()
+    audio_id = retained_audio_id(database, take)
+
+    def voxtral(delivery):
+        plan = {**real_take_interventions.empty_exercise(), "tool": "rehearse", "direction": "say_it",
+                "line": " ".join(word["text"] for word in selected), "instruction": "Read the selected words.",
+                "goal": "Keep the original words."}
+        snippet = _voxtral_snippet(snippets, start, end, within=True)
+        return _shared_voxtral_preview(database, take, snippet, {"voxtral": "corrected", "exercise": plan},
+                                       selected, start, end, delivery=delivery)
+
+    def current():
+        latest = _take(database, str(take["id"]))
+        if (latest["grant"] != take["grant"] or latest["recording_id"] != take["recording_id"]
+                or retained_audio_id(database, latest) != audio_id):
+            raise _unavailable()
+        _, rows = _saved_reviews(_events(database, curator, [latest]), review_id)
+        if max(row["version"] for row in rows) != last["version"]:
+            raise _conflict()
+
+    return feedforward_experiment.handle(
+        database, curator, take, audio_id, scope, selected, (end - start) / 1000,
+        original["observation"], body, store_voxtral=voxtral, require_current=current, approval_exercise=approval_exercise,
+    )
+
+
 def save(database: Any, curator: str, take_id: str, body: dict) -> dict:
     take = _take(database, take_id)
     source = _source(database, take)
@@ -975,6 +1036,8 @@ def save(database: Any, curator: str, take_id: str, body: dict) -> dict:
     if action in ("preview_example", "preview_coach_voice", "read_example", "read_video"):
         snippets, words, playback = source
         return _example_action(database, body, take, curator, snippets, words, playback, events)
+    if action in ("prepare_feedforward", "render_feedforward", "reveal_feedforward"):
+        return _feedforward_action(database, curator, take, source, events, body)
     command = _uuid(body.get("command_id"))
     if action == "observe":
         snippets, words, _ = source

@@ -104,9 +104,27 @@ def _reference_sample(database, adapter, source: dict) -> bytes:
     return sample
 
 
-def _speech_input(line: str, exercise: dict | None) -> str:
+def _speech_input(line: str, exercise: dict | None, delivery: dict | None = None) -> str:
     # Recorder transcripts and coach inputs are words, not provider controls.
     clean = re.sub(r"[\[\]]", "", line).strip()
+    if delivery is not None:
+        pace = delivery.get("pace_ratio", 1.0)
+        prefix = "[pace=slow]" if pace < .97 else "[pace=fast]" if pace > 1.03 else ""
+        energy = delivery.get("pitch_range_st", 0) + (delivery.get("pitch_shift_st", 0) + delivery.get("gain_db", 0)) / 2
+        ending = delivery.get("pitch_end_sign", 0)
+        if energy >= .6 or ending > .45:
+            prefix += "[emotion=excited]"
+        elif energy <= -.6:
+            prefix += "[emotion=calm]"
+        elif ending < -.45:
+            prefix += "[emotion=assertive]"
+        boundary = delivery.get("pause_after")
+        parts = clean.split()
+        if isinstance(boundary, int) and 0 < boundary < len(parts):
+            before = " ".join(parts[:boundary]).rstrip(".,;:")
+            separator = " " if before.endswith(("?", "!")) else ". "
+            clean = before + separator + " ".join(parts[boundary:])
+        return prefix + clean
     plan = exercise or {}
     if plan.get("tool") == "sniper":
         pace = {"slower": "slow", "quicker": "fast"}.get(str(plan.get("direction") or ""))
@@ -150,7 +168,7 @@ class _FragmentAuthorization(ProcessingAuthorizationService):
 
 
 def render(database, take: dict, source: dict, line: str, *, practice_id: str, claim_id: str,
-           exercise: dict | None = None) -> dict:
+           exercise: dict | None = None, delivery: dict | None = None) -> dict:
     from services.audio_metrics import SAMPLE_RATE, decode_audio_to_pcm
 
     owner, take_id, recording = str(take["user_id"]), str(take["id"]), source["recording_id"]
@@ -175,7 +193,7 @@ def render(database, take: dict, source: dict, line: str, *, practice_id: str, c
             response = client.post(
                 f"{Config.MISTRAL_BASE_URL}/audio/speech",
                 headers={"Authorization": f"Bearer {Config.MISTRAL_API_KEY}"},
-                json={"model": MODEL, "input": _speech_input(line, exercise), "response_format": "mp3",
+                json={"model": MODEL, "input": _speech_input(line, exercise, delivery), "response_format": "mp3",
                       "ref_audio": base64.b64encode(sample).decode("ascii"), "watermarking": True},
             )
             response.raise_for_status()
