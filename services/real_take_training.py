@@ -83,6 +83,7 @@ def _coaching_row(common, approved, proposal, observation, words):
     return {**common, "component": "mistral_coaching_writer", "task": "coaching_text",
             "input": context, "target": {"coaching_text": text, "rewrite": approved.get("rewrite", "")},
             "provenance": {"label": "approved_coaching_text", "stamp": stamp, "prompt_version": version,
+                           **_pick(approved, ("rewrite_stamp",)),
                            "original_draft": {**_pick(draft, _DRAFT_VERSION_KEYS),
                                               "coaching_text": proposal["coaching_text"], "rewrite": proposal["rewrite"]}}}
 
@@ -193,6 +194,7 @@ def _judgment(original, approval, windows, exclusion, rows):
             "coaching_text": _pick(coaching.get("coaching_draft") or {}, _DRAFT_VERSION_KEYS),
         },
         "stamps": stamps,
+        **_pick(stored, ("rewrite_stamp", "feedforward_skipped")),
         "exclusion": exclusion or (None if rows else "no_approved_targets"),
         "exported": exported,
         "missing_targets": [task for key, task in _TARGETS.items()

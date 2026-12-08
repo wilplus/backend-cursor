@@ -29,6 +29,7 @@ TAKE_FIELDS = "id,user_id,arc_id,project_id,owner_principal_id,recording_id,anal
 APPROVED_FIELDS = ("rewrite", "delivery", "appraisal")
 STAMP_FIELDS = ("spot", "exercise", "note")
 STAMP_CHOICES = ("yes", "changed", "skip")
+REWRITE_STAMPS = (*STAMP_CHOICES, "keep_original")
 NO_EXERCISE_JUDGMENTS = ("control",)
 COACHING_JUDGMENTS = ("error", "praise")
 GUIDED_RUBRIC_VERSION = "founder-take-two-pass-v1"
@@ -881,7 +882,8 @@ def _approved_stamps(stamps):
     return stamps
 
 
-def _approved_intervention(database, take, curator, original, versions, source, version, intervention, *, guided=False):
+def _approved_intervention(database, take, curator, original, versions, source, version, intervention, *,
+                           guided=False, skip_feedforward=False):
     snippets, words, _ = source
     start, end = original["start_ms"], original["end_ms"]
     scope = _example_scope(take, curator, str(original["review_id"]), version)
@@ -896,7 +898,10 @@ def _approved_intervention(database, take, curator, original, versions, source, 
         if tool != "none" and (kind in NO_EXERCISE_JUDGMENTS or (kind == "praise" and not guided)):
             raise _invalid()
     previous = next((row["approved"] for row in versions if row["version"] == version - 1), None)
-    _keep_example(correction, previous)
+    if skip_feedforward and "example" in correction:
+        raise _invalid()
+    if not skip_feedforward:
+        _keep_example(correction, previous)
     example = correction.get("example") or {}
     if example.get("source") == "voxtral_fragment":
         snippet = _voxtral_snippet(snippets, start, end, within=guided)
@@ -917,11 +922,15 @@ def _approve(database, curator, take, events, source, body):
     if type(version) is not int or not 1 <= version <= 2_147_483_647:
         raise _invalid()
     approved = {name: _text(body.get(name, "")) for name in APPROVED_FIELDS}
+    skip_feedforward = body.get("feedforward_skipped", False)
+    if guided and type(skip_feedforward) is not bool:
+        raise _invalid()
     if "stamps" in body:
         approved["stamps"] = _approved_stamps(body["stamps"])
     if "intervention" in body:
         approved["intervention"] = _approved_intervention(
             database, take, curator, original, versions, source, version, body["intervention"], guided=guided,
+            skip_feedforward=guided and skip_feedforward,
         )
     elif not any(approved.values()) and original["observation"]["kind"] == "error":
         raise _invalid()
@@ -955,6 +964,17 @@ def _approve_coaching(body, approved, versions, version):
         raise _invalid()
     approved["coaching_text_stamp"] = text_stamp
     approved["coaching_text"] = _text(body.get("coaching_text", ""), required=text_stamp != "skip")
+    if "rewrite_stamp" in body:
+        rewrite_stamp = body["rewrite_stamp"]
+        if rewrite_stamp not in REWRITE_STAMPS or bool(approved["rewrite"]) != (rewrite_stamp in ("yes", "changed")):
+            raise _invalid()
+        approved["rewrite_stamp"] = rewrite_stamp
+    if "feedforward_skipped" in body:
+        approved["feedforward_skipped"] = body["feedforward_skipped"]
+    if approved.get("feedforward_skipped"):
+        if body.get("coach_video") is not None:
+            raise _invalid()
+        return
     if intervention["exercise"]["tool"] != "none":
         if body.get("coach_video") is not None:
             raise _invalid()

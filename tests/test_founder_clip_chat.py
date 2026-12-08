@@ -450,6 +450,28 @@ def test_synthetic_take_runs_from_blind_review_to_pilot_jsonl(monkeypatch, tmp_p
                   "intervention": {"decision": "reject", "reason": "Still no suitable intervention.",
                                    "exercise": packages[reject_id]["exercise"]}})
     assert post(export_url, download_request, 409)["code"] == "PREVIEW_CHANGED"
+
+    # Skipping the audio on a newer version must neither reattach the saved
+    # example nor mistake choosing the original words for a skipped rephrase.
+    approve(feedback_id, version=3, coaching_text="Give the deadline a moment to land.", coaching_text_stamp="changed",
+            rewrite="", rewrite_stamp="keep_original", feedforward_skipped=True,
+            stamps={"spot": "yes", "exercise": "skip", "note": "skip"},
+            intervention={"decision": "approve", "exercise": exercise})
+    reopened_take = client.get(detail + "?guided=1", headers=headers).get_json()
+    saved_feedback = next(item for item in reopened_take["reviews"] if item["id"] == feedback_id)
+    saved_approval = saved_feedback["versions"][-1]["approved"]
+    assert saved_approval["rewrite_stamp"] == "keep_original" and saved_approval["feedforward_skipped"] is True
+    assert saved_approval["intervention"]["has_example"] is False
+    post(detail, {"action": "read_example", "review_id": feedback_id, "version": 3}, 404)
+    skipped = post(export_url, exact_request)
+    skipped_download = post(export_url, {**exact_request, "action": "export", "format": "pilot-jsonl-v1",
+                                         "fingerprint": skipped["fingerprint"]})
+    skipped_manifest, *skipped_rows = [json.loads(line) for line in skipped_download["jsonl"].splitlines()]
+    [skipped_judgment] = skipped_manifest["judgments"]
+    assert skipped_judgment["rewrite_stamp"] == "keep_original" and skipped_judgment["feedforward_skipped"] is True
+    [kept_words] = [row for row in skipped_rows if row.get("task") == "coaching_text"]
+    assert kept_words["provenance"]["rewrite_stamp"] == "keep_original"
+
     snippets[2]["words"][0]["word"] = "A"
     changed_words = post(export_url, {**request, "action": "preview"})
     assert changed_words["whole_take_negative_count"] == 0
