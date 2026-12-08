@@ -320,7 +320,8 @@ def test_synthetic_take_runs_from_blind_review_to_pilot_jsonl(monkeypatch, tmp_p
             calls.append(("voxtral", dict(delivery)))
             return {"audio": speaker_audio, "content_type": "audio/mpeg", "source": "voxtral_fragment", "source_claim_id": take_id}
 
-        def eleven_written(_database, _take, _words, controls, _length):
+        def eleven_written(_database, _take, _words, controls, _length, *, retry_words):
+            assert not retry_words
             calls.append(("elevenlabs", "written", controls))
             raise Refusal("COACH_VOICE_CHECK_FAILED", "Wrong words in the test render.", 422)
 
@@ -366,14 +367,18 @@ def test_synthetic_take_runs_from_blind_review_to_pilot_jsonl(monkeypatch, tmp_p
         def incorrect_script(*_):
             raise Refusal("COACH_WORDS_CHANGED", "The recorded script differs.", 422)
 
+        def written_preview(*_, retry_words):
+            calls.append(("elevenlabs", "retry_words", retry_words))
+            return {"audio": speaker_audio, "content_type": "audio/mpeg"}
+
         experiment.setattr(coach_feedforward, "read_demo", incorrect_script)
-        experiment.setattr(coach_feedforward, "render_written",
-                           lambda *_: {"audio": speaker_audio, "content_type": "audio/mpeg"})
+        experiment.setattr(coach_feedforward, "render_written", written_preview)
         lookup = {"review_id": feedback_id}
         automatic = post(detail, {**lookup, "action": "prepare_feedforward", "providers": ["elevenlabs"],
                                   "guidance": "written", "automatic": True})
         assert automatic["direction"] == direction
         assert post(detail, {**lookup, "action": "render_feedforward", "run": automatic["run"], "index": 0})["media"]["audio"] == speaker_audio
+        assert calls[-1] == ("elevenlabs", "retry_words", True)
         bad_demo = post(detail, {**input_data, "action": "prepare_feedforward", "blind": True})
         attempts = [
             post(detail, {**input_data, "action": "render_feedforward", "run": bad_demo["run"], "index": index})

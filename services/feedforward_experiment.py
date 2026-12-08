@@ -253,7 +253,8 @@ def _generate(database, curator, take, audio_id, scope, approval_exercise, words
         if target != run["speaker_voice"]:
             raise _problem("SPEAKER_VOICE_UNAVAILABLE", "The speaker’s AI voice changed or was unavailable at the start.", 409)
         if mode == "written":
-            media = coach_feedforward.render_written(database, take, words, run["controls"], length)
+            media = coach_feedforward.render_written(database, take, words, run["controls"], length,
+                                                     retry_words=not run["blind"])
         else:
             media = coach_feedforward.render(database, curator, take, audio_id, words, demo, run["direction"] if mode == "both" else "",
                                             controls=run["controls"] if mode == "both" else {}, original_seconds=length)
