@@ -18532,3 +18532,9 @@ The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AN
 Save any first-pass judgment without a written note. A coach can add a note for **Needs feedback** or **Strength**. Preserve the empty note in the reopened review and training export. The second pass can still open for either judgment. Leave coaching wording for the coach when the first pass supplies no note.
 
 The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md).
+
+**N776 · Approve the iPhone Take review and Clip practice** (founder, on-device iPhone design review, 8 December 2026). Updates N772 and extends N773.
+
+The founder approved both redesigned flows for the main iPhone app. Take review opens the selected moment in its original recording. Listen or read its feedback, then choose whether to practise it. Clip practice presents one action at a time: record, stop, listen to the attempt, then return to the same Take. Keep the transcript, replay, another attempt and available authorized examples in secondary actions. Use the speaker's real clip and feedback. Associate each saved attempt with that exact Take and fragment. The microphone starts on a deliberate tap.
+
+The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md) and [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
