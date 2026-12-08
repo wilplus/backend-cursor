@@ -18509,7 +18509,7 @@ The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AN
 
 **N772 · Review the eight iPhone flows and open Coaching after Introduction** (founder, iPhone design review, 8 December 2026). Updates N757 and extends N758 and N765.
 
-The founder approved the designs for Calendar, Bugs and principles, Ideal Text, Full slide and Attachments. Take review is pending. Clip practice needs a further design review. The approved Calendar review covers setup, calendar connection and email confirmation. The Bugs and principles review includes adding a bug, reflecting and saving a principle. Approval records a design decision. A provider receipt or saved entry still requires a successful operation.
+The founder approved the designs for Calendar, Bugs and principles, Ideal Text, Full slide and Attachments. Take review and Clip practice both need a redesign for approval. In each flow, present one primary action at a time and use simple, native iPhone interactions. The approved Calendar review covers setup, calendar connection and email confirmation. The Bugs and principles review includes adding a bug, reflecting and saving a principle. Approval records a design decision. A provider receipt or saved entry still requires a successful operation.
 
 When Introduction is complete, open Coaching automatically in the same chat. Keep the other reviewed Introduction screens and the summary. The speaker can then start a Take with the existing microphone. Omit the extra Continue to Coaching tap.
 
