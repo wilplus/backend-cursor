@@ -18526,3 +18526,9 @@ The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/b
 The guided review has Coaching, Rephrasing and Feedforward. Start the coaching field with the saved observation or the suggested coaching. Infer acceptance or correction from the chosen words. Let the coach keep the original wording or skip each step. The guided review omits exercises. Reuse the authorized original from Chat. Voxtral offers an automatic written direction and preview. ElevenLabs runs on demand. Run all six compares written guidance, a coach read of the same words and both, through each provider. Keep the listening order blind until review finishes. Comparison judgments stay outside the Library and the training export. Validate real playback from both providers before releasing the comparison.
 
 The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md).
+
+**N775 · A judgment is enough to save the first pass** (founder, Chat Take review, 8 December 2026). Updates N766 and extends N771.
+
+Save any first-pass judgment without a written note. A coach can add a note for **Needs feedback** or **Strength**. Preserve the empty note in the reopened review and training export. The second pass can still open for either judgment. Leave coaching wording for the coach when the first pass supplies no note.
+
+The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md).
