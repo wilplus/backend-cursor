@@ -262,11 +262,16 @@ def _coach_example(database, take_id: str, snippet: dict, source: dict) -> dict 
     return approved_coach_example(database, take_id, source, snippet)
 
 
-def prepare(database, user: str, arc: str, take_id: str, snippet_id: str, *, prefer_approved=False) -> dict:
+def _spoken_line(snippet: dict) -> str:
+    return " ".join(str(snippet.get("transcript") or snippet.get("transcription_text") or "").split())
+
+
+def prepare(database, user: str, arc: str, take_id: str, snippet_id: str, *, prefer_approved=False,
+            verbatim=False) -> dict:
     take, snippet, source = _scope(database, user, arc, take_id, snippet_id)
-    if prefer_approved and (example := _coach_example(database, take_id, snippet, source)):
+    if prefer_approved and not verbatim and (example := _coach_example(database, take_id, snippet, source)):
         return _state({"state": "ready", "duration_ms": example["duration_ms"]}, arc, take_id, snippet_id)
-    line = " ".join(str(snippet.get("transcript") or "").split())
+    line = _spoken_line(snippet)
     if not 1 <= len(line) <= 600:
         raise _unavailable()
     practice = (database.get_confident_voice_practice_by_moment(take_id, snippet_id, user)
@@ -293,19 +298,26 @@ def prepare(database, user: str, arc: str, take_id: str, snippet_id: str, *, pre
         row = original(database, pid)
     elif row is None:
         row = original(database, pid)
+    if verbatim and row and row.get("line") != line:
+        raise _unavailable()
     return _state(row, arc, take_id, snippet_id)
 
 
-def playback(database, user: str, arc: str, take_id: str, snippet_id: str) -> bytes:
+def playback(database, user: str, arc: str, take_id: str, snippet_id: str, *, verbatim=False) -> bytes:
     from services.real_take_reviews import approved_voxtral_example
 
     take, snippet, source = _scope(database, user, arc, take_id, snippet_id)
-    if example := _coach_example(database, take_id, snippet, source):
+    if not verbatim and (example := _coach_example(database, take_id, snippet, source)):
         return base64.b64decode(example["audio"], validate=True)
     practice = database.get_confident_voice_practice_by_moment(take_id, snippet_id, user)
     row = original(database, str(practice["id"]), audio=True) if practice else None
     if not row or row["state"] != "ready" or not _matches(row, source):
         raise _unavailable()
+    if verbatim:
+        line = _spoken_line(snippet)
+        if not line or row.get("line") != line:
+            raise _unavailable()
+        return base64.b64decode(row["audio"], validate=True)
     correction = approved_voxtral_example(
         database, take_id, str(take["recording_id"]), *_span(snippet), row["claim_id"],
     )

@@ -54,7 +54,8 @@ def test_chat_moment_is_signed_only_for_the_authorized_exact_take(monkeypatch):
     database.takes.v2_get_session.return_value = {
         "id": "t1", "user_id": "me", "arc_id": "project", "take_index": 2,
     }
-    snippet = {"session_id": "t1", "start_offset_ms": 1200, "duration_ms": 3800}
+    snippet = {"session_id": "t1", "start_offset_ms": 1200, "duration_ms": 3800,
+               "transcript": "We need a decision by Friday."}
     database.get_snippet_by_id.return_value = snippet
     sign = Mock(return_value="https://audio.example/take?signature=fresh")
     monkeypatch.setattr("services.snippet_audio_url.resolve_snippet_audio_url", sign)
@@ -62,7 +63,8 @@ def test_chat_moment_is_signed_only_for_the_authorized_exact_take(monkeypatch):
     monkeypatch.setattr("services.speaker_lookup._takes_in_force", authorized)
 
     assert read_chat_moment(database, "me", "t1", "s1") == {
-        "arc_id": "project", "take_index": 2, "audio_url": sign.return_value,
+        "arc_id": "project", "take_session_id": "t1", "snippet_id": "s1", "take_index": 2,
+        "transcript": snippet["transcript"], "audio_url": sign.return_value,
         "start_offset_ms": 1200, "duration_ms": 3800,
     }
     database.takes.v2_get_session.assert_called_once_with("t1", "me")

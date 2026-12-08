@@ -1037,6 +1037,11 @@ def test_fragment_voxtral_uses_one_saved_example_and_its_approved_revision(monke
     assert ai_voice_voxtral.prepare(*arguments, prefer_approved=True)["duration_ms"] == 1900
     assert ai_voice_voxtral.playback(*arguments) == coach_audio
     coached.assert_called_with(db, TAKE, source, snippet)
+    assert ai_voice_voxtral.prepare(*arguments, prefer_approved=True, verbatim=True)["duration_ms"] == 2500
+    assert ai_voice_voxtral.playback(*arguments, verbatim=True) == b"ID3 original"
+    snippet["transcript"] = "A different passage."
+    with pytest.raises(Refusal):
+        ai_voice_voxtral.playback(*arguments, verbatim=True)
     render.assert_called_once()
 
 
