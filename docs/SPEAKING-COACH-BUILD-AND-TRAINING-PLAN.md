@@ -82,6 +82,8 @@ N741 makes the selected chat the default recording scope. A named recording or a
 
 N744 gives the coach one wording rule across chat, recorded replies and Take feedback. Write simply, using Steven Pinker as the reference for English and Mariusz Szczygieł for Polish. Name a detail the speaker can check and offer one concrete action when there is something to try. Keep spoken examples in the speaker’s own voice.
 
+On iPhone, Take review starts with the selected original moment and its feedback. Clip practice records one attempt, plays it back and returns the speaker to that Take. Both use one primary action per screen. The attempt retains its exact source in the chat (N775).
+
 ### Introduction in the chat
 
 N757 opens Introduction in every new personal chat. Read what the speaker says or types and any attached slides. Ask one natural question about a missing detail. Name an untitled chat with up to four words from the description or slide text, and keep the existing rename action. Preserve the full description in the conversation. The brief records the goal, the situation and the speaker’s own account of readiness before entering Coaching automatically in the same chat. The summary and the speaker-initiated Take microphone appear together (N772). The private voice reference learns from eligible authorized recordings under N734.

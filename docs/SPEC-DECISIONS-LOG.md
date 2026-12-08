@@ -18526,3 +18526,9 @@ The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/b
 The guided review has Coaching, Rephrasing and Feedforward. Start the coaching field with the saved observation or the suggested coaching. Infer acceptance or correction from the chosen words. Let the coach keep the original wording or skip each step. The guided review omits exercises. Reuse the authorized original from Chat. Voxtral offers an automatic written direction and preview. ElevenLabs runs on demand. Run all six compares written guidance, a coach read of the same words and both, through each provider. Keep the listening order blind until review finishes. Comparison judgments stay outside the Library and the training export. Validate real playback from both providers before releasing the comparison.
 
 The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md).
+
+**N775 · Approve the iPhone Take review and Clip practice** (founder, on-device iPhone design review, 8 December 2026). Updates N772 and extends N773.
+
+The founder approved both redesigned flows for the main iPhone app. Take review opens the selected moment in its original recording. Listen or read its feedback, then choose whether to practise it. Clip practice presents one action at a time: record, stop, listen to the attempt, then return to the same Take. Keep the transcript, replay, another attempt and available authorized examples in secondary actions. Use the speaker's real clip and feedback. Associate each saved attempt with that exact Take and fragment. The microphone starts on a deliberate tap.
+
+The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md) and [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
