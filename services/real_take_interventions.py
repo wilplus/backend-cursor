@@ -256,7 +256,7 @@ def draft_coaching(database: Any, take: dict, words: list[dict], proposal: dict,
     context = coaching_context(words, "praise" if praise else "feedback", proposal, coach_observation=note)
     fallback = {**proposal, "rewrite": "", "coaching_text": note,
                 "coaching_draft": {"provider": "rules", "prompt_version": COACHING_PROMPT_VERSION}}
-    if database is None or not Config.MISTRAL_API_KEY or not Config.MISTRAL_MODEL or len(context["fragment"]) > 4000:
+    if not note or database is None or not Config.MISTRAL_API_KEY or not Config.MISTRAL_MODEL or len(context["fragment"]) > 4000:
         return fallback
     adapter = AuthorizedProviderAdapter(
         database, ProviderCoordinates(take["principal"], str(take["id"]), str(take["recording_id"])),

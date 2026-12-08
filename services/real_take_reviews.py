@@ -32,6 +32,7 @@ STAMP_CHOICES = ("yes", "changed", "skip")
 REWRITE_STAMPS = (*STAMP_CHOICES, "keep_original")
 NO_EXERCISE_JUDGMENTS = ("control",)
 COACHING_JUDGMENTS = ("error", "praise")
+_JUDGMENT_LABELS = {"error": "Needs feedback", "praise": "Strength", "control": "Nothing needed", "unsure": "Unsure"}
 GUIDED_RUBRIC_VERSION = "founder-take-two-pass-v1"
 _FRONTEND_BUILD = re.compile(r"(?:[a-f0-9]{12,40}|local-[0-9]{1,16})")
 
@@ -172,12 +173,19 @@ def _scope_events(database, curator, take_ids, fields="*"):
             .in_("take_id", take_ids).order("version").order("review_id"))
 
 
+def _read_review_event(row):
+    observation = row.get("observation")
+    if observation and observation.get("note_provided") is False:
+        return {**row, "observation": {**observation, "description": ""}}
+    return row
+
+
 def _events(database, curator, takes, fields="*"):
     if not takes:
         return []
     sources = {str(t["id"]): (t["grant"], str(t["recording_id"])) for t in takes}
     query = _scope_events(database, curator, list(sources), fields)
-    return [r for r in _rows(query) if not r.get("withdrawn_at")
+    return [_read_review_event(r) for r in _rows(query) if not r.get("withdrawn_at")
             and sources.get(str(r["take_id"])) == (str(r["grant_id"]), str(r["recording_id"]))]
 
 
@@ -562,11 +570,7 @@ def _observation(body, words, playback):
     if (type(start) is not int or type(end) is not int or not 0 <= start < end <= playback["duration_ms"]
             or kind not in speaking_patterns.KINDS or not (excerpt := _excerpt(words, start, end))):
         raise _invalid()
-    description = _text(body.get("description", ""))
-    if not description:
-        if body.get("guided") is not True or kind in COACHING_JUDGMENTS:
-            raise _invalid()
-        description = {"control": "Nothing needed", "unsure": "Unsure"}[kind]
+    description = _text(body.get("description", ""), required=body.get("guided") is not True)
     return start, end, {"kind": kind, "description": description, "words": excerpt}
 
 
@@ -870,6 +874,10 @@ def _observe(database, curator, take, events, source, body):
         if guided:
             nomination.update(guided=True, coaching=coaching, rubric_version=GUIDED_RUBRIC_VERSION,
                               observation_builds=workbench_builds(body))
+    if not observation["description"]:
+        # Storage requires a non-empty description. Mark the judgment label
+        # explicitly so the note stays empty when reopening or exporting.
+        observation = {**observation, "description": _JUDGMENT_LABELS[observation["kind"]], "note_provided": False}
     return {"p_review": review, "p_version": 0, "p_start": start, "p_end": end,
             "p_observation": observation, "p_nomination": nomination, "p_approved": None,
             "p_better_take": None, "p_better_recording": None}
