@@ -362,6 +362,30 @@ def test_synthetic_take_runs_from_blind_review_to_pilot_jsonl(monkeypatch, tmp_p
         assert automatic["count"] == 1 and automatic["direction"] == direction
         quick = post(detail, {"action": "render_feedforward", "review_id": feedback_id, "run": automatic["run"], "index": 0})
         assert quick["media"]["source"] == "voxtral_fragment" and quick["media"]["receipt"]
+
+        def incorrect_script(*_):
+            raise Refusal("COACH_WORDS_CHANGED", "The recorded script differs.", 422)
+
+        experiment.setattr(coach_feedforward, "read_demo", incorrect_script)
+        experiment.setattr(coach_feedforward, "render_written",
+                           lambda *_: {"audio": speaker_audio, "content_type": "audio/mpeg"})
+        lookup = {"review_id": feedback_id}
+        automatic = post(detail, {**lookup, "action": "prepare_feedforward", "providers": ["elevenlabs"],
+                                  "guidance": "written", "automatic": True})
+        assert automatic["direction"] == direction
+        assert post(detail, {**lookup, "action": "render_feedforward", "run": automatic["run"], "index": 0})["media"]["audio"] == speaker_audio
+        bad_demo = post(detail, {**input_data, "action": "prepare_feedforward", "blind": True})
+        attempts = [
+            post(detail, {**input_data, "action": "render_feedforward", "run": bad_demo["run"], "index": index})
+            for index in range(6)
+        ]
+        assert sum("media" in clip for clip in attempts) == 2
+        assert all("error" not in clip for clip in attempts)
+        checked = post(detail, {**reveal, "run": bad_demo["run"], "judgments": [
+            {"attempt": clip["attempt"], "status": "skipped" if "media" in clip else "failed"} for clip in attempts
+        ]})["results"]
+        assert all(trial["status"] == ("skipped" if trial["guidance"] == "written" else "failed") for trial in checked)
+        assert all(trial["error"] == (None if trial["guidance"] == "written" else "COACH_WORDS_CHANGED") for trial in checked)
         assert len(review_events) == number_of_events
         claims.append({"audio_object_id": audio_id})
         post(detail, {**reveal, "judgments": judgments}, 404)

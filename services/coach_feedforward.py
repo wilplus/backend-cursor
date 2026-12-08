@@ -22,6 +22,8 @@ from services.take_door import practice_allowed
 
 SOURCE = "elevenlabs_coach"
 _MAX_DEMO_SECONDS = 15
+_WRITTEN_PLAYBACK_PEAK = 0.50
+_WRITTEN_PLAYBACK_MAX_GAIN = 2.5
 logger = logging.getLogger(__name__)
 
 
@@ -182,6 +184,7 @@ def _check_output(database, take, words, audio, language, reference_seconds, aut
     # Voxtral provides no language result before synthesis.
     verified_language = language or normalize(rendered.get("language"))
     if not verified_language or _tokens(str(rendered.get("text") or "")) != expected:
+        logger.info("feedforward verification refused reason=%s", "words_changed" if verified_language else "language")
         raise Refusal("COACH_VOICE_CHECK_FAILED", "The generated clip did not keep the selected words.", 422)
     checked = validate(audio=audio, transcription={**rendered, "transcript": rendered.get("text")},
                        spoken_words=expected, exercise=None, original_wpm=None,
@@ -189,6 +192,7 @@ def _check_output(database, take, words, audio, language, reference_seconds, aut
                        decode=lambda value: decode_audio_to_pcm(value, max_seconds=math.ceil(Config.AI_VOICE_MAX_CLIP_SECONDS) + 1),
                        language=verified_language)
     if not checked["passed"] or checked["measurements"].get("word_error_rate") != 0.0:
+        logger.info("feedforward verification refused checks=%s", checked["failed_checks"])
         raise Refusal("COACH_VOICE_CHECK_FAILED", "The generated clip failed the audio and wording checks.", 422)
     return round(checked["measurements"]["duration_s"] * 1000)
 
@@ -210,6 +214,11 @@ def render_written(database, take, words, controls, original_seconds):
     signal = decode_audio_to_pcm(spoken.audio, max_seconds=math.ceil(Config.AI_VOICE_MAX_CLIP_SECONDS) + 1)
     if signal is None or len(signal) < SAMPLE_RATE // 2:
         raise Refusal("COACH_VOICE_CHECK_FAILED", "The provider returned no playable speech.", 422)
+    # Bring quiet TTS into the playback range before applying the requested
+    # loudness change. Leave headroom for that change and keep the audio checks.
+    peak = float(abs(signal).max())
+    if 0 < peak < _WRITTEN_PLAYBACK_PEAK:
+        signal = signal * min(_WRITTEN_PLAYBACK_MAX_GAIN, _WRITTEN_PLAYBACK_PEAK / peak)
     adjusted = _apply_controls(signal, controls, None, original_seconds)
     ffmpeg = _resolve_ffmpeg_executable()
     if not ffmpeg:
