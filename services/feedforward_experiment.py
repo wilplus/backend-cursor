@@ -109,6 +109,23 @@ def _default_direction(adapter, take, words, observation, locale):
     return value.strip() if isinstance(value, str) and 1 <= len(value.strip()) <= 240 else ""
 
 
+def _automatic_direction(adapter, take, words, observation, locale):
+    direction = _default_direction(adapter, take, words, observation, locale)
+    if direction:
+        try:
+            return direction, coach_feedforward.direction_controls(adapter, direction)
+        except Refusal as error:
+            if error.body.get("code") != "DELIVERY_DIRECTION_UNAVAILABLE":
+                raise
+    if observation["kind"] == "praise":
+        direction = ("Utrzymaj tempo oryginału i zakończ pewnym głosem." if locale == "pl"
+                     else "Keep the original pace and finish with a steady, firm tone.")
+        return direction, {"pace_ratio": 1.0, "pitch_end_sign": -.65}
+    direction = ("Powiedz cały fragment trochę wolniej niż w oryginale." if locale == "pl"
+                 else "Read the whole passage slightly slower than the original.")
+    return direction, {"pace_ratio": .9}
+
+
 def _conditions(body):
     if body.get("blind") is True:
         choices = [(provider, mode) for provider in PROVIDERS for mode in GUIDANCE]
@@ -176,22 +193,7 @@ def _prepare(database, curator, take, scope_id, words, length, observation, body
         _founder_adapter(database, curator, "ai_conversation")
         adapter = _speaker_adapter(database, take)
         if automatic:
-            direction = _default_direction(adapter, take, words, observation, body.get("locale"))
-            if direction:
-                try:
-                    controls = coach_feedforward.direction_controls(adapter, direction)
-                except Refusal as error:
-                    if error.body.get("code") != "DELIVERY_DIRECTION_UNAVAILABLE":
-                        raise
-            if not controls:
-                if observation["kind"] == "praise":
-                    direction = ("Utrzymaj tempo oryginału i zakończ pewnym głosem." if body.get("locale") == "pl"
-                                 else "Keep the original pace and finish with a steady, firm tone.")
-                    controls = {"pace_ratio": 1.0, "pitch_end_sign": -.65}
-                else:
-                    direction = ("Powiedz cały fragment trochę wolniej niż w oryginale." if body.get("locale") == "pl"
-                                 else "Read the whole passage slightly slower than the original.")
-                    controls = {"pace_ratio": .9}
+            direction, controls = _automatic_direction(adapter, take, words, observation, body.get("locale"))
         elif direction:
             controls = coach_feedforward.direction_controls(adapter, direction)
         else:

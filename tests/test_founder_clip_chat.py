@@ -91,7 +91,7 @@ def test_synthetic_take_runs_from_blind_review_to_pilot_jsonl(monkeypatch, tmp_p
     from routes import admin
     from routes.v2 import founder_clip_chat, real_take_reviews, register_domains
     from routes.v2.blueprint import v2_bp
-    from services import coach_feedforward, founder_clip_chat as chat_service
+    from services import coach_feedforward, feedforward_experiment, founder_clip_chat as chat_service
     from services.processing_authorization import ProcessingAuthorizationService
     from services.refusal import Refusal
     from tests.fakes import FakeResult, FakeSupabaseClient
@@ -314,7 +314,7 @@ def test_synthetic_take_runs_from_blind_review_to_pilot_jsonl(monkeypatch, tmp_p
         def voxtral(_database, _take, _snippet, payload, words, *_range, delivery):
             assert payload["exercise"]["line"] == " ".join(word["text"] for word in words) == text[0]
             calls.append(("voxtral", dict(delivery)))
-            return {"audio": speaker_audio, "content_type": "audio/mpeg"}
+            return {"audio": speaker_audio, "content_type": "audio/mpeg", "source": "voxtral_fragment", "source_claim_id": take_id}
 
         def eleven_written(_database, _take, _words, controls, _length):
             calls.append(("elevenlabs", "written", controls))
@@ -352,6 +352,12 @@ def test_synthetic_take_runs_from_blind_review_to_pilot_jsonl(monkeypatch, tmp_p
         assert voxtral_rates == [.85, .85, 1.22]
         assert ("elevenlabs", "both", {"pace_ratio": .85}) in calls
         assert ("elevenlabs", "recording", {}) in calls
+        experiment.setattr(feedforward_experiment, "_default_direction", lambda *_: direction)
+        automatic = post(detail, {"action": "prepare_feedforward", "review_id": feedback_id,
+                                  "providers": ["voxtral"], "guidance": "written", "automatic": True})
+        assert automatic["count"] == 1 and automatic["direction"] == direction
+        quick = post(detail, {"action": "render_feedforward", "review_id": feedback_id, "run": automatic["run"], "index": 0})
+        assert quick["media"]["source"] == "voxtral_fragment" and quick["media"]["receipt"]
         assert len(review_events) == number_of_events
         claims.append({"audio_object_id": audio_id})
         post(detail, {**reveal, "judgments": judgments}, 404)
