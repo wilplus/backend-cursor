@@ -44,6 +44,8 @@ N740 gives eligible chat Takes the developer Waiting Room. Recorded and imported
 
 For N766, Chat starts with the entire first pass. The passage list uses the Take’s own boundaries and word timings. A boundary inside overlapping speech advances to the next gap between aligned words. Save a judgment for each passage in order. **Choose a fragment** lets the coach mark different words before the last first-pass judgment. Reopening resumes at the first unsaved passage. Picker evidence, GPT discussion and previews become available after the pass. The original picker snapshot remains separate from the coaching draft and subsequent edits. Reviews started under the earlier single-passage flow retain their provenance.
 
+N775 lets the coach save any first-pass judgment on its own. A coach can add a listening note for **Needs feedback** or **Strength**. With a judgment alone, the note stays empty in the review and the export. The coach can add or skip coaching wording in the second pass.
+
 In the N774 guided second pass, **Needs feedback** and **Strength** open **Coaching**, **Rephrasing** and **Feedforward**. The coach can edit or use the suggested coaching, keep the original wording or use an edited rephrasing, and skip any step. The chosen wording records acceptance or correction. **Accept in Library** files the reviewed package and advances the Chat review. A new version can skip the audio while preserving the record of earlier approvals.
 
 N774 takes the original from Chat and opens eligible Feedforward passages with a Voxtral written direction and preview. ElevenLabs renders on request. **Run all six** holds the passage and target speaker fixed and tests three inputs with each provider. The coach listens to shuffled clips and records voice match, delivery and naturalness, or flags changed words. Keep a failed render in its assigned place. Reveal the conditions after the listening pass. Library approval is a separate decision. Keep the comparison ratings out of training exports.
@@ -82,7 +84,7 @@ N741 makes the selected chat the default recording scope. A named recording or a
 
 N744 gives the coach one wording rule across chat, recorded replies and Take feedback. Write simply, using Steven Pinker as the reference for English and Mariusz Szczygieł for Polish. Name a detail the speaker can check and offer one concrete action when there is something to try. Keep spoken examples in the speaker’s own voice.
 
-On iPhone, Take review starts with the selected original moment and its feedback. Clip practice records one attempt, plays it back and returns the speaker to that Take. Both use one primary action per screen. The attempt retains its exact source in the chat (N775).
+On iPhone, Take review starts with the selected original moment and its feedback. Clip practice records one attempt, plays it back and returns the speaker to that Take. Both use one primary action per screen. The attempt retains its exact source in the chat (N776).
 
 ### Introduction in the chat
 
