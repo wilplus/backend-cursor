@@ -68,6 +68,8 @@ User mic messages retain their own playback. New coach replies set
 `coach_moment.playback` explicitly for Take references, or
 `chat_voice_focus.playback` for the exact saved chat clip. Original playback is
 shown when it explains an audible observation or answers a replay request.
+A reply citing a supported strength uses the same Take and fragment for its
+original playback and exact spoken words.
 Wording-only replies retain the source and exercise without adding the original
 player. Generated AI audio and coach examples keep their own playback.
 

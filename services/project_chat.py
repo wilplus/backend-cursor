@@ -1369,7 +1369,7 @@ Do not bring an earlier setup question into the review.
 Return strict JSON with this shape:
 {"answer": string, "chips": [string], "moment": string or null, "practise": boolean,
  "intervention": string or null, "next_review_step": "practise" or "ideal" or null,
- "wording": object or null, "playback": boolean, "correction": boolean}
+ "wording": object or null, "playback": boolean, "correction": boolean, "strength": boolean}
 Keep the answer short and conversational. When the reply uses an exact clip,
 put that passage's supplied reference into moment. Published feedback has M
 references, recorded delivery passages have D references, and "reviewed"
@@ -1389,6 +1389,8 @@ use an empty array when they would feel canned. Do not put a second question
 inside a chip or answer.
 Set playback true only when listening to the selected recording helps explain
 a specific supported vocal observation, or when the speaker asks to hear it.
+When you point out what worked in an exact recorded moment, cite that moment
+and set strength and playback to true. The app shows its words and original audio.
 Use false for a wording correction or ordinary discussion. A moment reference
 can still identify the exercise while playback is false.
 Set correction true when proposing a change. A correction always supplies
@@ -2120,17 +2122,14 @@ def _answer_metadata(context: ProjectChatContext, question: str, passages: dict[
         metadata["review_destination"] = {"step": "ideal"}
     if snippet:
         intervention = requested_chat_intervention(question)
+        practise = not (wording and _REPHRASE_REQUEST.search(question)) and (
+            bool(intervention) or parsed.get("practise") is True or wants_practice(question) or
+            bool(_WEAK_MOMENT_REQUEST.search(question) or practice_referent or
+                 (anchor and anchor.get("step") == "practise"))
+        )
         metadata["coach_moment"] = chat_moment_reference(
-            context.arc_id, moment_take, snippet,
-            intervention=intervention,
-            playback=_moment_playback(context, moment_take, snippet, parsed, wording),
-            practise=(
-                not (wording and _REPHRASE_REQUEST.search(question)) and (
-                    bool(intervention) or parsed.get("practise") is True or wants_practice(question) or
-                    bool(_WEAK_MOMENT_REQUEST.search(question) or practice_referent or
-                         (anchor and anchor.get("step") == "practise"))
-                )
-            ),
+            context.arc_id, moment_take, snippet, intervention=intervention, practise=practise,
+            playback=_moment_playback(context, moment_take, snippet, parsed, wording, practise=practise),
         )
     _attach_intervention(metadata, parsed)
     if _dict(review).get("live"):
@@ -2138,11 +2137,24 @@ def _answer_metadata(context: ProjectChatContext, question: str, passages: dict[
     return metadata
 
 
-def _moment_playback(context: ProjectChatContext, take: str, snippet: str, parsed: dict, wording: dict | None) -> bool:
-    if parsed.get("playback") is not True or (wording and not wording.get("delivery")):
+def _moment_playback(context: ProjectChatContext, take: str, snippet: str, parsed: dict,
+                     wording: dict | None, *, practise: bool) -> bool:
+    if wording and not wording.get("delivery"):
         return False
-    return any(item.source_type == "delivery_cues" and item.sources[0].take_id == take
-               and item.sources[0].snippet_id == snippet for item in context.recorded_passages)
+    audible = any(item.source_type == "delivery_cues" and item.sources[0].take_id == take
+                  and item.sources[0].snippet_id == snippet for item in context.recorded_passages)
+    if parsed.get("playback") is True and audible:
+        return True
+    if wording or practise or parsed.get("correction") is True or parsed.get("next_review_step"):
+        return False
+    # A selected published strength already has a Take and clip. For a new
+    # strength the model names, require delivery evidence on that same clip.
+    published_strength = take == context.take_session_id and any(
+        parsed.get("moment") == f"M{index}" and item.get("snippet_id") == snippet
+        and item.get("kind") in _STRENGTH_KINDS
+        for index, item in enumerate(context.feedback_moments)
+    )
+    return published_strength or (parsed.get("strength") is True and audible)
 
 
 def _attach_intervention(metadata: dict, parsed: dict) -> None:
