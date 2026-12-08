@@ -18538,3 +18538,9 @@ The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AN
 The founder approved both redesigned flows for the main iPhone app. Take review opens the selected moment in its original recording. Listen or read its feedback, then choose whether to practise it. Clip practice presents one action at a time: record, stop, listen to the attempt, then return to the same Take. Keep the transcript, replay, another attempt and available authorized examples in secondary actions. Use the speaker's real clip and feedback. Associate each saved attempt with that exact Take and fragment. The microphone starts on a deliberate tap.
 
 The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md) and [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
+
+**N777 · Keep official Take feedback in the web chat** (founder, Speaking Coach bug review and release approval, 8 December 2026). Extends N772 and N773.
+
+End Introduction by naming the official practice Take and the feedback that follows it. Keep the saved Take, transcript and playback in the originating chat during processing and after reload. When the recording supports them, show one moment that worked and one thing to try next as soon as feedback is ready. Link each quote and timestamp to its own recorded passage. The web chat's shared player presents the original and an AI delivery example of the same words. The retry keeps that passage's reference.
+
+The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
