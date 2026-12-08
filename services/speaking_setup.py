@@ -15,7 +15,6 @@ from services import speaking_intro_answers as intro_answers
 META = "speaking_setup"
 SCOPE = "speaking_setup_chat"
 FIELDS = ("topic", "audience", "goal", "deadline")
-_ORIGINAL_INTRO_FIELDS = ("topic", "audience", "setting", "goal", "feeling", "deadline")
 INTRO_FIELDS = ("topic", "audience", "setting", "goal", "format", "duration", "feeling", "deadline", "readiness")
 BEGIN = {"set up my talk", "ustaw moje wystapienie"}
 EDIT = {"change speaking date", "zmien termin wystapienia"}
@@ -206,6 +205,13 @@ def introduction_pending(saved: dict) -> bool:
     return saved.get("introduction") is True and not saved.get("coaching_started")
 
 
+def _open_completed_introduction(setup: dict) -> dict:
+    """A finished Introduction enters Coaching, including signed replies from older clients."""
+    if setup.get("step") == "ready" and introduction_pending(setup):
+        return {**setup, "step": "practice", "coaching_started": True}
+    return setup
+
+
 def initial_introduction(language: str) -> dict:
     return {"introduction": True, "step": "topic", "language": language}
 
@@ -355,7 +361,7 @@ def load(database: Any, user: str, chat_id: str | None) -> dict:
         return {}
     for row in read(user, chat_id):
         if setup := signed_talk_setup(row, user, chat_id):
-            return setup
+            return _open_completed_introduction(setup)
     return {}
 
 
@@ -434,6 +440,8 @@ def _legacy_deadline_copy(setup: dict, step: str, language: str, answer: str,
 
 
 def _prompt(setup: dict, chat_id: str, language: str, now: datetime, *, finished_by_choice: bool = False) -> dict:
+    previous_step = setup["step"]
+    setup = _open_completed_introduction(setup)
     step = setup["step"]
     if not setup.get("topic_label") and (label := recording_topic(setup)):
         setup = {**setup, "topic_label": label}
@@ -441,9 +449,7 @@ def _prompt(setup: dict, chat_id: str, language: str, now: datetime, *, finished
     if step in INTRO_FIELDS or step == "readiness_after":
         setup, answer, actions = _setup_question(setup, step, language)
     elif step == "ready":
-        answer = (_copy(("Introduction complete. Here’s what I’ll use to guide your practice.",
-                         "Wprowadzenie gotowe. To pomoże mi poprowadzić trening."), language)
-                  if introduction_pending(setup) else _copy(("Setup is ready.", "Wszystko gotowe do ćwiczeń."), language))
+        answer = _copy(("Setup is ready.", "Wszystko gotowe do ćwiczeń."), language)
         actions = ["continue_to_practice"]
     elif step == "rehearsal":
         answer = _copy(("Want a two-minute rehearsal before your talk?", "Chcesz krótką próbę przed wystąpieniem?"), language)
@@ -460,7 +466,12 @@ def _prompt(setup: dict, chat_id: str, language: str, now: datetime, *, finished
     answer, actions = _legacy_deadline_copy(setup, step, language, answer, actions)
     if step != "deadline":
         setup = {key: value for key, value in setup.items() if key != "editing_deadline"}
-    metadata = {META: setup, SCOPE: chat_id, "coaching_mode": mode(setup, now)}
+    metadata: dict = {META: setup, SCOPE: chat_id, "coaching_mode": mode(setup, now)}
+    if previous_step == "ready" and step == "practice":
+        summary = _copy(("Introduction complete. Here’s what I’ll use to guide your practice.",
+                         "Wprowadzenie gotowe. To pomoże mi poprowadzić trening."), language)
+        answer = f"{summary}\n\n{answer}"
+        metadata["introduction_completed"] = True
     if not (step == "format" and setup.get("describe_format")) and (choices := intro_answers.choices(step, language)):
         metadata["speaking_choices"] = choices
     if actions == ["start_first_recording"]:
@@ -727,10 +738,6 @@ def introduction_reply(question: str, chat_id: str, saved: dict, language: str, 
         return _answer_intro_deadline(question, words, data, facts, chat_id, language, now)
     if step == "rehearsal" and words in SKIP_REHEARSAL | FINISH_REHEARSAL:
         return _prompt({**data, "step": _introduction_next(data)}, chat_id, language, now)
-    if step == "ready" and words in CONTINUE and all(
-        data.get(field) or field == "deadline" and data.get("deadline_deferred") for field in _ORIGINAL_INTRO_FIELDS
-    ):
-        return _prompt({**data, "step": "practice", "coaching_started": True}, chat_id, language, now)
     if step not in INTRO_FIELDS or not words or words in BEGIN | CONTINUE | _INTRO_ACK:
         return _prompt(data, chat_id, language, now)
     return _advance_introduction(data, step, text, words, facts, proposal, topic_label, turn, statements,
