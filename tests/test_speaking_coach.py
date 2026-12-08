@@ -552,12 +552,19 @@ def test_new_chat_intro_carries_its_checklist_into_coaching(monkeypatch, deck):
     before_question = reply["answer"]
     assert "Getting there" in reply["row_metadata"]["speaking_choices"]
     reply, state = send("Getting there")
-    assert state["step"] == "ready" and state["readiness_before"] == "partly"
+    assert state["step"] == "practice" and state["coaching_started"] and state["readiness_before"] == "partly"
     assert state["duration"] == {"min_seconds": 300, "max_seconds": 420}
     assert reply["answer"].startswith("Introduction complete.")
-    assert state["deadline_deferred"] and reply["suggested_actions"] == ["continue_to_practice"]
+    assert state["deadline_deferred"] and reply["suggested_actions"] == ["start_first_recording"]
+    assert reply["row_metadata"]["introduction_completed"]
     assert speaking_setup.load(database, USER, "other-chat") == {}
-    reply, state = send("Continue to Coaching")
+    # Reopening the last signed row from an older app enters the same Coaching state.
+    old_setup = {**state, "step": "ready"}
+    del old_setup["coaching_started"]
+    save({"answer": "Introduction complete.", "row_metadata": {
+        "speaking_setup": old_setup, "speaking_setup_chat": chat_id,
+    }}, "speaking_coach")
+    assert speaking_setup.load(database, USER, chat_id) == state
     assert reply["row_metadata"]["coaching_mode"] == "coaching"
     assert reply["row_metadata"]["chat_recording_ready"] == "take"
     assert speaking_setup.coaching_context(state)["feeling"] == "Nervous about the questions"

@@ -82,7 +82,7 @@ N744 gives the coach one wording rule across chat, recorded replies and Take fee
 
 ### Introduction in the chat
 
-N757 opens Introduction in every new personal chat. Read what the speaker says or types and any attached slides. Ask one natural question about a missing detail. Name an untitled chat with up to four words from the description or slide text, and keep the existing rename action. Preserve the full description in the conversation. The brief records the goal, the situation and the speaker’s own account of readiness before **Continue to Coaching**. The private voice reference learns from eligible authorized recordings under N734.
+N757 opens Introduction in every new personal chat. Read what the speaker says or types and any attached slides. Ask one natural question about a missing detail. Name an untitled chat with up to four words from the description or slide text, and keep the existing rename action. Preserve the full description in the conversation. The brief records the goal, the situation and the speaker’s own account of readiness before entering Coaching automatically in the same chat. The summary and the speaker-initiated Take microphone appear together (N772). The private voice reference learns from eligible authorized recordings under N734.
 
 The authenticated chat stores the speaker's answers and confirmed deadline in signed reply metadata. A spoken reply stores its playable recording and transcript. Coaching opens the recorder with the chat’s deck or the three example slides. Finish the Take in that same chat. Vocal observations require an authorized recording and its delivery evidence. If the speaker asks how they sound and there is no usable recording, ask for a clip.
 
