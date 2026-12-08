@@ -184,8 +184,10 @@ def _check_output(database, take, words, audio, language, reference_seconds, aut
     # Voxtral provides no language result before synthesis.
     verified_language = language or normalize(rendered.get("language"))
     if not verified_language or _tokens(str(rendered.get("text") or "")) != expected:
-        logger.info("feedforward verification refused reason=%s", "words_changed" if verified_language else "language")
-        raise Refusal("COACH_VOICE_CHECK_FAILED", "The generated clip did not keep the selected words.", 422)
+        reason = "words_changed" if verified_language else "language"
+        logger.info("feedforward verification refused reason=%s", reason)
+        raise Refusal("COACH_VOICE_CHECK_FAILED", "The generated clip did not keep the selected words.", 422,
+                      reason=reason)
     checked = validate(audio=audio, transcription={**rendered, "transcript": rendered.get("text")},
                        spoken_words=expected, exercise=None, original_wpm=None,
                        original_duration_s=reference_seconds,
@@ -197,16 +199,9 @@ def _check_output(database, take, words, audio, language, reference_seconds, aut
     return round(checked["measurements"]["duration_s"] * 1000)
 
 
-def render_written(database, take, words, controls, original_seconds):
-    owner = str(take["user_id"])
-    voice_id = _speaker_voice(database, take)
-    line = " ".join(word["text"] for word in words)
-    if ai_voice_limits.clip_refusal(database, owner, characters=len(line)):
-        raise Refusal("AI_VOICE_LIMIT", "The AI voice has reached a usage limit.", 429)
-    coords = ProviderCoordinates(take["principal"], str(take["id"]), str(take["recording_id"]))
-    authorization = ProcessingAuthorizationService(database, mode="enforce")
+def _written_audio(voice, owner, voice_id, line, controls, original_seconds):
     try:
-        spoken = AuthorizedVoiceProvider(database, coords, authorization=authorization).speak(owner_key=owner, voice_id=voice_id, body={
+        spoken = voice.speak(owner_key=owner, voice_id=voice_id, body={
             "model_id": Config.ELEVENLABS_MODEL_ID, "text": line,
         })
     except VoiceProviderError as error:
@@ -230,7 +225,39 @@ def render_written(database, take, words, controls, original_seconds):
         ).stdout
     except (OSError, subprocess.SubprocessError) as error:
         raise Refusal("COACH_VOICE_RENDER_FAILED", "The guided audio could not be encoded.", 503) from error
-    _check_output(database, take, words, audio, None, len(adjusted) / SAMPLE_RATE, authorization)
+    return audio, len(adjusted) / SAMPLE_RATE
+
+
+def _gentler_delivery(controls):
+    return {key: (value + (1.0 if key == "pace_ratio" else 0.0)) / 2 for key, value in controls.items()}
+
+
+def render_written(database, take, words, controls, original_seconds, *, retry_words=False):
+    owner = str(take["user_id"])
+    voice_id = _speaker_voice(database, take)
+    line = " ".join(word["text"] for word in words)
+    coords = ProviderCoordinates(take["principal"], str(take["id"]), str(take["recording_id"]))
+    authorization = ProcessingAuthorizationService(database, mode="enforce")
+    voice = AuthorizedVoiceProvider(database, coords, authorization=authorization)
+
+    def checked_audio(delivery):
+        if ai_voice_limits.clip_refusal(database, owner, characters=len(line)):
+            raise Refusal("AI_VOICE_LIMIT", "The AI voice has reached a usage limit.", 429)
+        audio, duration = _written_audio(voice, owner, voice_id, line, delivery, original_seconds)
+        _check_output(database, take, words, audio, None, duration, authorization)
+        return audio
+
+    try:
+        audio = checked_audio(controls)
+    except Refusal as error:
+        if not retry_words or error.body.get("reason") != "words_changed":
+            raise
+        if _speaker_voice(database, take) != voice_id:
+            raise Refusal("SPEAKER_VOICE_UNAVAILABLE", "The speaker’s AI voice changed. Try again.", 409) from error
+        # Use the same script and speaker. A milder delivery leaves more room
+        # for articulation, and the second render must still pass every check.
+        logger.info("feedforward retrying written preview after wording verification failed")
+        audio = checked_audio(_gentler_delivery(controls))
     if _speaker_voice(database, take) != voice_id:
         raise Refusal("SPEAKER_VOICE_UNAVAILABLE", "The speaker’s AI voice changed. Try again.", 409)
     return {"audio": base64.b64encode(audio).decode("ascii"), "content_type": "audio/mpeg", "model": Config.ELEVENLABS_MODEL_ID}

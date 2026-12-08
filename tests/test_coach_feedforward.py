@@ -127,3 +127,34 @@ def test_comparison_uses_the_same_voice_and_absolute_pace_for_written_and_combin
     # The input is already the target length, so the combined run does not slow it again.
     guide.assert_not_called()
     assert written["audio"] == combined["audio"]
+
+
+def test_written_preview_keeps_the_selected_words_by_retrying_with_gentler_delivery(setup, monkeypatch):
+    speak = Mock(return_value=Speech(audio=_MP3, content_type="audio/mpeg", request_id=None, character_cost=None))
+    guide = Mock(return_value=setup.signal)
+    rejected, accepted = b"ID3 rejected", b"ID3 verified"
+    encoder = Mock(side_effect=[SimpleNamespace(stdout=rejected), SimpleNamespace(stdout=accepted)])
+    limit = Mock(return_value=None)
+    monkeypatch.setattr(ElevenLabsClient, "speak", speak)
+    monkeypatch.setattr(intervention_vv, "guide", guide)
+    monkeypatch.setattr(ai_voice_limits, "clip_refusal", limit)
+    monkeypatch.setattr(coach_feedforward, "ProcessingAuthorizationService", lambda *_args, **_kwargs: setup.auth)
+    monkeypatch.setattr(coach_feedforward, "_resolve_ffmpeg_executable", lambda: "synthetic-encoder")
+    monkeypatch.setattr(coach_feedforward.subprocess, "run", encoder)
+    setup.output_check.side_effect = [
+        {"text": "Give a moment.", "language": "en"},
+        {"text": _LINE, "language": "en"},
+    ]
+
+    media = coach_feedforward.render_written(
+        None, setup.take, setup.words, {"pace_ratio": 1.10, "pitch_shift_st": 2.0, "gain_db": 3.0},
+        2.0, retry_words=True,
+    )
+
+    [first, second] = [attempt.args[1] for attempt in guide.call_args_list]
+    assert first == pytest.approx({"pitch_end_sign": 0.0, "pace_ratio": 1.10, "pitch_shift_st": 2.0, "gain_db": 3.0})
+    assert second == pytest.approx({"pitch_end_sign": 0.0, "pace_ratio": 1.05, "pitch_shift_st": 1.0, "gain_db": 1.5})
+    assert speak.call_count == limit.call_count == 2
+    assert speak.call_args_list[0] == speak.call_args_list[1]
+    assert speak.call_args.kwargs["body"]["text"] == _LINE
+    assert base64.b64decode(media["audio"]) == accepted
