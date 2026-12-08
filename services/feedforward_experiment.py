@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import logging
 import math
 import secrets
 import uuid
@@ -22,7 +23,9 @@ from services.refusal import Refusal
 
 PROVIDERS = ("voxtral", "elevenlabs")
 GUIDANCE = ("written", "recording", "both")
+_DEMO_CHECKS = ("COACH_WORDS_CHANGED", "COACH_AUDIO_UNAVAILABLE", "COACH_LANGUAGE_UNAVAILABLE")
 _RUN_SECONDS = 2 * 60 * 60
+logger = logging.getLogger(__name__)
 _DRAFT_PROMPT = (
     "Propose one brief delivery instruction for repeating this exact speech segment in the same voice. "
     "Use the listening note as evidence. Preserve strengths. Focus on whole-passage pace, a pause around "
@@ -176,6 +179,24 @@ def _demo_cues(signal, transcript, words, length):
     return plan
 
 
+def _prepare_demo(database, curator, take, words, length, body, choices):
+    demo = real_take_interventions.coach_demo(body.get("demo"))
+    digest = _demo_digest(demo)
+    try:
+        _, signal, transcript, _ = coach_feedforward.read_demo(database, curator, take, words, demo)
+    except Refusal as error:
+        code = error.body["code"]
+        if body.get("blind") is not True or code not in _DEMO_CHECKS:
+            raise
+        # Preserve the four recording-dependent conditions and let the two
+        # written-only conditions proceed without using this recording.
+        return digest, {}, code
+    cues = _demo_cues(signal, transcript, words, length) if any(
+        provider == "voxtral" and mode != "written" for provider, mode in choices
+    ) else {}
+    return digest, cues, ""
+
+
 def _prepare(database, curator, take, scope_id, words, length, observation, body):
     from services.founder_clip_chat import _founder_adapter
 
@@ -185,10 +206,10 @@ def _prepare(database, curator, take, scope_id, words, length, observation, body
     raw_direction = body.get("direction", "")
     automatic = body.get("automatic") is True
     if (not isinstance(raw_direction, str) or len(raw_direction) > 500
-            or (automatic and (choices != [("voxtral", "written")] or raw_direction.strip()))):
+            or (automatic and (len(choices) != 1 or choices[0][1] != "written" or raw_direction.strip()))):
         raise _problem()
     direction = raw_direction.strip() if needs_direction else ""
-    controls, cues, demo_hash, speaker_voice = {}, {}, "", None
+    controls, cues, demo_hash, demo_error, speaker_voice = {}, {}, "", "", None
     if needs_direction:
         _founder_adapter(database, curator, "ai_conversation")
         adapter = _speaker_adapter(database, take)
@@ -199,11 +220,7 @@ def _prepare(database, curator, take, scope_id, words, length, observation, body
         else:
             raise _problem("FEEDFORWARD_DIRECTION_REQUIRED", "Add written delivery instructions.", 422)
     if needs_demo:
-        demo = real_take_interventions.coach_demo(body.get("demo"))
-        _, signal, transcript, _ = coach_feedforward.read_demo(database, curator, take, words, demo)
-        demo_hash = _demo_digest(demo)
-        if any(provider == "voxtral" and mode != "written" for provider, mode in choices):
-            cues = _demo_cues(signal, transcript, words, length)
+        demo_hash, cues, demo_error = _prepare_demo(database, curator, take, words, length, body, choices)
     if any(provider == "elevenlabs" for provider, _ in choices):
         try:
             speaker_voice = coach_feedforward._voice_fingerprint(coach_feedforward._speaker_voice(database, take))
@@ -212,7 +229,8 @@ def _prepare(database, curator, take, scope_id, words, length, observation, body
             pass
     ticket = _seal({"type": "run", "id": str(uuid.uuid4()), "scope": scope_id, "choices": choices,
                     "blind": body.get("blind") is True, "direction": direction, "controls": controls,
-                    "cues": cues, "demo_hash": demo_hash, "speaker_voice": speaker_voice, "models": _models()})
+                    "cues": cues, "demo_hash": demo_hash, "demo_error": demo_error,
+                    "speaker_voice": speaker_voice, "models": _models()})
     return {"run": ticket, "direction": direction, "count": len(choices)}
 
 
@@ -258,11 +276,14 @@ def _render(database, curator, take, audio_id, scope, approval_exercise, words, 
             raise _problem("FEEDFORWARD_INPUT_CHANGED", "The recording changed. Start a new comparison.", 409)
     try:
         _check_guide_permissions(database, curator, mode)
+        if demo is not None and (code := run.get("demo_error")):
+            raise _problem(code, "The coach recording did not pass verification.", 422)
         media = _generate(database, curator, take, audio_id, scope, approval_exercise, words, length,
                           run, provider, mode, demo, store_voxtral)
         _check_guide_permissions(database, curator, mode)
     except (Refusal, ProcessingAuthorizationError, httpx.HTTPError) as error:
         code = error.body["code"] if isinstance(error, Refusal) else getattr(error, "code", "FEEDFORWARD_RENDER_FAILED")
+        logger.info("feedforward clip unavailable provider=%s guidance=%s code=%s", provider, mode, code)
         attempt = _seal({"type": "attempt", "run": run["id"], "index": index, "code": code})
         return {"attempt": attempt, **({"error": code} if not run["blind"] else {})}
     require_current()

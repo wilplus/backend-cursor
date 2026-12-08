@@ -3,6 +3,8 @@ OUTCOME: The provider receives the coach's delivery with the speaker's voice ide
 and the app checks the exact words and honors withdrawal before serving the example.
 """
 import base64
+import io
+import wave
 from types import SimpleNamespace
 from unittest.mock import Mock
 from uuid import uuid4
@@ -110,7 +112,8 @@ def test_comparison_uses_the_same_voice_and_absolute_pace_for_written_and_combin
     monkeypatch.setattr(intervention_vv, "guide", guide)
     monkeypatch.setattr(coach_feedforward, "ProcessingAuthorizationService", lambda *_args, **_kwargs: setup.auth)
     monkeypatch.setattr(coach_feedforward, "_resolve_ffmpeg_executable", lambda: "synthetic-encoder")
-    monkeypatch.setattr(coach_feedforward.subprocess, "run", lambda *_, **__: SimpleNamespace(stdout=_MP3))
+    encoder = Mock(return_value=SimpleNamespace(stdout=_MP3))
+    monkeypatch.setattr(coach_feedforward.subprocess, "run", encoder)
 
     controls = {"pace_ratio": .85}
     written = coach_feedforward.render_written(None, setup.take, setup.words, controls, 1.7)
@@ -118,6 +121,9 @@ def test_comparison_uses_the_same_voice_and_absolute_pace_for_written_and_combin
                                          setup.words, setup.demo, "Slightly slower.", controls=controls, original_seconds=1.7)
     assert speak.call_args.kwargs["voice_id"] == setup.provider.call_args.kwargs["voice_id"] == "speaker-enrolled-voice"
     assert speak.call_args.kwargs["body"]["text"] == _LINE
+    with wave.open(io.BytesIO(encoder.call_args.kwargs["input"]), "rb") as wav:
+        samples = np.frombuffer(wav.readframes(wav.getnframes()), dtype="<i2")
+    assert float(abs(samples).max()) / 32767 == pytest.approx(.375, abs=.002)
     # The input is already the target length, so the combined run does not slow it again.
     guide.assert_not_called()
     assert written["audio"] == combined["audio"]

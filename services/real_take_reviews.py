@@ -1014,10 +1014,12 @@ def _feedforward_action(database, curator, take, source, events, body):
     audio_id = retained_audio_id(database, take)
 
     def voxtral(delivery):
+        snippet = _voxtral_snippet(snippets, start, end, within=True)
+        if not snippet:
+            raise Refusal("VOXTRAL_PASSAGE_UNAVAILABLE", "Choose a fragment within one original Chat passage for Voxtral.", 422)
         plan = {**real_take_interventions.empty_exercise(), "tool": "rehearse", "direction": "say_it",
                 "line": " ".join(word["text"] for word in selected), "instruction": "Read the selected words.",
                 "goal": "Keep the original words."}
-        snippet = _voxtral_snippet(snippets, start, end, within=True)
         return _shared_voxtral_preview(database, take, snippet, {"voxtral": "corrected", "exercise": plan},
                                        selected, start, end, delivery=delivery)
 
