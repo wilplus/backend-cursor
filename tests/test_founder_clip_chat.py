@@ -123,6 +123,8 @@ def test_synthetic_take_runs_from_blind_review_to_pilot_jsonl(monkeypatch, tmp_p
                  "end_ms": "end", "version": "version", "observation": "observation", "nomination": "nomination",
                  "approved": "approved"}
         row = {name: query.payload["p_" + param] for name, param in names.items()}
+        if row["version"] == 0:
+            assert row["observation"]["description"].strip()
         row["decision"] = ((row["approved"] or {}).get("intervention") or {}).get("decision")
         review_events.append(row)
         return FakeResult(row)
@@ -193,10 +195,11 @@ def test_synthetic_take_runs_from_blind_review_to_pilot_jsonl(monkeypatch, tmp_p
     initial = client.get(detail + "?guided=1", headers=headers).get_json()
     assert initial["playback"]["url"] == playback_url and initial["blind_pass_complete"] is False
     first, strength, quiet, unsure, rejected, overlap = initial["review_moments"]
-    feedback_id = judge(first, "error", "The deadline and the reason run together.")
+    feedback_id = judge(first, "error")
     blinded = client.get(detail, headers=headers).get_json()
     [saved] = blinded["reviews"]
     assert saved["nomination"] is saved["proposal"] is saved["coaching"] is None
+    assert saved["observation"]["description"] == ""
     blocked = post(detail, {"action": "preview_example", "review_id": feedback_id}, 409)
     assert blocked["code"] == "BLIND_PASS_INCOMPLETE"
     assert post(detail, {"action": "preview_coach_voice", "review_id": feedback_id}, 409)["code"] == "BLIND_PASS_INCOMPLETE"
@@ -237,17 +240,18 @@ def test_synthetic_take_runs_from_blind_review_to_pilot_jsonl(monkeypatch, tmp_p
     assert provider_steps == ["permit", "draft"]
     quiet_id = judge(quiet, "control")
     unsure_id = judge(unsure, "unsure")
-    reject_id = judge(rejected, "error", "The turn is difficult to follow.")
+    reject_id = judge(rejected, "praise")
     unsure_fragment_id = judge({"start_ms": overlap["start_ms"], "end_ms": overlap["start_ms"] + 375}, "unsure")
     overlap_id = judge(overlap, "control")
     revealed = client.get(detail + "?guided=1", headers=headers).get_json()
     assert revealed["blind_pass_complete"]
     packages = {item["id"]: item["coaching"] for item in revealed["reviews"] if item.get("coaching")}
     assert set(packages) == {feedback_id, praise_id, reject_id}
-    assert packages[feedback_id]["coaching_text"] == "The deadline and the reason run together."
+    assert packages[feedback_id]["coaching_text"] == ""
     assert packages[feedback_id]["rewrite"] == ""
     assert packages[praise_id]["coaching_text"] == praise_draft
     assert packages[praise_id]["rewrite"] == ""
+    assert packages[reject_id]["coaching_text"] == ""
     exact_request = {"action": "preview", "take_id": take_id, "review_id": feedback_id}
     assert post(export_url, exact_request, 409)["code"] == "APPROVAL_REQUIRED"
 
@@ -392,7 +396,7 @@ def test_synthetic_take_runs_from_blind_review_to_pilot_jsonl(monkeypatch, tmp_p
     by_case = {(row["source"]["review_id"], row.get("task", row["component"])): row for row in rows}
     moment = by_case[feedback_id, "moment_picker"]
     assert moment["input"] == {"fragment": text[0], "language": "en"}
-    assert moment["target"] == {"decision": "coach", "observation": "The deadline and the reason run together."}
+    assert moment["target"] == {"decision": "coach", "observation": ""}
     assert moment["provenance"]["picker_evidence"]["source"] == "review_time_picker"
     intervention = by_case[feedback_id, "intervention_picker"]
     assert intervention["input"] == {**moment["input"], "moment_decision": "coach"}
