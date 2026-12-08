@@ -629,7 +629,7 @@ def _voxtral_snippet(snippets, start, end, *, within=False):
     return exact[0] if len(exact) == 1 and end - start >= 2000 else None
 
 
-def _shared_voxtral_preview(database, take, snippet, body, words, start, end):
+def _shared_voxtral_preview(database, take, snippet, body, words, start, end, *, delivery=None):
     from services import ai_voice_voxtral
 
     mode = body.get("voxtral")
@@ -660,7 +660,8 @@ def _shared_voxtral_preview(database, take, snippet, body, words, start, end):
         if not source["start_ms"] <= start < end <= source["end_ms"]:
             raise _unavailable()
         rendered = ai_voice_voxtral.render(database, take, {**source, "start_ms": start, "end_ms": end}, plan["line"], exercise=plan,
-                                           practice_id=str(practice["id"]), claim_id=saved["claim_id"])
+                                           practice_id=str(practice["id"]), claim_id=saved["claim_id"],
+                                           **({"delivery": delivery} if delivery is not None else {}))
         ai_voice_voxtral._scope(database, user, arc, take_id, snippet_id)
         _take(database, take_id)
         return {**rendered, "source_claim_id": saved["claim_id"]}
@@ -967,6 +968,46 @@ def _approve_coaching(body, approved, versions, version):
             approved["coach_video"] = previous["coach_video"]
 
 
+def _feedforward_action(database, curator, take, source, events, body):
+    from services import feedforward_experiment
+
+    snippets, words, _ = source
+    review_id = _uuid(body.get("review_id"))
+    original, versions = _saved_reviews(events, review_id)
+    if not _guided_observation(original) or original["observation"]["kind"] not in COACHING_JUDGMENTS:
+        raise _invalid()
+    require_complete_pass(snippets, words, events, True)
+    start, end = original["start_ms"], original["end_ms"]
+    selected = real_take_interventions.selected_words(words, start, end)
+    last = max(versions, key=lambda row: row["version"])
+    scope = _example_scope(take, curator, review_id, last["version"] + 1)
+    previous = (last.get("approved") or {}).get("intervention") or {}
+    approval_exercise = previous.get("exercise") or real_take_interventions.empty_exercise()
+    audio_id = retained_audio_id(database, take)
+
+    def voxtral(delivery):
+        plan = {**real_take_interventions.empty_exercise(), "tool": "rehearse", "direction": "say_it",
+                "line": " ".join(word["text"] for word in selected), "instruction": "Read the selected words.",
+                "goal": "Keep the original words."}
+        snippet = _voxtral_snippet(snippets, start, end, within=True)
+        return _shared_voxtral_preview(database, take, snippet, {"voxtral": "corrected", "exercise": plan},
+                                       selected, start, end, delivery=delivery)
+
+    def current():
+        latest = _take(database, str(take["id"]))
+        if (latest["grant"] != take["grant"] or latest["recording_id"] != take["recording_id"]
+                or retained_audio_id(database, latest) != audio_id):
+            raise _unavailable()
+        _, rows = _saved_reviews(_events(database, curator, [latest]), review_id)
+        if max(row["version"] for row in rows) != last["version"]:
+            raise _conflict()
+
+    return feedforward_experiment.handle(
+        database, curator, take, audio_id, scope, selected, (end - start) / 1000,
+        original["observation"], body, store_voxtral=voxtral, require_current=current, approval_exercise=approval_exercise,
+    )
+
+
 def save(database: Any, curator: str, take_id: str, body: dict) -> dict:
     take = _take(database, take_id)
     source = _source(database, take)
@@ -975,6 +1016,8 @@ def save(database: Any, curator: str, take_id: str, body: dict) -> dict:
     if action in ("preview_example", "preview_coach_voice", "read_example", "read_video"):
         snippets, words, playback = source
         return _example_action(database, body, take, curator, snippets, words, playback, events)
+    if action in ("prepare_feedforward", "render_feedforward", "reveal_feedforward"):
+        return _feedforward_action(database, curator, take, source, events, body)
     command = _uuid(body.get("command_id"))
     if action == "observe":
         snippets, words, _ = source

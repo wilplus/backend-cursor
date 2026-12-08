@@ -101,3 +101,23 @@ def test_a_changed_line_in_the_generated_voice_is_refused(setup):
     setup.output_check.return_value = {"text": "Give the next speaker a moment.", "language": "en"}
     with pytest.raises(Refusal, match="COACH_VOICE_CHECK_FAILED"):
         coach_feedforward.render(None, setup.curator, setup.take, setup.audio_object, setup.words, setup.demo, "")
+
+
+def test_comparison_uses_the_same_voice_and_absolute_pace_for_written_and_combined(setup, monkeypatch):
+    speak = Mock(return_value=Speech(audio=_MP3, content_type="audio/mpeg", request_id=None, character_cost=None))
+    guide = Mock(return_value=setup.signal)
+    monkeypatch.setattr(ElevenLabsClient, "speak", speak)
+    monkeypatch.setattr(intervention_vv, "guide", guide)
+    monkeypatch.setattr(coach_feedforward, "ProcessingAuthorizationService", lambda *_args, **_kwargs: setup.auth)
+    monkeypatch.setattr(coach_feedforward, "_resolve_ffmpeg_executable", lambda: "synthetic-encoder")
+    monkeypatch.setattr(coach_feedforward.subprocess, "run", lambda *_, **__: SimpleNamespace(stdout=_MP3))
+
+    controls = {"pace_ratio": .85}
+    written = coach_feedforward.render_written(None, setup.take, setup.words, controls, 1.7)
+    combined = coach_feedforward.render(None, setup.curator, setup.take, setup.audio_object,
+                                         setup.words, setup.demo, "Slightly slower.", controls=controls, original_seconds=1.7)
+    assert speak.call_args.kwargs["voice_id"] == setup.provider.call_args.kwargs["voice_id"] == "speaker-enrolled-voice"
+    assert speak.call_args.kwargs["body"]["text"] == _LINE
+    # The input is already the target length, so the combined run does not slow it again.
+    guide.assert_not_called()
+    assert written["audio"] == combined["audio"]

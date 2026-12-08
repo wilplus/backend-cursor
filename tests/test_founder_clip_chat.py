@@ -83,6 +83,7 @@ def test_synthetic_take_runs_from_blind_review_to_pilot_jsonl(monkeypatch, tmp_p
     import wave
     from types import SimpleNamespace
 
+    import numpy as np
     from flask import Flask
 
     import auth
@@ -90,8 +91,9 @@ def test_synthetic_take_runs_from_blind_review_to_pilot_jsonl(monkeypatch, tmp_p
     from routes import admin
     from routes.v2 import founder_clip_chat, real_take_reviews, register_domains
     from routes.v2.blueprint import v2_bp
-    from services import coach_feedforward
+    from services import coach_feedforward, founder_clip_chat as chat_service
     from services.processing_authorization import ProcessingAuthorizationService
+    from services.refusal import Refusal
     from tests.fakes import FakeResult, FakeSupabaseClient
 
     take_id, recording, principal, speaker, reviewer, user, project, grant, audio_id = (str(uuid4()) for _ in range(9))
@@ -106,7 +108,7 @@ def test_synthetic_take_runs_from_blind_review_to_pilot_jsonl(monkeypatch, tmp_p
         start = index * 3
         snippets.append({"id": str(uuid4()), "session_id": take_id, "user_id": user, "recording_id": recording,
                          "start_offset_ms": start * 1000, "duration_ms": 2400,
-                         "words": [{"word": word, "start": start + offset / 4, "end": start + offset / 4 + 0.125}
+                         "words": [{"word": word, "start": start + offset * .32, "end": start + offset * .32 + .16}
                                    for offset, word in enumerate(phrase.split())]})
     take = {"id": take_id, "arc_id": project, "user_id": user, "recording_id": recording, "source": "audit_upload",
             "analysis_state": "ready", "created_at": "2026-12-02T10:00:00Z", "take_index": 1}
@@ -198,6 +200,7 @@ def test_synthetic_take_runs_from_blind_review_to_pilot_jsonl(monkeypatch, tmp_p
     blocked = post(detail, {"action": "preview_example", "review_id": feedback_id}, 409)
     assert blocked["code"] == "BLIND_PASS_INCOMPLETE"
     assert post(detail, {"action": "preview_coach_voice", "review_id": feedback_id}, 409)["code"] == "BLIND_PASS_INCOMPLETE"
+    assert post(detail, {"action": "prepare_feedforward", "review_id": feedback_id, "blind": True}, 409)["code"] == "BLIND_PASS_INCOMPLETE"
     assert post(export_url, {**request, "action": "preview"}, 409)["code"] == "BLIND_PASS_INCOMPLETE"
 
     praise_note = "A firm, steady voice on 'choice clear' makes the contrast land."
@@ -297,6 +300,62 @@ def test_synthetic_take_runs_from_blind_review_to_pilot_jsonl(monkeypatch, tmp_p
     reopened = post(detail, {"action": "read_example", "review_id": feedback_id, "version": 2})
     assert reopened["audio"] == speaker_audio
     assert reopened["coach_demo"]["audio"] == audio
+
+    # Exercise the real workbench API while stubbing only authorization/provider boundaries.
+    # Provider labels and errors stay sealed until the complete listening pass returns them.
+    with monkeypatch.context() as experiment:
+        direction = "Read the whole passage slightly slower than the original."
+        calls = []
+        experiment.setattr(chat_service, "_founder_adapter", lambda *_: object())
+        experiment.setattr(coach_feedforward, "direction_controls", lambda _, value: {"pace_ratio": .85} if value == direction else {})
+        experiment.setattr(coach_feedforward, "read_demo", lambda *_: (None, np.zeros(27_200), {}, "en"))
+        experiment.setattr(coach_feedforward, "_check_output", lambda *_: 2100)
+
+        def voxtral(_database, _take, _snippet, payload, words, *_range, delivery):
+            assert payload["exercise"]["line"] == " ".join(word["text"] for word in words) == text[0]
+            calls.append(("voxtral", dict(delivery)))
+            return {"audio": speaker_audio, "content_type": "audio/mpeg"}
+
+        def eleven_written(_database, _take, _words, controls, _length):
+            calls.append(("elevenlabs", "written", controls))
+            raise Refusal("COACH_VOICE_CHECK_FAILED", "Wrong words in the test render.", 422)
+
+        def eleven_recording(_database, _curator, _take, _source, _words, demo, supplied, *, controls, original_seconds):
+            assert demo["audio"] == audio and original_seconds > 2
+            calls.append(("elevenlabs", "both" if supplied else "recording", controls))
+            return {"audio": speaker_audio, "content_type": "audio/mpeg"}
+
+        experiment.setattr("services.real_take_reviews._shared_voxtral_preview", voxtral)
+        experiment.setattr(coach_feedforward, "render_written", eleven_written)
+        experiment.setattr(coach_feedforward, "render", eleven_recording)
+        input_data = {"review_id": feedback_id, "demo": restored, "direction": direction}
+        number_of_events = len(review_events)
+        started = post(detail, {**input_data, "action": "prepare_feedforward", "blind": True})
+        assert set(started) == {"run", "count", "direction"} and started["count"] == 6
+        reveal = {"action": "reveal_feedforward", "review_id": feedback_id, "run": started["run"]}
+        assert post(detail, {**reveal, "judgments": []}, 409)["code"] == "FEEDFORWARD_REVIEW_INCOMPLETE"
+        render_clip = {**input_data, "action": "render_feedforward", "run": started["run"]}
+        clips = [post(detail, {**render_clip, "index": index}) for index in range(6)]
+        assert all(set(clip) <= {"attempt", "media"} for clip in clips)
+        assert all(set(clip["media"]) == {"audio", "content_type"} for clip in clips if "media" in clip)
+        assert sum("media" not in clip for clip in clips) == 1
+        judgments = [{"attempt": clip["attempt"], "status": "rated", "scores": [4, 3, 5]} if "media" in clip
+                     else {"attempt": clip["attempt"], "status": "failed"} for clip in clips]
+        changed_order = [judgments[1], judgments[0], *judgments[2:]]
+        post(detail, {**reveal, "judgments": changed_order}, 400)
+        results = post(detail, {**reveal, "judgments": judgments})["results"]
+        assert {(trial["provider"], trial["guidance"]) for trial in results} == {
+            (provider, mode) for provider in ("voxtral", "elevenlabs") for mode in ("written", "recording", "both")}
+        assert next(trial for trial in results if trial["status"] == "failed")["error"] == "COACH_VOICE_CHECK_FAILED"
+        assert sum(provider == "voxtral" for provider, *_ in calls) == 3
+        voxtral_rates = sorted(round(controls["pace_ratio"], 2) for provider, controls, *_ in calls if provider == "voxtral")
+        assert voxtral_rates == [.85, .85, 1.22]
+        assert ("elevenlabs", "both", {"pace_ratio": .85}) in calls
+        assert ("elevenlabs", "recording", {}) in calls
+        assert len(review_events) == number_of_events
+        claims.append({"audio_object_id": audio_id})
+        post(detail, {**reveal, "judgments": judgments}, 404)
+        claims.clear()
 
     preview = post(export_url, {**request, "action": "preview"})
     download_request = {**request, "action": "export", "format": "pilot-jsonl-v1", "fingerprint": preview["fingerprint"]}
