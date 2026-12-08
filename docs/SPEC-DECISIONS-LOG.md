@@ -18520,3 +18520,9 @@ The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AN
 Keep the transcript and waveform together in the Take bubble. The highlighted mic records a retry of the coach's current exact fragment. The quoted timestamp opens that source in the same chat. Finish practice clears the cue, restores the regular mic and offers the readiness check.
 
 The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
+
+**N774 · Review coaching, rephrasing and feedforward, then compare the voice providers** (founder, local workbench previews, 7–8 December 2026). Updates the guided second pass in N766 and N770 and extends N769.
+
+The guided review has Coaching, Rephrasing and Feedforward. Start the coaching field with the saved observation or the suggested coaching. Infer acceptance or correction from the chosen words. Let the coach keep the original wording or skip each step. The guided review omits exercises. Reuse the authorized original from Chat. Voxtral offers an automatic written direction and preview. ElevenLabs runs on demand. Run all six compares written guidance, a coach read of the same words and both, through each provider. Keep the listening order blind until review finishes. Comparison judgments stay outside the Library and the training export. Validate real playback from both providers before releasing the comparison.
+
+The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md).
