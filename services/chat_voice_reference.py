@@ -108,10 +108,13 @@ to sound confident or use an open tone do not show how to practise.
 
 Set playback true only when listening to this recording helps explain a
 specific supported vocal observation or the speaker explicitly requests it.
+When you point out what worked in an exact excerpt from a Take, set strength
+and playback to true. For ordinary chat audio or a reply without a strength,
+set strength to false.
 For a wording correction, set playback false. The speaker's own message
 already lets them replay their recording. Keep answer conversational and put
 the exact proposed words in wording. Return JSON with answer, correction,
-wording and playback.
+wording, playback and strength.
 """
 _RESPONSE_SCHEMA = {
     "type": "json_schema",
@@ -119,11 +122,12 @@ _RESPONSE_SCHEMA = {
         "name": "chat_attempt_coaching", "strict": True,
         "schema": {
             "type": "object", "additionalProperties": False,
-            "required": ["answer", "correction", "wording", "playback"],
+            "required": ["answer", "correction", "wording", "playback", "strength"],
             "properties": {
                 "answer": {"type": "string"},
                 "correction": {"type": "boolean"},
                 "playback": {"type": "boolean"},
+                "strength": {"type": "boolean"},
                 "wording": {
                     "type": ["object", "null"], "additionalProperties": False,
                     "required": ["words", "delivery"],
@@ -350,8 +354,10 @@ def _shown_take_reply(database, user, project, question, row, moment, language, 
         return saved
     _, clip = owned
     exact = chat_moment_reference(arc, take, snippet, playback=False)
-    ref = Reference("moment", question, "", {"transcript": clip.get("transcript"),
-                                             "delivery": delivery_description(clip)}, moment=exact)
+    ref = Reference("moment", question, "", {
+        "transcript": clip.get("transcript") or clip.get("transcription_text"),
+        "delivery": delivery_description(clip),
+    }, moment=exact)
     return feedback(ref, language, user, arc, take=take)
 
 
@@ -427,10 +433,17 @@ def feedback(reference: Reference, language: str, user: str, project: str | None
     if wording:
         metadata[coach_wording.META] = wording
         metadata.update(_wording_exercise(reference, wording, evidence, parsed))
-    metadata["coach_moment" if reference.moment else "chat_voice_focus"]["playback"] = parsed.get("playback") is True and bool(
-        delivery or _REPLAY.search(normalize(reference.question))
-    )
+    metadata["coach_moment" if reference.moment else "chat_voice_focus"]["playback"] = _reply_playback(reference, parsed, wording)
     return answer, metadata
+
+
+def _reply_playback(reference: Reference, parsed: dict, wording: dict | None) -> bool:
+    evidence = reference.evidence or {}
+    delivery = evidence.get("delivery")
+    if (reference.moment and delivery and str(evidence.get("transcript") or "").strip()
+            and parsed.get("strength") is True and parsed.get("correction") is not True and not wording):
+        return True
+    return parsed.get("playback") is True and bool(delivery or _REPLAY.search(normalize(reference.question)))
 
 
 def _feedback_fields(result):

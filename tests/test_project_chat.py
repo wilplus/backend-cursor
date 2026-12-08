@@ -431,6 +431,29 @@ def test_project_chat_only_attaches_a_published_moment_from_this_take():
     assert "coach_moment" not in response["row_metadata"]
 
 
+@pytest.mark.parametrize(("question", "note", "moment", "strength", "has_delivery", "playback"), [
+    ("Where did I sound most assured?", "You give the decision space to land.", "M0", False, True, True),
+    ("Gdzie zabrzmiałem najpewniej?", "Pauza pozwala wybrzmieć prośbie.", "D0", True, True, True),
+    ("Which line worked?", "The request is clear.", "reviewed", True, False, False),
+])
+def test_a_strength_reply_replays_only_its_supported_take_moment(question, note, moment, strength, has_delivery, playback):
+    database = FakeDB(audience="the board", goal="approve the plan")
+    if moment != "M0":
+        database.drafts[TAKE] = []
+    if not has_delivery:
+        database.snippets[TAKE][0].pop("metrics")
+    result = _config_result(note)
+    result.parsed = {"answer": note, "moment": moment, "playback": False, "strength": strength}
+    focus = {"step": "feedback", "snippet_id": "s2"} if moment == "reviewed" else None
+
+    with patch("services.llm.chat_complete", return_value=result):
+        response, _ = project_chat.answer(database, USER, ARC, question, take_session_id=TAKE, review_focus=focus)
+
+    assert response["row_metadata"]["coach_moment"] == {
+        "arc_id": ARC, "take_session_id": TAKE, "snippet_id": "s2", "practise": False, "playback": playback,
+    }
+
+
 def test_lightweight_follow_up_uses_fast_path_without_a_model_call():
     database = FakeDB(audience="the board", goal="approve the plan")
     database.project_rows.extend([
@@ -1265,6 +1288,31 @@ def test_shown_clip_never_substitutes_a_missing_source_or_overrides_a_user_quote
         rows[-1]["metadata"]["clip_reference_explicit"] = True
         assert answer_shown_clip(database, USER, "reply", "Jak to poprawić?", rows, project=ARC) is None
         owned.assert_called_once()
+
+
+def test_strength_in_a_shown_clip_replays_that_take_after_reload():
+    from services.chat_voice_reference import answer_shown_clip
+
+    scope = {"place": "speaking", "arc_id": ARC}
+    moment = {"arc_id": ARC, "take_session_id": "take-a1", "snippet_id": "s1", "practise": False, "playback": False}
+    rows = [
+        {"role": "bot", "kind": "text", "metadata": {**scope, "coach_moment": moment}},
+        {"role": "user", "kind": "text", "client_id": "reply", "metadata": scope},
+    ]
+    clip = {"transcription_text": "The old opening.", "metrics": {"wpm": 150}}
+
+    def describe(**payload):
+        assert json.loads(payload["user"])["spoken_words"] == "The old opening."
+        return SimpleNamespace(parsed={"answer": "The steady tempo helps the opening land.",
+                                       "strength": True, "playback": False, "correction": False})
+
+    database = FakeDB()
+    with patch("services.lounge_clips.owned_chat_moment", return_value=({"arc_id": ARC}, clip)) as owned, \
+            patch("services.llm.chat_complete", describe):
+        _, metadata = answer_shown_clip(database, USER, "reply", "What worked in that passage?", rows, project=ARC)
+
+    owned.assert_called_once_with(database, USER, "take-a1", "s1")
+    assert metadata["coach_moment"] == {**moment, "playback": True}
 
 
 @pytest.mark.parametrize("request_text", [
