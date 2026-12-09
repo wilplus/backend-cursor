@@ -18544,3 +18544,17 @@ The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AN
 End Introduction by naming the official practice Take and the feedback that follows it. Keep the saved Take, transcript and playback in the originating chat during processing and after reload. When the recording supports them, show one moment that worked and one thing to try next as soon as feedback is ready. Link each quote and timestamp to its own recorded passage. The web chat's shared player presents the original and an AI delivery example of the same words. The retry keeps that passage's reference.
 
 The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
+
+**N778 · Clear the admin for the tremble interventions** (founder, admin whiteboard notes in the design chat, 9 December 2026). Updates N8, N56 item 4 (CO1 A), N130, N133, N416, N511, N66 item 1, Q-B15 A, N698, N722, N729, N731, N740, N754, N755 and N774; the exercise-pipe design's decision 4 (2026-09-29); and the founder lock of 2026-09-30 ([`FOUNDER-LOCK-coach-panel-2026-10.md`](FOUNDER-LOCK-coach-panel-2026-10.md)) B8, C9 and L4 to L9 with build plan ML-4, ML-6 and ML-7, as far as they need the pace panel, the research screen or the training corpus. N56 item 3 (CP3 A) is decided by item 4 below.
+
+1. **Pace.** Remove the admin pace panel (`/admin/pace`) and the pace-circle lab (`/admin/pace-circle`), and dewire them and the pace model behind them from the app and the models. The speaker's Sniper (`PaceScale`) stays, with what it reads: the intervention ladders use it (N142 and N181 stand).
+2. **Research.** Remove `/admin/research` and dewire it from the app and the models. If its golden-set judging is the one golden evaluation set CLAUDE.md names, its data and whatever CI or the build plan reads stay; only the screen goes.
+3. **Training corpus.** The confidence model it fed no longer exists. Remove `/admin/training-corpus` and `/admin/corpus`, and dewire the corpus from the app. Its clips are real but too short: delete them through the existing purge or erasure path, only after a dry run and the founder's go. Take the corpus out of every doc in force. Tables stay; erasure and account deletion that cover its data stay.
+4. **Exercise library and Speaking errors.** To be deleted, once a map shows how the new interventions will use the library. Until then they stay.
+5. **Project deletions.** Add a "Confirm all" button to the operator queue. It confirms every pending row through the existing confirm endpoint, after one confirmation. Its words wait for the founder's OK. Confirming still deletes nothing until the purge runs, and it still ends the owner's chance to cancel (N8).
+6. **AI tab.** `/admin/ai` becomes one blank screen, which the founder will design. The Waiting Room, Library, Experiments, Evals and Chat tabs leave the frontend. Their backend data and routes stay, so the new screen can wire back to them.
+7. **Rings** stays as it is.
+
+Every removal follows CLAUDE.md "Replacing a feature": its pull request lists what the area does, what stops happening and what stays. No table or column is dropped, and nothing else changes for a speaker or a coach.
+
+The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md) and frontend [`docs/flows/coach-panel.md`](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/coach-panel.md), changed by each removal's pull request.
