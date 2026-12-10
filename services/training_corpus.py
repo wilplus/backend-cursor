@@ -168,6 +168,14 @@ def _copy_coach_label(database: Any, base: dict, snippet_id: str) -> bool:
         return False
     decision = (reader(base["source_take_id"], [snippet_id]) or {}).get(
         str(snippet_id))
+    return _record_coach_label(database, base, snippet_id, decision)
+
+
+def _record_coach_label(database: Any, base: dict, snippet_id: str,
+                        decision: Any) -> bool:
+    """Copy one blind coach decision read from the chain (see
+    ``_copy_coach_label``). Anything but a professional Yes or No copies
+    nothing."""
     value = _COACH_DECISIONS.get(str(decision or ""))
     if value is None:
         return False
@@ -293,10 +301,14 @@ def sweep_late_coach_labels(*, database: Any = None, limit: int = 100) -> dict:
     """
     if database is None:
         from services.db import db as database
+    reader = getattr(database, "get_mlc2_blind_coach_ratings", None)
+    if reader is None:
+        return {"status": "swept", "labels": 0}
     rows = database.list_training_moments(limit)
     labelled = {(row["training_grant_event_id"], _snippet_of(row["source_ref"]))
                 for row in rows if row.get("item_kind") == "coach_label"}
-    copied = 0
+    waiting: list[tuple[dict, str]] = []
+    by_take: dict[str, list[str]] = {}
     for row in rows:
         snippet_id = _snippet_of(row.get("source_ref") or "")
         if (row.get("item_kind") != "transcript_span" or not snippet_id
@@ -305,6 +317,18 @@ def sweep_late_coach_labels(*, database: Any = None, limit: int = 100) -> dict:
         base = {key: str(row[key]) for key in (
             "acquisition_principal_id", "training_grant_event_id",
             "source_project_id", "source_take_id")}
-        if _copy_coach_label(database, base, snippet_id):
+        waiting.append((base, snippet_id))
+        take_snippets = by_take.setdefault(base["source_take_id"], [])
+        if snippet_id not in take_snippets:
+            take_snippets.append(snippet_id)
+    # One read per Take for all its waiting moments, not one per moment
+    # (N786): asking per moment, every minute, was most of the project's
+    # API requests.
+    decisions = {take_id: reader(take_id, snippet_ids) or {}
+                 for take_id, snippet_ids in by_take.items()}
+    copied = 0
+    for base, snippet_id in waiting:
+        decision = decisions[base["source_take_id"]].get(str(snippet_id))
+        if _record_coach_label(database, base, snippet_id, decision):
             copied += 1
     return {"status": "swept", "labels": copied}

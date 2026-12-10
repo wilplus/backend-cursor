@@ -238,6 +238,13 @@ A copy job runs after a Take is processed. It copies **only** when
 records a consent snapshot, and it copies nothing from Takes recorded before
 the grant. The job sits behind `phase2_guard` and stays dark until P5 (§8).
 
+A coach usually rates a moment days after its words were copied. The worker's
+sweep looks for those late blind coach labels once an hour
+(`LATE_LABEL_SWEEP_INTERVAL_SECONDS`, default 3600), not on every one-minute
+run, and reads a Take's ratings for all its waiting moments in one call, not
+one call per moment (N786). So a coach's label reaches the copy up to an hour
+after the coach gives it; which labels are copied does not change.
+
 ### 4.4 Provenance walls (L3)
 
 Each item carries exactly one `label_provenance`. The copy never merges
