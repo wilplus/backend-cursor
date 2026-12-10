@@ -18558,3 +18558,9 @@ The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/b
 Every removal follows CLAUDE.md "Replacing a feature": its pull request lists what the area does, what stops happening and what stays. No table or column is dropped, and nothing else changes for a speaker or a coach.
 
 The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md) and frontend [`docs/flows/coach-panel.md`](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/coach-panel.md), changed by each removal's pull request.
+
+**N779 · The AI page starts from the recordings** (founder, design chat, 10 December 2026). Extends N778 item 6.
+
+`/admin/ai` opens on the recordings. Internal is a Take from the app. External is an upload, and Upload adds one. Opening a row lists its moments. Choosing a moment opens Trembling?, then Fragment, then Label. Confirming the label opens the next moment of that recording, and the next recording when that recording is finished. There is no progress bar. The rows on screen are the sample from this design until real recordings are wired. The fourth screen is not built.
+
+The rules: frontend [`docs/flows/ai-voice-practice.md`](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ai-voice-practice.md).
