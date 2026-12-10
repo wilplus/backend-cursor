@@ -36,13 +36,33 @@ RESOLVER_VERSION = "phase1-purge-resolver-v4"
 _REAL_TAKE_REVIEW_CONTRACTS = {
     "account": (
         "81f8f9407f68e12dadc6aa491666f58a37f1f70fe02bc89c5403731f161e37e6",
-        "069c77414945be8a68b709a2e0a1c74f0f1979b54ba2d4867cef39ff0298b823",
+        "c7eaff0dea19caf4928e5f1d573954d56182ec1b4198651b76ea0244fdf3244a",
     ),
     "project": (
         "1880f99ec6fc023a6f491dea5f240094575bda03fd25dd1f493ba5db52a57f8e",
-        "63b13e15f70897ce7d45ddc13001ed5eaf8f8937d753742b59a94ce753cfb93d",
+        "cbf3c5af982bf6afba487c038b60a6b1cbee2d1402dccef0d19f14216c153db7",
     ),
 }
+#: The hash that was current after the review table and before ai_page_labels.
+#: A purge already frozen on it can finish; a new seal on it cannot.
+_AI_PAGE_LABEL_SEALS = {
+    "account": "069c77414945be8a68b709a2e0a1c74f0f1979b54ba2d4867cef39ff0298b823",
+    "project": "63b13e15f70897ce7d45ddc13001ed5eaf8f8937d753742b59a94ce753cfb93d",
+}
+_LABELS_RELATION = "ai_page_labels"
+_REVIEW_RELATION = "real_take_reviews"
+
+
+def legacy_additions(scope: str, frozen_hash: str, current_hash: str) -> tuple[str, ...] | None:
+    """Relations added since a frozen seal, or None when that seal cannot finish."""
+    contract = _REAL_TAKE_REVIEW_CONTRACTS.get(scope)
+    if contract == (frozen_hash, current_hash):
+        return (_LABELS_RELATION, _REVIEW_RELATION)
+    if frozen_hash and (frozen_hash, current_hash) == (
+        _AI_PAGE_LABEL_SEALS.get(scope), current_hash,
+    ):
+        return (_LABELS_RELATION,)
+    return None
 
 #: The target kinds `freeze_phase1_purge_inventory_v4` accepts; it files any
 #: other kind as `unknown`, which stops the whole erasure (0362).
@@ -748,22 +768,29 @@ class DataPurgeOrchestrator:
         return manifest
 
     def _assert_legacy_review_catalog(self, manifest: Mapping[str, Any],
-                                      catalog: Mapping[str, Any], purge_request_id: str) -> None:
+                                      catalog: Mapping[str, Any], purge_request_id: str,
+                                      added: tuple[str, ...] = (_REVIEW_RELATION,)) -> None:
         candidates = catalog.get("candidate_relations")
-        relation = "real_take_reviews"
-        if (not isinstance(candidates, list) or candidates.count(relation) != 1
-                or manifest.get("catalog_unknown_relations") != []):
+        if (not isinstance(candidates, list) or manifest.get("catalog_unknown_relations") != []
+                or any(candidates.count(relation) != 1 for relation in added)):
             raise RuntimeError("PURGE_CATALOG_CHANGED_AFTER_FREEZE")
         audited = hashlib.sha256("\n".join(candidates).encode()).hexdigest()
-        legacy = "\n".join(name for name in candidates if name != relation).encode()
+        legacy = "\n".join(name for name in candidates if name not in added).encode()
         if (audited != catalog.get("catalog_sha256")
                 or hashlib.sha256(legacy).hexdigest() != manifest.get("catalog_sha256")):
             raise RuntimeError("PURGE_CATALOG_CHANGED_AFTER_FREEZE")
-        proof = self.client.rpc("prove_real_take_reviews_absent_v1", {
-            "p_purge_request_id": purge_request_id,
-        }).execute().data
-        if proof is not True:
-            raise RuntimeError("PURGE_REAL_TAKE_REVIEW_SCOPE_NOT_EMPTY")
+        if _REVIEW_RELATION in added:
+            proof = self.client.rpc("prove_real_take_reviews_absent_v1", {
+                "p_purge_request_id": purge_request_id,
+            }).execute().data
+            if proof is not True:
+                raise RuntimeError("PURGE_REAL_TAKE_REVIEW_SCOPE_NOT_EMPTY")
+        if _LABELS_RELATION in added:
+            proof = self.client.rpc("prove_ai_page_labels_absent_v1", {
+                "p_purge_request_id": purge_request_id,
+            }).execute().data
+            if proof is not True:
+                raise RuntimeError("PURGE_AI_PAGE_LABEL_SCOPE_NOT_EMPTY")
 
     def _assert_frozen_contract(
         self, manifest: Mapping[str, Any], purge_request_id: str,
@@ -774,13 +801,15 @@ class DataPurgeOrchestrator:
         current_hash = self._dependency_manifest_sha()
         frozen_hash = manifest.get("dependency_manifest_sha256")
         legacy = current_hash != frozen_hash
-        if legacy and _REAL_TAKE_REVIEW_CONTRACTS.get(self.scope) != (frozen_hash, current_hash):
+        added = legacy_additions(self.scope, str(frozen_hash or ""), current_hash) if legacy else None
+        if legacy and not added:
             raise RuntimeError("PURGE_DEPENDENCY_MANIFEST_CHANGED")
         current_catalog = self._catalog()
         if current_catalog.get("unknown_relations"):
             raise RuntimeError("UNCLASSIFIED_SUBJECT_RELATION")
         if legacy:
-            self._assert_legacy_review_catalog(manifest, current_catalog, purge_request_id)
+            self._assert_legacy_review_catalog(
+                manifest, current_catalog, purge_request_id, added or ())
         elif current_catalog.get("catalog_sha256") != manifest.get("catalog_sha256"):
             raise RuntimeError("PURGE_CATALOG_CHANGED_AFTER_FREEZE")
         request = self._request(purge_request_id)
