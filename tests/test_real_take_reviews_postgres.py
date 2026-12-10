@@ -192,7 +192,8 @@ def test_deleting_a_take_whose_baseline_is_gone_succeeds(db, source):
         INSERT INTO public.take_voice_contributions (take_id, user_id, contribution, applied)
         VALUES (%s, %s, %s, true) RETURNING take_id
     """, (take, user, psycopg2.extras.Json(contribution)))
-    _one(db, "DELETE FROM public.user_vv_baseline WHERE user_id = %s", (str(user),))
+    with db.cursor() as cursor:
+        cursor.execute("DELETE FROM public.user_vv_baseline WHERE user_id = %s", (str(user),))
     assert _one(db, "SELECT public.change_vv_take_samples(%s, %s, -1)",
                 (user, psycopg2.extras.Json(contribution))) is False
     assert str(_one(db, """
