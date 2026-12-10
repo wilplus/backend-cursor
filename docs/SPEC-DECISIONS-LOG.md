@@ -18615,3 +18615,10 @@ The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AN
 The step that shows Will's texts after Label is titled **Rewrite**. Its cards and their words stay as N782 says: one card at a time for each Coaching, Rephrase and Praise text and the easier-word check, edited in place, "Edited" once saved, and Next.
 
 The rules: frontend [`docs/flows/ai-voice-practice.md`](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ai-voice-practice.md), changed by the pull request that builds the step.
+
+**N784 · The Rewrite step's sample lines stay, on the admin only** (founder, design chat, 10 December 2026). Extends N782 item 12 and N783.
+
+1. Until the intervention picker keeps `feedback_pairs` (N782), the Rewrite cards show fixed sample texts. The founder approves them as frontend pull request #1611 shows them: "Take a breath before this line.", "We doubled the team. Last year.", "You left the gap.", "Last year we doubled the team through" followed by the easier word typed, "Say it slower, every sound clear.", "You landed the word.", "Start with 'growth'.", "We doubled the team." and "You found the line.", with the card headings "Coaching", "Rephrase", "Praise" and "Easier word".
+2. They are shown only on the founder's AI page. None reaches a speaker. Will's real drafts replace them when the pairs are kept.
+
+The rules: frontend [`docs/flows/ai-voice-practice.md`](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ai-voice-practice.md), changed by frontend pull request #1611.
