@@ -272,6 +272,10 @@ class Config:
     # The models' gathering and fitting ride the sweep but not every run of
     # it (services/pipeline_jobs.py::_model_sweep_due).
     MODEL_SWEEP_INTERVAL_SECONDS = _env_int("MODEL_SWEEP_INTERVAL_SECONDS", 600)
+    # The late coach-label copy rides the sweep once an hour, not every run
+    # of it (N786; services/pipeline_jobs.py::_late_label_sweep_due).
+    LATE_LABEL_SWEEP_INTERVAL_SECONDS = _env_int(
+        "LATE_LABEL_SWEEP_INTERVAL_SECONDS", 3600)
     # TAKE FEEDBACK V3 SHADOW-WRITE MODE. J1-3 (audit 2026-09-22): the old
     # comment here read "Take Feedback V3 dark mode", which made this look
     # like the switch between the V2 and V3 policies. IT IS NOT, and an
