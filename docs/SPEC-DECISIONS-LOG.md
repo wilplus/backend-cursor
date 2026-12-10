@@ -18634,3 +18634,12 @@ The rules: frontend [`docs/flows/ai-voice-practice.md`](https://github.com/wilpl
 7. **Two fixed lines for the speaker's chat are approved:** "Want to try it now?" (the offer to try the line straight away, N782 item 7) and "Next Take, then." (after a skip).
 
 The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md) and frontend [`docs/flows/ai-voice-practice.md`](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ai-voice-practice.md), changed by the pull request that builds the intervention picker.
+
+**N786 · The late coach-label check runs once an hour, one read per Take** (founder, the Claude Code chat, 10 December 2026, on the Supabase Free-plan usage: "yes batch it and make it hourly"). Extends N615.
+
+1. **Once an hour.** The check that copies a coach's late blind label into the training corpus (`sweep_late_coach_labels`) runs at most once an hour (`LATE_LABEL_SWEEP_INTERVAL_SECONDS`, default 3600), not on every one-minute sweep. A coach's label reaches the training copy up to an hour after the coach gives it. Which labels are copied, and under which training yes, does not change.
+2. **One read per Take.** It asks for the coach ratings of all of a Take's unlabelled moments in one call, not one call per moment.
+
+Why: one minute of Supabase's API logs (10 December 2026) showed this check making 60 of every 100 requests, the same unrated moments asked about every minute, while the project was over the Free plan's log ingestion and egress for the cycle.
+
+No migration. The rules: [`docs/SPEC-training-corpus-and-project-purge.md`](docs/SPEC-training-corpus-and-project-purge.md), changed by the pull request that builds it.

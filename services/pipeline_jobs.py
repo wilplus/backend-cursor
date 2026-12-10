@@ -1264,8 +1264,9 @@ def sweep_stale_jobs(max_rows: int = 100) -> Dict[str, int]:
         due = sweep_due_training_copies(database=db, limit=min(max_rows, 20))
         counts.update({f"training_erasure_{key}": value
                        for key, value in due.items()})
-        late = sweep_late_coach_labels(database=db, limit=max_rows)
-        counts["training_late_labels"] = int(late.get("labels") or 0)
+        if _late_label_sweep_due():
+            late = sweep_late_coach_labels(database=db, limit=max_rows)
+            counts["training_late_labels"] = int(late.get("labels") or 0)
     except Exception as e:
         logger.warning("pipeline_jobs: training copy sweep failed: %s", e)
         counts["training_erasure_people"] = 0
@@ -1297,18 +1298,34 @@ def model_sweep_interval_seconds() -> int:
     return max(60, int(config.MODEL_SWEEP_INTERVAL_SECONDS))
 
 
-def _model_sweep_due() -> bool:
+def _once_per_interval(flag: str, seconds: int) -> bool:
     """True once an interval: the first sweep to set the flag runs, the rest
     rest until it expires. Without Redis every sweep runs, as before."""
     try:
         store = job_queue.get_redis()
         if store is None:
             return True
-        return bool(store.set("model-sweep:ran", "1", nx=True,
-                              ex=model_sweep_interval_seconds()))
-    except Exception:  # noqa: BLE001 -- a flag that cannot be read never stops the models
-        logger.warning("pipeline_jobs: model sweep flag unreadable", exc_info=True)
+        return bool(store.set(flag, "1", nx=True, ex=seconds))
+    except Exception:  # noqa: BLE001 -- a flag that cannot be read never stops the work
+        logger.warning("pipeline_jobs: sweep flag %s unreadable", flag, exc_info=True)
         return True
+
+
+def _model_sweep_due() -> bool:
+    return _once_per_interval("model-sweep:ran", model_sweep_interval_seconds())
+
+
+def late_label_sweep_interval_seconds() -> int:
+    """How often a coach's late blind label is looked for (N786). Not every
+    sweep: coaches rate days later, and asking every minute about the same
+    unrated moments was most of the project's API requests (Supabase's
+    Free-plan log and egress quotas, 2026-12-10)."""
+    return max(60, int(config.LATE_LABEL_SWEEP_INTERVAL_SECONDS))
+
+
+def _late_label_sweep_due() -> bool:
+    return _once_per_interval("late-label-sweep:ran",
+                              late_label_sweep_interval_seconds())
 
 
 def _gather_model_examples(limit: int) -> Dict[str, int]:
