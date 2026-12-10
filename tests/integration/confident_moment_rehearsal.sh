@@ -978,6 +978,12 @@ if [ "$LANE" = "released" ]; then
     GRANT SELECT ON public.recordings, public.v2_sessions TO service_role" >>"$log" 2>&1 || exit 1
   hard migrations/a_real_take_keeps_an_exact_blind_review.sql
   hard migrations/a_real_take_keeps_an_exact_blind_review.sql
+  # 0551: a founder's label on a trembling moment stays with the Take.
+  # Released lane only, after 0542, twice: apply/reapply idempotency.
+  # Its cases are in tests/test_ai_page.py and
+  # tests/test_real_take_reviews_postgres.py.
+  hard migrations/an_ai_page_label_stays_with_its_take.sql
+  hard migrations/an_ai_page_label_stays_with_its_take.sql
   # 0545: a project deletion finds its Takes by their arc as text. Redefines
   # 0380's resolve_phase1_purge_project_graph_v1 and 0456's
   # void_project_pair_releases_v1, comparing arc_id::text. Released lane

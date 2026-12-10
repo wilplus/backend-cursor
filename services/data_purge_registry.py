@@ -189,6 +189,12 @@ DEPENDENCIES: tuple[PurgeDependency, ...] = (
                     "principal_id", "principal", "delete", "derived_feedback", 35),
     PurgeDependency("real_take_reviews_by_curator", "real_take_reviews",
                     "curator_id", "user", "delete", "derived_feedback", 35),
+    # The founder's label on a trembling moment. Erasing the Take removes it.
+    PurgeDependency("ai_page_labels_by_take", "ai_page_labels",
+                    "take_id", "take", "delete", "derived_feedback", 35),
+    # The moments the AI page showed for that Take. Erasing the Take removes them.
+    PurgeDependency("ai_page_moments_by_take", "ai_page_moments",
+                    "take_id", "take", "delete", "derived_feedback", 35),
     PurgeDependency("slide_corrections", "snippet_slide_corrections",
                     "session_id", "take", "delete", "derived_feedback", 35),
     PurgeDependency("transcript_edits", "user_transcript_edits", "session_id",
