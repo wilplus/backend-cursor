@@ -992,6 +992,11 @@ if [ "$LANE" = "released" ]; then
   hard migrations/a_speaker_keeps_their_vv_baseline.sql
   hard migrations/a_take_keeps_the_speakers_normal.sql
   hard migrations/a_take_keeps_the_speakers_normal.sql
+  # 0553: a cause suggestion stays with its trembling moment. Released lane
+  # only, after 0552, twice: apply/reapply idempotency. A purge frozen
+  # before this table finishes in tests/test_real_take_reviews_postgres.py.
+  hard migrations/a_cause_pick_stays_with_its_moment.sql
+  hard migrations/a_cause_pick_stays_with_its_moment.sql
   # 0545: a project deletion finds its Takes by their arc as text. Redefines
   # 0380's resolve_phase1_purge_project_graph_v1 and 0456's
   # void_project_pair_releases_v1, comparing arc_id::text. Released lane

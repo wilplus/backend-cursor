@@ -1,0 +1,233 @@
+"""
+STORY    As a speaker, a tremble gets one private suggestion of why, read
+         against my own usual, so the next step can be specific.
+OUTCOME
+  O1  A short gap and a long stretch since the last pause suggest
+      breath/pause, and the measures that say so are kept.
+  O2  Fillers, a mid-sentence pause and leaving the previous Ideal Text
+      suggest searching.
+  O3  The same gap is short for one speaker and ordinary for another.
+  O4  When nothing passes, there is no suggestion. Fewer than five samples
+      pulls nothing.
+  O5  The steady reference keeps measures and no cause. A second keep does
+      not write another row.
+  O6  A cause, a kind and a measure never reach a speaker.
+PROVES   O1 -> test_a_short_gap_and_a_long_stretch_suggest_breath_and_pause
+         O2 -> test_fillers_a_mid_sentence_pause_and_leaving_the_plan_suggest_searching
+         O3 -> test_the_same_gap_is_read_against_each_speakers_usual
+         O4 -> test_nothing_passes_means_no_suggestion,
+               test_fewer_than_five_samples_pull_nothing
+         O5 -> test_the_steady_reference_keeps_measures_and_no_cause
+         O6 -> test_a_cause_never_reaches_a_speaker
+WHY      N781. The cause stays internal. The founder sets the cutoffs from
+         blind labels. Whisper still drops Polish fillers; that is not fixed
+         here.
+"""
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from services import cause_picker_vv as cause
+from services.cause_picker_vv import (
+    RULES_VERSION, guard, keep, measure, read_normal, strayed_from_plan, suggest,
+)
+from services.refusal import Refusal
+from services.voice_album_practice_queue import build_practice_queue
+
+_PLAN = "We doubled the team last year."
+_USUAL = {"rank": 0.5, "n": 8, "middle": 1.0, "spread": 0.2}
+
+
+def _words(start: float, count: int, text: str = "word") -> list[dict]:
+    rows = []
+    for index in range(count):
+        at = start + index * 0.4
+        rows.append({"word": text, "start": at, "end": at + 0.25})
+    return rows
+
+
+def _breath_audio():
+    words = [{"word": "Done.", "start": 1.0, "end": 1.4}, *_words(1.7, 40)]
+    pauses = [(1.45, 1.60)]
+    window = {"start": 20.0, "end": 22.0}
+    return window, words, pauses
+
+
+def _search_audio():
+    words = [
+        {"word": "we", "start": 7.2, "end": 7.5},
+        {"word": "um", "start": 8.8, "end": 9.1},
+        {"word": "thought", "start": 9.2, "end": 9.6},
+        {"word": "a", "start": 9.6, "end": 9.7},
+        {"word": "different", "start": 9.7, "end": 9.95},
+    ]
+    pauses = [(7.55, 8.7)]
+    window = {"start": 10.0, "end": 12.0}
+    return window, words, pauses
+
+
+def _normal(**ranks: float) -> dict:
+    return {name: {"rank": rank, "n": 8, "middle": 1.0, "spread": 0.2} for name, rank in ranks.items()}
+
+
+def test_a_short_gap_and_a_long_stretch_suggest_breath_and_pause():
+    window, words, pauses = _breath_audio()
+    measured = measure(window, words, pauses)
+    assert measured["gap"]["seconds"] == pytest.approx(0.15, abs=0.02)
+    assert measured["gap"]["kind"] == "sentence_end"
+    assert measured["stretch"]["seconds"] > 15
+    assert measured["stretch"]["words"] >= 30
+    assert measured["breath_kind"] == "none_before_phrase"
+    decision = suggest(window, measured, _normal(sentence_gap=0.05, stretch_seconds=0.92, speed=0.7), 3, _PLAN)
+    assert decision["suggestion"] == "breath_and_pause"
+    assert decision["kind"] == "none_before_phrase"
+    assert "gap" in decision["pulled"] and "stretch_seconds" in decision["pulled"]
+    assert "speed" in decision["pulled"]
+    assert decision["also_heard"] == []
+    assert decision["opening"] == "no"
+    assert decision["rules_version"] == RULES_VERSION
+    assert decision["suggestion_shown"] is False
+
+
+def test_fillers_a_mid_sentence_pause_and_leaving_the_plan_suggest_searching():
+    window, words, pauses = _search_audio()
+    measured = measure(window, words, pauses)
+    assert measured["search"]["fillers_per_100"] > 0
+    assert measured["search"]["hesitation_s"] > 0.5
+    assert strayed_from_plan(measured["search"]["words"], _PLAN) is True
+    decision = suggest(
+        window, measured,
+        _normal(filler_rate=0.9, mid_sentence_gap=0.84, sentence_gap=0.5),
+        3, _PLAN,
+    )
+    assert decision["suggestion"] == "searching"
+    assert decision["kind"] == "repeated"
+    assert set(decision["pulled"]) == {"fillers", "hesitation"}
+    assert decision["strayed"] is True
+    assert decision["suggestion"] != "hard_word"
+    assert measured["hard_word"]["text"]["rare"] is None
+
+
+def test_the_same_gap_is_read_against_each_speakers_usual(monkeypatch):
+    window, words, pauses = _breath_audio()
+    measured = measure(window, words, pauses)
+
+    def percentile(_database, user, name, _value, *, take_id, leave_out=None):
+        if name == "sentence_gap":
+            return 0.04 if user == "short" else 0.55
+        return 0.5
+
+    monkeypatch.setattr("services.vv_baseline.percentile", percentile)
+    monkeypatch.setattr("services.vv_baseline.usual", lambda *_args, **_kwargs: dict(_USUAL))
+    short = read_normal(object(), "short", "take", measured)
+    ordinary = read_normal(object(), "ordinary", "take", measured)
+    assert short["sentence_gap"]["rank"] == pytest.approx(0.04)
+    assert ordinary["sentence_gap"]["rank"] == pytest.approx(0.55)
+    assert suggest(window, measured, short, 2, _PLAN)["suggestion"] == "breath_and_pause"
+    assert suggest(window, measured, ordinary, 2, _PLAN)["suggestion"] is None
+
+
+def test_nothing_passes_means_no_suggestion():
+    window, words, pauses = _breath_audio()
+    measured = measure(window, words, pauses)
+    decision = suggest(window, measured, _normal(sentence_gap=0.5, stretch_seconds=0.4, stretch_words=0.4), 2, _PLAN)
+    assert decision["suggestion"] is None
+    assert decision["also_heard"] == []
+    assert decision["kind"] is None
+    assert decision["pulled"] == []
+
+
+def test_fewer_than_five_samples_pull_nothing(monkeypatch):
+    window, words, pauses = _search_audio()
+    measured = measure(window, words, pauses)
+    monkeypatch.setattr("services.vv_baseline.usual", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr("services.vv_baseline.percentile", lambda *_args, **_kwargs: None)
+    assert read_normal(object(), "speaker", "take", measured) == {}
+    decision = suggest(window, measured, {}, 4, "a completely different plan")
+    assert decision["suggestion"] is None
+    assert decision["strayed"] is True
+
+
+class _Picks:
+    def __init__(self):
+        self.rows: list[dict] = []
+        self.pick = {
+            "answer": None, "steadier": "a",
+            "candidates": [
+                {"label": "a", "snippet_id": "steady-1", "start_ms": 15000, "end_ms": 18000},
+                {"label": "b", "snippet_id": "steady-2", "start_ms": 21000, "end_ms": 23000},
+            ],
+        }
+
+    def get_take_steady_pick(self, _take_id):
+        return self.pick
+
+    def insert_ai_page_cause_pick(self, row):
+        key = (row["take_id"], row["moment_id"], row["spot"], row["rules_version"])
+        if any((item["take_id"], item["moment_id"], item["spot"], item["rules_version"]) == key
+               for item in self.rows):
+            return False
+        self.rows.append(row)
+        return True
+
+
+def test_the_steady_reference_keeps_measures_and_no_cause(monkeypatch):
+    window, words, pauses = _breath_audio()
+    store = _Picks()
+    monkeypatch.setattr(cause, "read_normal", lambda *_args, **_kwargs: _normal(
+        sentence_gap=0.05, stretch_seconds=0.91))
+    take = {"id": "take-1", "user_id": "speaker", "recording_id": "rec", "take_index": 2}
+    moments = [{"id": "tremble-1", "start": window["start"], "end": window["end"]}]
+    keep(store, take, moments, words, pauses, previous_ideal_text=_PLAN)
+    keep(store, take, moments, words, pauses, previous_ideal_text=_PLAN)
+    assert len(store.rows) == 2
+    tremble = next(row for row in store.rows if row["spot"] == "tremble")
+    steady = next(row for row in store.rows if row["spot"] == "steady")
+    assert tremble["suggestion"] == "breath_and_pause"
+    assert tremble["suggestion_shown"] is False
+    assert steady["suggestion"] is None
+    assert steady["kind"] is None
+    assert steady["opening"] is None
+    assert steady["measures"]["stretch"]["words"] > 0
+    assert "cause" not in steady
+
+
+class _Queue:
+    def __init__(self, snippets):
+        self.snippets = snippets
+
+    def get_moment_suggestions_by_arc(self, _arc):
+        return {snippet["id"]: {"kind": "emphasize"} for snippet in self.snippets}
+
+    def list_confident_voice_self_reports(self, _arc):
+        return []
+
+    def list_owner_voice_album_routes(self, _arc):
+        return []
+
+    def get_snippets_by_session(self, _sid):
+        return self.snippets
+
+
+def test_a_cause_never_reaches_a_speaker():
+    window, words, pauses = _breath_audio()
+    measured = measure(window, words, pauses)
+    decision = suggest(window, measured, _normal(sentence_gap=0.05, stretch_seconds=0.95), 2, _PLAN)
+    assert decision["suggestion"] == "breath_and_pause"
+    with pytest.raises(Refusal):
+        guard({"suggestion": decision["suggestion"], "also_heard": [], "rules_version": RULES_VERSION})
+    snippet = {
+        "id": "clip-1", "metrics": {"cause_pick": decision, "measures": measured},
+        "start_offset_ms": 0, "duration_ms": 1000,
+    }
+    queue = build_practice_queue(
+        sessions_by_arc={"arc-1": [{"id": "take-1", "take_index": 1}]}, database=_Queue([snippet]))
+    guard(queue)
+    flat = json.dumps(queue)
+    for banned in ("also_heard", "breath_and_pause", "suggestion_shown", RULES_VERSION,
+                   "long_silence_after_fluent_speech", "cause_pick"):
+        assert banned not in flat
+    early = suggest({"start": 2.0, "end": 3.0}, measured, {}, 1, "")
+    assert early["opening"] == "yes"

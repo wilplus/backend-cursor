@@ -756,6 +756,22 @@ O3 -> test_the_ring_decides_for_the_owner_principal
 NOTE     Calls the upload route's private decision (_is_data_foundation_canary_owner,
 the name is historical) with only the ring RPC faked; driving the whole
 upload route for one boolean would need half the recording stack mocked.","The data-foundation canary's three doors were retired 2026-09-29 for the one canonical_take_rows ring row (rings, 0394)."
+tests/test_cause_picker_vv.py,Story,"As a speaker, a tremble gets one private suggestion of why, read against my own usual, so the next step can be specific.","O1  A short gap and a long stretch since the last pause suggest
+breath/pause, and the measures that say so are kept.
+O2  Fillers, a mid-sentence pause and leaving the previous Ideal Text
+suggest searching.
+O3  The same gap is short for one speaker and ordinary for another.
+O4  When nothing passes, there is no suggestion. Fewer than five samples
+pulls nothing.
+O5  The steady reference keeps measures and no cause. A second keep does
+not write another row.
+O6  A cause, a kind and a measure never reach a speaker.","O1 -> test_a_short_gap_and_a_long_stretch_suggest_breath_and_pause
+O2 -> test_fillers_a_mid_sentence_pause_and_leaving_the_plan_suggest_searching
+O3 -> test_the_same_gap_is_read_against_each_speakers_usual
+O4 -> test_nothing_passes_means_no_suggestion,
+test_fewer_than_five_samples_pull_nothing
+O5 -> test_the_steady_reference_keeps_measures_and_no_cause
+O6 -> test_a_cause_never_reaches_a_speaker",N781. The cause stays internal. The founder sets the cutoffs from blind labels. Whisper still drops Polish fillers; that is not fixed here.
 tests/test_chat_answers.py,Story,"As a speaker talking to Will in the Lounge, I want answers that use what I already told him and take me straight to the right form or page, and a chat as private as any other AI chat, so that the chat helps me get to my next Take.","O1  JSON and form posts carry the same turn (trimmed question, deck
 context, history only as a list) to the answer.
 O2  A visitor who is not signed in gets two answers, then the sign-up
