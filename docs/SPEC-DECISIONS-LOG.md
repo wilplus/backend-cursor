@@ -18629,9 +18629,7 @@ The rules: frontend [`docs/flows/ai-voice-practice.md`](https://github.com/wilpl
 2. **A writer card saves after a short pause in typing, and on Next,** as the AI page already does (N784).
 3. **The plain retry stays as a control:** 1 Take in 10 at a tremble spot gets "Try that line again" instead of the ladder's support, so a support's effect can be told from a second try. The random first support is dropped; the ladder chooses it.
 4. **The blind "Does it tremble?" sample** (the first 50, then 1 in 20) has two answers, **Yes** and **No**, the same question as the AI page's "Trembling?". A graded scale waits until Yes and No prove too coarse.
-
 5. **"Try that line again" is approved** as the plain retry's fixed line, for unclear causes (N782 item 5) and the control in item 3.
-
 6. **The Label screen gets a fourth answer, "can't tell".** It is kept as a label with no cause. The cause picker does not learn from it, and the intervention picker treats it as unclear (N782 item 5). There is no "something else".
 7. **Two fixed lines for the speaker's chat are approved:** "Want to try it now?" (the offer to try the line straight away, N782 item 7) and "Next Take, then." (after a skip).
 
