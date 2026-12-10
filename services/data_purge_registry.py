@@ -195,6 +195,21 @@ DEPENDENCIES: tuple[PurgeDependency, ...] = (
     # The moments the AI page showed for that Take. Erasing the Take removes them.
     PurgeDependency("ai_page_moments_by_take", "ai_page_moments",
                     "take_id", "take", "delete", "derived_feedback", 35),
+    # N780. The Take's voice contribution, spot lists and steady offer.
+    # Deleting the contribution subtracts it from the voice reference, so
+    # these go before that reference is removed.
+    PurgeDependency("take_voice_contributions_by_take", "take_voice_contributions",
+                    "take_id", "take", "delete", "derived_feedback", 34),
+    PurgeDependency("take_voice_contributions_by_user", "take_voice_contributions",
+                    "user_id", "user", "delete", "derived_feedback", 34),
+    PurgeDependency("take_spot_lists_by_take", "take_spot_lists",
+                    "take_id", "take", "delete", "derived_feedback", 34),
+    PurgeDependency("take_spot_lists_by_user", "take_spot_lists",
+                    "user_id", "user", "delete", "derived_feedback", 34),
+    PurgeDependency("take_steady_picks_by_take", "take_steady_picks",
+                    "take_id", "take", "delete", "derived_feedback", 34),
+    PurgeDependency("take_steady_picks_by_user", "take_steady_picks",
+                    "user_id", "user", "delete", "derived_feedback", 34),
     PurgeDependency("slide_corrections", "snippet_slide_corrections",
                     "session_id", "take", "delete", "derived_feedback", 35),
     PurgeDependency("transcript_edits", "user_transcript_edits", "session_id",

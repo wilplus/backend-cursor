@@ -587,4 +587,5 @@
 0549	an_untouched_chat_reopens_once.sql
 0550	a_person_searches_their_chat_messages.sql
 0551	an_ai_page_label_stays_with_its_take.sql
-0552	recordings_are_found_by_their_take.sql
+0552	a_take_keeps_the_speakers_normal.sql
+0553	recordings_are_found_by_their_take.sql

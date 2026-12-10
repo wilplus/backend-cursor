@@ -410,6 +410,33 @@ def _compute_f0_stats(
     return (f0_mean, f0_sd, f0_slope, f0_mid_end_delta)
 
 
+def pause_intervals_ms(sig: np.ndarray) -> list:
+    """Start and end, in milliseconds, of every silence at or over MIN_PAUSE_SEC.
+
+    The same silence rule as ``_pause_runs_ms``. A gap between words is one of
+    these runs, not the space Whisper leaves between word times.
+    """
+    if sig is None or len(sig) < FRAME_SIZE:
+        return []
+    dbs = _frame_rms_db(np.asarray(sig))
+    is_silent = dbs < SILENCE_DB_THRESHOLD
+    min_frames = int(MIN_PAUSE_SEC * 1000 / FRAME_MS)
+    spans: list = []
+    run_start = run_len = 0
+    for index, silent in enumerate(is_silent):
+        if silent:
+            if run_len == 0:
+                run_start = index
+            run_len += 1
+            continue
+        if run_len >= min_frames:
+            spans.append((run_start * FRAME_MS, (run_start + run_len) * FRAME_MS))
+        run_len = 0
+    if run_len >= min_frames:
+        spans.append((run_start * FRAME_MS, (run_start + run_len) * FRAME_MS))
+    return spans
+
+
 def _pause_runs_ms(dbs: np.ndarray) -> list:
     """Durations (ms) of every qualifying silence run (≥ MIN_PAUSE_SEC).
     Shared by pause_ratio + pause_regularity."""

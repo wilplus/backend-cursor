@@ -1,9 +1,11 @@
 """
 STORY: The founder reviews the exact part of a real Take, independently of the Picker.
 OUTCOME: Store one blind observation, version the coaching, and revoke both when the Take is ineligible.
+    Erasing a Take still finishes when its voice reference is already gone.
 PROVES: test_one_exact_observation_and_immutable_approved_versions,
     test_wrong_owner_and_a_project_pending_erasure_cannot_be_reviewed,
     test_a_transaction_started_before_withdrawal_cannot_recreate_a_review,
+    test_deleting_a_take_whose_baseline_is_gone_succeeds,
     test_erasing_one_project_removes_its_reviews_and_keeps_other_projects,
     test_pending_direct_purge_wins_against_a_waiting_save,
     test_old_seal_keeps_its_catalog_and_cannot_gain_review_rows,
@@ -176,6 +178,31 @@ def _add_audio_lineage(db, source, take):
     """, {"take": take, "principal": source["principal"], "project": source["project"]})
 
 
+def test_deleting_a_take_whose_baseline_is_gone_succeeds(db, source):
+    user, take = source["user"], source["take"]
+    contribution = {
+        "source": "take", "seconds": 2.0,
+        "samples": [{"snippet_id": "clip", "cues": {"pitch_mean_st": 4.0}}],
+    }
+    _one(db, """
+        INSERT INTO auth.users (id, email) VALUES (%s, %s)
+        ON CONFLICT (id) DO NOTHING RETURNING id
+    """, (user, f"{user}@example.com"))
+    _one(db, """
+        INSERT INTO public.take_voice_contributions (take_id, user_id, contribution, applied)
+        VALUES (%s, %s, %s, true) RETURNING take_id
+    """, (take, user, psycopg2.extras.Json(contribution)))
+    with db.cursor() as cursor:
+        cursor.execute("DELETE FROM public.user_vv_baseline WHERE user_id = %s", (str(user),))
+    assert _one(db, "SELECT public.change_vv_take_samples(%s, %s, -1)",
+                (user, psycopg2.extras.Json(contribution))) is False
+    assert str(_one(db, """
+        DELETE FROM public.take_voice_contributions WHERE take_id = %s RETURNING take_id
+    """, (take,))) == str(take)
+    assert _one(db, "SELECT count(*) FROM public.take_voice_contributions WHERE take_id = %s",
+                (take,)) == 0
+
+
 def test_erasing_one_project_removes_its_reviews_and_keeps_other_projects(db, source, fake_storage):
     deletion._purge_ready(db)
     with db.cursor() as cursor:
@@ -241,9 +268,13 @@ def _pre_rollout_seal(db, source, scope):
         worker = DataPurgeOrchestrator(purge._Database(db))
     row = worker._request(request)
     catalog = worker._catalog()
-    # The seal predates the review table and both AI-page tables.
+    # The seal predates the review table, both AI-page tables, and the
+    # speaker's normal (voice contribution, spot lists, steady offer).
     prior_catalog = [name for name in catalog["candidate_relations"]
-                     if name not in {"real_take_reviews", "ai_page_labels", "ai_page_moments"}]
+                     if name not in {
+                         "real_take_reviews", "ai_page_labels", "ai_page_moments",
+                         "take_voice_contributions", "take_spot_lists", "take_steady_picks",
+                     }]
     catalog_hash = hashlib.sha256("\n".join(prior_catalog).encode()).hexdigest()
     prior, current = _REAL_TAKE_REVIEW_CONTRACTS[scope]
     assert worker._dependency_manifest_sha() == current

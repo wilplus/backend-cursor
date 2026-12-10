@@ -984,6 +984,14 @@ if [ "$LANE" = "released" ]; then
   # tests/test_real_take_reviews_postgres.py.
   hard migrations/an_ai_page_label_stays_with_its_take.sql
   hard migrations/an_ai_page_label_stays_with_its_take.sql
+  # 0552: an official Take keeps the speaker's normal. The voice reference
+  # table has to exist first; the function reads its row type. Released lane
+  # only, after 0551, twice: apply/reapply idempotency. A purge frozen before
+  # these tables finishes in tests/test_real_take_reviews_postgres.py.
+  hard migrations/a_speaker_keeps_their_vv_baseline.sql
+  hard migrations/a_speaker_keeps_their_vv_baseline.sql
+  hard migrations/a_take_keeps_the_speakers_normal.sql
+  hard migrations/a_take_keeps_the_speakers_normal.sql
   # 0545: a project deletion finds its Takes by their arc as text. Redefines
   # 0380's resolve_phase1_purge_project_graph_v1 and 0456's
   # void_project_pair_releases_v1, comparing arc_id::text. Released lane

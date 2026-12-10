@@ -515,7 +515,7 @@ def open_take(database, curator, take_id, *, guided=False):
                 ]}
     coverage = current_coverage(events)
     legacy = any(review["proposal"] is None for review in reviews)
-    nominations = _nominations(database, curator, snippets, words, vv_baseline.load(database, str(take["user_id"]))) if legacy else []
+    nominations = _nominations(database, curator, snippets, words, vv_baseline.baseline_before(database, str(take["user_id"]), str(take["id"]))) if legacy else []
     better = _better_takes(database, take) if reviews else []
     eligible_links = {str(row["id"]): row for row in better}
     for review in reviews:
@@ -839,7 +839,7 @@ def _observe(database, curator, take, events, source, body):
     if existing:
         nomination = existing["nomination"]
     else:
-        baseline = vv_baseline.load(database, str(take["user_id"]))
+        baseline = vv_baseline.baseline_before(database, str(take["user_id"]), str(take["id"]))
         picker_evidence: dict = {}
         nominations = _nominations(database, curator, snippets, words, baseline, picker_evidence)
         snapshot = _snapshot(nominations, body.get("nomination_id"), start, end) or {}

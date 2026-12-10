@@ -1,4 +1,4 @@
--- recordings_are_found_by_their_take (0552)
+-- recordings_are_found_by_their_take (0553)
 --
 -- recordings.session_v2_id references v2_sessions(id) ON DELETE SET NULL
 -- (v2_schema_unified.sql, add_recordings_v2_columns.sql), and nothing

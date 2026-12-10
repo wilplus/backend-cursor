@@ -106,6 +106,10 @@ ACCOUNT_LEVEL: frozenset[str] = frozenset({
     # Account sweeps by actor and principal. A project's graph deletes the
     # same rows through the Take and clears any retry link by Take ID.
     "real_take_reviews_by_principal", "real_take_reviews_by_curator",
+    # N780. The voice contribution, spot lists and steady offer also have a
+    # Take-keyed twin. A project purge uses that. The account keeps these.
+    "take_voice_contributions_by_user", "take_spot_lists_by_user",
+    "take_steady_picks_by_user",
     "lounge", "settings", "student_details", "speaker_profile",
     "sniper_profile", "acoustic_baseline", "user_audits",
     "product_discoveries", "legacy_focus_questions", "legacy_focus_tasks",
