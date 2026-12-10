@@ -18623,7 +18623,7 @@ The rules: frontend [`docs/flows/ai-voice-practice.md`](https://github.com/wilpl
 
 The rules: frontend [`docs/flows/ai-voice-practice.md`](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ai-voice-practice.md), changed by frontend pull request #1611.
 
-**N785 · Five of N782's open questions decided** (founder, design chat, 10 December 2026). Extends N782.
+**N785 · N782's open questions decided** (founder, design chat, 10 December 2026). Extends N782.
 
 1. **An edit does not change a message the speaker already got.** The chat history stays as the speaker saw it. The edit is kept as a pair (N782 item 13) and teaches Will for later messages only.
 2. **A writer card saves after a short pause in typing, and on Next,** as the AI page already does (N784).
@@ -18632,6 +18632,7 @@ The rules: frontend [`docs/flows/ai-voice-practice.md`](https://github.com/wilpl
 
 5. **"Try that line again" is approved** as the plain retry's fixed line, for unclear causes (N782 item 5) and the control in item 3.
 
-Still not decided: "something else" and "can't tell" on the Label screen.
+6. **The Label screen gets a fourth answer, "can't tell".** It is kept as a label with no cause. The cause picker does not learn from it, and the intervention picker treats it as unclear (N782 item 5). There is no "something else".
+7. **Two fixed lines for the speaker's chat are approved:** "Want to try it now?" (the offer to try the line straight away, N782 item 7) and "Next Take, then." (after a skip).
 
 The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md) and frontend [`docs/flows/ai-voice-practice.md`](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ai-voice-practice.md), changed by the pull request that builds the intervention picker.
