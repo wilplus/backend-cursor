@@ -758,15 +758,17 @@ the name is historical) with only the ring RPC faked; driving the whole
 upload route for one boolean would need half the recording stack mocked.","The data-foundation canary's three doors were retired 2026-09-29 for the one canonical_take_rows ring row (rings, 0394)."
 tests/test_cause_picker_vv.py,Story,"As a speaker, a tremble gets one private suggestion of why, read against my own usual, so the next step can be specific.","O1  A short gap and a long stretch since the last pause suggest
 breath/pause, and the measures that say so are kept.
-O2  Fillers, a mid-sentence pause and leaving the previous Ideal Text
-suggest searching.
+O2  Fillers or a mid-sentence pause above their usual suggest searching.
+Leaving the previous Ideal Text adds weight. A first Take with no
+plan still gets searching, kind first_take.
 O3  The same gap is short for one speaker and ordinary for another.
 O4  When nothing passes, there is no suggestion. Fewer than five samples
 pulls nothing.
 O5  The steady reference keeps measures and no cause. A second keep does
 not write another row.
 O6  A cause, a kind and a measure never reach a speaker.","O1 -> test_a_short_gap_and_a_long_stretch_suggest_breath_and_pause
-O2 -> test_fillers_a_mid_sentence_pause_and_leaving_the_plan_suggest_searching
+O2 -> test_fillers_a_mid_sentence_pause_and_leaving_the_plan_suggest_searching,
+test_a_first_take_with_fillers_above_usual_suggests_searching
 O3 -> test_the_same_gap_is_read_against_each_speakers_usual
 O4 -> test_nothing_passes_means_no_suggestion,
 test_fewer_than_five_samples_pull_nothing

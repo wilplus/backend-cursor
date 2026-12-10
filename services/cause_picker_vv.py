@@ -12,9 +12,11 @@ measure. The AI page stays blind. ``suggestion_shown`` stays false until
 the founder designs the screen that may show a suggestion.
 
 Hard word is recorded and never suggested in v0. A rare word stays
-unknown: there is no word-frequency list yet. Text facts (straying from
-the previous Ideal Text, a long word, a number, a name) decide a cause
-and are not checked again on a retry.
+unknown: there is no word-frequency list yet. Text facts (a long word,
+a number, a name, and straying from the previous Ideal Text) are not
+checked again on a retry. Straying adds weight to searching when it is
+known. It does not decide searching on its own, and a Take with no
+previous plan is not blocked.
 
 Known gap: ``snippet_transcription`` asks Whisper to keep fillers only
 with an English prompt, so Polish fillers ("yyy", "eee") are dropped.
@@ -46,6 +48,9 @@ OPENING_SECONDS = 8.0
 # In-order share of the spoken words still found in the previous Ideal Text.
 # Below this, the speaker strayed. A fact about the text, not a retry check.
 STRAY_KEPT = 0.60
+# Added to searching's lead when the stray is known. It does not pass
+# searching by itself. Provisional, same version as the other cutoffs.
+STRAY_WEIGHT = 0.10
 LONG_WORD_SYLLABLES = 4
 # These decide a cause and are never rechecked on a retry.
 TEXT_FACTS = ("strayed", "rare", "long", "number", "name")
@@ -100,7 +105,9 @@ def suggest(moment: Any, measures: dict, normal: Any, take_number: Any,
     spoken = _search_words(measures)
     strayed = strayed_from_plan(spoken, previous_ideal_text)
     breath = _breath_pulls(measures, normal)
-    search = _search_pulls(measures, normal) if strayed is True else []
+    search = _search_pulls(measures, normal)
+    if search and strayed is True:
+        search = [*search, ("strayed", STRAY_WEIGHT)]
     if breath and _rushed(normal):
         breath = [*breath, ("speed", 0.0)]
     passed = []
@@ -363,7 +370,8 @@ def _rank(normal: Any, name: str | None) -> float | None:
 
 
 def _score(pulls: list[tuple[str, float]]) -> float:
-    return max((excess for name, excess in pulls if name != "speed"), default=0.0)
+    height = max((excess for name, excess in pulls if name not in ("speed", "strayed")), default=0.0)
+    return height + sum(excess for name, excess in pulls if name == "strayed")
 
 
 def _search_words(measures: dict) -> list[str]:

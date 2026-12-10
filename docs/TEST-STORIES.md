@@ -706,7 +706,7 @@ golden eval set. Do not edit by hand: change the test or the eval, then run the 
 `tests/test_cause_picker_vv.py` · Story
 
 - **O1** A short gap and a long stretch since the last pause suggest breath/pause, and the measures that say so are kept.
-- **O2** Fillers, a mid-sentence pause and leaving the previous Ideal Text suggest searching.
+- **O2** Fillers or a mid-sentence pause above their usual suggest searching. Leaving the previous Ideal Text adds weight. A first Take with no plan still gets searching, kind first_take.
 - **O3** The same gap is short for one speaker and ordinary for another.
 - **O4** When nothing passes, there is no suggestion. Fewer than five samples pulls nothing.
 - **O5** The steady reference keeps measures and no cause. A second keep does not write another row.

@@ -4,8 +4,9 @@ STORY    As a speaker, a tremble gets one private suggestion of why, read
 OUTCOME
   O1  A short gap and a long stretch since the last pause suggest
       breath/pause, and the measures that say so are kept.
-  O2  Fillers, a mid-sentence pause and leaving the previous Ideal Text
-      suggest searching.
+  O2  Fillers or a mid-sentence pause above their usual suggest searching.
+      Leaving the previous Ideal Text adds weight. A first Take with no
+      plan still gets searching, kind first_take.
   O3  The same gap is short for one speaker and ordinary for another.
   O4  When nothing passes, there is no suggestion. Fewer than five samples
       pulls nothing.
@@ -13,7 +14,8 @@ OUTCOME
       not write another row.
   O6  A cause, a kind and a measure never reach a speaker.
 PROVES   O1 -> test_a_short_gap_and_a_long_stretch_suggest_breath_and_pause
-         O2 -> test_fillers_a_mid_sentence_pause_and_leaving_the_plan_suggest_searching
+         O2 -> test_fillers_a_mid_sentence_pause_and_leaving_the_plan_suggest_searching,
+               test_a_first_take_with_fillers_above_usual_suggests_searching
          O3 -> test_the_same_gap_is_read_against_each_speakers_usual
          O4 -> test_nothing_passes_means_no_suggestion,
                test_fewer_than_five_samples_pull_nothing
@@ -104,10 +106,22 @@ def test_fillers_a_mid_sentence_pause_and_leaving_the_plan_suggest_searching():
     )
     assert decision["suggestion"] == "searching"
     assert decision["kind"] == "repeated"
-    assert set(decision["pulled"]) == {"fillers", "hesitation"}
+    assert set(decision["pulled"]) == {"fillers", "hesitation", "strayed"}
     assert decision["strayed"] is True
     assert decision["suggestion"] != "hard_word"
     assert measured["hard_word"]["text"]["rare"] is None
+
+
+def test_a_first_take_with_fillers_above_usual_suggests_searching():
+    window, words, pauses = _search_audio()
+    measured = measure(window, words, pauses)
+    assert strayed_from_plan(measured["search"]["words"], "") is None
+    decision = suggest(window, measured, _normal(filler_rate=0.8), 1, "")
+    assert decision["suggestion"] == "searching"
+    assert decision["kind"] == "first_take"
+    assert decision["strayed"] is None
+    assert "fillers" in decision["pulled"]
+    assert "strayed" not in decision["pulled"]
 
 
 def test_the_same_gap_is_read_against_each_speakers_usual(monkeypatch):
