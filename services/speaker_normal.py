@@ -1,8 +1,9 @@
 """One official Take's private voice contribution, spot lists and steady offer (N780).
 
 Nothing here is shown to a speaker (AC-9). A failure is logged and the Take
-loop continues. A retry (a paired session) and a training import never feed
-the voice reference. Chat answers still feed it on their own path. Word
+loop continues. A retry (a paired session), a training import, and a Take
+whose session cannot be read never feed the voice reference. Chat answers
+still feed it on their own path. Word
 durations stay a rough stand-in until a forced aligner exists. Whisper also
 drops some Polish fillers; the lists below can only count the fillers the
 transcript kept.
@@ -362,13 +363,19 @@ def _session(database: Any, take_id: Any) -> dict | None:
 
 
 def _official(state: Any, database: Any) -> bool:
-    """This speaker's own spoken Take. A retry and a training import are not."""
+    """This speaker's own spoken Take.
+
+    A retry, a training import, and a session that cannot be read are not.
+    An import whose row is missing must not feed the normal.
+    """
     if getattr(state, "recording_kind", None) != "spoken" or getattr(state, "paired_session_id", None):
         return False
     if not (getattr(state, "user_id", None) and getattr(state, "words_all", None)):
         return False
     session = _session(database, getattr(state, "session_id", None))
-    return not (session and session.get("source") == _IMPORT_SOURCE)
+    if session is None:
+        return False
+    return session.get("source") != _IMPORT_SOURCE
 
 
 def capture(state: Any, *, database: Any) -> None:

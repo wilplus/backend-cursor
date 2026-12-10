@@ -4128,7 +4128,8 @@ place for two speakers. Fewer than five gaps of a kind cannot be told.
 O5  A reviewer's steady pick is the tremble target. Neither, or no pick,
 uses the voice reference. No measure reaches a speaker.
 O6  An imported recording adds nothing: no voice contribution, no spot
-list and no steady offer. A retry does not either.","O1 -> test_one_take_with_a_minute_of_speech_is_ready_without_chat
+list and no steady offer. A retry does not either. A Take whose
+session cannot be read does not either.","O1 -> test_one_take_with_a_minute_of_speech_is_ready_without_chat
 O2 -> test_rerunning_a_take_does_not_add_it_twice_and_erasing_removes_it
 O3 -> test_a_flagged_moment_and_the_checked_spot_are_left_out
 O4 -> test_a_comma_gap_is_read_against_comma_gaps,
@@ -4136,7 +4137,8 @@ test_the_same_gap_sits_differently_for_two_speakers,
 test_fewer_than_five_gaps_of_a_kind_cannot_be_told
 O5 -> test_a_steady_pick_is_the_target_and_neither_uses_the_reference,
 test_no_measure_reaches_a_speaker
-O6 -> test_an_imported_recording_adds_nothing","N780. The cause picker reads this speaker's own middle. Chat answers still feed the same reference. A training import is someone else's voice, even when it is stored under this account."
+O6 -> test_an_imported_recording_adds_nothing,
+test_an_unread_session_adds_nothing","N780. The cause picker reads this speaker's own middle. Chat answers still feed the same reference. A training import is someone else's voice, even when it is stored under this account. If the session cannot be read, the Take does not feed the normal."
 tests/test_speaking_calibration.py,Story,: The founder calibrates an owned speaking moment after listening to it.,": See acoustic cues after labeling, reuse only the exact retry and run the stronger chat model.",": test_review_stays_blind_until_the_founder_labels_the_clip, test_wrong_moment_cannot_use_the_recorded_retry_receipt,
 test_chat_uses_astra_and_only_passes_delivery_descriptions, test_reasoning_model_request_keeps_legacy_chat_parameters_out,
 test_a_revoice_sends_the_recording_for_speech_to_speech, test_a_revoice_refuses_before_any_provider_call (N706),

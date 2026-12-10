@@ -13,7 +13,8 @@ OUTCOME
   O5  A reviewer's steady pick is the tremble target. Neither, or no pick,
       uses the voice reference. No measure reaches a speaker.
   O6  An imported recording adds nothing: no voice contribution, no spot
-      list and no steady offer. A retry does not either.
+      list and no steady offer. A retry does not either. A Take whose
+      session cannot be read does not either.
 PROVES   O1 -> test_one_take_with_a_minute_of_speech_is_ready_without_chat
          O2 -> test_rerunning_a_take_does_not_add_it_twice_and_erasing_removes_it
          O3 -> test_a_flagged_moment_and_the_checked_spot_are_left_out
@@ -22,10 +23,12 @@ PROVES   O1 -> test_one_take_with_a_minute_of_speech_is_ready_without_chat
                test_fewer_than_five_gaps_of_a_kind_cannot_be_told
          O5 -> test_a_steady_pick_is_the_target_and_neither_uses_the_reference,
                test_no_measure_reaches_a_speaker
-         O6 -> test_an_imported_recording_adds_nothing
+         O6 -> test_an_imported_recording_adds_nothing,
+               test_an_unread_session_adds_nothing
 WHY      N780. The cause picker reads this speaker's own middle. Chat answers
          still feed the same reference. A training import is someone else's
-         voice, even when it is stored under this account.
+         voice, even when it is stored under this account. If the session
+         cannot be read, the Take does not feed the normal.
 """
 from __future__ import annotations
 
@@ -334,6 +337,23 @@ def test_an_imported_recording_adds_nothing():
     store.sessions["retry"] = {"source": "audit_upload", "created_at": "2026-12-02T00:00:00+00:00"}
     capture(retry, database=store)
     assert _kept(store, "retry") == (False, False, False)
+
+
+def test_an_unread_session_adds_nothing():
+    store = _Voice()
+    store.sessions["own"] = {"source": "audit_upload", "created_at": "2026-12-01T00:00:00+00:00"}
+    capture(_spoken("own"), database=store)
+    assert _kept(store, "own") == (True, True, True)
+
+    capture(_spoken("missing"), database=store)
+    assert _kept(store, "missing") == (False, False, False)
+
+    def _raise(_take_id):
+        raise RuntimeError("session was not read")
+
+    store.v2_get_session_by_id = _raise
+    capture(_spoken("broken"), database=store)
+    assert _kept(store, "broken") == (False, False, False)
 
 
 def test_no_measure_reaches_a_speaker():

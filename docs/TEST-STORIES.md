@@ -3740,9 +3740,9 @@ golden eval set. Do not edit by hand: change the test or the eval, then run the 
 - **O3** A moment flagged as trembling is left out of the reference and of the spot normal, and the spot being checked is left out of its own normal.
 - **O4** A comma gap is read against comma gaps. The same gap sits in a different place for two speakers. Fewer than five gaps of a kind cannot be told.
 - **O5** A reviewer's steady pick is the tremble target. Neither, or no pick, uses the voice reference. No measure reaches a speaker.
-- **O6** An imported recording adds nothing: no voice contribution, no spot list and no steady offer. A retry does not either.
+- **O6** An imported recording adds nothing: no voice contribution, no spot list and no steady offer. A retry does not either. A Take whose session cannot be read does not either.
 
-*Why:* N780. The cause picker reads this speaker's own middle. Chat answers still feed the same reference. A training import is someone else's voice, even when it is stored under this account.
+*Why:* N780. The cause picker reads this speaker's own middle. Chat answers still feed the same reference. A training import is someone else's voice, even when it is stored under this account. If the session cannot be read, the Take does not feed the normal.
 
 ### : The founder calibrates an owned speaking moment after listening to it.
 
