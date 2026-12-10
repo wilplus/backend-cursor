@@ -59,8 +59,10 @@ voice that FALLS at the end yields a POSITIVE delta. The construct is
 the cue.
 
 DELIBERATELY EXCLUDED (spec sheet, "DO NOT USE"):
-  * HNR / jitter / shimmer — track confidence in the paper, but nothing in this
-    pipeline computes them; bare autocorrelation at 16 kHz cannot.
+  * HNR / jitter / shimmer — track confidence in the paper, but this composite
+    does not use them. vv_suite measures jitter_local, shimmer_local and
+    hnr_db for the moment picker. Bare autocorrelation at 16 kHz cannot
+    produce them.
   * MFCC / spectral / chroma — no confidence mapping, absolute-scale, and only
     computed for the LLM-budget pieces (partial coverage).
   * emphasis_per_min / pause_regularity — plausible, not validated in the
