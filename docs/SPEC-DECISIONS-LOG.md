@@ -18618,7 +18618,7 @@ The rules: frontend [`docs/flows/ai-voice-practice.md`](https://github.com/wilpl
 
 **N784 · The Rewrite step's sample lines stay, on the admin only** (founder, design chat, 10 December 2026). Extends N782 item 12 and N783.
 
-1. Until the intervention picker keeps `feedback_pairs` (N782), the Rewrite cards show fixed sample texts. The founder approves them as they are on frontend main: "Take a breath before this line.", "We doubled the team. Last year.", "You left the gap.", "Use a simpler word here.", "Say it slower, every sound clear.", "You landed the word.", "A helper word for this spot.", "A simpler sentence." and "You found the line.", with the card headings "Will says", "Will wrote" and "Easier word".
+1. Until the intervention picker keeps `feedback_pairs` (N782), the Rewrite cards show fixed sample texts. The founder approves them as frontend pull request #1611 shows them: "Take a breath before this line.", "We doubled the team. Last year.", "You left the gap.", "Last year we doubled the team through" followed by the easier word typed, "Say it slower, every sound clear.", "You landed the word.", "Start with 'growth'.", "We doubled the team." and "You found the line.", with the card headings "Coaching", "Rephrase", "Praise" and "Easier word".
 2. They are shown only on the founder's AI page. None reaches a speaker. Will's real drafts replace them when the pairs are kept.
 
-The rules: frontend [`docs/flows/ai-voice-practice.md`](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ai-voice-practice.md), no change needed: its N782 line already says the texts are samples until the pairs are kept.
+The rules: frontend [`docs/flows/ai-voice-practice.md`](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ai-voice-practice.md), changed by frontend pull request #1611.
