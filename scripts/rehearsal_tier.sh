@@ -337,7 +337,7 @@ LANES=(
   "m33|MLC3_REHEARSAL_DSN|willab_m33_rehearsal|tests/test_mlc3_dark_assignments_postgres.py tests/test_mlc3_n1_source_pattern_postgres.py tests/test_rooting_phrase_qualification_postgres.py"
   "d3|COACH_GUIDANCE_REHEARSAL_DSN|willab_d3_rehearsal|tests/test_coach_guidance_delivery_d3_postgres.py"
   "service|MLC3_FIRST_CLIENT_REHEARSAL_DSN|willab_service_rehearsal|tests/test_mlc3_first_client_service_postgres.py"
-  "real Take reviews|CONFIDENT_MOMENT_REHEARSAL_DSN|willab_confident_moment_real_take_review|tests/test_real_take_reviews_postgres.py tests/test_speaker_normal_postgres.py"
+  "real Take reviews|CONFIDENT_MOMENT_REHEARSAL_DSN|willab_confident_moment_real_take_review|tests/test_real_take_reviews_postgres.py"
   "Voxtral fragment|CONFIDENT_MOMENT_REHEARSAL_DSN|willab_confident_moment_voxtral|tests/test_fragment_voxtral_postgres.py"
   "founder clip chat|CONFIDENT_MOMENT_REHEARSAL_DSN|willab_confident_moment_founder_chat|tests/test_founder_clip_chat_postgres.py"
   "confident-moment narrow|CONFIDENT_MOMENT_REHEARSAL_DSN|willab_confident_moment_narrow|tests/test_confident_moment_coaching_bundle_postgres.py"

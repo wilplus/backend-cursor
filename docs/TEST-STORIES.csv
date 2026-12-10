@@ -3736,9 +3736,11 @@ attempt.
 O3  The Take and its transcript rows remain only as ids and times.","O1 -> TestAnAccountWithAPermanentTakeRecordCanBeErased::test_the_erasure_reaches_done_and_keeps_only_an_empty_receipt
 O2 -> TestAnAccountWithAPermanentTakeRecordCanBeErased::test_the_erasure_reaches_done_and_keeps_only_an_empty_receipt
 O3 -> TestAnAccountWithAPermanentTakeRecordCanBeErased::test_the_erasure_reaches_done_and_keeps_only_an_empty_receipt","Founder N12 (2026-09-26), ""keep an empty receipt"": no deletion could finish for anyone who had recorded."
-tests/test_real_take_reviews_postgres.py,Story,": The founder reviews the exact part of a real Take, independently of the Picker.",": Store one blind observation, version the coaching, and revoke both when the Take is ineligible.",": test_one_exact_observation_and_immutable_approved_versions,
+tests/test_real_take_reviews_postgres.py,Story,": The founder reviews the exact part of a real Take, independently of the Picker.",": Store one blind observation, version the coaching, and revoke both when the Take is ineligible.
+Erasing a Take still finishes when its voice reference is already gone.",": test_one_exact_observation_and_immutable_approved_versions,
 test_wrong_owner_and_a_project_pending_erasure_cannot_be_reviewed,
 test_a_transaction_started_before_withdrawal_cannot_recreate_a_review,
+test_deleting_a_take_whose_baseline_is_gone_succeeds,
 test_erasing_one_project_removes_its_reviews_and_keeps_other_projects,
 test_pending_direct_purge_wins_against_a_waiting_save,
 test_old_seal_keeps_its_catalog_and_cannot_gain_review_rows,
@@ -4139,7 +4141,6 @@ O5 -> test_a_steady_pick_is_the_target_and_neither_uses_the_reference,
 test_no_measure_reaches_a_speaker
 O6 -> test_an_imported_recording_adds_nothing,
 test_an_unread_session_adds_nothing","N780. The cause picker reads this speaker's own middle. Chat answers still feed the same reference. A training import is someone else's voice, even when it is stored under this account. If the session cannot be read, the Take does not feed the normal."
-tests/test_speaker_normal_postgres.py,Story,"As a speaker, erasing a Take still finishes when my voice reference is already gone.",O1  Deleting a Take whose baseline row is gone succeeds.,O1 -> test_deleting_a_take_whose_baseline_is_gone_succeeds,N780. An account erasure can remove the baseline before the Take row. The delete must not fail.
 tests/test_speaking_calibration.py,Story,: The founder calibrates an owned speaking moment after listening to it.,": See acoustic cues after labeling, reuse only the exact retry and run the stronger chat model.",": test_review_stays_blind_until_the_founder_labels_the_clip, test_wrong_moment_cannot_use_the_recorded_retry_receipt,
 test_chat_uses_astra_and_only_passes_delivery_descriptions, test_reasoning_model_request_keeps_legacy_chat_parameters_out,
 test_a_revoice_sends_the_recording_for_speech_to_speech, test_a_revoice_refuses_before_any_provider_call (N706),
