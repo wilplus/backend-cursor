@@ -3913,27 +3913,26 @@
  {
   "id": "COACH-12",
   "area": "Coach panel",
-  "title": "The training corpus is the founder's",
+  "title": "The training corpus admin is gone",
   "status": "built",
   "screen": "coach.corpus",
   "prototype": "https://claude.ai/artifact/TEBvGMehRF6wXCvJTEYTUA",
   "given": "the admin ☰, under Data",
-  "when": "the founder opens \"Training corpus\"",
+  "when": "the founder looks for Training corpus",
   "then": [
-   "imports (several files at once, newest 50 first) cut into moments judged blind, mixed across imports, never the same speaker twice in a row",
-   "no coach sees it; a corpus clip is processed only under the founder's written basis"
+   "there is no Training corpus row and no admin page for it (N778)",
+   "the panel's import screens stay in the code; nothing in the menu opens them"
   ],
   "rules": [
-   "coach-panel.md H0 to H4",
+   "coach-panel.md H0",
    "N416",
    "N511",
-   "N58"
+   "N778"
   ],
   "code": [
-   "fe:src/components/admin/AdminMenu.tsx::Training corpus",
+   "fe:src/components/admin/AdminMenu.tsx::The training corpus row is gone (N778).",
    "fe:src/components/willab/coachpanel/CoachCorpusJudge.tsx",
-   "be:services/corpus_mixed_queue.py",
-   "fe:src/components/admin/AdminMenu.tsx::// The training corpus, under Data beside Project deletions"
+   "be:services/corpus_mixed_queue.py"
   ],
   "tests": [
    "src/components/willab/coachpanel/coachPanelCorpus.test.tsx",
@@ -3943,7 +3942,7 @@
    "src/app/admin/libraryAndErrorsGate.test.ts"
   ],
   "evals": [],
-  "note": "Built as N511 item 1 has it (FE #1332): the Training corpus row sits in the admin ☰ under Data, beside Project deletions."
+  "note": "N778 removes the admin row and both admin pages. Was N511 item 1 (FE #1332): the row sat under Data, beside Project deletions."
  },
  {
   "id": "COACH-13",
