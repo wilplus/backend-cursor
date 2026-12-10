@@ -195,5 +195,5 @@ def test_ordinary_voice_message_contributes_once_to_the_personal_reference(monke
     assert measured.call_count == 1
     assert measured.call_args.kwargs["baseline_sample"] is qualifies
     analysis = table.rows[message["id"]]["analysis"]
-    assert analysis.get("warmup") == (expected if qualifies else None)
+    assert analysis.get("warmup") == ({**expected, "source": "chat"} if qualifies else None)
     assert "setup_sample" not in analysis

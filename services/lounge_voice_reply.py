@@ -66,7 +66,7 @@ def save(database, user: str, turn: str, raw: bytes, content_type: str, receipt:
     if baseline_sample and (evidence := warmup_evidence(analysis)):
         # Keep the existing contribution key for the owner-locked insert and
         # erasure triggers. No chat prompt or self-report is involved.
-        analysis["warmup"] = evidence
+        analysis["warmup"] = {**evidence, "source": "chat"}
     created = (database.client.table(TABLE).upsert({
         "message_id": row["id"], "content_type": content_type,
         "audio": "\\x" + raw.hex(), "sha256": digest,

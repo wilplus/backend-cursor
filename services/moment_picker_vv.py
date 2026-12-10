@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import logging
 import math
+import random
 from statistics import median, pstdev
 from typing import Any
 
@@ -228,6 +229,75 @@ def _decision_evidence(suites, recordings, baseline, sigs, sources, devs, report
                   for clip, suite in suites.items() if isinstance(suite, dict)},
         "library": {"revision": content_hash({"comparisons": comparisons, "pool": pool}),
                     "comparisons": comparisons, "normalisation_clips": list(pool)},
+    }
+
+
+def clip_scores(devs: dict[str, dict[str, float]],
+               sigs: dict[str, list[dict[str, float]]]) -> dict[str, float]:
+    """The score ``suggest`` uses, including clips under the threshold.
+
+    This is that ranking read from the steady end. It does not score a clip
+    a second way.
+    """
+    scores: dict[str, float] = {}
+    for clip, deviation in devs.items():
+        best = 0.0
+        if deviation:
+            best = _best_score(deviation, sigs)
+        scores[clip] = best
+    return scores
+
+
+def _best_score(deviation: dict[str, float], sigs: dict[str, list[dict[str, float]]]) -> float:
+    best = 0.0
+    for pairs in sigs.values():
+        for sig in pairs:
+            comparable = {key: value for key, value in deviation.items() if abs(sig.get(key, 0.0)) > 0.1}
+            if not comparable:
+                continue
+            size = min(1.0, math.sqrt(sum(value * value for value in comparable.values()) / len(comparable)))
+            cosine, _cues = _cosine(comparable, sig)
+            best = max(best, max(cosine, 0.0) * size)
+    return best
+
+
+def _windows_overlap(left: dict, right: dict) -> bool:
+    return left["start_ms"] < right["end_ms"] and right["start_ms"] < left["end_ms"]
+
+
+def steady_offers(scores: dict[str, float], suggestions: dict, clips: list[dict],
+                  *, rng: Any = None) -> dict | None:
+    """The two steadiest clips, in random order, never overlapping a flagged one.
+
+    ``scores`` is ``clip_scores``. A flagged clip is one ``suggest`` would
+    name. Fewer than two free clips offers nothing.
+    """
+    flagged = {str(clip) for clip in suggestions}
+    blocked = [clip for clip in clips if str(clip.get("id")) in flagged]
+    free = [clip for clip in clips if str(clip.get("id")) not in flagged
+            and not any(_windows_overlap(clip, other) for other in blocked)]
+    free.sort(key=lambda clip: (
+        scores.get(str(clip.get("id")), 0.0), clip.get("start_ms") or 0, str(clip.get("id")),
+    ))
+    if len(free) < 2:
+        return None
+    shown = free[:2]
+    steadier = shown[0]
+    (rng or random).shuffle(shown)
+    candidates: list[dict] = []
+    steadier_label = "a"
+    for index, clip in enumerate(shown):
+        label = "ab"[index]
+        if str(clip.get("id")) == str(steadier.get("id")):
+            steadier_label = label
+        candidates.append({
+            "label": label, "snippet_id": str(clip.get("id")),
+            "start_ms": clip.get("start_ms"), "end_ms": clip.get("end_ms"),
+            "cues": clip.get("cues") if isinstance(clip.get("cues"), dict) else {},
+        })
+    return {
+        "candidates": candidates, "steadier": steadier_label,
+        "shown_order": [item["snippet_id"] for item in candidates],
     }
 
 

@@ -146,13 +146,13 @@ def _announce(database: Any, user_id: str, session_id: str, arc_id: str) -> bool
     from services import acted_examples, intervention_review
     from services.chat_practice import META, sign_bot_metadata
 
-    from services.vv_baseline import load as load_baseline, mark_appraisal
+    from services.vv_baseline import baseline_before, mark_appraisal
 
     snippets = database.get_snippets_by_session(session_id) or []
     suites = _suites(snippets)
     pairs = acted_examples.listing(database, user_id)["recordings"]
     pairs = pairs + intervention_review.evidence(database, user_id)
-    chosen = choose(suites, pairs, load_baseline(database, user_id))
+    chosen = choose(suites, pairs, baseline_before(database, user_id, session_id))
     if not chosen:
         return False
     snippet = next((row for row in snippets if str(row.get("id")) == chosen["snippet_id"]), None)
