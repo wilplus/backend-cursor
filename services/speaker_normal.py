@@ -420,6 +420,11 @@ def _capture(state: Any, database: Any) -> None:
     contribution = voice_contribution(clips, words_by, flagged)
     if contribution:
         record_contribution(database, user_id, take_id, contribution)
+    try:
+        from services.cause_picker_vv import keep_capture
+        keep_capture(database, state, words, clips, flagged, language)
+    except Exception:
+        logger.warning("cause pick was not kept sid=%s", take_id, exc_info=True)
 
 
 def record_contribution(database: Any, user_id: str, take_id: str, contribution: dict) -> bool:

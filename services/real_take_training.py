@@ -237,7 +237,27 @@ def _reviewed_rows(database, curator, take_id, review_id):
         _attach_picker_evidence(current, original, evidence)
         rows.extend(current)
         judgments.append(_judgment(original, approval, windows, exclusion, current))
+    _attach_cause_picks(rows, database, take["id"])
     return take, split, speaker_code, rows, judgments, negatives
+
+
+def _attach_cause_picks(rows, database, take_id):
+    """The founder's training row can carry the stored suggestion. A speaker never sees it."""
+    from services.cause_picker_vv import for_training
+
+    picks = for_training(database, str(take_id))
+    summary = [{
+        "moment_id": row.get("moment_id"), "spot": row.get("spot"),
+        "suggestion": row.get("suggestion"), "also_heard": row.get("also_heard"),
+        "kind": row.get("kind"), "opening": row.get("opening"),
+        "rules_version": row.get("rules_version"),
+    } for row in picks if row.get("spot") == "tremble"]
+    if not summary:
+        return
+    for row in rows:
+        if row.get("component") == "moment_picker":
+            row.setdefault("provenance", {})["cause_pick"] = summary
+            return
 
 
 def _manifest(take, curator, review_id, split, speaker_code, rows, judgments, missing, body):

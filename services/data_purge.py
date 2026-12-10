@@ -33,16 +33,16 @@ logger = logging.getLogger(__name__)
 RESOLVER_VERSION = "phase1-purge-resolver-v4"
 # N729 adds exactly one subject table and four dependency selectors. Only
 # these exact predecessor/successor contracts can share a frozen inventory.
-# The successor is the live registry, including the AI page tables and the
-# Take's voice contribution, spot lists and steady offer (N780).
+# The successor is the live registry, including the AI page tables, the
+# speaker's normal (N780) and the cause picker's stored suggestion (N781).
 _REAL_TAKE_REVIEW_CONTRACTS = {
     "account": (
         "81f8f9407f68e12dadc6aa491666f58a37f1f70fe02bc89c5403731f161e37e6",
-        "e36c70cdcb9b746b7e96ec900ba40cce0efe1d641208c4938c1f9a95895c2192",
+        "e61d3b9c5f0dab8ea225a39a8e15b92aea4157972f6b1563ef4d35374bc4dbfc",
     ),
     "project": (
         "1880f99ec6fc023a6f491dea5f240094575bda03fd25dd1f493ba5db52a57f8e",
-        "a16c8086fc5e3d6564e7c0fecb693ee1fd4e4aa142ea00083a17b8145a80c541",
+        "9344fb2b4de078bc9d4bd1ccc99e7e800f033aee4d7d53c3803541d8770b76cb",
     ),
 }
 #: The hash that was current after the review table and before the AI page
@@ -57,8 +57,15 @@ _SPEAKER_NORMAL_SEALS = {
     "account": "8db07e805ebb325262434857d2d0867c72761990cd2b86a3f6c6163364b8ff95",
     "project": "acbc078d17ef592674196a3f4fdb6cdff0428991f0e60abbbe3d1cd1beb7897b",
 }
+#: The hash that was current after the speaker's normal and before the cause
+#: picker. A purge already frozen on it can finish; a new seal on it cannot.
+_CAUSE_PICK_SEALS = {
+    "account": "e36c70cdcb9b746b7e96ec900ba40cce0efe1d641208c4938c1f9a95895c2192",
+    "project": "a16c8086fc5e3d6564e7c0fecb693ee1fd4e4aa142ea00083a17b8145a80c541",
+}
 _LABELS_RELATION = "ai_page_labels"
 _MOMENTS_RELATION = "ai_page_moments"
+_CAUSE_RELATION = "ai_page_cause_picks"
 _REVIEW_RELATION = "real_take_reviews"
 _VOICE_RELATION = "take_voice_contributions"
 _SPOTS_RELATION = "take_spot_lists"
@@ -69,16 +76,21 @@ _SPEAKER_NORMAL_RELATIONS = (_VOICE_RELATION, _SPOTS_RELATION, _STEADY_RELATION)
 def legacy_additions(scope: str, frozen_hash: str, current_hash: str) -> tuple[str, ...] | None:
     """Relations added since a frozen seal, or None when that seal cannot finish."""
     contract = _REAL_TAKE_REVIEW_CONTRACTS.get(scope)
+    normal_and_cause = (*_SPEAKER_NORMAL_RELATIONS, _CAUSE_RELATION)
     if contract == (frozen_hash, current_hash):
-        return (_MOMENTS_RELATION, _LABELS_RELATION, _REVIEW_RELATION, *_SPEAKER_NORMAL_RELATIONS)
+        return (_MOMENTS_RELATION, _LABELS_RELATION, _REVIEW_RELATION, *normal_and_cause)
     if frozen_hash and (frozen_hash, current_hash) == (
         _AI_PAGE_LABEL_SEALS.get(scope), current_hash,
     ):
-        return (_MOMENTS_RELATION, _LABELS_RELATION, *_SPEAKER_NORMAL_RELATIONS)
+        return (_MOMENTS_RELATION, _LABELS_RELATION, *normal_and_cause)
     if frozen_hash and (frozen_hash, current_hash) == (
         _SPEAKER_NORMAL_SEALS.get(scope), current_hash,
     ):
-        return _SPEAKER_NORMAL_RELATIONS
+        return normal_and_cause
+    if frozen_hash and (frozen_hash, current_hash) == (
+        _CAUSE_PICK_SEALS.get(scope), current_hash,
+    ):
+        return (_CAUSE_RELATION,)
     return None
 
 #: The target kinds `freeze_phase1_purge_inventory_v4` accepts; it files any
@@ -832,6 +844,12 @@ class DataPurgeOrchestrator:
             }).execute().data
             if proof is not True:
                 raise RuntimeError("PURGE_TAKE_STEADY_PICK_SCOPE_NOT_EMPTY")
+        if _CAUSE_RELATION in added:
+            proof = self.client.rpc("prove_ai_page_cause_picks_absent_v1", {
+                "p_purge_request_id": purge_request_id,
+            }).execute().data
+            if proof is not True:
+                raise RuntimeError("PURGE_CAUSE_PICK_SCOPE_NOT_EMPTY")
 
     def _assert_frozen_contract(
         self, manifest: Mapping[str, Any], purge_request_id: str,

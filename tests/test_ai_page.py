@@ -16,8 +16,8 @@ import pytest
 
 from services import ai_page
 from services.data_purge import (
-    _AI_PAGE_LABEL_SEALS, _REAL_TAKE_REVIEW_CONTRACTS, _SPEAKER_NORMAL_RELATIONS,
-    _SPEAKER_NORMAL_SEALS, legacy_additions,
+    _AI_PAGE_LABEL_SEALS, _CAUSE_PICK_SEALS, _REAL_TAKE_REVIEW_CONTRACTS,
+    _SPEAKER_NORMAL_RELATIONS, _SPEAKER_NORMAL_SEALS, legacy_additions,
 )
 from services.data_purge_project_scope import project_placement_sha256
 from services.data_purge_registry import dependency_by_code, dependency_manifest_sha256
@@ -318,24 +318,30 @@ def test_upload_uses_the_profile_language_and_stops_without_one(monkeypatch):
 def test_erasing_a_take_reaches_its_labels():
     item = dependency_by_code("ai_page_labels_by_take")
     moments = dependency_by_code("ai_page_moments_by_take")
-    assert item is not None and moments is not None
+    picks = dependency_by_code("ai_page_cause_picks_by_take")
+    assert item is not None and moments is not None and picks is not None
     assert (item.relation, item.selector_column, item.locator_kind, item.disposition) == (
         "ai_page_labels", "take_id", "take", "delete")
     assert (moments.relation, moments.selector_column, moments.locator_kind, moments.disposition) == (
         "ai_page_moments", "take_id", "take", "delete")
+    assert (picks.relation, picks.selector_column, picks.locator_kind, picks.disposition) == (
+        "ai_page_cause_picks", "take_id", "take", "delete")
 
 
 def test_a_seal_from_before_the_labels_can_finish():
     assert dependency_manifest_sha256() == _REAL_TAKE_REVIEW_CONTRACTS["account"][1]
     assert project_placement_sha256() == _REAL_TAKE_REVIEW_CONTRACTS["project"][1]
     current = _REAL_TAKE_REVIEW_CONTRACTS["account"][1]
+    with_cause = (*_SPEAKER_NORMAL_RELATIONS, "ai_page_cause_picks")
     assert legacy_additions("account", _REAL_TAKE_REVIEW_CONTRACTS["account"][0], current) == (
-        "ai_page_moments", "ai_page_labels", "real_take_reviews", *_SPEAKER_NORMAL_RELATIONS)
+        "ai_page_moments", "ai_page_labels", "real_take_reviews", *with_cause)
     assert legacy_additions("account", _AI_PAGE_LABEL_SEALS["account"], current) == (
-        "ai_page_moments", "ai_page_labels", *_SPEAKER_NORMAL_RELATIONS)
-    assert legacy_additions("account", _SPEAKER_NORMAL_SEALS["account"], current) == (
-        _SPEAKER_NORMAL_RELATIONS)
+        "ai_page_moments", "ai_page_labels", *with_cause)
+    assert legacy_additions("account", _SPEAKER_NORMAL_SEALS["account"], current) == with_cause
+    assert legacy_additions("account", _CAUSE_PICK_SEALS["account"], current) == (
+        "ai_page_cause_picks",)
     project = _REAL_TAKE_REVIEW_CONTRACTS["project"][1]
-    assert legacy_additions("project", _SPEAKER_NORMAL_SEALS["project"], project) == (
-        _SPEAKER_NORMAL_RELATIONS)
+    assert legacy_additions("project", _SPEAKER_NORMAL_SEALS["project"], project) == with_cause
+    assert legacy_additions("project", _CAUSE_PICK_SEALS["project"], project) == (
+        "ai_page_cause_picks",)
     assert legacy_additions("account", "other", current) is None

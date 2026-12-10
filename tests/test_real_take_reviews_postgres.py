@@ -268,11 +268,12 @@ def _pre_rollout_seal(db, source, scope):
         worker = DataPurgeOrchestrator(purge._Database(db))
     row = worker._request(request)
     catalog = worker._catalog()
-    # The seal predates the review table, both AI-page tables, and the
-    # speaker's normal (voice contribution, spot lists, steady offer).
+    # The seal predates the review table, both AI-page tables, the speaker's
+    # normal (voice contribution, spot lists, steady offer) and the cause pick.
     prior_catalog = [name for name in catalog["candidate_relations"]
                      if name not in {
                          "real_take_reviews", "ai_page_labels", "ai_page_moments",
+                         "ai_page_cause_picks",
                          "take_voice_contributions", "take_spot_lists", "take_steady_picks",
                      }]
     catalog_hash = hashlib.sha256("\n".join(prior_catalog).encode()).hexdigest()
