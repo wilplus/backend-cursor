@@ -589,3 +589,4 @@
 0551	an_ai_page_label_stays_with_its_take.sql
 0552	a_take_keeps_the_speakers_normal.sql
 0553	a_cause_pick_stays_with_its_moment.sql
+0554	recordings_are_found_by_their_take.sql
