@@ -1,6 +1,6 @@
 # Speaking Coach build and training plan
 
-> **Label: Reference** · working build plan and data scientist handoff, updated 2026-12-01. Confirmed decisions are recorded as N727, N729, N730, N733 and N734 in the [decision log](SPEC-DECISIONS-LOG.md). Real Take review in the Waiting Room and audio-led appraisal practice are approved for implementation. The starter rubric, sample targets and release tests below are working proposals.
+> **Label: Reference** · working build plan and data scientist handoff, updated 2026-12-01. Confirmed decisions are recorded as N727, N729, N730, N733, N734 and N780 in the [decision log](SPEC-DECISIONS-LOG.md). Real Take review in the Waiting Room and audio-led appraisal practice are approved for implementation. The starter rubric, sample targets and release tests below are working proposals.
 
 ## Build plan
 
@@ -15,7 +15,7 @@
 | Voxtral TTS 3 is the first choice for generated chat audio | Test that it follows the required delivery instructions and starts playing promptly in the same chat bubble. Keep the manual demonstration as a separate recording. Faithful conversion of that recording into the speaker's voice needs its own capability test. |
 | Appraisal practice uses a spoken example | Demonstrate a way to deliver the selected fragment. Name a resource the speaker can draw on. Measure delivery on an exact retry and use the speaker's own account when discussing how the moment felt. |
 | Threat and challenge guide appraisal (N733) | Use audible activation as an acoustic cue. Ground appraisal in the speaker's account of the demands and resources. Positive or negative valence is excluded from Picker matching, coaching decisions and success criteria. |
-| Capture the voice reference in the background (N734) | Use measured speech from ordinary Takes and saved chat recordings. The chat and Take stay available while the reference builds. |
+| Capture the voice reference in the background (N734, N780) | Use measured speech from ordinary official Takes and saved chat recordings. Each kept clip of a Take is added once, without a moment the moment picker flagged. The chat and Take stay available while the reference builds. Spot lists and the steady-moment offer stay private. Automatic mode stays off. |
 | Targeted voice feedback (N736) | The developer workbench can audition pace Sniper, pauses, relative loudness and pitch variation one at a time. The speaker-facing loop follows its existing release plan. |
 
 ### Build order
@@ -206,9 +206,11 @@ Budget roughly 10–15 hours of review for 300 candidates at two to three minute
 
 These counts are pilot estimates. Count reviewed, eligible training items after reserving the evaluation data. Report distinct speakers and contexts with the item count. Held-out speakers and all fragments from their Takes remain together in the test split.
 
-### Private voice reference (N734)
+### Private voice reference (N734, N780)
 
-Measure usable speech from the speaker’s normal recordings. The saved chat audio contributes acoustic cues through the existing attachment and erasure path. The Take analysis already maintains a reference across eligible recorded Takes. Both references stay private. Ordinary chat and the first Take are available during collection. The separate questionnaire and Odyssey runner are retired.
+Measure usable speech from the speaker’s official Takes and from saved chat recordings. Each kept clip of an official Take adds its voice cues and its timed speech once, after the moment picker has run, and a flagged moment is left out. The Take is compared with the reference from before that clip was added. Chat voice answers still contribute through the existing attachment, and erasing either source removes what it added. The reference is one row. It is ready after 60 seconds of speech with at least three measures; until then the Take’s own unflagged clips are the comparison. Retries, chat practice replies and skipped Takes do not feed it.
+
+Each official Take keeps its own lists of gaps, stretches, time per syllable and fillers. A gap is compared only with the same kind of gap. The spot normal is the middle of this Take and up to four earlier official Takes. The moment picker’s two steadiest moments are kept so a reviewer can choose the tremble target. Until that answer exists, the voice reference is the target. Automatic mode stays off. Both the voice reference and the lists stay private. Ordinary chat and the first Take are available during collection. The separate questionnaire and Odyssey runner are retired.
 
 N743 keeps a separate versioned microphone reference for the developer preview. Where available, three retained, timed ordinary voice notes made after the current training grant furnish at least two usable windows each for the same cue. Both the saved notes and the local microphone measure three-second PCM windows in the same units. Cadence counts acoustic peaks per second, pauses count qualifying gaps of at least 200 ms, pitch measures semitone spread, and loudness compares the end of the voiced window with its mean. A missing compatible cue opens the general preview. The older VV reference remains available to the Picker. Personal reference data is derived from the retained notes, so removal and consent checks apply on the next read.
 

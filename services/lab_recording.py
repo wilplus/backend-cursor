@@ -392,6 +392,11 @@ def _process_lab_recording_impl(
     # Stage 5 — persist the complete slide/deckless transcript and diagnostics.
     persist_recording_transcript(state, database=db, log=logger)
 
+    # The speaker's normal (N780). Best-effort, like the boundary metrics
+    # above: a failure is logged there and the Take is already stored.
+    from services.speaker_normal import capture
+    capture(state, database=db)
+
     # AI-Commentator coach-note pre-fill — RETIRED by default (founder
     # 2026-07-14): "no pre-filled comment; the system should learn from what
     # the coach writes." The coach now writes the key-moment comment from

@@ -33,14 +33,16 @@ logger = logging.getLogger(__name__)
 RESOLVER_VERSION = "phase1-purge-resolver-v4"
 # N729 adds exactly one subject table and four dependency selectors. Only
 # these exact predecessor/successor contracts can share a frozen inventory.
+# The successor is the live registry, including the AI page tables and the
+# Take's voice contribution, spot lists and steady offer (N780).
 _REAL_TAKE_REVIEW_CONTRACTS = {
     "account": (
         "81f8f9407f68e12dadc6aa491666f58a37f1f70fe02bc89c5403731f161e37e6",
-        "8db07e805ebb325262434857d2d0867c72761990cd2b86a3f6c6163364b8ff95",
+        "e36c70cdcb9b746b7e96ec900ba40cce0efe1d641208c4938c1f9a95895c2192",
     ),
     "project": (
         "1880f99ec6fc023a6f491dea5f240094575bda03fd25dd1f493ba5db52a57f8e",
-        "acbc078d17ef592674196a3f4fdb6cdff0428991f0e60abbbe3d1cd1beb7897b",
+        "a16c8086fc5e3d6564e7c0fecb693ee1fd4e4aa142ea00083a17b8145a80c541",
     ),
 }
 #: The hash that was current after the review table and before the AI page
@@ -49,20 +51,34 @@ _AI_PAGE_LABEL_SEALS = {
     "account": "069c77414945be8a68b709a2e0a1c74f0f1979b54ba2d4867cef39ff0298b823",
     "project": "63b13e15f70897ce7d45ddc13001ed5eaf8f8937d753742b59a94ce753cfb93d",
 }
+#: The hash that was current after the AI page tables and before the speaker's
+#: normal. A purge already frozen on it can finish; a new seal on it cannot.
+_SPEAKER_NORMAL_SEALS = {
+    "account": "8db07e805ebb325262434857d2d0867c72761990cd2b86a3f6c6163364b8ff95",
+    "project": "acbc078d17ef592674196a3f4fdb6cdff0428991f0e60abbbe3d1cd1beb7897b",
+}
 _LABELS_RELATION = "ai_page_labels"
 _MOMENTS_RELATION = "ai_page_moments"
 _REVIEW_RELATION = "real_take_reviews"
+_VOICE_RELATION = "take_voice_contributions"
+_SPOTS_RELATION = "take_spot_lists"
+_STEADY_RELATION = "take_steady_picks"
+_SPEAKER_NORMAL_RELATIONS = (_VOICE_RELATION, _SPOTS_RELATION, _STEADY_RELATION)
 
 
 def legacy_additions(scope: str, frozen_hash: str, current_hash: str) -> tuple[str, ...] | None:
     """Relations added since a frozen seal, or None when that seal cannot finish."""
     contract = _REAL_TAKE_REVIEW_CONTRACTS.get(scope)
     if contract == (frozen_hash, current_hash):
-        return (_MOMENTS_RELATION, _LABELS_RELATION, _REVIEW_RELATION)
+        return (_MOMENTS_RELATION, _LABELS_RELATION, _REVIEW_RELATION, *_SPEAKER_NORMAL_RELATIONS)
     if frozen_hash and (frozen_hash, current_hash) == (
         _AI_PAGE_LABEL_SEALS.get(scope), current_hash,
     ):
-        return (_MOMENTS_RELATION, _LABELS_RELATION)
+        return (_MOMENTS_RELATION, _LABELS_RELATION, *_SPEAKER_NORMAL_RELATIONS)
+    if frozen_hash and (frozen_hash, current_hash) == (
+        _SPEAKER_NORMAL_SEALS.get(scope), current_hash,
+    ):
+        return _SPEAKER_NORMAL_RELATIONS
     return None
 
 #: The target kinds `freeze_phase1_purge_inventory_v4` accepts; it files any
@@ -798,6 +814,24 @@ class DataPurgeOrchestrator:
             }).execute().data
             if proof is not True:
                 raise RuntimeError("PURGE_AI_PAGE_MOMENT_SCOPE_NOT_EMPTY")
+        if _VOICE_RELATION in added:
+            proof = self.client.rpc("prove_take_voice_contributions_absent_v1", {
+                "p_purge_request_id": purge_request_id,
+            }).execute().data
+            if proof is not True:
+                raise RuntimeError("PURGE_TAKE_VOICE_CONTRIBUTION_SCOPE_NOT_EMPTY")
+        if _SPOTS_RELATION in added:
+            proof = self.client.rpc("prove_take_spot_lists_absent_v1", {
+                "p_purge_request_id": purge_request_id,
+            }).execute().data
+            if proof is not True:
+                raise RuntimeError("PURGE_TAKE_SPOT_LIST_SCOPE_NOT_EMPTY")
+        if _STEADY_RELATION in added:
+            proof = self.client.rpc("prove_take_steady_picks_absent_v1", {
+                "p_purge_request_id": purge_request_id,
+            }).execute().data
+            if proof is not True:
+                raise RuntimeError("PURGE_TAKE_STEADY_PICK_SCOPE_NOT_EMPTY")
 
     def _assert_frozen_contract(
         self, manifest: Mapping[str, Any], purge_request_id: str,
