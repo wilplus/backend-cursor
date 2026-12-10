@@ -89,11 +89,20 @@ BEGIN
     IF n_samples < 1 THEN
         RAISE EXCEPTION 'take voice contribution was not counted';
     END IF;
+    -- The same owner check the chat writer uses, before a row can be created.
+    -- A late analysis must not rebuild the baseline during an account erasure.
+    IF step = 1 AND NOT public.owner_chat_may_write_v1(p_owner) THEN
+        RETURN false;
+    END IF;
     IF step = 1 THEN
         INSERT INTO public.user_vv_baseline (user_id) VALUES (speaker) ON CONFLICT (user_id) DO NOTHING;
     END IF;
     SELECT * INTO baseline FROM public.user_vv_baseline WHERE user_id = speaker FOR UPDATE;
     IF NOT FOUND THEN
+        -- Erasing a Take or an account must not fail when the row is already gone.
+        IF step = -1 THEN
+            RETURN false;
+        END IF;
         RAISE EXCEPTION 'take voice contribution has no baseline row';
     END IF;
 
@@ -143,9 +152,12 @@ CREATE OR REPLACE FUNCTION public.collect_take_voice_samples()
 RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
 BEGIN
     -- A contribution that cannot be counted raises, so the insert rolls back
-    -- and a later analysis can try again. No row is removed here.
-    PERFORM public.change_vv_take_samples(NEW.user_id, NEW.contribution, 1);
-    UPDATE public.take_voice_contributions SET applied = true WHERE take_id = NEW.take_id;
+    -- and a later analysis can try again. No row is removed here. An add that
+    -- returns false was not stored, so applied stays false and a later delete
+    -- does not subtract it.
+    IF public.change_vv_take_samples(NEW.user_id, NEW.contribution, 1) THEN
+        UPDATE public.take_voice_contributions SET applied = true WHERE take_id = NEW.take_id;
+    END IF;
     RETURN NEW;
 END;
 $$;
