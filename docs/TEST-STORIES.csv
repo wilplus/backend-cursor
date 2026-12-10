@@ -2038,6 +2038,24 @@ test_the_ceiling_is_the_shared_constant_not_a_local_number
 O7 -> test_flipping_the_flag_passes_the_arm_key_through,
 test_an_EMPTY_serve_still_reports_where_it_emptied,
 test_an_EMPTY_INPUT_still_writes_a_funnel_line","2026-08-07: manager_engine had no production caller, so the budget was enforced nowhere and every lane's marks reached the page."
+tests/test_intervention_picker_vv.py,Story,"As a speaker, one trembling spot gets one written support, and the next try decides whether it held.","O1  Each pair in the what-next table gives its decision. Can't tell waits.
+O2  The lead-in is not checked. The move into the target line is.
+Breath/pause is checked at the cause picker's spot.
+O3  Searching the first time sends nothing. A name as the hard word
+starts with Coaching. No cause is the plain retry, and a support
+goes out without a review only when the line checks pass.
+O4  Three failures leave the spot for the coach. A skip is not a failure.
+O5  An edit keeps one pair. Next with no edit keeps none.
+O6  A measure, a cause and a decision never reach a speaker.","O1 -> test_each_pair_in_the_what_next_table
+O2 -> test_the_lead_in_is_not_checked,
+test_breath_pause_is_checked_at_the_cause_pickers_spot
+O3 -> test_searching_the_first_time_sends_nothing,
+test_a_name_as_the_hard_word_starts_with_coaching,
+test_no_cause_is_the_plain_retry,
+test_without_a_review_a_support_needs_the_suitability_check
+O4 -> test_three_failures_leave_the_spot_and_a_skip_is_not_a_failure
+O5 -> test_an_edit_keeps_one_pair_and_next_without_an_edit_keeps_none
+O6 -> test_no_measure_cause_or_decision_reaches_a_speaker","N782, N785. Phase 1 is text. The ladder order is fixed."
 tests/test_intervention_review.py,Story,": The founder reviews the intervention of a labelled corpus clip, and the app keeps the chain from the moment to the right way (N713).",": Approve and correct keep the audio, its VV suite and the matched
 pair. Reject keeps the reason. An approved clip can be read as a pair.",": test_approve_keeps_the_chain_and_reject_keeps_the_reason,
 test_an_approved_intervention_can_be_read_as_a_pair.",

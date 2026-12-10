@@ -34,15 +34,16 @@ RESOLVER_VERSION = "phase1-purge-resolver-v4"
 # N729 adds exactly one subject table and four dependency selectors. Only
 # these exact predecessor/successor contracts can share a frozen inventory.
 # The successor is the live registry, including the AI page tables, the
-# speaker's normal (N780) and the cause picker's stored suggestion (N781).
+# speaker's normal (N780), the cause picker's stored suggestion (N781)
+# and the tremble support (N782).
 _REAL_TAKE_REVIEW_CONTRACTS = {
     "account": (
         "81f8f9407f68e12dadc6aa491666f58a37f1f70fe02bc89c5403731f161e37e6",
-        "e61d3b9c5f0dab8ea225a39a8e15b92aea4157972f6b1563ef4d35374bc4dbfc",
+        "185a897412382bdffa43a40b090228a231bd047dca05c67d4dfb5ac634801909",
     ),
     "project": (
         "1880f99ec6fc023a6f491dea5f240094575bda03fd25dd1f493ba5db52a57f8e",
-        "9344fb2b4de078bc9d4bd1ccc99e7e800f033aee4d7d53c3803541d8770b76cb",
+        "6c4ff4dfe3ae9aa2e7f85f4877779180755cf502e4a71e84c788113a67cf7b4c",
     ),
 }
 #: The hash that was current after the review table and before the AI page
@@ -63,9 +64,16 @@ _CAUSE_PICK_SEALS = {
     "account": "e36c70cdcb9b746b7e96ec900ba40cce0efe1d641208c4938c1f9a95895c2192",
     "project": "a16c8086fc5e3d6564e7c0fecb693ee1fd4e4aa142ea00083a17b8145a80c541",
 }
+#: The hash that was current after the cause picker and before the tremble
+#: support. A purge already frozen on it can finish; a new seal on it cannot.
+_LADDER_SEALS = {
+    "account": "e61d3b9c5f0dab8ea225a39a8e15b92aea4157972f6b1563ef4d35374bc4dbfc",
+    "project": "9344fb2b4de078bc9d4bd1ccc99e7e800f033aee4d7d53c3803541d8770b76cb",
+}
 _LABELS_RELATION = "ai_page_labels"
 _MOMENTS_RELATION = "ai_page_moments"
 _CAUSE_RELATION = "ai_page_cause_picks"
+_LADDER_RELATIONS = ("tremble_ladder_rows", "tremble_drafts", "tremble_writer_accepts")
 _REVIEW_RELATION = "real_take_reviews"
 _VOICE_RELATION = "take_voice_contributions"
 _SPOTS_RELATION = "take_spot_lists"
@@ -76,21 +84,25 @@ _SPEAKER_NORMAL_RELATIONS = (_VOICE_RELATION, _SPOTS_RELATION, _STEADY_RELATION)
 def legacy_additions(scope: str, frozen_hash: str, current_hash: str) -> tuple[str, ...] | None:
     """Relations added since a frozen seal, or None when that seal cannot finish."""
     contract = _REAL_TAKE_REVIEW_CONTRACTS.get(scope)
-    normal_and_cause = (*_SPEAKER_NORMAL_RELATIONS, _CAUSE_RELATION)
+    brought_forward = (*_SPEAKER_NORMAL_RELATIONS, _CAUSE_RELATION, *_LADDER_RELATIONS)
     if contract == (frozen_hash, current_hash):
-        return (_MOMENTS_RELATION, _LABELS_RELATION, _REVIEW_RELATION, *normal_and_cause)
+        return (_MOMENTS_RELATION, _LABELS_RELATION, _REVIEW_RELATION, *brought_forward)
     if frozen_hash and (frozen_hash, current_hash) == (
         _AI_PAGE_LABEL_SEALS.get(scope), current_hash,
     ):
-        return (_MOMENTS_RELATION, _LABELS_RELATION, *normal_and_cause)
+        return (_MOMENTS_RELATION, _LABELS_RELATION, *brought_forward)
     if frozen_hash and (frozen_hash, current_hash) == (
         _SPEAKER_NORMAL_SEALS.get(scope), current_hash,
     ):
-        return normal_and_cause
+        return brought_forward
     if frozen_hash and (frozen_hash, current_hash) == (
         _CAUSE_PICK_SEALS.get(scope), current_hash,
     ):
-        return (_CAUSE_RELATION,)
+        return (_CAUSE_RELATION, *_LADDER_RELATIONS)
+    if frozen_hash and (frozen_hash, current_hash) == (
+        _LADDER_SEALS.get(scope), current_hash,
+    ):
+        return _LADDER_RELATIONS
     return None
 
 #: The target kinds `freeze_phase1_purge_inventory_v4` accepts; it files any
@@ -191,6 +203,23 @@ class PurgeTarget:
             "initial_match_count": self.initial_match_count,
             "metadata": dict(self.metadata),
         }
+
+
+def _absence_proofs(added: tuple[str, ...]) -> tuple[tuple[str, str], ...]:
+    """The proof each newly listed relation must pass before an old seal finishes."""
+    checks = (
+        (_REVIEW_RELATION, "prove_real_take_reviews_absent_v1", "PURGE_REAL_TAKE_REVIEW_SCOPE_NOT_EMPTY"),
+        (_LABELS_RELATION, "prove_ai_page_labels_absent_v1", "PURGE_AI_PAGE_LABEL_SCOPE_NOT_EMPTY"),
+        (_MOMENTS_RELATION, "prove_ai_page_moments_absent_v1", "PURGE_AI_PAGE_MOMENT_SCOPE_NOT_EMPTY"),
+        (_VOICE_RELATION, "prove_take_voice_contributions_absent_v1", "PURGE_TAKE_VOICE_CONTRIBUTION_SCOPE_NOT_EMPTY"),
+        (_SPOTS_RELATION, "prove_take_spot_lists_absent_v1", "PURGE_TAKE_SPOT_LIST_SCOPE_NOT_EMPTY"),
+        (_STEADY_RELATION, "prove_take_steady_picks_absent_v1", "PURGE_TAKE_STEADY_PICK_SCOPE_NOT_EMPTY"),
+        (_CAUSE_RELATION, "prove_ai_page_cause_picks_absent_v1", "PURGE_CAUSE_PICK_SCOPE_NOT_EMPTY"),
+    )
+    due = [(rpc, error) for relation, rpc, error in checks if relation in added]
+    if any(relation in added for relation in _LADDER_RELATIONS):
+        due.append(("prove_tremble_support_absent_v1", "PURGE_TREMBLE_SUPPORT_SCOPE_NOT_EMPTY"))
+    return tuple(due)
 
 
 class DataPurgeOrchestrator:
@@ -808,48 +837,12 @@ class DataPurgeOrchestrator:
         if (audited != catalog.get("catalog_sha256")
                 or hashlib.sha256(legacy).hexdigest() != manifest.get("catalog_sha256")):
             raise RuntimeError("PURGE_CATALOG_CHANGED_AFTER_FREEZE")
-        if _REVIEW_RELATION in added:
-            proof = self.client.rpc("prove_real_take_reviews_absent_v1", {
+        for rpc_name, error in _absence_proofs(added):
+            proof = self.client.rpc(rpc_name, {
                 "p_purge_request_id": purge_request_id,
             }).execute().data
             if proof is not True:
-                raise RuntimeError("PURGE_REAL_TAKE_REVIEW_SCOPE_NOT_EMPTY")
-        if _LABELS_RELATION in added:
-            proof = self.client.rpc("prove_ai_page_labels_absent_v1", {
-                "p_purge_request_id": purge_request_id,
-            }).execute().data
-            if proof is not True:
-                raise RuntimeError("PURGE_AI_PAGE_LABEL_SCOPE_NOT_EMPTY")
-        if _MOMENTS_RELATION in added:
-            proof = self.client.rpc("prove_ai_page_moments_absent_v1", {
-                "p_purge_request_id": purge_request_id,
-            }).execute().data
-            if proof is not True:
-                raise RuntimeError("PURGE_AI_PAGE_MOMENT_SCOPE_NOT_EMPTY")
-        if _VOICE_RELATION in added:
-            proof = self.client.rpc("prove_take_voice_contributions_absent_v1", {
-                "p_purge_request_id": purge_request_id,
-            }).execute().data
-            if proof is not True:
-                raise RuntimeError("PURGE_TAKE_VOICE_CONTRIBUTION_SCOPE_NOT_EMPTY")
-        if _SPOTS_RELATION in added:
-            proof = self.client.rpc("prove_take_spot_lists_absent_v1", {
-                "p_purge_request_id": purge_request_id,
-            }).execute().data
-            if proof is not True:
-                raise RuntimeError("PURGE_TAKE_SPOT_LIST_SCOPE_NOT_EMPTY")
-        if _STEADY_RELATION in added:
-            proof = self.client.rpc("prove_take_steady_picks_absent_v1", {
-                "p_purge_request_id": purge_request_id,
-            }).execute().data
-            if proof is not True:
-                raise RuntimeError("PURGE_TAKE_STEADY_PICK_SCOPE_NOT_EMPTY")
-        if _CAUSE_RELATION in added:
-            proof = self.client.rpc("prove_ai_page_cause_picks_absent_v1", {
-                "p_purge_request_id": purge_request_id,
-            }).execute().data
-            if proof is not True:
-                raise RuntimeError("PURGE_CAUSE_PICK_SCOPE_NOT_EMPTY")
+                raise RuntimeError(error)
 
     def _assert_frozen_contract(
         self, manifest: Mapping[str, Any], purge_request_id: str,

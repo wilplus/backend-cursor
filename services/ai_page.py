@@ -29,6 +29,7 @@ _CAUSE = {
     "breath/pause": "breath_and_pause",
     "hard word": "hard_word",
     "searching": "searching",
+    "can't tell": "can't tell",
 }
 _CODES = frozenset(_CAUSE.values())
 _HIDDEN = (
@@ -88,6 +89,40 @@ def save_label(database: Any, founder_id: str, recording_id: str, body: Any) -> 
         raise Refusal("INVALID_LABEL", None, 400)
     _insert(database, session, moment, founder_id, "yes", fragment, cause)
     return {"saved": True}
+
+
+def writer_cards(database: Any, recording_id: str, moment_id: Any, cause: Any) -> dict:
+    """Will's stored drafts for one moment. Empty keeps the approved samples."""
+    from services.intervention_picker_vv import cards
+
+    session = _visible(database, recording_id)
+    code = _cause(cause)
+    if not session or not code or not moment_id:
+        raise Refusal("NOT_A_CARD", None, 400)
+    payload = {"cards": cards(database, str(session["id"]), str(moment_id), code)}
+    _blind(payload)
+    return payload
+
+
+def save_writer_card(database: Any, founder_id: str, recording_id: str, body: Any) -> dict:
+    """The card saves as the founder types, and on Next. The draft stays here."""
+    from services.intervention_picker_vv import save_card
+
+    session = _visible(database, recording_id)
+    if not session or not isinstance(body, dict):
+        raise Refusal("NOT_A_CARD", None, 400)
+    code = _cause(body.get("cause"))
+    kind = body.get("kind")
+    if not code or not isinstance(kind, str) or not body.get("moment_id"):
+        raise Refusal("NOT_A_CARD", None, 400)
+    payload = save_card(
+        database, founder_id=str(founder_id), take_id=str(session["id"]),
+        owner_user_id=str(session.get("user_id") or ""), recording_id=str(session.get("recording_id") or ""),
+        moment_id=str(body["moment_id"]), cause=code, kind=kind,
+        text=str(body.get("text") or ""), commit=bool(body.get("commit")),
+    )
+    _blind(payload)
+    return payload
 
 
 def begin_upload(database: Any, founder_id: str, audio_file: Any, form: Any) -> tuple[dict, int]:
