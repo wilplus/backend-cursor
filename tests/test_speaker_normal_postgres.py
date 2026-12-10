@@ -10,8 +10,14 @@ WHY      N780. An account erasure can remove the baseline before the Take
 import pytest
 from psycopg2.extras import Json
 
-from tests.test_real_take_reviews_postgres import db, source
+from tests import test_phase1_processing_postgres as processing
+from tests import test_training_consent_postgres as consent
+from tests.test_real_take_reviews_postgres import source
 from tests.test_training_consent_postgres import DSN, _one
+
+db = consent.db
+policy = processing.policy
+training_policy = consent.training_policy
 
 pytestmark = pytest.mark.skipif(not DSN, reason="disposable confident-moment rehearsal only")
 
