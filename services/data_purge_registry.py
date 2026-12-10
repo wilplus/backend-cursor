@@ -195,6 +195,10 @@ DEPENDENCIES: tuple[PurgeDependency, ...] = (
     # The moments the AI page showed for that Take. Erasing the Take removes them.
     PurgeDependency("ai_page_moments_by_take", "ai_page_moments",
                     "take_id", "take", "delete", "derived_feedback", 35),
+    # N781. The cause picker's suggestion, and the steady reference's
+    # measures. Erasing the Take removes them. Nothing here reaches a speaker.
+    PurgeDependency("ai_page_cause_picks_by_take", "ai_page_cause_picks",
+                    "take_id", "take", "delete", "derived_feedback", 35),
     # N780. The Take's voice contribution, spot lists and steady offer.
     # Deleting the contribution subtracts it from the voice reference, so
     # these go before that reference is removed.

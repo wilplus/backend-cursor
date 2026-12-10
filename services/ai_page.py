@@ -33,7 +33,8 @@ _CAUSE = {
 _CODES = frozenset(_CAUSE.values())
 _HIDDEN = (
     "suggestion", "score", "cue", "pattern", "deviation", "rewrite",
-    "measure", "normalisation", "baseline",
+    "measure", "normalisation", "baseline", "also_heard", "pulled",
+    "breath_and_pause", "long_silence",
 )
 _PUBLIC = ("id", "title", "length_ms", "source", "labeled", "moments")
 
@@ -204,12 +205,24 @@ def _ensure_moments(database: Any, take: dict) -> list[dict]:
     """The kept moments, or the first computation when none are kept yet."""
     stored = _moments(database, take)
     if stored:
+        _keep_causes(database, take, stored)
         return stored
     fresh = _pick(database, take)
     if not fresh:
         return []
     _keep_moments(database, take, fresh)
-    return _moments(database, take) or fresh
+    kept = _moments(database, take) or fresh
+    _keep_causes(database, take, kept)
+    return kept
+
+
+def _keep_causes(database: Any, take: dict, moments: list[dict]) -> None:
+    """The cause suggestion stays off this page. A miss does not block the label."""
+    try:
+        from services.cause_picker_vv import keep_recording
+        keep_recording(database, take, moments)
+    except Exception:
+        logger.warning("ai page cause pick was not kept take=%s", take.get("id"), exc_info=True)
 
 
 def _keep_moments(database: Any, take: dict, moments: list[dict]) -> None:
