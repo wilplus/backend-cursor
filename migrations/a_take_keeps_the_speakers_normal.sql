@@ -89,12 +89,13 @@ BEGIN
     IF n_samples < 1 THEN
         RAISE EXCEPTION 'take voice contribution was not counted';
     END IF;
-    -- The same owner check the chat writer uses, before a row can be created.
-    -- A late analysis must not rebuild the baseline during an account erasure.
-    IF step = 1 AND NOT public.owner_chat_may_write_v1(p_owner) THEN
-        RETURN false;
-    END IF;
     IF step = 1 THEN
+        -- The same owner check the chat writer uses, before a row can be created.
+        -- A late analysis must not rebuild the baseline during an account erasure.
+        -- Kept inside this branch so a subtraction does not require the function.
+        IF NOT public.owner_chat_may_write_v1(p_owner) THEN
+            RETURN false;
+        END IF;
         INSERT INTO public.user_vv_baseline (user_id) VALUES (speaker) ON CONFLICT (user_id) DO NOTHING;
     END IF;
     SELECT * INTO baseline FROM public.user_vv_baseline WHERE user_id = speaker FOR UPDATE;
