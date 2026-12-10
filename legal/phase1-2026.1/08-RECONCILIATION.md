@@ -71,10 +71,10 @@ number would now resolve to unrelated copy. The convention is the one
 - `src/app/privacy/page.tsx:307` and `src/app/terms/page.tsx:289`, both at
   `wilplus/frontend-cursor` commit `9f74075`, say the voice inference is
   *"opt-in and off by default"*. It is not.
-  `services/voice_confidence.py:256` — `enabled()` — returns true when
+  `services/voice_confidence.py:258` — `enabled()` — returns true when
   `VOICE_CONFIDENCE_ENABLED` is unset, so computation is **on by default**.
   (Only *ranking* is off by default, behind a different flag:
-  `services/voice_confidence.py:248`, `ranking_enabled()`.)
+  `services/voice_confidence.py:250`, `ranking_enabled()`.)
   *Removed from the live site in `f460788`.*
 - `src/app/privacy/page.tsx:265` and `:462`, at commit `162b340`, assert OpenAI
   **zero data retention**. ZDR is a per-organisation approved application, not a

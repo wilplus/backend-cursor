@@ -52,8 +52,8 @@ SELECT COUNT(DISTINCT user_id) FROM intervention_decisions;
 ```bash
 # 4. Is the inference actually running in prod? Boot log, NOT the dashboard.
 #    Unset => ON: `os.getenv("VOICE_CONFIDENCE_ENABLED") or "1"` in enabled(),
-#    services/voice_confidence.py:256 (def at :252). The RANKING flag is the
-#    other one and defaults OFF: ranking_enabled(), :248 (def at :243).
+#    services/voice_confidence.py:258 (def at :254). The RANKING flag is the
+#    other one and defaults OFF: ranking_enabled(), :250 (def at :245).
 railway logs --service web    | grep -i VOICE_CONFIDENCE
 railway logs --service worker | grep -i VOICE_CONFIDENCE
 ```
