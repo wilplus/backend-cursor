@@ -123,7 +123,12 @@ REAL_TAKE_INSTRUCTION_SURFACE = "real_take_instruction"
 SPEC_REAL_TAKE_INSTRUCTION = LLMSpec(
     model=CHEAP_MODEL, temperature=0.25, max_tokens=100, timeout_seconds=8.0,
 )
-"""N727/N736: Mistral writes one instruction for the Picker's exact exercise."""
+"""N727/N736: one instruction for the Picker's exact exercise.
+
+The spec names CHEAP_MODEL, but REAL_TAKE_INSTRUCTION_SURFACE is routed to
+Mistral (services.chat_provider.resolve_chat_target), which sends
+Config.MISTRAL_MODEL, not gpt-4o-mini.
+"""
 
 SPEC_SPEAKING_COACH_TAKE = LLMSpec(
     model=STRONG_MODEL, temperature=0.25, max_tokens=320,
