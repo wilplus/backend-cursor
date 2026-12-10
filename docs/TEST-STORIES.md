@@ -443,7 +443,7 @@ golden eval set. Do not edit by hand: change the test or the eval, then run the 
 
 `tests/test_ai_page.py` · Story
 
-- : Confirm keeps one row and the next read is that answer. No keeps a no. Skip keeps nothing. The page never receives a measure or a suggestion. Erasing a Take reaches the labels. A changed answer is a new row.
+- : Confirm keeps one row and the next read is that answer. No keeps a no. Skip keeps nothing. The page never receives a measure or a suggestion. Erasing a Take reaches the labels. A changed answer is a new row. A labeled moment stays after the speaker's baseline changes.
 
 ### As a speaker practising, I want an AI clip of my own voice saying my own words with one improvement, never shown if it fails its check, and fully deleted when I ask, so that I hear a believable better version and keep control of my voice.
 

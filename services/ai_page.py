@@ -2,10 +2,11 @@
 the founder's labels.
 
 A Take is listed when the Waiting Room would accept it and its speaker holds
-the training yes. An upload is listed once its analysis is ready. The page
-never receives a score, a pattern, or a suggested cause. Skip writes nothing.
-No ends the moment. Yes keeps the fragment and the cause. A changed answer is
-a new row; the newest wins.
+the training yes. An upload is listed once its analysis is ready. The moments
+are kept the first time a recording is opened, and every later read uses those.
+The page never receives a score, a pattern, or a suggested cause. Skip writes
+nothing. No ends the moment. Yes keeps the fragment and the cause. A changed
+answer is a new row; the newest wins.
 """
 from __future__ import annotations
 
@@ -23,6 +24,7 @@ from services.training_import_request import start_training_import
 logger = logging.getLogger(__name__)
 
 TABLE = "ai_page_labels"
+MOMENTS = "ai_page_moments"
 _CAUSE = {
     "breath/pause": "breath_and_pause",
     "hard word": "hard_word",
@@ -51,7 +53,7 @@ def open_recording(database: Any, recording_id: str) -> dict:
     session = _visible(database, recording_id)
     if not session:
         raise Refusal("NOT_FOUND", None, 404)
-    moments = _moments(database, session)
+    moments = _ensure_moments(database, session)
     labels = _latest(database, str(session["id"]))
     url, duration = _playback(database, session)
     if not duration:
@@ -180,6 +182,52 @@ def _visible(database: Any, recording_id: str) -> dict | None:
 
 
 def _moments(database: Any, take: dict) -> list[dict]:
+    """Moments already kept for this recording. The list never computes them."""
+    rows = _rows(_table(database, MOMENTS).select(
+        "moment_id,start_ms,end_ms,rules_version").eq("take_id", str(take["id"])))
+    found = []
+    for row in rows:
+        moment_id = str(row.get("moment_id") or "")
+        if not moment_id:
+            continue
+        found.append({
+            "id": moment_id,
+            "start_ms": int(row["start_ms"]),
+            "end_ms": int(row["end_ms"]),
+            "rules": str(row.get("rules_version") or moment_picker_vv.RULES_VERSION),
+        })
+    found.sort(key=lambda moment: (moment["start_ms"], moment["id"]))
+    return found
+
+
+def _ensure_moments(database: Any, take: dict) -> list[dict]:
+    """The kept moments, or the first computation when none are kept yet."""
+    stored = _moments(database, take)
+    if stored:
+        return stored
+    fresh = _pick(database, take)
+    if not fresh:
+        return []
+    _keep_moments(database, take, fresh)
+    return _moments(database, take) or fresh
+
+
+def _keep_moments(database: Any, take: dict, moments: list[dict]) -> None:
+    """Insert once. A row already kept for this rules version stays as it is."""
+    _table(database, MOMENTS).upsert([
+        {
+            "take_id": str(take["id"]),
+            "recording_id": str(take["recording_id"]) if take.get("recording_id") else None,
+            "moment_id": moment["id"],
+            "start_ms": moment["start_ms"],
+            "end_ms": moment["end_ms"],
+            "rules_version": moment["rules"],
+        }
+        for moment in moments
+    ], on_conflict="take_id,moment_id,rules_version", ignore_duplicates=True).execute()
+
+
+def _pick(database: Any, take: dict) -> list[dict]:
     """Trembling moments in time order. The picker's score stays here."""
     snippets = _snippets(database, take)
     suites = _suites(snippets)

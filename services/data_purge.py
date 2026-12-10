@@ -36,20 +36,21 @@ RESOLVER_VERSION = "phase1-purge-resolver-v4"
 _REAL_TAKE_REVIEW_CONTRACTS = {
     "account": (
         "81f8f9407f68e12dadc6aa491666f58a37f1f70fe02bc89c5403731f161e37e6",
-        "c7eaff0dea19caf4928e5f1d573954d56182ec1b4198651b76ea0244fdf3244a",
+        "8db07e805ebb325262434857d2d0867c72761990cd2b86a3f6c6163364b8ff95",
     ),
     "project": (
         "1880f99ec6fc023a6f491dea5f240094575bda03fd25dd1f493ba5db52a57f8e",
-        "cbf3c5af982bf6afba487c038b60a6b1cbee2d1402dccef0d19f14216c153db7",
+        "acbc078d17ef592674196a3f4fdb6cdff0428991f0e60abbbe3d1cd1beb7897b",
     ),
 }
-#: The hash that was current after the review table and before ai_page_labels.
-#: A purge already frozen on it can finish; a new seal on it cannot.
+#: The hash that was current after the review table and before the AI page
+#: tables. A purge already frozen on it can finish; a new seal on it cannot.
 _AI_PAGE_LABEL_SEALS = {
     "account": "069c77414945be8a68b709a2e0a1c74f0f1979b54ba2d4867cef39ff0298b823",
     "project": "63b13e15f70897ce7d45ddc13001ed5eaf8f8937d753742b59a94ce753cfb93d",
 }
 _LABELS_RELATION = "ai_page_labels"
+_MOMENTS_RELATION = "ai_page_moments"
 _REVIEW_RELATION = "real_take_reviews"
 
 
@@ -57,11 +58,11 @@ def legacy_additions(scope: str, frozen_hash: str, current_hash: str) -> tuple[s
     """Relations added since a frozen seal, or None when that seal cannot finish."""
     contract = _REAL_TAKE_REVIEW_CONTRACTS.get(scope)
     if contract == (frozen_hash, current_hash):
-        return (_LABELS_RELATION, _REVIEW_RELATION)
+        return (_MOMENTS_RELATION, _LABELS_RELATION, _REVIEW_RELATION)
     if frozen_hash and (frozen_hash, current_hash) == (
         _AI_PAGE_LABEL_SEALS.get(scope), current_hash,
     ):
-        return (_LABELS_RELATION,)
+        return (_MOMENTS_RELATION, _LABELS_RELATION)
     return None
 
 #: The target kinds `freeze_phase1_purge_inventory_v4` accepts; it files any
@@ -791,6 +792,12 @@ class DataPurgeOrchestrator:
             }).execute().data
             if proof is not True:
                 raise RuntimeError("PURGE_AI_PAGE_LABEL_SCOPE_NOT_EMPTY")
+        if _MOMENTS_RELATION in added:
+            proof = self.client.rpc("prove_ai_page_moments_absent_v1", {
+                "p_purge_request_id": purge_request_id,
+            }).execute().data
+            if proof is not True:
+                raise RuntimeError("PURGE_AI_PAGE_MOMENT_SCOPE_NOT_EMPTY")
 
     def _assert_frozen_contract(
         self, manifest: Mapping[str, Any], purge_request_id: str,

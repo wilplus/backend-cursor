@@ -402,9 +402,11 @@ O8 -> test_the_first_takes_goodbye_says_so_on_any_device
 O9 -> test_the_visit_reads_the_keys_it_needs_not_the_words","Founder 2026-10-20: ""one action at a time""; 2026-10-31 (N294): ""No call to action means that there is no push"", ""the next time you come and open the app ask the settings questions""."
 tests/test_ai_page.py,Story,": The founder labels a real trembling moment, and the answer stays with the Take.",": Confirm keeps one row and the next read is that answer. No keeps a no.
 Skip keeps nothing. The page never receives a measure or a suggestion.
-Erasing a Take reaches the labels. A changed answer is a new row.",": test_confirm_keeps_one_row, test_no_keeps_a_no_row, test_skip_keeps_nothing,
+Erasing a Take reaches the labels. A changed answer is a new row.
+A labeled moment stays after the speaker's baseline changes.",": test_confirm_keeps_one_row, test_no_keeps_a_no_row, test_skip_keeps_nothing,
 test_a_changed_answer_is_a_new_row_and_the_newest_wins,
 test_the_review_payload_carries_no_measure_and_no_suggestion,
+test_labels_and_moments_survive_a_baseline_change,
 test_erasing_a_take_reaches_its_labels.",
 tests/test_ai_voice.py,Story,"As a speaker practising, I want an AI clip of my own voice saying my own words with one improvement, never shown if it fails its check, and fully deleted when I ask, so that I hear a believable better version and keep control of my voice.","O1  One problem is picked against my own usual (or the default), and the
 sentence under the clip names it in words, with no numbers. As the

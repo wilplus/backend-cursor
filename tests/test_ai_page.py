@@ -3,9 +3,11 @@ STORY: The founder labels a real trembling moment, and the answer stays with the
 OUTCOME: Confirm keeps one row and the next read is that answer. No keeps a no.
     Skip keeps nothing. The page never receives a measure or a suggestion.
     Erasing a Take reaches the labels. A changed answer is a new row.
+    A labeled moment stays after the speaker's baseline changes.
 PROVES: test_confirm_keeps_one_row, test_no_keeps_a_no_row, test_skip_keeps_nothing,
     test_a_changed_answer_is_a_new_row_and_the_newest_wins,
     test_the_review_payload_carries_no_measure_and_no_suggestion,
+    test_labels_and_moments_survive_a_baseline_change,
     test_erasing_a_take_reaches_its_labels.
 """
 import json
@@ -35,23 +37,32 @@ class _Result:
 class _Store:
     def __init__(self):
         self.rows = []
+        self.moments = []
         self.client = self
 
     def table(self, name):
-        assert name == ai_page.TABLE
-        return _Query(self)
+        if name == ai_page.TABLE:
+            return _Query(self, self.rows, "label")
+        if name == ai_page.MOMENTS:
+            return _Query(self, self.moments, "moment")
+        raise AssertionError(name)
 
 
 class _Query:
-    def __init__(self, store):
+    def __init__(self, store, rows, kind):
         self.store = store
-        self.rows = list(store.rows)
+        self.kind = kind
+        self.rows = list(rows)
         self.pending = None
 
     def insert(self, payload):
         self.pending = dict(payload)
-        self.pending["labeled_at"] = f"{len(self.store.rows):08d}"
-        self.pending["id"] = f"row-{len(self.store.rows)}"
+        return self
+
+    def upsert(self, payload, *, on_conflict, ignore_duplicates):
+        assert on_conflict == "take_id,moment_id,rules_version"
+        assert ignore_duplicates is True
+        self.pending = payload
         return self
 
     def select(self, *_fields):
@@ -62,10 +73,26 @@ class _Query:
         return self
 
     def execute(self):
-        if self.pending is not None:
-            self.store.rows.append(self.pending)
-            return _Result([self.pending])
-        return _Result(self.rows)
+        target = self.store.rows if self.kind == "label" else self.store.moments
+        if self.pending is None:
+            return _Result(self.rows)
+        batch = self.pending if isinstance(self.pending, list) else [self.pending]
+        kept = []
+        for item in batch:
+            row = dict(item)
+            if self.kind == "label":
+                row["labeled_at"] = f"{len(target):08d}"
+                row["id"] = f"row-{len(target)}"
+                target.append(row)
+            else:
+                key = (row["take_id"], row["moment_id"], row["rules_version"])
+                if any((have["take_id"], have["moment_id"], have["rules_version"]) == key
+                       for have in target):
+                    continue
+                row["computed_at"] = "kept"
+                target.append(row)
+            kept.append(row)
+        return _Result(kept)
 
 
 def _page(monkeypatch, store=None):
@@ -160,6 +187,68 @@ def test_the_review_payload_carries_no_measure_and_no_suggestion(monkeypatch):
     }]
 
 
+def test_labels_and_moments_survive_a_baseline_change(monkeypatch):
+    snippets = [
+        {"id": "m1", "start_offset_ms": 41000, "duration_ms": 14000,
+         "metrics": {"vv": {"vocal": {}}}},
+        {"id": "m2", "start_offset_ms": 70000, "duration_ms": 8000,
+         "metrics": {"vv": {"vocal": {}}}},
+    ]
+    baseline = {"version": 1}
+    calls = {"n": 0}
+
+    def pick(_suites, _examples, loaded):
+        calls["n"] += 1
+        chosen = "m1" if loaded["version"] == 1 else "m2"
+        return {
+            "rules": "vv-picker-1",
+            "suggestions": {chosen: {"pattern": "rushing", "score": 0.8, "cues": ["pace"]}},
+        }
+
+    class Database(_Store):
+        def get_snippets_by_session(self, *_args, **_kwargs):
+            return snippets
+
+    monkeypatch.setattr(ai_page.moment_picker_vv, "for_recording", pick)
+    monkeypatch.setattr(ai_page, "_visible", lambda *_args: dict(SESSION))
+    monkeypatch.setattr(ai_page, "_playback", lambda *_args: (None, 134000))
+    monkeypatch.setattr(ai_page.acted_examples, "listing", lambda *_args: {"recordings": []})
+    monkeypatch.setattr(ai_page.vv_baseline, "load", lambda *_args: dict(baseline))
+    database = Database()
+    monkeypatch.setattr(ai_page, "_ready_takes", lambda _database: [
+        ai_page._counted(database, dict(SESSION), "internal", "Take 4")])
+    monkeypatch.setattr(ai_page, "_ready_uploads", lambda _database: [])
+
+    listed = ai_page.recordings(database)
+    assert listed["recordings"][0]["moments"] == 0
+    assert calls["n"] == 0
+
+    opened = ai_page.open_recording(database, SESSION["id"])
+    assert calls["n"] == 1
+    assert opened["moments"][0]["id"] == "m1"
+    assert opened["moments"][0]["start_ms"] == 41000
+    ai_page.save_label(database, "founder", SESSION["id"], _yes("breath/pause"))
+
+    baseline["version"] = 2
+    again = ai_page.open_recording(database, SESSION["id"])
+    page = ai_page.recordings(database)
+    assert calls["n"] == 1
+    assert [moment["id"] for moment in again["moments"]] == ["m1"]
+    assert again["moments"][0]["cause"] == "breath_and_pause"
+    assert again["moments"][0]["start_ms"] == 41000
+    assert page["recordings"][0]["moments"] == 1
+    assert page["recordings"][0]["labeled"] == 1
+    assert [row["moment_id"] for row in database.moments] == ["m1"]
+    assert database.moments[0]["recording_id"] == "rec"
+    with pytest.raises(Refusal):
+        ai_page.save_label(database, "founder", SESSION["id"], {
+            "moment_id": "m2", "trembling": "yes", "cause": "searching",
+            "fragment_start_ms": 71000, "fragment_end_ms": 76000,
+        })
+    assert len(database.rows) == 1
+    assert calls["n"] == 1
+
+
 def test_a_take_without_the_training_yes_stays_off_the_page(monkeypatch):
     class _Chain:
         def order(self, *_args, **_kwargs):
@@ -225,9 +314,12 @@ def test_upload_uses_the_profile_language_and_stops_without_one(monkeypatch):
 
 def test_erasing_a_take_reaches_its_labels():
     item = dependency_by_code("ai_page_labels_by_take")
-    assert item is not None
+    moments = dependency_by_code("ai_page_moments_by_take")
+    assert item is not None and moments is not None
     assert (item.relation, item.selector_column, item.locator_kind, item.disposition) == (
         "ai_page_labels", "take_id", "take", "delete")
+    assert (moments.relation, moments.selector_column, moments.locator_kind, moments.disposition) == (
+        "ai_page_moments", "take_id", "take", "delete")
 
 
 def test_a_seal_from_before_the_labels_can_finish():
@@ -235,6 +327,7 @@ def test_a_seal_from_before_the_labels_can_finish():
     assert project_placement_sha256() == _REAL_TAKE_REVIEW_CONTRACTS["project"][1]
     current = _REAL_TAKE_REVIEW_CONTRACTS["account"][1]
     assert legacy_additions("account", _REAL_TAKE_REVIEW_CONTRACTS["account"][0], current) == (
-        "ai_page_labels", "real_take_reviews")
-    assert legacy_additions("account", _AI_PAGE_LABEL_SEALS["account"], current) == ("ai_page_labels",)
+        "ai_page_moments", "ai_page_labels", "real_take_reviews")
+    assert legacy_additions("account", _AI_PAGE_LABEL_SEALS["account"], current) == (
+        "ai_page_moments", "ai_page_labels")
     assert legacy_additions("account", "other", current) is None

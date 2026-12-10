@@ -1,6 +1,8 @@
--- The founder's answer on one trembling moment (the AI page).
+-- The founder's answer on one trembling moment (the AI page), and the
+-- moments the page showed the first time that recording was opened.
 -- A changed answer is a new row. The newest row wins. Skip writes nothing.
 -- The cause is text, not a closed list, so a later cause needs no migration.
+-- A later rules version may add its own moment rows. It does not replace these.
 -- Nothing here is dropped.
 SET LOCAL lock_timeout = '5s';
 
@@ -122,3 +124,64 @@ REVOKE ALL ON FUNCTION public.block_ai_page_label_during_purge() FROM PUBLIC, an
 CREATE OR REPLACE TRIGGER block_ai_page_label_during_purge
     BEFORE INSERT ON public.ai_page_labels
     FOR EACH ROW EXECUTE FUNCTION public.block_ai_page_label_during_purge();
+
+-- The moments shown for one recording. Insert once. The same pre-page seals
+-- predate this table, because it ships with the labels.
+CREATE TABLE IF NOT EXISTS public.ai_page_moments (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    take_id uuid NOT NULL REFERENCES public.v2_sessions(id) ON DELETE CASCADE,
+    -- The catalog lists a table that carries recording_id. take_id is not scanned.
+    recording_id uuid,
+    moment_id text NOT NULL CHECK (btrim(moment_id) <> ''),
+    start_ms integer NOT NULL CHECK (start_ms >= 0),
+    end_ms integer NOT NULL CHECK (end_ms > start_ms),
+    rules_version text NOT NULL CHECK (btrim(rules_version) <> ''),
+    computed_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (take_id, moment_id, rules_version)
+);
+ALTER TABLE public.ai_page_moments ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.ai_page_moments FROM PUBLIC, anon, authenticated, service_role;
+GRANT SELECT, INSERT, DELETE ON public.ai_page_moments TO service_role;
+
+CREATE OR REPLACE FUNCTION public.prove_ai_page_moments_absent_v1(p_purge_request_id uuid)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
+AS $$
+    SELECT EXISTS (
+        SELECT 1 FROM public.data_purge_inventory_manifests m
+        WHERE m.purge_request_id = p_purge_request_id
+          AND public.is_pre_ai_page_label_manifest(
+              m.resolver_version, m.dependency_manifest_sha256)
+          AND NOT EXISTS (
+              SELECT 1 FROM public.ai_page_moments l
+              WHERE (m.subject_graph->'take_ids') ? l.take_id::text
+          )
+    )
+$$;
+REVOKE ALL ON FUNCTION public.prove_ai_page_moments_absent_v1(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.prove_ai_page_moments_absent_v1(uuid) TO service_role;
+
+-- A purge already frozen without this table must not gain a moment.
+CREATE OR REPLACE FUNCTION public.block_ai_page_moment_during_purge()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
+AS $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM public.data_purge_inventory_manifests m
+        JOIN public.data_purge_requests d ON d.id = m.purge_request_id
+        WHERE d.state <> 'done'
+          AND public.is_pre_ai_page_label_manifest(
+              m.resolver_version, m.dependency_manifest_sha256)
+          AND (m.subject_graph->'take_ids') ? NEW.take_id::text
+    ) THEN
+        RETURN NULL;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.block_ai_page_moment_during_purge() FROM PUBLIC, anon, authenticated, service_role;
+CREATE OR REPLACE TRIGGER block_ai_page_moment_during_purge
+    BEFORE INSERT ON public.ai_page_moments
+    FOR EACH ROW EXECUTE FUNCTION public.block_ai_page_moment_during_purge();
+
+NOTIFY pgrst, 'reload schema';
