@@ -18669,3 +18669,24 @@ No migration. The rules: [`docs/DB-TRANSACTIONS.md`](docs/DB-TRANSACTIONS.md), c
 8. dev.willpowerlab.com stays as it is. The P5 speaker side (backend pull request #2229) continues.
 
 No migration, no new provider call, no new fixed line. The rules: frontend [`docs/flows/feedback-walk-and-chat.md`](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md), changed by the pull requests that build it.
+
+**N789 · The tremble target: contrast, then the writer, then the special, and the chooser learns from the baseline** (founder, design chat, 11 December 2026, two sheets: "this is how I want it to work on the admin side and the chat side"). Extends N780, N781, N782 and N785. This is the target. It does not turn phase 2 on, and it does not change a screen.
+
+The chat sheet, top to bottom:
+
+1. **Record or upload.** Slides or no slides. Both go on.
+2. **Contrast.** He bracketed the two groups as contrast studies. The chat shows the 3 most steady moments under "Look, your steady moments:" and the 3 most jittery moments under "Look, your jittery moments". One line in each group is marked "practice this".
+3. **A writer-based intervention.**
+4. **The speaker records.**
+5. **A special intervention.**
+6. **The speaker records.**
+7. **The end on the sheet.** The voice is jitter-free. The Ideal Text marks in orange the fragments where the jitter improved.
+
+The admin sheet:
+
+1. **Manual, trained by the founder.** The trembling function is a logistic regression. The cause function is a logistic regression. The writer is Mistral, with his examples for fine tuning.
+2. **Automatic.** The chooser is a logistic regression. It asks whether the new recording is closer to the baseline without trembling. That answer trains the chooser, and the same answer goes up to the trembling function. The other outcome of the chooser is unknown, or not trembling.
+
+What stays until a pull request builds this sheet: the phase 1 ladder, the one support in the existing bubble, the Rewrite cards, and the Ideal Text as it is. The orange marks change a locked screen, so the commit that draws them carries the founder approval. The headings above are the words on his sheet.
+
+No migration. No rules page until that build. The build changes the Speaking Coach plan, the feedback walk, and the Ideal Text page.
