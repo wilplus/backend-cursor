@@ -18656,3 +18656,16 @@ No migration. The rules: [`docs/SPEC-training-corpus-and-project-purge.md`](docs
 Why: Supabase's API writes a log line for every request and counts every reply as egress. On 10 December 2026 the project was over the Free plan's log ingestion (4.19 of 1 GB) and egress (5.19 of 5 GB) for the 20 November to 20 December cycle, with a restriction announced from 16 December. Queries over a direct connection are not logged one by one, and the pings stop.
 
 No migration. The rules: [`docs/DB-TRANSACTIONS.md`](docs/DB-TRANSACTIONS.md), changed by the pull request that builds it.
+
+**N788 · One Will answers every chat, and knows the support it gave** (founder, the Claude Code chat, 11 December 2026: "one brain, yes to all your votes" and "go with your recommendations"). Extends N734, N780 and N782 to N785. Changes what the speaker's chat reads, not what it shows.
+
+1. **One brain.** The project chat (`services/project_chat.py`) and the general chat (`services/chat_query.py`) answer from one context. The speaker gets the same Will wherever they type, including the contextual questions before the first Take.
+2. **Will knows its own support.** For each Take Will reads the intervention picker's support, the moment's words, the speaker's tries and whether they skipped. This replaces `coach_snippet_drafts` as the chat's feedback moments.
+3. **Never the reasoning.** Will does not read the cause, the founder's labels, any measure or the speaker's normal, and never says a score, number, verdict, cause or emotion word (Never rule 1, AI Act L-11).
+4. **Memory in every chat.** Every chat reads the speaker's memory note and the lookup in their own history (`services/speaker_memory.py`). A try that worked and a skip feed the note, as Take outcomes do.
+5. **Any Take in the project.** The speaker can refer to any Take in this project, by quoting words, naming a place or tapping a clip, not only the last 3. At most 6 passages go into one answer. A recording in another project is reached only through the memory lookup.
+6. **The plain transcript.** The chat reads the transcript, not the Ideal Text. In the MVP only the founder sees the transcript, on dev; the speaker does not.
+7. **No trembling spot:** Praise for a steady line, in Will's words. **A spot Will left:** if the speaker asks, Will answers in words without restarting the ladder.
+8. dev.willpowerlab.com stays as it is. The P5 speaker side (backend pull request #2229) continues.
+
+No migration, no new provider call, no new fixed line. The rules: frontend [`docs/flows/feedback-walk-and-chat.md`](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md), changed by the pull requests that build it.
