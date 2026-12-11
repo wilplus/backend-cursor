@@ -18678,7 +18678,7 @@ No migration, no new provider call, no new fixed line. The rules: frontend [`doc
 4. **Practice.** Tapping Practice turns the row into the speaker's bubble: the playback with its transcript below. Will acknowledges the choice in his own words, then gives Coaching, with or without a Rephrase, written by Mistral (the intervention picker's writer) and shown at once, without waiting for a review.
 5. **No limits.** The speaker may practise any moment, any number of times. Each try is their bubble with playback and transcript; Will answers with Praise when it is steadier and with more coaching when it is not, never "worse". This replaces, for the speaker, one support per Take, at most three per spot, the hold and the 1 in 10 control (N782, N785).
 6. **Text.** The speaker can type to Will in the composer; the composer has no mic.
-7. **Approved words:** "Practice", "Try this line again", "Back to the moments ›" and "Message Will".
+7. **Approved words:** "Practice", "Try this line again" and "Message Will". To pick another moment, the speaker scrolls up to the rows; there is no "Back to the moments" link.
 8. **The chat's ⋯ menu:** archive the chat and rename it. **The ☰ menu:** Settings, Tokens (opens the pricing page; it does not work in the iPhone app yet, a bug to fix), Sign out, and Languages (Polish, English). **Removed:** Profile, with editing the photo and description, and the AI models (making them public, archiving, downloading their data).
 9. **Hidden from the speaker:** principles, emoji taps, slides, the Ideal Text page, coaches, calendar and booking, the plan, Confident Voice and every feature not named here. They are hidden first and removed later, one per pull request.
 
