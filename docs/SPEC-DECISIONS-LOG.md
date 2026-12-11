@@ -18669,3 +18669,17 @@ No migration. The rules: [`docs/DB-TRANSACTIONS.md`](docs/DB-TRANSACTIONS.md), c
 8. dev.willpowerlab.com stays as it is. The P5 speaker side (backend pull request #2229) continues.
 
 No migration, no new provider call, no new fixed line. The rules: frontend [`docs/flows/feedback-walk-and-chat.md`](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md), changed by the pull requests that build it.
+
+**N790 · The app is one limited chat: record, the moments, practise each one** (founder, the Claude Code chat, 11 December 2026, with the founder's sketch and app map: "it will be a chat still just very limited", "approved", and the map of the app "that's the whole architecture of the app so far"). Narrows N782 to N785 and N788 for the speaker. dev.willpowerlab.com does not change. Design: <https://claude.ai/artifact/Wy1ctwLPZygFeiR8mpMnt4>, the artboards "A new chat" and "Will's chat, limited".
+
+1. **Today's chat design stays; its functions are limited.** No new look.
+2. **Recording.** A new chat shows the record button in the middle of the screen. After the first recording, a record button sits under each coaching bubble, labelled "Try this line again". The composer's attach uploads a recording only. No slides upload.
+3. **The moments.** After a Take, Will's chat lists its moments as rows, shakiest first, in the order the founder's labels and the tremble check give. Each row has play, the words and "Practice". No emoji, no score, no number.
+4. **Practice.** Tapping Practice turns the row into the speaker's bubble: the playback with its transcript below. Will acknowledges the choice in his own words, then gives Coaching, with or without a Rephrase, written by Mistral (the intervention picker's writer) and shown at once, without waiting for a review.
+5. **No limits.** The speaker may practise any moment, any number of times. Each try is their bubble with playback and transcript; Will answers with Praise when it is steadier and with more coaching when it is not, never "worse". This replaces, for the speaker, one support per Take, at most three per spot, the hold and the 1 in 10 control (N782, N785).
+6. **Text.** The speaker can type to Will in the composer; the composer has no mic.
+7. **Approved words:** "Practice", "Try this line again", "Back to the moments ›" and "Message Will".
+8. **The chat's ⋯ menu:** archive the chat and rename it. **The ☰ menu:** Settings, Tokens (opens the pricing page; the founder notes it does not work in the mobile app), Sign out, and Languages (Polish, English). **Removed:** Profile, with editing the photo and description, and the AI models (making them public, archiving, downloading their data).
+9. **Hidden from the speaker:** principles, emoji taps, slides, the Ideal Text page, coaches, calendar and booking, the plan, Confident Voice and every feature not named here. They are hidden first and removed later, one per pull request.
+
+No migration. The rules: frontend [`docs/flows/feedback-walk-and-chat.md`](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md), changed by the pull requests that build it.
