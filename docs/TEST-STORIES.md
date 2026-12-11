@@ -2773,6 +2773,7 @@ golden eval set. Do not edit by hand: change the test or the eval, then run the 
 - **O3** An Ideal Text that cannot be confirmed fails for good without re-queueing, and the Take is marked so.
 - **O4** Sending the same recording twice reuses the job already running, and a new job carries the current take contract.
 - **O5** An abandoned job that used up its tries is marked failed, and so is its Take; a manual retry re-queues the same job with its audio kept.
+- **O6** The sweep recovers stuck jobs on every run, while the erasure and retention passes run once an interval, not every minute.
 
 *Why:* Never-rule 3: a delayed re-queue waited 6 min 53 s in production.
 

@@ -2965,7 +2965,9 @@ re-queueing, and the Take is marked so.
 O4  Sending the same recording twice reuses the job already running, and a
 new job carries the current take contract.
 O5  An abandoned job that used up its tries is marked failed, and so is
-its Take; a manual retry re-queues the same job with its audio kept.","O1 -> RunProcessingJobGuardTests::test_completed_job_redelivery_is_noop,
+its Take; a manual retry re-queues the same job with its audio kept.
+O6  The sweep recovers stuck jobs on every run, while the erasure and
+retention passes run once an interval, not every minute.","O1 -> RunProcessingJobGuardTests::test_completed_job_redelivery_is_noop,
 RunProcessingJobGuardTests::test_pre_hotfix_noncanary_job_reaches_the_runner
 O2 -> RunProcessingJobGuardTests::test_failed_run_releases_and_requeues_at_once,
 RunProcessingJobGuardTests::test_a_failed_attempt_log_line_names_the_refusal_code_and_its_cause
@@ -2974,7 +2976,8 @@ RunProcessingJobGuardTests::test_ideal_text_retry_unexpected_failure_stays_in_sp
 O4 -> EnqueueSessionRecordingJobTests::test_dedup_conflict_collapses_onto_active_twin,
 EnqueueSessionRecordingJobTests::test_registered_job_declares_the_canonical_attempt_contract
 O5 -> SweeperTests::test_exhausted_orphan_goes_terminal,
-ManualProcessingRetryTests::test_requeues_the_existing_failed_job_and_preserves_its_payload",Never-rule 3: a delayed re-queue waited 6 min 53 s in production.
+ManualProcessingRetryTests::test_requeues_the_existing_failed_job_and_preserves_its_payload
+O6 -> SweeperTests::test_recovery_runs_every_sweep_and_upkeep_once_an_interval",Never-rule 3: a delayed re-queue waited 6 min 53 s in production.
 tests/test_processing_progress.py,Story,"As a speaker waiting for my take, I want the progress bar to move on real work and the messages to talk about my take, never a score, so that the wait feels alive and honest.","O1  Each stage the run's ledger starts moves the bar once, in run order,
 to a strictly higher point between the job's first (5) and last (90)
 coarse emits; a finished stage does not move it again.
