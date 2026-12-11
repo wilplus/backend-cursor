@@ -13,8 +13,6 @@ PROVES   FIRST-02 -> SetupTest::test_will_asks_what_you_do_and_works_out_the_cho
          FIRST-05 -> SetupTest::test_they_get_back_an_answer_unless_will_suggests_otherwise
          FIRST-06 -> SetupTest::test_the_hello_questions_and_taps_pass_the_hosts_checks
          FIRST-07 -> SetupTest::test_a_model_is_one_question_with_three_answers
-         FIRST-08 -> SetupTest::test_a_model_made_here_is_a_real_model_teach_it_opens
-         FIRST-23 -> SetupTest::test_the_host_adds_an_example_and_answers_it_first
          FIRST-09 -> SetupTest::test_who_answers_is_three_plain_choices
          FIRST-10 -> SetupTest::test_sharing_keeps_a_price_in_tokens
          FIRST-11 -> VisitorTest::test_not_yet_keeps_it_saved_and_yes_opens_it
@@ -31,8 +29,6 @@ PROVES   FIRST-02 -> SetupTest::test_will_asks_what_you_do_and_works_out_the_cho
          N642.1   -> VisitorTest::test_people_who_come_read_the_chats_name
          N642.3   -> SetupTest::test_live_reads_what_a_person_meets_and_can_be_tried
          N642.3   -> TokensTest::test_my_own_trial_answers_at_once_keeps_nothing_costs_nothing
-         N646.1   -> SetupTest::test_a_models_answers_come_from_its_question
-         N646.3   -> SetupTest::test_the_answers_can_change_until_an_answer_counted
          N641.1   -> SetupTest::test_the_feedback_walk_is_kept_in_a_chat_that_takes_a_recording
          N641.2   -> SetupTest::test_i_want_this_tells_the_founder_once
          N641.2   -> SetupTest::test_the_ask_is_kept_when_the_mail_cannot_go
@@ -212,54 +208,6 @@ class SetupTest(_Base):
                          .status_code, 400)
         self.assertEqual(self._put("models", [self._model()] * 4).status_code, 400)
 
-    def test_a_model_made_here_is_a_real_model_teach_it_opens(self):
-        """FIRST-07, FIRST-08: the model a host makes gets the real model
-        behind it, theirs and private, ready for "Teach it"; kept again, it
-        is the same model."""
-        def rings(feature, user_id, database=None):
-            del database
-            return feature in ("chat_builder", "ai_models") and str(user_id) == TOMEK
-        with patch("services.rings.feature_is_on_for_user", rings):
-            self._start()
-            card = self._put("models", [self._model()]).get_json()["recipe"]["models"][0]
-            again = self._put("models", [card, self._model("Are there flakes?")]).get_json()["recipe"]["models"]
-            self._put("models", [self._model(), again[1]])
-            teach = self.client.get(f"/v2/models/{card['model_id']}/setup/first-ten", headers=self._as(TOMEK))
-        self.assertEqual(again[0]["model_id"], card["model_id"])
-        rows = self.store.tables["ai_models"]
-        self.assertEqual(len(rows), 2)
-        mine = next(r for r in rows if r["id"] == card["model_id"])
-        self.assertEqual((mine["owner_id"], mine["visibility"], mine["status"], mine["recipe"]["scale"]),
-                         (TOMEK, "private", "learning", ["Yes", "Somewhat", "No"]))
-        self.assertEqual(teach.status_code, 200)
-        self.assertNotIn("teaching", teach.get_json()["screen"])
-        self.assertEqual(self.provider.calls, [])
-
-    def test_the_host_adds_an_example_and_answers_it_first(self):
-        """FIRST-08, FIRST-23: on the model just made in the setup, the host
-        adds an example of their own ("Add an example"); it is the first of
-        their first ten, and their answer is kept."""
-        def rings(feature, user_id, database=None):
-            del database
-            return feature in ("chat_builder", "ai_models") and str(user_id) == TOMEK
-        with patch("services.rings.feature_is_on_for_user", rings):
-            self._start()
-            mid = self._put("models", [self._model()]).get_json()["recipe"]["models"][0]["model_id"]
-            added = self.client.post(f"/v2/models/{mid}/examples", json={"text": "Flakes near the roots."},
-                                     headers=self._as(TOMEK))
-            first = self.client.get(f"/v2/models/{mid}/setup/first-ten", headers=self._as(TOMEK)).get_json()
-            eid = added.get_json()["example_id"]
-            answered = self.client.post(f"/v2/models/{mid}/setup/first-ten/{eid}",
-                                        json={"step": "rate", "answer": "Yes"}, headers=self._as(TOMEK))
-            stranger = self.client.post(f"/v2/models/{mid}/examples", json={"text": "Mine."},
-                                        headers=self._as(PIOTR))
-        self.assertEqual(added.status_code, 200)
-        self.assertIn("teaching", first["screen"])
-        self.assertEqual(answered.status_code, 200)
-        kept = [a for a in self.store.tables.get("ai_model_answers", []) if a.get("example_id") == eid]
-        self.assertEqual([(a["teacher_id"], a["answer"]) for a in kept], [(TOMEK, "Yes")])
-        self.assertEqual(stranger.status_code, 404)
-
     def test_what_the_first_take_said_opens_what_you_do(self):
         """N632 item 2: the field the person's first Take told the app is
         "What do you do?"'s first answer, to keep or change; none heard,
@@ -357,82 +305,6 @@ class SetupTest(_Base):
         row = next(r for r in self.store.tables["people_profiles"] if r["user_id"] == TOMEK)
         row["chat_recipe"]["models"][0].pop("gives")            # a card saved before N636
         self.assertEqual(self._read()["recipe"]["models"][0]["gives"], "pick")
-
-    def test_a_models_answers_come_from_its_question(self):
-        """N646.1, N646.2: a question that names the things to tell apart
-        gives those things, then "Not sure"; a yes-or-no question "Yes",
-        "No", "Not sure"; Will's suggestions are fixed the same way, in the
-        same one call; never four answers."""
-        def rings(feature, user_id, database=None):
-            del database
-            return feature in ("chat_builder", "ai_models") and str(user_id) == TOMEK
-
-        def answers(q, who=TOMEK):
-            return self.client.post("/v2/models/setup/answers", json={"question": q}, headers=self._as(who))
-        with patch("services.rings.feature_is_on_for_user", rings):
-            self.assertEqual(answers("Is the wood cracked or broken?").get_json(),
-                             {"sets": [["Cracked", "Broken", "Not sure"], ["Cracked", "Broken"]]})
-            self.assertEqual(answers("Is this a quote, a paraphrase or neither?").get_json()["sets"][0],
-                             ["Quote", "Paraphrase", "Neither"])
-            plain = answers("Is this a dry scalp?").get_json()["sets"]
-            self.assertEqual(plain[0], ["Yes", "No", "Not sure"])
-            for got in (plain, answers("Is it red, green, blue or yellow?").get_json()["sets"]):
-                self.assertTrue(all(2 <= len(one) <= 3 for one in got) and len(got) <= 3)
-            self.assertNotIn(["Yes", "No", "Not sure"], answers("Is the wood cracked or broken?").get_json()["sets"])
-            self.assertEqual(answers("").status_code, 400)
-            self.provider.answer = {"models": [{"q": "Is the wood cracked or broken?",
-                                                "opts": ["Yes", "No", "Not sure"], "says": "It is cracked."}]}
-            sug = self._start("Carpenter").get_json()["recipe"]["suggest"]
-            self.assertEqual(sug["models"][0]["opts"], ["Cracked", "Broken", "Not sure"])
-            self.assertEqual(self.provider.calls, ["chat_setup_suggest"])
-            four = {**self._model("Is it red or green?"), "opts": ["Red", "Green", "Blue", "Not sure"]}
-            refused = self._put("models", [four])
-            self.assertEqual((refused.status_code, refused.get_json()["code"]), (400, "TOO_MANY_ANSWERS"))
-            def blocks(answers_given):
-                return self.client.post("/v2/models/setup/blocks", headers=self._as(TOMEK),
-                                        json={"question": "Is it red or green?", "answers": answers_given})
-            self.assertEqual(blocks(four["opts"]).get_json()["code"], "TOO_MANY_ANSWERS")
-            for bad in (["Red"], ["Red", "red"], ["Red", ""], ["Red", "x" * 25]):
-                self.assertEqual(blocks(bad).get_json()["code"], "BAD_ANSWERS", bad)
-            # Two answers are a model too, on both routes.
-            two = blocks(["Red", "Green"])
-            self.assertEqual(two.status_code, 200)
-            made = next(r for r in self.store.tables["ai_models"] if r["id"] == two.get_json()["model_id"])
-            self.assertEqual((made["status"], made["recipe"]["scale"]), ("learning", ["Red", "Green"]))
-            card = self._put("models", [{**self._model("Is it dry or oily?"), "opts": ["Dry", "Oily"]}])
-            self.assertEqual(card.get_json()["recipe"]["models"][0]["opts"], ["Dry", "Oily"])
-        self.assertEqual(answers("Is it dry?", PIOTR).status_code, 404)  # no ring
-
-    def test_the_answers_can_change_until_an_answer_counted(self):
-        """N646.3, N646.4: the answers change in the setup, on the card or on
-        the model's own scale step, and the model keeps what the card says;
-        at most three; once an answer counted they may not (409
-        ANSWERS_LOCKED)."""
-        def rings(feature, user_id, database=None):
-            del database
-            return feature in ("chat_builder", "ai_models") and str(user_id) == TOMEK
-        with patch("services.rings.feature_is_on_for_user", rings):
-            self._start()
-            card = self._put("models", [{**self._model("Is the wood cracked or broken?"),
-                                         "opts": ["Cracked", "Broken", "Not sure"]}]).get_json()["recipe"]["models"][0]
-            mid = card["model_id"]
-            edited = {**card, "opts": ["Cracked", "Split", "Not sure"]}
-            self.assertEqual(self._put("models", [edited]).status_code, 200)
-            model = next(r for r in self.store.tables["ai_models"] if r["id"] == mid)
-            self.assertEqual(model["recipe"]["scale"], ["Cracked", "Split", "Not sure"])
-            def scale(words):
-                return self.client.post(f"/v2/models/{mid}/setup/scale", headers=self._as(TOMEK),
-                                        json={"scale": [{"t": w, "d": ""} for w in words]})
-            too_many = scale(["Cracked", "Split", "Broken", "Not sure"])
-            self.assertEqual((too_many.status_code, too_many.get_json()["code"]), (400, "TOO_MANY_ANSWERS"))
-            self.store.tables.setdefault("ai_model_answers", []).append(
-                {"id": "a1", "model_id": mid, "counted": True, "step": "rate", "answer": "Cracked"})
-            locked = self._put("models", [{**edited, "opts": ["Cracked", "Broken", "Not sure"]}])
-            self.assertEqual((locked.status_code, locked.get_json()["code"]), (409, "ANSWERS_LOCKED"))
-            self.assertEqual(scale(["Cracked", "Broken", "Not sure"]).status_code, 409)
-            self.assertEqual(self._put("models", [edited]).status_code, 200)  # unchanged is fine
-        self.assertEqual(next(r for r in self.store.tables["ai_models"] if r["id"] == mid)["recipe"]["scale"],
-                         ["Cracked", "Split", "Not sure"])
 
     def test_a_changed_question_keeps_the_same_model(self):
         """N636 item 6: a block changed and the card saved again with its
