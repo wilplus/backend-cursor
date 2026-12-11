@@ -13,6 +13,8 @@ OUTCOME
       new job carries the current take contract.
   O5  An abandoned job that used up its tries is marked failed, and so is
       its Take; a manual retry re-queues the same job with its audio kept.
+  O6  The sweep recovers stuck jobs on every run, while the erasure and
+      retention passes run once an interval, not every minute.
 PROVES   O1 -> RunProcessingJobGuardTests::test_completed_job_redelivery_is_noop,
                RunProcessingJobGuardTests::test_pre_hotfix_noncanary_job_reaches_the_runner
          O2 -> RunProcessingJobGuardTests::test_failed_run_releases_and_requeues_at_once,
@@ -23,6 +25,7 @@ PROVES   O1 -> RunProcessingJobGuardTests::test_completed_job_redelivery_is_noop
                EnqueueSessionRecordingJobTests::test_registered_job_declares_the_canonical_attempt_contract
          O5 -> SweeperTests::test_exhausted_orphan_goes_terminal,
                ManualProcessingRetryTests::test_requeues_the_existing_failed_job_and_preserves_its_payload
+         O6 -> SweeperTests::test_recovery_runs_every_sweep_and_upkeep_once_an_interval
 WHY      Never-rule 3: a delayed re-queue waited 6 min 53 s in production.
 """
 from __future__ import annotations
@@ -355,6 +358,31 @@ class SweeperTests(unittest.TestCase):
         self.assertEqual(counts["failed"], 1)
         self.assertEqual(fake_db.finishes[-1][1], "failed")
         self.assertEqual(fake_db.states[-1][1], "failed")
+
+    def test_recovery_runs_every_sweep_and_upkeep_once_an_interval(self):
+        flags: set = set()
+
+        class _Flags:
+            def set(self, key, value, nx=False, ex=None):
+                if nx and key in flags:
+                    return None
+                flags.add(key)
+                return True
+
+        fake_q = _FakeQueue()
+        fake_q.get_redis = lambda: _Flags()  # type: ignore[attr-defined]
+        upkeep_runs = []
+        with patch.object(pj, "job_queue", fake_q), \
+                patch.object(pj, "_sweep_upkeep",
+                             lambda max_rows: upkeep_runs.append(1) or {}), \
+                patch.object(pj, "_gather_model_examples", lambda limit: {}):
+            for _ in range(2):
+                fake_db = _FakeDb()
+                fake_db.stale_rows = [_job(status="processing", attempts=3)]
+                with patch.object(pj, "db", fake_db):
+                    counts = pj.sweep_stale_jobs()
+                self.assertEqual(counts["failed"], 1)
+        self.assertEqual(len(upkeep_runs), 1)
 
 
 # ── merged from tests/test_pipeline_job_retry.py (audit Q-T9) ──

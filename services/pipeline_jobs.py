@@ -1196,6 +1196,28 @@ def sweep_stale_jobs(max_rows: int = 100) -> Dict[str, int]:
         logger.warning("pipeline_jobs: orphan sweep failed: %s", e)
         counts["orphans_failed"] = 0
     try:
+        from services.ideal_text_core_snapshot import (
+            sweep_pending_publications,
+        )
+        counts["ideal_text_publications_requeued"] = (
+            sweep_pending_publications(db, limit=max_rows))
+    except Exception as e:
+        logger.warning(
+            "pipeline_jobs: Ideal Text publication sweep failed: %s", e)
+        counts["ideal_text_publications_requeued"] = 0
+    if _upkeep_sweep_due():
+        counts.update(_sweep_upkeep(max_rows))
+    counts.update(_gather_model_examples(min(max_rows, 20)))
+    return counts
+
+
+def _sweep_upkeep(max_rows: int) -> Dict[str, int]:
+    """The erasure and retention passes (UPKEEP_SWEEP_INTERVAL_SECONDS).
+    Each finishes a promise that has its own request-time path, so a few
+    minutes' wait keeps it; none of it is job recovery. Every pass is
+    best-effort and independent of the others."""
+    counts: Dict[str, int] = {}
+    try:
         from services.orphan_audio_cleanup import sweep_phase1_orphan_audio
 
         object_counts = sweep_phase1_orphan_audio(
@@ -1212,16 +1234,6 @@ def sweep_stale_jobs(max_rows: int = 100) -> Dict[str, int]:
         counts["orphan_objects_claimed"] = 0
         counts["orphan_objects_deleted"] = 0
         counts["orphan_objects_failed"] = 0
-    try:
-        from services.ideal_text_core_snapshot import (
-            sweep_pending_publications,
-        )
-        counts["ideal_text_publications_requeued"] = (
-            sweep_pending_publications(db, limit=max_rows))
-    except Exception as e:
-        logger.warning(
-            "pipeline_jobs: Ideal Text publication sweep failed: %s", e)
-        counts["ideal_text_publications_requeued"] = 0
     try:
         # The 30-day practice promise. Unlike the sweeps above it is not
         # recovery work — nothing is stuck. It is the only thing in the system
@@ -1271,7 +1283,6 @@ def sweep_stale_jobs(max_rows: int = 100) -> Dict[str, int]:
         logger.warning("pipeline_jobs: training copy sweep failed: %s", e)
         counts["training_erasure_people"] = 0
     counts["training_review_erasure_people"] = _sweep_real_take_reviews(min(max_rows, 20))
-    counts.update(_gather_model_examples(min(max_rows, 20)))
     return counts
 
 
@@ -1309,6 +1320,14 @@ def _once_per_interval(flag: str, seconds: int) -> bool:
     except Exception:  # noqa: BLE001 -- a flag that cannot be read never stops the work
         logger.warning("pipeline_jobs: sweep flag %s unreadable", flag, exc_info=True)
         return True
+
+
+def upkeep_sweep_interval_seconds() -> int:
+    return max(60, int(config.UPKEEP_SWEEP_INTERVAL_SECONDS))
+
+
+def _upkeep_sweep_due() -> bool:
+    return _once_per_interval("upkeep-sweep:ran", upkeep_sweep_interval_seconds())
 
 
 def _model_sweep_due() -> bool:
@@ -1437,29 +1456,14 @@ def run_sweep_loop(chain_id: Optional[str] = None) -> None:
         # Saturation shows up in the worker's own logs, so "should I add
         # slots?" is answerable without opening SQL. Best-effort — an ops
         # signal must never break recovery.
+        # Every ten minutes, not every run: it reads up to 500 job rows only
+        # to write a log line.
         try:
-            from services.pipeline_health import log_saturation
-            log_saturation()
+            if _once_per_interval("pipeline-health:logged", 600):
+                from services.pipeline_health import log_saturation
+                log_saturation()
         except Exception as he:
             logger.warning("pipeline_jobs: health probe failed: %s", he)
-        try:
-            from services.confident_moment_delivery_worker import (
-                sweep_due_confident_moment_deliveries,
-            )
-            sweep_due_confident_moment_deliveries()
-        except Exception as delivery_error:
-            logger.warning(
-                "pipeline_jobs: confident-moment sweep failed: %s",
-                delivery_error,
-            )
-        try:
-            # The founder's Sunday note (Will learning plan, step 2): one
-            # read of a few rows; it enqueues only on Sunday evening.
-            from services.sunday_note import sweep_due
-            sweep_due()
-        except Exception as sunday_error:
-            logger.warning("pipeline_jobs: sunday-note sweep failed: %s", sunday_error,
-                           exc_info=True)
         try:
             # The founder's one "Homework" email a day (N174 item 3): a
             # Redis flag read each minute; it sends once the hour has come.
@@ -1474,7 +1478,9 @@ def run_sweep_loop(chain_id: Optional[str] = None) -> None:
             # a past booking forgets the number it carried (N233).
             from services.booking import forget_past_booking_numbers, send_whatsapp_reminders
             reminded = send_whatsapp_reminders()
-            forget_past_booking_numbers()
+            # Every ten minutes is soon enough for "an hour after the start".
+            if _once_per_interval("booking-numbers:forgotten", 600):
+                forget_past_booking_numbers()
             if reminded.get("due"):
                 logger.info("pipeline_jobs: booking reminders %s", reminded)
         except Exception as booking_error:
