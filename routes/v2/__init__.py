@@ -20,7 +20,10 @@ DOMAIN_MODULES = (
     "processing_authorization", "lounge", "coach",
     "coach_exercises",
     # The internals N792 removes are gone from this list (life, plan,
-    # coaches, Confident Voice, models, own chats, social, experiments).
+    # coaches, Confident Voice, models, social, experiments).
+    # A person's own chats stay: the limited chat lists them, makes a new
+    # one, renames and archives them (N790 items 2 and 8).
+    "own_chats",
     "coach_plans",
     "coach_bubbles",
     "admin", "coaching", "canonical_publish", "auth_alias", "lab_recording",
