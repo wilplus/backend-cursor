@@ -67,8 +67,6 @@ WRITERS: dict[str, list[tuple[dict, str]]] = {
     "services/feedback_check.py": [  # the feelings check
         ({"role": "user", "kind": "text", "metadata": {"feedback_check": "fine", "arc_id": "a"}}, SPEAKING),
         ({"role": "bot", "kind": "text", "metadata": {"offer": "feedback_check"}}, SPEAKING)],
-    "services/feedback_digest.py": [
-        ({"role": "bot", "kind": "text", "metadata": {"note": "feedback_digest", "week": "2026-W45"}}, SPEAKING)],
     "services/will_question.py": [  # Will's question on a Take
         ({"role": "bot", "kind": "text", "metadata": {"offer": "will_question", "will_question": "k",
                                                        "arc_id": "a", "take_session_id": "t"}}, SPEAKING)],

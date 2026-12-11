@@ -115,11 +115,6 @@ O2  Pairs of speakers who still say yes wait and leave in a later week's
 release.
 O3  The weekly consent refresh keeps the ""export_failed"" reason.","O1, O2, O3 ->
 test_a_mark_that_refuses_leaves_a_release_only_this_void_reaches","Door 2, ML-9 (migration 0455)."
-tests/test_a_line_is_never_said_twice_in_a_row_postgres.py,Story,"As a speaker, I want encouragement lines to rotate, and ""Your voice moved more here than on Take 1."" said only when it is measurably true and never twice in a row, so that feedback feels earned and fresh.","O1  On Take 1 the ordinary lines rotate, one after another.
-O2  On Take 2 the ""more than on Take 1"" line appears only when that cue
-was weaker on Take 1.
-O3  That line is never said twice in a row; the rotation carries on
-after it.","O1, O2, O3 -> test_two_takes_rotate_and_say_the_later_line_only_when_true","D-FW-3; signed line bank, ""Rotation"" (migration 0438)."
 tests/test_a_live_take_is_smoothed_in_its_own_language.py,Story,"As a speaker, I want my Ideal Text free of my own language's ""um""s, so that it reads as what I meant to say.","O1  Every piece of a live Take is stored with the language Whisper heard,
 and the Ideal Text built from those pieces drops that language's
 hesitations (""um so I think umm we should"" reads ""So I think we
@@ -221,15 +216,6 @@ stops; nothing is stored.
 O2  A Take whose first pieces carry devices stores exactly those pieces,
 without asking about the rest.","O1 -> test_a_take_with_no_device_stops_after_three_waves
 O2 -> test_the_first_pieces_with_devices_are_stored_as_before","Founder 2026-10-14 (the wait). Driven through the public generate_praise_for_session; only the provider call (chat_complete), the Take's readout and the cross-Take baseline are faked."
-tests/test_a_share_records_the_words_the_speaker_saw_postgres.py,Story,"As a speaker sharing a Take with a community, I want the exact sharing words I agreed to recorded with my share, and kept after I revoke, so that there is proof of what I consented to (consent on the critical path).","O1  A share stamps the consent (Privacy/Terms) version and the words
-version on one row per Take and community.
-O2  A revocation (fewer communities, or ""None"") stamps revoked_at and
-keeps both versions.
-O3  Sharing again under newer words re-stamps the same row and makes it
-live again.
-O4  A words version the server does not list (Config.SHARE_WORDS_VERSIONS)
-is refused and no row is written.","O1, O2, O3 -> test_the_share_and_revoke_round_trip_keeps_both_versions
-O4 -> test_an_unlisted_words_version_is_refused_and_writes_nothing","Migration 0443 (CM2 B, N53.2; Q-B6 A, N62). The real services.communities.share_take and services.db writers run over a thin PostgREST-to-SQL client on the rehearsal tier. The queue dropping a revoked Take is pinned in test_a_take_may_be_shared_with_a_community_postgres.py."
 tests/test_a_short_take_meets_the_served_floor.py,Story,"As a speaker, I want the recording screen to use the server's minimum-speech threshold, so that a short but valid Take is not rejected.","O1  /config/recording serves no minimum duration and 3 s of voiced
 speech: the same thresholds the upload gate enforces.
 O2  The upload gate passes a short, fully voiced Take and refuses the same
@@ -1074,46 +1060,6 @@ reply, even when the request is sent again.
 O2 Wording is scoped to the project and Take in the offer and the
 current actor's access to the source.","O1 -> test_a_reply_saves_exactly_once_and_is_read_for_the_next_take
 O2 -> test_only_the_owned_project_and_current_source_can_save_or_read","Speaking Coach Codex decision, 2026-11-23."
-tests/test_communities.py,Story,"As a speaker, I want to share a Take only with communities I belong to, revocably, with listeners hearing audio only, so that sharing is my choice and listeners judge blind.","O1  Clips the listener answered or labelled, clips the quorum settled,
-and clips that can no longer settle (unresolved, quarantined for
-unclear audio) are not queued again.
-O2  The listener's answers list shows each answer with its clip's sound,
-newest first, only their own.
-O3  Stop sharing (Data & consent) lists each shared Take once, with where.
-O4  ""None"" withdraws a Take from every community at once, and its clips
-leave the queue; ""None"" with a community is refused.
-O5  A listener hears audio only (no words, no speaker, no Take), never
-their own clip, and answering their own clip is refused.
-O6  Every walk serves three clips, one per level (high, middle, low),
-from three different speakers, community clips first in their level,
-never mine or one I answered, in a blind order fixed for the Take;
-fewer only when fewer speakers are left.
-O7  An imported corpus clip plays through a short-lived signed link,
-audio only, never a name, transcript or level.
-O8  My answer on an imported clip is kept once (a second answer is
-refused) and never becomes a label.
-O9  The judging reopened from the Lounge lists imported clips too.
-O10 An empty queue is logged with its reason, and so is a short one.
-O11 Sharing is asked once: with no choice yet the screen asks; once the
-line under a Take's recording carries my choice (""Only me"" too), the
-next Take keeps it without asking, with my community's name.
-O12 It is asked again when the sharing words change, when I join a
-community after my choice, or when nothing of my choice is left.
-O13 The One thing walk asks one moment of a level (N309): the Take's
-clip of that level alone, else the next level round; a level that is
-not high, middle or low is refused.","O1 -> test_answered_self_labelled_and_settled_clips_are_not_queued
-O2 -> test_the_judging_reopened_shows_the_latest_answers_with_their_clips
-O3 -> test_data_and_consent_lists_each_shared_take_once_with_where
-O4 -> test_none_withdraws_a_take_from_every_community
-O5 -> test_a_listener_hears_audio_only_and_never_their_own_clip
-O6 -> test_three_clips_one_per_level_three_speakers_fixed_per_take
-O7 -> test_an_imported_clip_plays_by_a_signed_link_audio_only
-O8 -> test_an_answer_on_an_imported_clip_is_kept_once_and_never_a_label
-O9 -> test_the_replay_lists_imported_clips
-O10 -> test_an_empty_queue_is_logged_with_why
-O11 -> test_sharing_is_asked_once_then_remembered
-O12 -> test_sharing_is_asked_again_when_the_words_change_or_a_community_is_added
-O13 -> test_the_one_thing_walk_judges_one_moment_of_its_level","Founder 2026-10-06 (N52.4, migration 0432; CM2). The consent and words versions on a share are pinned on the database in test_a_share_records_the_words_the_speaker_saw_postgres.py. O6 to O10: founder 2026-10-23 (N119, migration a_speaker_may_judge_an_imported_clip.sql): the imported corpus the coaches judge is played to speakers, three levels, three speakers; this amends CM1 A and replaces N97's one moment per try. O11 and O12: founder 2026-10-31 (N309 item 5), sharing is asked once; replaces G1's ask before every Take. O13: founder 2026-11-02 (N309 item 2), the One thing walk judges one moment a walk, its level turning high, middle, low."
 tests/test_compose_locked_paths.py,Story,"As a speaker, I want the paragraphs I locked kept word for word and in place when a new Take rebuilds my Ideal Text, so that my chosen words stay until I pick new ones.","O1  With the same number of paragraphs, locked ones stay and the new
 Take's text fills the rest.
 O2  When the number of paragraphs changes, a locked paragraph keeps its
@@ -1122,8 +1068,6 @@ O3  With no usable new text, the stored Ideal Text is served unchanged.","O1 -> 
 O2 -> ComposeLockedPathPins::test_diverged_counts_pin_a_replace_region_holding_a_lock,
 ComposeLockedPathPins::test_diverged_counts_refresh_an_open_replace_and_keep_a_deleted_lock
 O3 -> ComposeLockedPathPins::test_no_usable_machine_text_serves_the_stored_state",Never-rule 5; audit W1 2026-09-28.
-tests/test_confidence_dataset.py,Story,"As the founder, I want each speaker's clips kept in one split, so that the confidence model is never tested on voices it trained on.","O1  All of one speaker's clips fall in one partition.
-O2  The split check reports no leakage.","O1, O2 -> ManifestTests::test_every_clip_from_one_speaker_stays_together",
 tests/test_confidence_labels.py,Story,"As a coach labelling confidence, I want the queue to show only the moment, and to cover clips the machine reads as high, neutral and low, so that my labels are blind and teach the model the boundary.","O1  Never-2: the queue payload I receive carries the moment's words and
 audio, and no machine score, band, acoustic read or selection reason.
 O2  The queue draws from the high, neutral and low bands, not only from
@@ -1150,11 +1094,6 @@ the take/attempt identity constraint and 0297's function exist
 test_accepting_goes_through_the_canonical_rpc
 accept_authorization writes a receipt through the RPC and no
 snapshot (the seam the legacy helpers bypassed by hand)","If removed: A helper can drift from the released schema (the take/attempt identity check, the consent RPC) and every rehearsal suite built on it goes green on a fiction."
-tests/test_confident_moment_user_media.py,Story,"As a speaker, I want my confident-moment playback to load even if its short authorisation expires mid-load, so that I can always hear my own moment.","O1  An authorisation that expires locally is retried once and the exact
-bytes are returned.
-O2  If the retry expires too, the load fails cleanly with a retry error:
-no bytes, no third attempt, and the buffer reservation is released.","O1 -> test_expired_authorization_is_retried_once_and_returns_the_exact_bytes
-O2 -> test_second_expiry_fails_cleanly_without_a_third_attempt",
 tests/test_confident_voice_practice.py,Story,"As a speaker practising confident voice, I want my attempts and the exercise offer to carry no scores, metrics or internal match trace, and to be offered practice only on a clearly rushed moment, so that practice feedback is in words only and fits what I did.","O1  Never-1: my attempt comes back with its audio and the assessment in
 words, and no metrics, comparison or score.
 O2  Never-1: the exercise offer names the exercise and carries no match
@@ -1450,18 +1389,6 @@ to a stored version is refused.
 O3  Browser roles reach neither the table nor the writer functions.","O1 -> test_a_version_is_written_once_with_the_three_texts_and_the_lineage
 O2 -> test_only_the_transcript_arrives_later_and_only_once
 O3 -> test_browser_roles_reach_nothing","Founder 2026-09-29, decision 4 (0399)."
-tests/test_experiment_baseline_postgres.py,Story,"As a former volunteer, I can privately access or erase recorded samples after collection ends.","O1  No new runs, audio or reports can be submitted through the HTTP API.
-O2  Saved audio is replayable by the granted owner and can be erased.
-O3  An archived prediction and its source reports retain separate provenance.
-O4  An old session cannot recreate data after account deletion.","O1 -> test_archived_pilot_disallows_collection_and_keeps_private_replay
-O2 -> test_archived_pilot_disallows_collection_and_keeps_private_replay
-O3 -> test_prediction_inputs_and_labels_have_separate_boundaries
-O4 -> test_deleted_account_cannot_restart_with_an_old_session",
-tests/test_experiment_baseline_study.py,Story,"As a pilot participant, I can report how a recording actually felt without seeing the research prediction first.","O1  Ask energy first, then valence, in either language. Keep support and
-reappraisal tied to the speaker's report and communication goal.
-O2  Compare vocal evidence to suitable prior neutral recordings, withhold
-the prompt and ratings, and keep held-out sessions and speakers separate.","O1 -> test_private_reports_come_one_at_a_time_even_at_low_activation
-O2 -> test_blind_voice_and_multimodal_arms_receive_only_the_exact_span_and_prior_context",
 tests/test_exposure_bundle_names_the_gate.py,Guard,"A V3 Take whose feedback exposure bundle is not built logs the exact gate that closed (build_feedback_exposure_bundle's `detail` list), naming the condition, not just the step.","One reason name covering several unrelated conditions again: on
 2026-09-19 `exposure_bundle_membership_c...` covered seven, six of
 them not a count mismatch, and pointed the on-call reader at the
@@ -1575,16 +1502,8 @@ and nothing kept about them; an unknown step is refused.
 O2  The founder reads the whole path in order, the sign-up screen and the
 accounts made included, in all and per day; nobody else can read it.","O1 -> FirstVisitTest::test_a_step_counts_without_an_account
 O2 -> FirstVisitTest::test_the_founder_reads_the_whole_path","Founder 2026-10-29, N271."
-tests/test_founder_clears_a_blind_line.py,Story,"As the founder, I want to clear what waits on a blind list of the coach queue, so that it stays empty until next week's items come.","O1  A cleared item is never shown again.
-O2  A line cleared this week does not refill before next week, on each of
-the two lines still in the app.","O1 -> FounderClearsABlindLineTests::test_a_cleared_item_is_never_shown_again
-O2 -> FounderClearsABlindLineTests::test_a_line_cleared_this_week_waits_for_next_week","Founder 2026-10-20: the ⋯ on Do you hear it? and Pick the moment for feedback (""New ones come next week. Answers already given stay.""); 0482. Pick the most confident and Which sounds surer are gone (N702)."
 tests/test_founder_clip_chat_postgres.py,Guard,: Saved founder conversation data follows the source and curator erasure boundaries.,,,
 tests/test_fragment_voxtral_postgres.py,Story,One private AI example stays with the exact source clip.,The same claim survives repeat requests and erasure follows the original source.,test_fragment_example_keeps_one_recording_and_cannot_reappear_after_erasure.,
-tests/test_golden_set_pool.py,Story,"As the founder, I want the golden set I judge to be drawn only from moments that real, blind, independent listeners labelled, so that the evaluation is measured against the same labels the app learns from (N111, B2).","The confidence pool offers a moment labelled blind by a coach or
-another speaker inside practice, and skips a speaker's own answer,
-an answer from any other lane, and an answer given after seeing
-the clip's other side.",test_the_confidence_pool_takes_only_blind_independent_labels,walk I1 (labels come only from blind answers); LEARNING-AND-QUORUM §3 B2: the pool used to read every row.
 tests/test_guest_readout_video.py,Story,"As a signed-out speaker, I want to reopen my own readout with my guest pass but never someone else's, and to have a video upload refused clearly, so that my recording stays private and the record step stays audio-only.","O1  My guest pass (or my account, once claimed) opens my readout, with
 its state.
 O2  A bare Take id, or someone else's Take, answers 404 SESSION_NOT_FOUND
@@ -1997,17 +1916,6 @@ machine's column.
 O2  A shown item that carries a score or someone's answer is refused before
 anything is saved.","O1 -> test_v3_packets_carry_no_score_rank_prediction_or_other_actors_answer
 O2 -> test_a_visible_payload_with_a_score_or_an_answer_is_refused_at_the_seam","Never-rules 1 and 2 (AC-9, L3)."
-tests/test_learning_lanes_honour_3_5.py,Story,"As a speaker, I want my data used for cross-person learning only while I hold the training yes, so that withdrawing consent really stops it. (Consent, beside the loop: coach sheets and exercise order learn from speakers; the record -> feedback loop never waits on them.)","O1  The shared read (services.pair_consent) says yes only for a speaker
-with an active yes; never-said-yes and withdrawn both read as no.
-O2  Fails closed: an unreadable ledger, an unreadable Take or an
-unreadable blind-check objection reads as no.
-O3  E4 V4 coach sheets: only yes-speakers' Takes are written; after a
-withdrawal the sheet leaves the queue and cannot be answered.
-O4  E5 learned exercise order: only yes-speakers' tries are learned from;
-a withdrawal drops them at the next read.","O1 -> test_the_shared_read_says_yes_only_while_the_yes_is_held
-O2 -> test_every_unreadable_answer_reads_as_no
-O3 -> test_only_yes_speakers_reach_the_coach_sheets_and_a_withdrawal_empties_them
-O4 -> test_only_yes_speakers_teach_the_exercise_order","Privacy 3.5 section 4a, items E4 and E5 (founder signed 2026-10-08). The ledger here is a Python double: this file covers the Python lanes, not the SQL status function."
 tests/test_legal_citations.py,Guard,"Every file, line and commit cited in the counsel pack (legal/phase1-2026.1/ and every docs/legal/*.md) still resolves.","A cited path that no longer exists; a cited line past the end of
 its file or on a blank/bare comment rule; a frontend line citation
 with no commit next to it; a cited commit that is not an ancestor
@@ -2250,7 +2158,6 @@ O2  It refuses to run without an explicit key and model.
 O3  Its report never contains the API key or synthetic response text.","O1 -> test_the_smoke_check_covers_english_polish_and_structured_json
 O2 -> test_the_command_refuses_without_the_key_or_model
 O3 -> test_the_command_reports_only_case_status_and_latency","A three-call check catches access, language, and response-contract failures before one low-risk production surface is enabled."
-tests/test_mlc2_confidence.py,Story,"As a coach, I want the blind packet I rate to carry no transcript, score, rank, model guess or judgement, so that my rating is my own.",O1  A packet carrying any such hint is refused.,O1 -> test_blind_packet_rejects_answer_or_selection_hints,Never-rule 2: no coach sees the machine's guess before answering.
 tests/test_mlc2_confidence_end_to_end_postgres.py,Story,"As the founder, I want a Take promoted with a training yes to flow to one finalized confidence frame with exact spans, one selected candidate, a replay that changes nothing and a blind packet with no hints, so that the training corpus is consented, exact and blind.","O1  One Take, one producer receipt and one outbox event per promotion.
 O2  The worker's frame is accepted: one candidate per snippet, each span
 the snippet's exact offsets on the Take's own audio object, one
@@ -2349,12 +2256,6 @@ O5 -> test_mod15_one_queue_across_models_helpful_first_and_none_starved
 O6 -> test_mod16_same_question_same_scale_counts_for_both
 O7 -> test_mod22_a_close_result_has_no_release_button
 O8 -> test_mod02_only_takes_after_the_training_yes_reach_teachers","The model launchpad, locked on its prototype (N566); its rules live once in services/model_launchpad.py, before its tables."
-tests/test_model_match.py,Story,"As someone on the models page, I want ""For you"" to show the models that need what I know and the ones I teach, so that my answers go where they count (founder, 5 November 2026, N518 items 7 and 8, N520 item 7; App Model MOD-53).","O1  ""For you"" shows only the models whose words match the person's
-profile at the matching's threshold (2.0) or more, and the ones they
-teach, whatever their score; nothing else, and never a score.
-O2  An answer feeds the one model that fits the profile best at 2.0 or
-more; below it, no model.","O1 -> ModelMatchTest::test_for_you_is_chosen_by_the_knowledge_score
-O2 -> ModelMatchTest::test_an_answer_feeds_the_best_model_or_none","The person-to-model matching reuses the score and threshold of the person-to-Take matching (N518 item 7: ""Yes, reuse the score and threshold"")."
 tests/test_model_setup.py,Story,"As someone starting a model, I want the setup to walk me through three chapters one step at a time, propose what my model does and which AI does each part, check my data the way a data scientist would, keep the final exam fair, and show me afterwards what needs me, in plain words, so a model I start can learn from day one (N528 item 4, N566 items 2 to 6, N570, N585).","O1  The setup has three chapters with a thin bar; the caption says where
 I am and optional steps say so (MOD-24).
 O2  From my three answers the app proposes what the model does, and each
@@ -2509,19 +2410,6 @@ O3 -> test_another_owner_cannot_edit_the_project, O1's strict F2 check","Contrac
 tests/test_owner_feedback_answers_route.py,Story,"As a speaker, I want my latest answer to each feedback item shown back to me, and nobody else able to read it, so that my judgements stay mine and current.","O1  I get one answer per item, at its latest change.
 O2  Someone else's Take, or a Take that does not exist, is ""not found"".","O1 -> test_the_owner_reads_each_answer_at_its_latest
 O2 -> test_someone_elses_take_or_no_take_is_not_found",Q19 A: the answered bookmark's read.
-tests/test_pair_release.py,Story,"As the founder, I want feedback pairs released for training only with a yes, my sentence, a signed manifest and a speaker-disjoint split, at most once a week, with failed exports voided and swept, so that no unconsented or partial data leaves.","O1  Nothing leaves without the founder's sentence for the surface, a
-bucket and a signing key; the reason is given in words.
-O2  With everything in place only pairs with a yes in force leave, under
-one release whose manifest signature verifies, split by the owner's
-speaker, and carrying no user id, coach id or take.
-O3  One file per surface per week: a second run that week writes nothing.
-O4  A voided release's objects are deleted by the sweep and it is marked.
-O5  A failure after the release row voids it and the same weekly run
-sweeps what was put.","O1 -> test_nothing_leaves_without_the_sentence_a_bucket_and_a_key
-O2 -> test_only_releasable_pairs_leave_signed_and_split_by_speaker
-O3 -> test_a_second_run_in_the_same_week_writes_nothing
-O4 -> test_a_voided_release_loses_its_object_and_is_marked_purged
-O5 -> test_the_weekly_job_voids_the_failed_release_and_sweeps_it_in_the_same_run","Founder 2026-09-30 (L1, L2, L5); build plan ML-8, ML-9; 0405, 0455."
 tests/test_pair_release_eligibility.py,Story,"As a speaker who withdraws, I want my pairs kept out of the next release even if last week's flag said yes, so that my withdrawal takes effect now.","O1  At release, a pair is out when there is no yes in force now; nobody
 without a yes is even asked about their service.
 O2  A pair is also out when the owner's service is ending, its Take is
@@ -2689,15 +2577,6 @@ TestTheStatusReadsInOneTrip::test_an_unauthorized_guest_reads_the_same_status,
 TestTheStatusReadsInOneTrip::test_a_claimed_guest_resolves_through_the_one_resolver,
 TestTheStatusReadsInOneTrip::test_it_answers_nothing_rather_than_guess
 O4 -> TestTheStatusReadsInOneTrip::test_only_the_service_role_may_call_it","ML provenance audit 2026-09-22 (B-2, B-3): a permit could be minted for one guest's recording under another person's consent."
-tests/test_picker_golden.py,Story,"As the founder, I want my moment labels to measure both pickers, so that what I teach in the Pattern Library says how often the app picked the moment I would, and served an intervention where I chose one.","O1  An error or praise label agrees when the Take's frozen selection
-showed that clip; a control label agrees when it did not; an unsure
-label and a Take with no frozen selection are not counted as agreement.
-O2  On an error label, a served exercise and a chosen tool agree, and so
-do none and none; one without the other differs. The exercise and
-the tool are listed side by side, never mapped by guess.
-O3  Training Corpus labels are counted, not compared: they have no walk.","O1 -> test_moment_agreement_follows_what_the_take_showed
-O2 -> test_intervention_agreement_is_served_against_chosen
-O3 -> test_corpus_labels_are_counted_not_compared",N702: the labels were saved and nothing read them.
 tests/test_pieces_bind_to_paragraphs.py,Story,"As a speaker, I want each spoken piece attached to the right paragraph of my Ideal Text (slide first, then span, never a guess), so that feedback lands on the paragraph I actually said. (Ideal Text -> feedback: an item with no paragraph is attached to nothing.)","O1  On a slide with one paragraph, the piece gets that paragraph's id,
 whatever words it carries.
 O2  On a slide with several paragraphs, the piece's span picks the
@@ -3464,10 +3343,6 @@ O3  A read enters the review flow but never sends its own coach email; a
 spoken take does.","O1 -> test_queue_row_carries_fold_markers_and_no_user_id
 O2 -> test_a_read_never_competes_as_a_take
 O3 -> test_read_flips_but_never_emails","Founder fix-pack 2026-07-16 (BE-2, BE-3a, BE-4): ""never separate items"". Packet append, write routing and publish flip are not covered here (route-heavy harness; cut, not claimed)."
-tests/test_research_quorum.py,Story,"As the founder, I want the research screen's label figures to count exactly what the label ledger counts, so that ""how often two humans agree"" means what a settled label means (N111, B3).","Only blind answers in the ledger's lanes count; a self-report, a
-legacy ""peer"" lane, a row with no lane and an answer given after
-seeing the clip's other side don't. Two ""Not sure"" answers are two
-labels, but no agreement and no kappa pair.",test_the_figures_count_what_the_ledger_counts,"LEARNING-AND-QUORUM §3 B3: the figures counted the ""peer"" lane and rows with no lane, and treated Not sure as a definite answer."
 tests/test_retention_cleaner.py,Story,"As the founder, I want old data cleaned on schedule only when I turn the live key on, in a safe order, so that nothing is deleted early or out of order.","O1  A dry run only counts what is due and deletes nothing.
 O2  A live run is refused while the live key is off.
 O3  A live run deletes in order: old guest accounts, then the
@@ -3589,17 +3464,6 @@ O2 -> test_an_unreachable_database_says_skipped_never_ok
 O3 -> test_extension_routines_are_excluded_from_both_queries
 O4 -> test_the_allowlist_is_exactly_the_pinned_set,
 test_anything_not_on_the_list_is_still_a_finding",scripts/rls_guard.py runs in bin/railway-web.sh; docs/RLS-AUDIT.md.
-tests/test_roadmap_overview.py,Story,"As the founder, I want one page that shows where each planned piece of work stands, read from GitHub, so that I see progress without asking anyone or ticking anything by hand.","O1  An item carried by an open PR reads ""in review"", by a draft PR
-""draft"", and ""done"" only when every PR that finishes it is merged.
-O2  A merged part alone never reads ""done""; a branch with no PR reads
-""in progress""; nothing found reads ""not started"".
-O3  A Linear id in the title of a PR opened since the plan's date ties
-that PR to its item; an older PR with the same id does not.
-O4  When GitHub cannot be read, every item reads ""unknown"" and none
-reads ""done"".","O1 -> test_open_draft_and_merged_prs_set_the_state
-O2 -> test_parts_branches_and_nothing_found
-O3 -> test_a_linear_id_ties_only_recent_prs
-O4 -> test_github_down_shows_unknown_not_done",
 tests/test_role_lookup_retry.py,Story,"As a coach, I want my coach link to open even when the database hiccups for a moment, so that I am not told ""not a coach"" by mistake.","O1  A lookup that fails once and then answers gives the real answer.
 O2  A lookup that fails twice keeps an earlier stored yes; with nothing
 stored it says no, as before.
@@ -3614,12 +3478,6 @@ rebuilt.
 O3  Removing the helper words clears them and keeps the Paragraph locked.","O1 -> test_direct_confident_path_activates_and_removes_separate_actions
 O2 -> test_direct_confident_path_activates_and_removes_separate_actions
 O3 -> test_direct_confident_path_activates_and_removes_separate_actions",Never-rule 5: helper words stay until the speaker picks new ones.
-tests/test_rooting_phrase_qualification_v1.py,Story,"As a speaker, I want each rooting-phrase qualification state to give me clear next steps and never a score, so that I am never shown a number.","O1  Each ready/pending state maps to its own named actions and coverage.
-O2  Every blocked, stale or invalidated state offers no action and reads
-""pending"" - never a dead end that exposes why the machine refused.
-O3  Never-1: no state's controls carry a score or a number.","O1 -> test_each_state_gives_its_next_steps
-O2 -> test_blocked_states_offer_no_action
-O3 -> test_each_state_gives_its_next_steps, test_blocked_states_offer_no_action","Paired-review blindness (Never-2) lives in SQL behind a disabled exposure flag; a grep of the migration could not prove it, so it is not claimed here."
 tests/test_runtime_config_keys_are_enumerated.py,Story,"As the founder, I want no model to be swapped in through a config row without the promotion flag, so that my speakers' Ideal Text is never written by an unapproved model.","O1  The set of runtime_config keys that can name a model is closed: every
 surface's key and every model key named in services/, routes/ or
 scripts/ is enumerated, and an unlisted key is refused, never read.
@@ -4577,12 +4435,6 @@ O2  NEVER-2: a coach's own login (anon, authenticated) cannot read the
 sheets, where the machine's picks are stored; only service_role can
 read and write them.","O1 -> test_a_pick_sheet_is_answered_with_one_of_its_clips
 O2 -> test_only_the_service_role_opens_the_door","0453, V4 B1.8/B1.9, build plan D-ML-13 (BLIND COACH)."
-tests/test_v4_coach_sheets.py,Story,"As a coach, I want the pick sheet to show me only clips and words, so that I answer without the machine's guess.","O1  The pick sheet shows only the clip, a letter, the words and the audio
-timing, never the machine's ids, sureness or choice.
-O2  A Take with two feedback versions still fills the sheets, each moment
-asked once, and a moment the database refuses is skipped, not an
-error.","O1 -> test_the_sheet_payload_is_blind
-O2 -> test_a_take_with_two_frames_still_fills_the_pick_sheets",Never-rule 2: coach judgements stay blind.
 tests/test_v4_pick_logging.py,Story,"As the founder, I want every candidate's pick chance logged in the dark frame but never in what is served, so that we can study picks without showing numbers.","O1  NEVER-1: the service frame carries the Take's blocks and candidates and
 no pick log or pick chance.
 O2  The dark frame logs every candidate once, with its chance (1.0 for the
@@ -4727,19 +4579,6 @@ O2 -> test_redaction_and_hard_clear_each_remove_their_measured_speech_once,
 test_account_purge_refuses_late_warmup_audio_and_ancillary_writes,
 test_clear_keeps_the_voice_turn_key_without_audio_or_baseline,
 test_voice_append_waits_for_clear_to_release_the_owner_lock","N724, one persisted collection step per verified voice reply."
-tests/test_walk_quote.py,Story,"As a speaker who just said a better try of a sentence that doubted me, I want Will to show me my own words that prove otherwise, so that the better sentence feels true, and I want to be able to say ""Not here"".","O1  A sentence that doubted me gets one quote: the signed line and my own
-kept words, word for word with their date; the same sentence gets the
-same quote again, and any other sentence in that Take gets none (N268
-items 1, 2, 4).
-O2  When Will finds nothing that fits, or names something I don't keep,
-there is no quote: never invented.
-O3  ""Not here"" keeps the notebook out of every later walk until the Life
-Panel's switch turns it back on (N268 item 5).
-O4  Without the ring row or the notebook there is no quote and no switch;
-a Take that is not mine is refused (N268 item 3).","O1 -> test_a_doubt_gets_one_quote_of_my_own_words_per_take
-O2 -> test_nothing_that_fits_means_no_quote
-O3 -> test_not_here_lasts_until_the_switch_turns_it_on
-O4 -> test_no_ring_no_notebook_or_not_my_take","Founder 2026-10-29, the Claude Code chat (N268)."
 tests/test_walk_voice.py,Story,"As a speaker, I want Will's words in my walk written for my Take, plain and kind, so that they talk about what I said and how it sounded, never about me being broken, and the walk never waits on them.","O1  Words that may reach me are plain: no number, no word that says I am
 broken or names a measurement, no coaching idiom, at most two
 sentences, 220 characters and one question, and a quote is only ever
@@ -4936,18 +4775,6 @@ sheet tables, and only mine.
 O2  If my Takes cannot be read, the switch still turns off, and the
 queued erasure job finishes the deletion later.","O1 -> WithdrawalTests::test_withdraw_deletes_the_speakers_rows_and_only_theirs
 O2 -> WithdrawalTests::test_a_failed_read_is_named_and_never_breaks_the_switch","Privacy 3.5 section 4a (3.5 pack, file 22 E4)."
-tests/test_withdrawal_reaches_the_model.py,Story,"As a speaker who withdraws, I want the next model trained without my data, so that my withdrawal reaches the model. (Critical path: consent withdrawn -> the thing stops.)","O1  A promotion reads the withdrawal live: a passing report promotes while
-everyone's yes stands, and the same report is refused as STALE the
-moment a speaker withdraws (no weekly sweep in between); nothing is
-served.
-O2  A freshness that cannot be read refuses the promotion; nothing served.
-O3  A candidate that reproduces a withdrawn speaker's text is failed for
-good and never promoted, whatever report is offered.
-O4  The retraining is the NEXT run, built only from still-releasable pairs
-no run trained on: the withdrawn speaker's pairs stay out.","O1 -> test_a_withdrawal_makes_a_passing_report_stale_at_once
-O2 -> test_an_unreadable_freshness_refuses_the_promotion
-O3 -> test_a_regurgitating_candidate_is_failed_and_never_promoted
-O4 -> test_the_retraining_is_the_next_run_on_never_trained_pairs","Counsel 2026-10-01; audit DOOR-4-WITHDRAWN and DOOR-3-RETRAIN. Python seam (services/model_training.py, services/model_promotion.py) over the shared fake in tests/doors_fakes.py."
 tests/test_your_why.py,Story,"As a speaker with a goal, I want my why, my vision and how I want to treat people kept in my own words, and my why waiting for me once each day, so that I remember what I am doing this for.","O1  After my first life goal, the next open of the Lounge asks once for my
 why with Not now | Start; a second Not now and it waits for me to ask
 (""#why"" or my own words) (N255 Q3).

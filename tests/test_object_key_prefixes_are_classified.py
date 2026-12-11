@@ -46,8 +46,9 @@ def _written_prefixes() -> dict[str, set[str]]:
 def test_every_written_prefix_is_classified():
     found = _written_prefixes()
     # The scan must see the writers it is known to cover, or it proves nothing.
-    assert {"willab_lab/", "charisma_snippets/", "willab_presentations/",
-            "session_recordings/", "pair-releases/"} <= set(found)
+    # charisma_snippets/ and session_recordings/ lost their last writers with
+    # N792; their stored objects stay classified for erasure.
+    assert {"willab_lab/", "willab_presentations/", "pair-releases/"} <= set(found)
     unclassified = {
         prefix: sorted(paths) for prefix, paths in found.items()
         if not prefix.startswith(CLASSIFIED_PREFIXES)

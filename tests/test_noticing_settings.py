@@ -27,7 +27,7 @@ import time
 import pytest
 
 from services import (moment_pick, noticing_settings, rewrite_gate, take_context,
-                      take_feedback_policy_v3, tempo_stretch, v4_picker, v4_reached_bar,
+                      take_feedback_policy_v3, tempo_stretch, v4_picker,
                       verbal_cues, willfidence)
 
 FILLERS = "um we um built it uh in six weeks with the data we had"
@@ -43,8 +43,8 @@ def _no_record():
 def test_the_defaults_are_todays_constants():
     modules = {m.__name__.split(".")[-1]: m for m in (
         tempo_stretch, verbal_cues, moment_pick, take_context, take_feedback_policy_v3,
-        rewrite_gate, v4_picker, v4_reached_bar, willfidence)}
-    assert len(noticing_settings.DEFAULTS) == 25
+        rewrite_gate, v4_picker, willfidence)}
+    assert len(noticing_settings.DEFAULTS) == 24
     for name, default in noticing_settings.DEFAULTS.items():
         module, constant = name.split(".")
         assert getattr(modules[module], constant) == default, name

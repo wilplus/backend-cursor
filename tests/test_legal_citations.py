@@ -53,6 +53,34 @@ _BOOKING_CITATION_DOCS = {
 _BOOKING_CITATION_REVISION = "43ff7b5e7c9314de2fd7502e9e433dd12a864dd4"
 
 
+# Code N792 removed (2026-12-11, the unused internals, second pass). The signed
+# documents keep citing it; each citation is read at the last `main` that held
+# the file, as the booking citations above are.
+_RETIRED_REVISION = "009bc9624bf141e1dfa7a2f1496c94b7f4908da2"
+_RETIRED = frozenset({
+    "services/mlc2_confidence_blind.py", "services/session_concatenation.py",
+    "services/snippet_extraction.py", "services/tutor_video_url.py",
+    "services/golden_evaluation.py", "services/model_training.py",
+    "services/v4_coach_sheets.py", "services/confidence_dataset.py",
+    "services/annotation_export.py", "services/model_promotion.py",
+    "services/delayed_measure.py", "services/lend_your_ear.py",
+    "services/communities.py", "services/feedback_digest.py",
+    "scripts/export_annotation_events.py",
+})
+
+
+@lru_cache(maxsize=None)
+def _retired_source(path: str) -> list[str] | None:
+    result = subprocess.run(
+        ["git", "show", f"{_RETIRED_REVISION}:{path}"],
+        cwd=REPO, capture_output=True, text=True,
+    )
+    if result.returncode == 0:
+        return result.stdout.splitlines()
+    assert _is_shallow(REPO), result.stderr
+    return None
+
+
 @lru_cache(maxsize=1)
 def _historical_booking_source() -> list[str] | None:
     result = subprocess.run(
@@ -97,6 +125,9 @@ def test_every_cited_path_in_the_counsel_pack_exists():
     for doc, doc_line, path, _lines in _citations():
         if path.startswith(_FRONTEND) or "/" not in path:
             continue  # other repo, or a bare filename used in prose
+        if path in _RETIRED:
+            _retired_source(path)  # resolves at the retiring revision, or a shallow clone
+            continue
         if _resolve(path, doc) is None:
             missing.append(f"{os.path.relpath(doc, REPO)}:{doc_line} -> {path}")
     assert not missing, "cited files do not exist:\n  " + "\n  ".join(missing)
@@ -109,9 +140,13 @@ def test_every_cited_line_is_real_and_not_blank():
         if path.startswith(_FRONTEND) or not lines:
             continue
         full = _resolve(path, doc)
-        if full is None:
+        if path in _RETIRED:
+            source = _retired_source(path)
+            if source is None:
+                continue  # shallow clone without the retiring commit
+        elif full is None:
             continue  # the test above owns missing files
-        if path == "services/booking.py" and os.path.basename(doc) in _BOOKING_CITATION_DOCS:
+        elif path == "services/booking.py" and os.path.basename(doc) in _BOOKING_CITATION_DOCS:
             source = _historical_booking_source()
             if source is None:
                 continue  # shallow clone without the historical commit

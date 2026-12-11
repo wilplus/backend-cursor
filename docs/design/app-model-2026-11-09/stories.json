@@ -540,7 +540,6 @@
   "tests": [
    "tests/test_optional_consent_postgres.py",
    "src/components/account/TrainingConsentCard.test.tsx",
-   "tests/test_withdrawal_reaches_the_model.py",
    "tests/test_training_switch.py"
   ],
   "evals": []
@@ -1899,36 +1898,6 @@
   "evals": []
  },
  {
-  "id": "WALK-21",
-  "area": "The walk",
-  "title": "The walk reads what you noted, and may quote it",
-  "status": "built",
-  "screen": "walk.practise",
-  "prototype": null,
-  "given": "a speaker with kept notes, strengths, goals or a why (ring row walk_inner_context; the notebook's yes)",
-  "when": "the walk is built and a Clearer version try is a Good job",
-  "then": [
-   "one verbal read weighs which moment the walk fixes; no line ever says a note was used",
-   "at most one quote per Take of their own kept words with its date, e.g. \"That's your 💪 {strength} again.\"",
-   "the first quote carries \"From your notebook. Only you and Will see this.\" and \"Not here\", which keeps the notebook out of every later walk"
-  ],
-  "rules": [
-   "principles.md R1 to R6, S1 to S4",
-   "N268",
-   "N326"
-  ],
-  "code": [
-   "be:services/inner_context.py::def reaches",
-   "be:services/walk_quote.py::def available",
-   "fe:src/components/willab/walk/useWalkQuote.ts"
-  ],
-  "tests": [
-   "tests/test_the_walk_reads_my_notes.py",
-   "tests/test_walk_quote.py"
-  ],
-  "evals": []
- },
- {
   "id": "WALK-22",
   "area": "The walk",
   "title": "Edited, never re-sent",
@@ -2956,35 +2925,6 @@
   "evals": []
  },
  {
-  "id": "SEND-07",
-  "area": "Sharing / sends",
-  "title": "Takes shared before stay until stopped",
-  "status": "built",
-  "screen": "settings",
-  "prototype": null,
-  "given": "a Take shared with a community before N479",
-  "when": "the speaker opens Data & consent",
-  "then": [
-   "the Take shows where it is shared, with \"Stop sharing\"; stopping removes it from every queue at once",
-   "no new Take is shared with a community; the exact sharing words agreed are kept with the share"
-  ],
-  "rules": [
-   "N479 items 2 and 9",
-   "N482 item 1",
-   "feedback-walk-and-chat.md G4 (old)"
-  ],
-  "code": [
-   "fe:src/components/account/SharedTakes.tsx",
-   "be:services/communities.py"
-  ],
-  "tests": [
-   "tests/test_a_take_may_be_shared_with_a_community_postgres.py",
-   "tests/test_a_share_records_the_words_the_speaker_saw_postgres.py",
-   "tests/test_communities.py"
-  ],
-  "evals": []
- },
- {
   "id": "CHAT-01",
   "area": "Chats with people",
   "title": "A new message lights up its row",
@@ -3277,89 +3217,6 @@
   "evals": []
  },
  {
-  "id": "MATCH-01",
-  "area": "Matching",
-  "title": "Someone new who fits, offered once after a Take",
-  "status": "built",
-  "screen": "share.match",
-  "prototype": null,
-  "given": "the speaker's Take is about something a person outside their chats knows (ring row take_match, ring 2)",
-  "when": "the page that chose who hears the Take comes back once after it",
-  "then": [
-   "\"Someone new might be a good match for this Take.\" with that person on top, by a pseudonym and their role, never a name",
-   "they are sent the Take only if ticked and sent; this is the only place people are matched"
-  ],
-  "rules": [
-   "N477",
-   "N476 item 2",
-   "N512 item 3",
-   "N515"
-  ],
-  "code": [
-   "fe:src/components/willab/TakeMatchSuggestion.tsx::export default function TakeMatchSuggestion",
-   "be:services/take_match.py::def is_on"
-  ],
-  "tests": [
-   "src/components/willab/TakeMatchSuggestion.test.tsx"
-  ],
-  "evals": []
- },
- {
-  "id": "MATCH-07",
-  "area": "Matching",
-  "title": "Your own chats: the best fit comes first",
-  "status": "built",
-  "screen": "share",
-  "prototype": null,
-  "given": "the screen of who hears a Take, with several people in your chats",
-  "when": "it opens",
-  "then": [
-   "the person who can best answer this Take is first, by the fit the matcher uses",
-   "\"Last sent\" stays under the name of whoever you sent to last; everyone is still ticked; no new words"
-  ],
-  "rules": [
-   "N559 item 2",
-   "N470 items 1 and 2"
-  ],
-  "code": [
-   "fe:src/components/willab/NextTakeShareScreen.tsx::function firstTicks",
-   "be:services/take_match.py::def rank_chats(",
-   "fe:src/components/willab/NextTakeShareScreen.tsx::function bestFitFirst("
-  ],
-  "tests": [
-   "src/components/willab/NextTakeShareScreen.test.tsx"
-  ],
-  "evals": [],
-  "note": "Built (BE #1861, FE #1340): your own chats, best fit first; no score."
- },
- {
-  "id": "MATCH-11",
-  "area": "Matching",
-  "title": "Anyone can turn off matching by how they speak",
-  "status": "built",
-  "screen": "settings",
-  "prototype": null,
-  "given": "matching by how people speak is on",
-  "when": "the person opens Settings",
-  "then": [
-   "the signed card \"Matching by how you speak\" with Turn off",
-   "turning it off deletes what Will learned from how they speak; their chats stay"
-  ],
-  "rules": [
-   "N559 item 6",
-   "N465 items 1 and 2"
-  ],
-  "code": [
-   "be:services/speaking_match.py::def turn(",
-   "fe:src/components/account/SpeakingMatchCard.tsx::export default function SpeakingMatchCard"
-  ],
-  "tests": [
-   "src/components/account/SpeakingMatchCard.test.tsx"
-  ],
-  "evals": [],
-  "note": "Built (BE #1861, FE #1340): the card shows only while available (TAKE_MATCH_SKILLS)."
- },
- {
   "id": "COACH-02",
   "area": "Coach panel",
   "title": "Your queue, drawn whole",
@@ -3606,34 +3463,6 @@
   "evals": []
  },
  {
-  "id": "COACH-11",
-  "area": "Coach panel",
-  "title": "The founder's rows",
-  "status": "built",
-  "screen": "coach.founder",
-  "prototype": "https://claude.ai/artifact/WLZ1KY6dX1RBLXiNU73F9N",
-  "given": "the founder's own queue",
-  "when": "they look under the blind lists",
-  "then": [
-   "\"Will · only you\" → \"Will's questions\" with \"N questions · M empty slots\"; Will asks the new words from the next Take",
-   "the ⋯ on a waiting speaker deletes their waiting moments behind a confirmation; on a blind line it clears the week's"
-  ],
-  "rules": [
-   "coach-panel.md B4, B5",
-   "feedback-walk-and-chat.md E5",
-   "N83"
-  ],
-  "code": [
-   "fe:src/components/willab/coachpanel/WillBankScreen.tsx"
-  ],
-  "tests": [
-   "src/components/willab/coachpanel/willBank.test.tsx",
-   "tests/test_coach_founder_closes_moments.py",
-   "tests/test_founder_clears_a_blind_line.py"
-  ],
-  "evals": []
- },
- {
   "id": "COACH-12",
   "area": "Coach panel",
   "title": "The training corpus admin is gone",
@@ -3665,34 +3494,6 @@
   ],
   "evals": [],
   "note": "N778 removes the admin row and both admin pages. Was N511 item 1 (FE #1332): the row sat under Data, beside Project deletions."
- },
- {
-  "id": "COACH-13",
-  "area": "Coach panel",
-  "title": "Blind lists and video words wait for a yes",
-  "status": "built",
-  "screen": "coach.queue",
-  "prototype": "https://claude.ai/artifact/TEBvGMehRF6wXCvJTEYTUA",
-  "given": "the coach panel's other lanes",
-  "when": "they would run",
-  "then": [
-   "\"Do you hear it?\" and \"Pick the most confident moment\" are built and switched off",
-   "a coach's exercise video for a speaker is turned into words only when that speaker gave the training yes"
-  ],
-  "rules": [
-   "coach-panel.md B3, F5",
-   "N79"
-  ],
-  "code": [
-   "fe:src/components/willab/coachpanel/V4BlindSheets.tsx",
-   "be:services/coach_take_word.py"
-  ],
-  "tests": [
-   "src/components/willab/coachpanel/v4BlindSheets.test.tsx",
-   "tests/test_v4_coach_sheets.py",
-   "tests/test_coach_take_word_permit.py"
-  ],
-  "evals": []
  },
  {
   "id": "CR-01",
@@ -4621,7 +4422,6 @@
   ],
   "tests": [
    "tests/test_coach_blind_gate.py",
-   "tests/test_mlc2_confidence.py",
    "src/services/api/trainingCorpus.test.ts",
    "tests/test_training_import_on.py",
    "src/services/api/willabMappers.test.ts",
@@ -4740,7 +4540,6 @@
    "contract 2"
   ],
   "code": [
-   "be:services/user_media_storage.py",
    "fe:src/lib/media/mediaRefresh.tsx"
   ],
   "tests": [
@@ -5595,38 +5394,6 @@
   "note": "Built: backend #1867, frontend #1347. Behind the ring ai_models, which opens to others only once N615's leaks are fixed (PIPE-01 to PIPE-09). The frontend refs are as #1872 checked them; not checked again here."
  },
  {
-  "id": "MOD-32",
-  "area": "AI models",
-  "title": "Two experts set aside a final exam of 100 cases first",
-  "status": "partly",
-  "screen": "mod.s-12",
-  "prototype": "https://github.com/wilplus/backend-cursor/blob/main/docs/design/model-launchpad-app-model-2026-11-09/the-launchpad-app-model.html",
-  "given": "Marta reaches the exam step",
-  "when": "it opens",
-  "then": [
-   "\"Before anyone teaches it, two experts set aside a final exam: 100 clips your model never learns from.\"",
-   "\"It can be sold only when it does clearly better on this exam than it does today.\"",
-   "\"Ask Daniel\" for the second expert"
-  ],
-  "rules": [
-   "N566 item 5",
-   "N528 item 8",
-   "N520 item 9"
-  ],
-  "code": [
-   "be:services/golden_set.py::SET_SIZE = 50",
-   "be:services/golden_set.py::def seal(",
-   "fe:src/components/willab/models/modelsCopy.ts::before it is saved (\"Ask Daniel\", MOD-32). Every other word of the setup",
-   "be:services/model_setup.py::def exam_split("
-  ],
-  "tests": [
-   "tests/test_golden_set_pool.py",
-   "tests/test_model_setup.py"
-  ],
-  "evals": [],
-  "note": "Merged: backend #1867, frontend #1347. Still partly: the exam step, its two experts and the split by whole speakers are built; 100 cases need Takes from enough speakers, and the people set aside are not yet different for each model (N615 item 2, PIPE-05). N616 item 10 adds a first gate before this exam: the owner's own check (LEARN-03, LEARN-04). Behind the ring ai_models, which opens to others only once N615's leaks are fixed (PIPE-01 to PIPE-09). The frontend refs are as #1872 checked them; not checked again here."
- },
- {
   "id": "MOD-33",
   "area": "AI models",
   "title": "The teachers' journey, shorter or longer",
@@ -5945,59 +5712,6 @@
   ],
   "evals": [],
   "note": "Built: backend #1860, #1863 and #1869, frontend #1339. Behind the ring ai_models, which opens to others only once N615's leaks are fixed (PIPE-01 to PIPE-09). The frontend refs are as #1872 checked them; not checked again here."
- },
- {
-  "id": "MOD-52",
-  "area": "AI models",
-  "title": "Fine-tuning runs on enough settled pairs, as the founder's step",
-  "status": "differs",
-  "screen": "mod.s-17",
-  "prototype": "https://github.com/wilplus/backend-cursor/blob/main/docs/design/model-launchpad-app-model-2026-11-09/the-launchpad-app-model.html",
-  "given": "a model's surface has enough trusted pairs",
-  "when": "the founder starts a training run",
-  "then": [
-   "a fine-tune runs and is evaluated before anything is served"
-  ],
-  "rules": [
-   "N528 item 8",
-   "N520 item 9"
-  ],
-  "code": [
-   "be:services/model_training.py::PAIRS_PER_RUN = 200",
-   "be:services/model_training.py::def run_training_pass(",
-   "be:services/model_api_store.py::def record_version("
-  ],
-  "tests": [],
-  "evals": [],
-  "note": "The money side is built (#1866): a version fixes the shares, and release is the model founder's step. The launchpad's own training is not built. N616 item 8 (10 November) says what it is: a reader for each kind of input and one small head per model, trained on settled answers (LEARN-01, LEARN-02); was a general model reading the model's name, question and options (N615 Open). model_training.py still trains WillpowerLab's own feedback surfaces at 200 pairs a run."
- },
- {
-  "id": "MOD-53",
-  "area": "AI models",
-  "title": "“For you” is chosen by the knowledge score, at 2.0 or more",
-  "status": "partly",
-  "screen": "tdr.models",
-  "prototype": "https://github.com/wilplus/backend-cursor/blob/main/docs/design/model-launchpad-2026-11-09/the-launchpad-test-drive.html",
-  "given": "Marta’s profile words",
-  "when": "“For you” is on",
-  "then": [
-   "Only models whose words match her profile at 2.0 or more, and the ones she teaches"
-  ],
-  "rules": [
-   "N518 item 7",
-   "N520 item 7"
-  ],
-  "code": [
-   "be:services/take_match_knowledge.py::def score",
-   "be:services/take_match.py::MIN_FIT = 2.0",
-   "be:services/model_match.py::def for_you(",
-   "be:services/model_launchpad.py::def _for_you("
-  ],
-  "tests": [
-   "tests/test_model_match.py"
-  ],
-  "evals": [],
-  "note": "The score and its threshold are built (#1861, model_match.for_you). The launchpad's list is merged (#1863), but its \"For you\" filter matches a model's field against the person's fields (model_launchpad._for_you) and does not call the score yet."
  },
  {
   "id": "WID-01",
