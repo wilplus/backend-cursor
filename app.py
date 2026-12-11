@@ -115,12 +115,8 @@ from routes.dev_bugs import dev_bugs_bp
 from routes.dev_tasks import dev_tasks_bp
 from routes.journal import journal_bp
 from routes.token_routes import tokens_bp
-from routes.life_routes import life_bp
-from routes.drift_webhook import drift_webhook_bp
-from routes.learning_weekly_webhook import learning_weekly_webhook_bp
 from routes.deletion_completion_webhook import deletion_completion_webhook_bp
 from routes.retention_cleaner_webhook import retention_cleaner_webhook_bp
-from routes.life_reminders_webhook import life_reminders_webhook_bp
 
 app.register_blueprint(auth_bp, url_prefix="/auth")
 app.register_blueprint(recordings_v2_bp, url_prefix="/v2/recordings")
@@ -149,17 +145,13 @@ app.register_blueprint(tokens_bp)
 # flag off every route 404s, so registering the blueprint changes nothing
 # observable until the flag is flipped. Full paths baked in — v2_routes.py is
 # untouched by this feature apart from the guarded chat-router hook.
-app.register_blueprint(life_bp)
 # Opt-in life reminders cron webhook (X-Internal-Secret: LIFE_REMINDER_SECRET).
-app.register_blueprint(drift_webhook_bp)
-app.register_blueprint(learning_weekly_webhook_bp)
 # Deletions that complete by themselves after seven days (0422, N48.4 Q14 A,
 # Q17 A): X-Internal-Secret DELETION_COMPLETION_SECRET; dead without it.
 app.register_blueprint(deletion_completion_webhook_bp)
 # The scheduled clean-up's daily cron (X-Internal-Secret:
 # RETENTION_CLEANER_SECRET). Dry run unless RETENTION_CLEANER_LIVE is set.
 app.register_blueprint(retention_cleaner_webhook_bp)
-app.register_blueprint(life_reminders_webhook_bp)
 # Durable pipeline job polling (async-queue work): GET /v2/jobs/<id>/status
 # + the internal sweep poke. Full paths baked in.
 from routes.jobs import jobs_bp

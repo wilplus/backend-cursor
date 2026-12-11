@@ -13,29 +13,22 @@ by the split.
 # endpoint names and the URL map are unchanged.
 DOMAIN_MODULES = (
     "blueprint", "common", "arcs", "explore_ideal_text", "user_account",
-    "user_whatsapp", "mlc2_consent", "training_consent", "rooting_phrase_qualification",
-    "confident_moment_bundles",
+    "mlc2_consent", "training_consent",
     # coach_guidance_delivery (the composers' lanes) and the two mlc3_*
     # 410 tombstones were deleted with the MLC-3 service loop (founder
     # 2026-09-30, L8; contract 66; tombstones removed 2026-10-11).
-    "confidence_chain_coach",
     "processing_authorization", "lounge", "coach",
-    "coach_exercises", "line_bank",
-    "communities",
-    # A model's API and its money (N528, N531, N583); its own line, so other
-    # slices that add a module at the end of the tuple never conflict with it.
-    "model_api",
-    # A person's own chats, one kind of chat (N700); its own line, as above.
-    "own_chats",
-    "coach_preference", "coach_audit", "coach_words", "coach_plans",
+    "coach_exercises",
+    # The internals N792 removes are gone from this list (life, plan,
+    # coaches, Confident Voice, models, own chats, social, experiments).
+    "coach_plans",
     "coach_bubbles",
     "admin", "coaching", "canonical_publish", "auth_alias", "lab_recording",
     "projects", "learning_exposures", "user_sessions", "rings",
-    "learning_admin", "research", "ai_voice", "voice_notebook", "life_goals", "your_why", "strengths", "walk_quote", "walk_voice", "plan",
-    "account_security", "signup_count", "first_visit", "login_code", "whatsapp_webhook",
-    "roadmap_admin", "chats", "push_devices", "take_matches", "learning_models", "model_setup",
-    "silent_tries", "speaking_calibration", "speaking_patterns", "real_take_reviews", "ai_page", "founder_clip_chat",
-    "experiments", "human_coach", "experiment_baseline",
+    "voice_notebook", "walk_voice",
+    "account_security", "signup_count", "first_visit", "login_code",
+    "chats",
+    "speaking_calibration", "ai_page",
 )
 
 
