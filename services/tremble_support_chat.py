@@ -7,7 +7,10 @@ cause, and a decision stay on the row.
 
 from __future__ import annotations
 
+import logging
 from typing import Any, Optional
+
+logger = logging.getLogger(__name__)
 
 from services.intervention_picker_vv import (
     AFTER_SKIP,
@@ -146,6 +149,7 @@ def note_try(database: Any, user_id: str, take_id: str, words: list, *,
         try:
             outcome = _judge(state, spoken, None, None, reference, int(state.get("supports") or 0))
         except Exception:
+            logger.warning("tremble try was not checked take=%s", take_id, exc_info=True)
             return {}
         praise = outcome.get("decision") == "praise"
         check = _event_row(
