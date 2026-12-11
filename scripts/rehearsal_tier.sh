@@ -319,6 +319,8 @@ done
 
 "${PSQL[@]}" -d postgres -c "CREATE DATABASE willab_experiment_baseline_rehearsal" >/dev/null
 "${PSQL[@]}" -d postgres -c "CREATE DATABASE willab_vv_warmup_rehearsal" >/dev/null
+# direct database (N787): an empty database; the suite builds its own schema.
+"${PSQL[@]}" -d postgres -c "CREATE DATABASE willab_direct_db_rehearsal" >/dev/null
 
 # lane name | DSN variable | database | modules
 CHAT=willab_iphone_chat_rehearsal
@@ -346,6 +348,7 @@ LANES=(
   "take-rewrite|CONFIDENT_MOMENT_REHEARSAL_DSN|willab_confident_moment_take2|tests/test_take_two_rewrites_an_edited_slide_postgres.py"
   "freeze|TAKE_FEEDBACK_FREEZE_REHEARSAL_DSN|willab_freeze_rehearsal|tests/test_take_feedback_freeze_postgres.py"
   "model-gate|RUNTIME_MODEL_GATE_REHEARSAL_DSN|willab_model_gate_rehearsal|tests/test_runtime_config_model_guard_postgres.py"
+  "direct database|DIRECT_DB_REHEARSAL_DSN|willab_direct_db_rehearsal|tests/test_the_direct_path_answers_as_postgrest_postgres.py"
 )
 if [ "$KEEP" = 1 ]; then
   for lane in "${LANES[@]}"; do IFS='|' read -r _ var db _ <<<"$lane"; echo "export $var='$(dsn "$db")'"; done

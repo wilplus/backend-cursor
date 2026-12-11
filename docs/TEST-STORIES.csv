@@ -4790,6 +4790,27 @@ nullable.
 O3  Applying the file again changes nothing.","O1 -> test_the_promote_rpc_accepts_only_the_listed_keys
 O2 -> test_the_doors_hold_the_coach_words
 O3 -> test_applying_the_file_again_changes_nothing","0459 (the_coach_s_words_reach_the_doors.sql), Privacy/Terms 3.5, N68. Runs on the released lane, which has no runtime_config: the test creates it (0051) and re-applies 0459 inside a rolled-back transaction."
+tests/test_the_direct_database_path.py,Story,"As the founder, I want the backend to reach the database directly when DB_TRANSPORT=postgres, falling back to Supabase's API only when it must, so that the API's logs and egress stop counting against the Free plan without a speaker or coach noticing (N787).","O1  The switch decides the path: off (the default), or on without a
+connection string, the app keeps the REST client; on, table() and rpc()
+go direct and storage and sign-in stay on REST. A client made for a
+sign-in is always REST. A session-pooler DATABASE_URL is moved to the
+transaction pooler's port; a direct database address is not used.
+O2  A call the direct path cannot make exactly is sent through the REST
+client unchanged, and its answer is the caller's.
+O3  While the pooler cannot be reached, calls go through the REST client;
+the pooler is not tried again on every call.
+O4  An update or delete without a filter is refused before any connection
+is opened.
+O5  On the direct path nothing is sent to keep connections warm: the web
+worker and a Take's job open their connections once.","O1 -> test_the_switch_decides_the_path
+O2 -> test_a_call_it_cannot_make_goes_through_rest_unchanged
+O3 -> test_an_unreachable_pooler_sends_calls_through_rest
+O4 -> test_an_unfiltered_update_or_delete_is_refused_before_connecting
+O5 -> test_the_direct_path_sends_no_keep_warm_pings","N787 (11 December 2026): Supabase's API logged every request, the keep-warm pings among them, and the project was four times over the Free plan's log quota. The answers themselves are compared with PostgREST's in tests/test_the_direct_path_answers_as_postgrest_postgres.py."
+tests/test_the_direct_path_answers_as_postgrest_postgres.py,Story,"As the founder, I want the backend's database calls to give the same answers when they go straight to Postgres as they gave through Supabase's API, so that switching DB_TRANSPORT changes the bill and nothing a speaker or coach sees.","O1  Every query shape the backend uses (selects with their filters,
+orders, limits and counts; inserts, upserts, updates and deletes; every
+shape of function) returns the rows, counts and error codes PostgREST
+returned on the same data, Supabase's 1000-row cap included.",O1 -> test_each_call_answers_as_postgrest,"N787 (11 December 2026): Supabase's API logged every request, and the project was four times over the Free plan's log quota. The answers in tests/fixtures/direct_database_path_expected.json were recorded from PostgREST 14.1, and 13.0.7 gave the same. 12.2.3 differs only on a missing table, which it reported in older ways. To record them again, run PostgREST (with ``db-max-rows = 1000``) on a UTF-8 database built from tests/integration/direct_database_path.sql, as Supabase's are, and this module on an identical one with DIRECT_DB_RECORD_FROM=<PostgREST URL> and DIRECT_DB_RECORD_TOKEN=<a service_role JWT>."
 tests/test_the_feedback_moments_read_their_inputs_at_once.py,Story,"As a speaker, I want my Take's feedback moments to gather what they read at once, so that my Ideal Text opens sooner.","O1  The Take's pieces, its session, the project's background document and
 its decisions are read at the same time, not one database round trip
 after another.

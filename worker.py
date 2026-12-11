@@ -510,6 +510,11 @@ def _worker_child(slot: int) -> None:
         logger.error("slot %d: db connection reset failed (%s) — this slot "
                      "shares the parent's TLS socket and its reads will "
                      "corrupt", slot, e)
+    # On the direct database path (N787) every job forks from this slot:
+    # read the functions' shapes once here, so each job starts with them
+    # instead of asking for each function it calls. Never raises.
+    from services import db_postgres
+    db_postgres.prewarm()
 
     conn = jq.get_redis(for_worker=True)
     if conn is None:

@@ -40,6 +40,8 @@ TRIGGER_PATHS=(
   'services/user_media_storage.py'
   'services/coach_video_storage.py'
   'services/lab_audio_storage.py'
+  # The direct database path (N787) answers every table() and rpc() call.
+  'services/db_postgres.py'
   # A rehearsal suite itself: changing one without running it proves nothing.
   'tests/test_*_postgres.py'
   # The edit-then-Take-2 path the take-rewrite lane walks on a real database
