@@ -18669,3 +18669,13 @@ No migration. The rules: [`docs/DB-TRANSACTIONS.md`](docs/DB-TRANSACTIONS.md), c
 8. dev.willpowerlab.com stays as it is. The P5 speaker side (backend pull request #2229) continues.
 
 No migration, no new provider call, no new fixed line. The rules: frontend [`docs/flows/feedback-walk-and-chat.md`](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md), changed by the pull requests that build it.
+
+**N791 · The text field stays, guests' recordings go after 30 days, and six features are removed** (founder, the Claude Code chat, 11 December 2026: of the text field "it is there all the time" while the chat "tells you to record first"; taking the proposed 30 days for a guest's recordings; and of the features below "all that is removed!"). Extends the limited-chat decision in backend pull request #2232, which logs the open app, the 30-second guest recording and yearly access.
+
+1. **The text field is always there.** Before the chat's first recording, the chat tells the speaker to record first. This replaces that decision's item 6, where a new chat had no text input.
+2. **A guest's recordings delete themselves after 30 days,** unless the guest signs up and the chat moves to the account.
+3. **Removed, not only hidden:** Chat Builder, hosted chats and chats between people; the notification and push code (for example `coach_feedback_notice`); Calendar15 and the Introduction; the AI version of the speaker's voice; the microphone in the iPhone app's native composer; installing the website to the home screen. The sign-in and account messages stay, and so do the public pages that decision keeps.
+
+Not decided here: whether yearly access renews by itself; whether a paying speaker's tries count toward the 3 hours; whether USD 44.44 includes VAT; what happens to tokens already bought; the words of the record-first reply (a fixed line waits for the founder's OK). Cost: 3 hours a month is at most 36 hours a year, about USD 13 of transcription at OpenAI's list price (USD 0.006 a minute), plus Mistral and Stripe's fee. That is an estimate, not the provider's bill. Will's replies to each try and each typed message grow with their number, not with minutes, and the app's own cost log prices a model it does not know at the gpt-4o-mini rate, so read the OpenAI and Mistral bills after the first weeks.
+
+The rules: frontend [`docs/flows/feedback-walk-and-chat.md`](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md), changed by the pull requests that build it.
