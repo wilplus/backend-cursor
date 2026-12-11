@@ -25,6 +25,9 @@ from services.refusal import Refusal
 logger = logging.getLogger(__name__)
 
 LADDER_VERSION = "tremble-ladder-1"
+# The speaker's chat practice (N790 item 5). Its rows are kept here and
+# never replayed by the per-Take ladder.
+PRACTICE_VERSION = "practice-chat-1"
 # Bump when the writer rules or which examples it may see change (N782 item 15).
 WRITER_VERSION = "tremble-writer-1"
 PHASES_ON = frozenset({1})
@@ -261,7 +264,7 @@ def replay(rows: list[dict], phases: frozenset = PHASES_ON) -> dict[str, dict]:
     states: dict[str, dict] = {}
     for row in rows:
         spot_id = str(row.get("spot_id") or "")
-        if not spot_id:
+        if not spot_id or row.get("ladder_version") == PRACTICE_VERSION:
             continue
         state = states.get(spot_id) or {
             "spot_id": spot_id, "cause": row.get("cause"), "status": "open",

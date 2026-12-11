@@ -277,23 +277,7 @@ def _keep_moments(database: Any, take: dict, moments: list[dict]) -> None:
 
 def _pick(database: Any, take: dict) -> list[dict]:
     """Trembling moments in time order. The picker's score stays here."""
-    snippets = _snippets(database, take)
-    suites = _suites(snippets)
-    if not suites:
-        return []
-    user_id = str(take.get("user_id") or "")
-    examples: list[dict] = []
-    baseline = None
-    if user_id:
-        try:
-            examples = list((acted_examples.listing(database, user_id) or {}).get("recordings") or [])
-        except Exception as error:
-            logger.warning("ai page library unreadable: %s", error, exc_info=True)
-        try:
-            baseline = vv_baseline.load(database, user_id)
-        except Exception as error:
-            logger.warning("ai page baseline unreadable: %s", error, exc_info=True)
-    report = moment_picker_vv.for_recording(suites, examples, baseline)
+    snippets, report = picker_report(database, take)
     found = []
     raw_suggestions = report.get("suggestions")
     suggested = raw_suggestions if isinstance(raw_suggestions, dict) else {}
@@ -311,6 +295,28 @@ def _pick(database: Any, take: dict) -> list[dict]:
         })
     found.sort(key=lambda moment: (moment["start_ms"], moment["id"]))
     return found
+
+
+def picker_report(database: Any, take: dict, extra: dict | None = None) -> tuple[list[dict], dict]:
+    """The moment picker's report for one recording. ``extra`` adds clips,
+    such as a practice try, read against the same baseline. Internal."""
+    snippets = _snippets(database, take)
+    suites = {**_suites(snippets), **(extra or {})}
+    if not suites:
+        return snippets, {}
+    user_id = str(take.get("user_id") or "")
+    examples: list[dict] = []
+    baseline = None
+    if user_id:
+        try:
+            examples = list((acted_examples.listing(database, user_id) or {}).get("recordings") or [])
+        except Exception as error:
+            logger.warning("ai page library unreadable: %s", error, exc_info=True)
+        try:
+            baseline = vv_baseline.load(database, user_id)
+        except Exception as error:
+            logger.warning("ai page baseline unreadable: %s", error, exc_info=True)
+    return snippets, moment_picker_vv.for_recording(suites, examples, baseline)
 
 
 def _snippets(database: Any, take: dict) -> list[dict]:
