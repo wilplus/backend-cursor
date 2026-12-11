@@ -26,6 +26,51 @@ a corrupted balance.
 The escape hatch was used **zero** times before this change: no `.rpc()` calls,
 no `CREATE FUNCTION` in any of the 130+ migration files.
 
+## The direct path (N787, 11 December 2026)
+
+Supabase's API writes a log line for every request and counts every reply as
+egress; on the Free plan the project was four times over its log quota. With
+`DB_TRANSPORT=postgres`, `table()` and `rpc()` go straight to Postgres through
+Supabase's transaction pooler instead (`services/db_postgres.py`). Storage and
+sign-in stay on the API.
+
+* **The same answers.** Each call is one SQL statement, sent in one round trip,
+  as the service role, in its own transaction: the unit PostgREST gave. Rows,
+  counts, error codes and the 1000-row cap were compared with PostgREST 13.0.7
+  and 14.1 on the same data, call by call
+  (`tests/test_the_direct_path_answers_as_postgrest_postgres.py`, in the
+  rehearsal tier). An update or delete without a filter is refused, as the API
+  refuses it.
+* **The API when it must.** A call the direct path cannot make exactly (a
+  select that embeds another table, `single()`, an upsert with
+  `default_to_null=False`) goes through the API unchanged and is logged once
+  per process ("via REST"). So does every call while the pooler cannot be
+  reached, for 30 seconds at a time: nothing was sent, so a write never runs
+  twice. A connection lost in the middle of a call is raised as the API client
+  raised one ("Server disconnected"); a read is resent, a write is not.
+* **No keep-alive pings.** The web worker opens its connections once at start
+  and a Take's job at its first moment; TCP keep-alives hold them, and Postgres
+  neither logs nor answers those (`services/warm_connections.py`).
+* **Transactions are unchanged.** The direct path adds no transaction across
+  calls: a multi-step write still belongs in a function, by the rules below.
+
+Settings, per Railway service:
+
+| Variable | What it does | Default |
+|---|---|---|
+| `DB_TRANSPORT` | `postgres` turns the direct path on; anything else is the API | the API |
+| `DATABASE_POOLER_URL` | the transaction pooler's connection string (port 6543) | a session-pooler `DATABASE_URL`, moved to port 6543 |
+| `DB_MAX_ROWS` | the most rows a read returns, as the API's "Max rows" setting; `0` is no cap | 1000 |
+| `DB_STATEMENT_TIMEOUT_MS` | the longest one statement may run | 120000 |
+| `DB_PG_POOL_SIZE` | connections per process | the API pool's size |
+
+The pooler's user must be able to act as `service_role` (Supabase's `postgres`
+user can); if it cannot, the log says so once and the service stays on the
+API. If the project's "Max rows" was ever changed from 1000, set `DB_MAX_ROWS`
+to the same number. Turn it on for the worker first, then the web service, and
+watch the logs for "via REST" and "the pooler cannot be reached". To go back,
+remove `DB_TRANSPORT` and redeploy.
+
 ## What is atomic now
 
 ### `token_charge()` — the token charge path ✅

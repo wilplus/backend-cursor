@@ -642,7 +642,7 @@ decisions log. The frontend's table is in its own [`README.md`](https://github.c
 | Private storage buckets | `services/audio_storage.py`, `services/user_media_storage.py`, `services/r2_client.py`, `services/audio_ref_resolver.py`, `services/user_content_keys.py`, `services/tutor_video_url.py` | [`docs/PRIVATE-BUCKETS-M11.4.md`](docs/PRIVATE-BUCKETS-M11.4.md) |
 | Immutable source data and provenance | `services/provenance*` | [`docs/SPEC-immutable-provenance.md`](docs/SPEC-immutable-provenance.md) |
 | Rate limits and the error contract | `services/rate_limits.py`, `services/request_context.py`, `utils/errors.py` | [`docs/RATE-LIMITS-AND-ERROR-CONTRACT.md`](docs/RATE-LIMITS-AND-ERROR-CONTRACT.md) |
-| Database transactions | `services/db.py`, `services/db_transport.py`, `services/table_repository.py` | [`docs/DB-TRANSACTIONS.md`](docs/DB-TRANSACTIONS.md) |
+| Database transactions | `services/db.py`, `services/db_transport.py`, `services/db_postgres.py`, `services/table_repository.py` | [`docs/DB-TRANSACTIONS.md`](docs/DB-TRANSACTIONS.md) |
 | Secrets, staging and monitoring | `services/secrets.py`, `services/logging_setup.py`, `services/f1_observability.py` | [`docs/OPS-SECRETS-AND-STAGING.md`](docs/OPS-SECRETS-AND-STAGING.md) |
 | Feature flags and releases | `services/gate_flags.py`, `services/rings.py`, `routes/v2/rings.py` | [`docs/OPS-FLAGS-AND-RELEASES.md`](docs/OPS-FLAGS-AND-RELEASES.md) |
 | Migrations | `migrations/`, `run_migration.py`, `bin/railway-migrate.sh`, `scripts/migrate.py` | [`docs/MIGRATIONS.md`](docs/MIGRATIONS.md) |

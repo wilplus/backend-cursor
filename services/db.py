@@ -276,6 +276,14 @@ class DatabaseService:
         transport tweak, so we drop the dead code and let the default
         transport do its thing.
         """
+        # With DB_TRANSPORT=postgres, table() and rpc() go to Postgres
+        # directly (services/db_postgres, N787); storage and auth, and any
+        # call it cannot make exactly, stay on the REST client below.
+        from services import db_postgres
+        return db_postgres.wrap(self._build_rest_client())
+
+    def _build_rest_client(self) -> Client:
+        """The Supabase REST client itself."""
         # The PostgREST session is services/db_transport's pool of HTTP/1.1
         # connections, kept warm by services/warm_connections. Never rebuild
         # it here: 2026-10-20 a rebuild with a longer keep-alive brought back
@@ -15996,8 +16004,10 @@ def new_client() -> Client:
     singleton's session (the auth routes' password grant and admin user
     calls mutate the client's auth state). This is the only other place a
     client comes from; nothing outside this module calls create_client
-    (audit Q-A2, tests/test_db_client_fence.py)."""
-    return db._build_supabase_client()
+    (audit Q-A2, tests/test_db_client_fence.py). Always the REST client: a
+    sign-in changes whose rows its table() calls read, which the direct path
+    (services/db_postgres) does not follow."""
+    return db._build_rest_client()
 
 # The first-client exercise surface has a dedicated persistence boundary.  It
 # shares the already-configured Supabase client but does not enlarge the
