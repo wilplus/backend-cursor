@@ -7267,63 +7267,6 @@
   "note": "Built (BE #1850, FE #1333): a Take's bubble in Will's chat opens its words behind \"Read it\", one paragraph per slide, from the reader's own Take only."
  },
  {
-  "id": "FIRST-02",
-  "area": "The first person ever sets up a chat",
-  "title": "Will asks what you do, and you type it in Will's chat",
-  "status": "built",
-  "screen": "setup.will",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "the person opens Will and taps “Let's start”",
-  "when": "Will asks “What do you do?”",
-  "then": [
-   "the box opens in Will's chat and the person types their work",
-   "Will works out what fits that work: the choices on every later screen",
-   "nothing is copied from another person's chat"
-  ],
-  "rules": [
-   "N612 item 1",
-   "N612 item 2",
-   "N612 item 4",
-   "N588"
-  ],
-  "code": [
-   "be:services/chat_recipes.py::def start(",
-   "be:services/chat_suggestions.py::def suggest("
-  ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
-  "evals": [],
-  "note": "Starts blank from what the host types; the prototype's four professions are built in, any other is one cheap-model call (backend #1893)."
- },
- {
-  "id": "FIRST-03",
-  "area": "The first person ever sets up a chat",
-  "title": "One decision per screen: Keep or Change",
-  "status": "built",
-  "screen": "np",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "Will has suggestions for this person",
-  "when": "a screen opens",
-  "then": [
-   "it shows one line from Will, one thing, and two buttons: Change and Keep",
-   "Change shows Will's next suggestion",
-   "“Type my own” goes to Will's chat for the words and comes back to the same screen"
-  ],
-  "rules": [
-   "N612 item 4",
-   "N578 item 6"
-  ],
-  "code": [
-   "be:services/chat_recipes.py::def set_part("
-  ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
-  "evals": [],
-  "note": "Will's suggestions are kept with the recipe, so Change needs no new call; each part is saved with PUT /v2/chats/setup/<part> (backend #1893). Every step has Back and Back returns to the step before (frontend #1380); the refused-words line is N625."
- },
- {
   "id": "FIRST-04",
   "area": "The first person ever sets up a chat",
   "title": "What people send: tick all that apply",
@@ -7349,37 +7292,10 @@
   ],
   "tests": [
    "tests/test_assistants.py",
-   "tests/test_the_bar.py",
-   "tests/test_blank_setup.py"
+   "tests/test_the_bar.py"
   ],
   "evals": [],
   "note": "Frontend #1380: A recording, A message, A photo, A file each with a tick; several can be ticked, the last tick cannot be unticked, Done keeps them; a new chat starts with A message ticked (backend #1905). Sending a file to a host is a separate thing and is not claimed here."
- },
- {
-  "id": "FIRST-05",
-  "area": "The first person ever sets up a chat",
-  "title": "What they get back is the chat's own output",
-  "status": "built",
-  "screen": "np",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "the setup reaches what people get back",
-  "when": "the screen opens",
-  "then": [
-   "asked only when Will's suggestion is not simply an answer (for a speaking coach: their own words, tidied)",
-   "otherwise people get an answer, and the host can change it from their chat's parts"
-  ],
-  "rules": [
-   "N612 item 3",
-   "N618 item 2"
-  ],
-  "code": [
-   "be:services/chat_recipes.py::def start("
-  ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
-  "evals": [],
-  "note": "Will's first suggestion is kept, an answer unless the profession suggests otherwise (backend #1893)."
  },
  {
   "id": "FIRST-06",
@@ -7406,8 +7322,7 @@
    "be:services/chat_recipes.py::SOMETHING_ELSE"
   ],
   "tests": [
-   "tests/test_assistants.py",
-   "tests/test_blank_setup.py"
+   "tests/test_assistants.py"
   ],
   "evals": [],
   "note": "The hello, up to three questions and three taps, checked as a host's words; \"Something else\" is added on every read (backend #1893)."
@@ -7436,9 +7351,7 @@
    "be:services/model_setup_store.py::def begin_from_chat(",
    "be:services/chat_recipes.py::READY_BASES = "
   ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
+  "tests": [],
   "evals": [],
   "note": "The recipe keeps each model as one question with three answers, and a model made there is a real model, the host's and private (backend #1893, #1894). A used model's key is not built. A host's own model card keeps what it is built on, \"base\": \"gpt\" the only one ready; \"claude\" and \"own\" are refused, and a card with none reads as \"gpt\" (N634 item 1; backend chat_recipes.READY_BASES)."
  },
@@ -7463,9 +7376,7 @@
   "code": [
    "be:services/model_setup_store.py::def begin_from_chat("
   ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
+  "tests": [],
   "evals": [],
   "note": "The model made in the setup is ready for \"Teach it\": its first ten open on the existing routes (backend #1894). Its examples come from what the host's people send, once they say yes to training. Screens: HostTeach.tsx and HostCheck.tsx (frontend); the 'each fix teaches the model' line is the backend's, and examples arrive only once the host's people say yes to training (the training-yes card, SMALL-01, is not built)."
  },
@@ -7492,8 +7403,7 @@
    "be:services/chat_replies.py::MINIMUM"
   ],
   "tests": [
-   "tests/test_question_bundles.py",
-   "tests/test_blank_setup.py"
+   "tests/test_question_bundles.py"
   ],
   "evals": [],
   "note": "The three choices are kept and the assistant answers alone only from the host's 20th own answer (backend #1893)."
@@ -7521,9 +7431,7 @@
    "be:services/model_api_store.py::def pay_month(",
    "be:services/chat_recipes.py::PRICES"
   ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
+  "tests": [],
   "evals": [],
   "note": "The setup keeps Share and a price in tokens (backend #1893); publishing it is the model API's price (#1866)."
  },
@@ -7548,9 +7456,7 @@
   "code": [
    "be:services/chat_recipes.py::def for_visitors("
   ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
+  "tests": [],
   "evals": [],
   "note": "Not yet keeps it saved and nobody meets it; Yes opens it; the host's line is what a newcomer reads before joining, as \"People come to {name} ...\" (N622 item 2; backend #1893, #1894). See it, the play-through, is the frontend's. Frontend #1380: the join card on \"Open your chat to people?\" shows what newcomers read before they join (tested); Yes makes it live and Will's chat then shows the chat. Still untrue: the first \"then\" line, the play-through of the chat as a newcomer (hello, questions, what they send, each model's line, \"Was this useful?\"); no such screen is on main."
  },
@@ -7575,251 +7481,6 @@
   "evals": []
  },
  {
-  "id": "FIRST-13",
-  "area": "The first person ever sets up a chat",
-  "title": "Models you can use, each with its owner's price",
-  "status": "built",
-  "screen": "np",
-  "prototype": "Jump to… A second person sets up: models to choose from, and what it costs",
-  "given": "models other people shared exist",
-  "when": "the setup reaches the models",
-  "then": [
-   "one list shows each model: its question, its three answers, who made it, and its price per use as its owner set it",
-   "a model that does not fit what this host's people send is greyed out and says what it needs",
-   "“Train your own” is under the list"
-  ],
-  "rules": [
-   "N607",
-   "N616 item 1",
-   "N617"
-  ],
-  "code": [
-   "be:services/chat_recipes.py::def shared_models("
-  ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
-  "evals": [],
-  "note": "GET /v2/chats/setup/models lists public, priced models of others, greyed out when they do not fit (backend #1893). Each entry says learning: a model still learning (no passed exam), public or one the host teaches, is listed too for a host with the AI models, at price 0 (N633 item 1, FIRST-24)."
- },
- {
-  "id": "FIRST-14",
-  "area": "The first person ever sets up a chat",
-  "title": "What your chat costs you",
-  "status": "built",
-  "screen": "np",
-  "prototype": "Jump to… A second person sets up: models to choose from, and what it costs",
-  "given": "the host has chosen their models",
-  "when": "the setup reaches the cost",
-  "then": [
-   "each model is listed with its cost: its owner's price per use, or Free for the host's own",
-   "the host types how many people and how often each sends; the month's total follows",
-   "with only the host's own models: “Your chat costs you nothing.”; everything in tokens"
-  ],
-  "rules": [
-   "N607",
-   "N611 item 5",
-   "N617",
-   "N618 item 1",
-   "N618 item 5"
-  ],
-  "code": [
-   "be:services/chat_recipes.py::def cost("
-  ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
-  "evals": [],
-  "note": "Each model's price, Free for the host's own, and the month from the typed numbers (backend #1893)."
- },
- {
-  "id": "FIRST-15",
-  "area": "The first person ever sets up a chat",
-  "title": "Health, law or money is asked once",
-  "status": "built",
-  "screen": "np",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "a host is setting up",
-  "when": "Will asks whether the chat is about health, law or money",
-  "then": [
-   "one yes-or-no question; in doubt, yes",
-   "with yes, the host's models only suggest to the host and never answer a person themselves"
-  ],
-  "rules": [
-   "N616 item 13",
-   "N616 item 22"
-  ],
-  "code": [
-   "be:services/chat_recipes.py::\"sensitive\"",
-   "be:services/chat_recipes.py::\"care\""
-  ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
-  "evals": [],
-  "note": "\"Is your work about health, law or money?\" is the part care, asked right after what the host does; until it is answered, yes; with yes, \"I answer at once\" is refused and falls back to \"I draft, you send\" (N622 item 1; backend #1894)."
- },
- {
-  "id": "FIRST-16",
-  "area": "The first person ever sets up a chat",
-  "title": "A new host starts blank",
-  "status": "built",
-  "screen": "np",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "someone starts the setup",
-  "when": "the first suggestions come",
-  "then": [
-   "nothing is copied from Artur's chat or anyone else's",
-   "the choices come from what this person said they do; with no provider answer, from rules"
-  ],
-  "rules": [
-   "N612 item 2",
-   "N616 item 2"
-  ],
-  "code": [
-   "be:services/chat_suggestions.py::def generic("
-  ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
-  "evals": [],
-  "note": "Nothing comes from Artur's chat; with no provider answer the generic suggestions stand (backend #1893). A recipe with nothing suggested starts at What do you do?, never an empty step (frontend #1380)."
- },
- {
-  "id": "VIS-01",
-  "area": "What a visitor meets",
-  "title": "The host's hello and first questions",
-  "status": "built",
-  "screen": "chat.person",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "a person opens a host's link and joins",
-  "when": "their chat with the host opens",
-  "then": [
-   "the host's own hello is the first line",
-   "then the host's first questions, one at a time",
-   "the host's taps under “Tell me what you'd like to do, and I'll show you where.”, with “Something else”"
-  ],
-  "rules": [
-   "N616 item 4",
-   "N604",
-   "N590 item 2"
-  ],
-  "code": [
-   "be:services/assistants.py::def host_of("
-  ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
-  "evals": [],
-  "note": "The host's hello first, their questions and their taps with \"Something else\" (backend #1893)."
- },
- {
-  "id": "VIS-02",
-  "area": "What a visitor meets",
-  "title": "The bar follows what the host takes",
-  "status": "built",
-  "screen": "chat.person",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "the host ticked what people send",
-  "when": "the person is about to send something",
-  "then": [
-   "a recording: the black button; a message: the box; both: the box with the record button; a photo: “Add a photo”",
-   "the bar is the locked two places, never grey"
-  ],
-  "rules": [
-   "N610",
-   "N616 item 5"
-  ],
-  "code": [
-   "be:services/assistants.py::def may_type"
-  ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
-  "evals": [],
-  "note": "What the host ticked is what the chat takes (backend #1893); the bar itself is the frontend's."
- },
- {
-  "id": "VIS-03",
-  "area": "What a visitor meets",
-  "title": "They get back the output the host chose",
-  "status": "built",
-  "screen": "chat.person",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "the person sent something",
-  "when": "it has been taken in",
-  "then": [
-   "an answer, their own words tidied, or what to do next, as the host chose",
-   "it says who it is from: the host, or “{name}'s assistant” with its mark"
-  ],
-  "rules": [
-   "N612 item 3",
-   "N616 item 4",
-   "N578 item 1"
-  ],
-  "code": [
-   "be:services/chat_replies.py::def on_question("
-  ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
-  "evals": [],
-  "note": "One provider call makes the host's chosen output; it is sent at once or waits for the host (backend #1893)."
- },
- {
-  "id": "VIS-04",
-  "area": "What a visitor meets",
-  "title": "Each model's line names whose model it is",
-  "status": "built",
-  "screen": "chat.person",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "the host's chat has models",
-  "when": "the output has come",
-  "then": [
-   "one line per model, in the host's order",
-   "under each: the model's name and whose it is",
-   "words only: no score and no number about the person"
-  ],
-  "rules": [
-   "N616 item 4",
-   "N616 item 12"
-  ],
-  "code": [
-   "be:services/chat_replies.py::def make("
-  ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
-  "evals": [],
-  "note": "One line per model, in order, each naming whose model; a line that scores the person is left out (backend #1893)."
- },
- {
-  "id": "VIS-05",
-  "area": "What a visitor meets",
-  "title": "“Was this useful?” never blocks the next one",
-  "status": "built",
-  "screen": "chat.person",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "the person read what came back",
-  "when": "the last line is shown",
-  "then": [
-   "“Was this useful?” with Yes, No and Skip",
-   "any of the three, or none, and the bar is ready for the next thing",
-   "the answer is kept with what the person did next"
-  ],
-  "rules": [
-   "N616 item 6"
-  ],
-  "code": [
-   "be:services/chat_replies.py::def useful("
-  ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
-  "evals": [],
-  "note": "Yes, No or Skip is kept on the answer; the next message goes either way (backend #1893)."
- },
- {
   "id": "VIS-06",
   "area": "What a visitor meets",
   "title": "Before the minimum, the question waits for the host",
@@ -7841,64 +7502,10 @@
    "be:services/chat_replies.py::MINIMUM"
   ],
   "tests": [
-   "tests/test_question_bundles.py",
-   "tests/test_blank_setup.py"
+   "tests/test_question_bundles.py"
   ],
   "evals": [],
   "note": "Before the host's 20 own answers the question waits for the host, with Will's draft in their Will (backend #1893). The host's Will lists what needs them and opens each drafted answer on its own screen (frontend #1378, backend N629)."
- },
- {
-  "id": "VIS-07",
-  "area": "What a visitor meets",
-  "title": "In a health, law or money chat the model only suggests to the host",
-  "status": "built",
-  "screen": "chat.person",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "the host answered yes to health, law or money",
-  "when": "a person sends something",
-  "then": [
-   "the person gets nothing from a model",
-   "the host sees the model's suggestion in their Will and sends their own answer"
-  ],
-  "rules": [
-   "N616 item 13"
-  ],
-  "code": [
-   "be:services/chat_replies.py::def drafts("
-  ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
-  "evals": [],
-  "note": "In a health, law or money chat the person gets nothing from a model; the host sees the suggestion in their Will (backend #1893, #1894; N622 item 1). The drafts screen shows the model's line and Change sends the host's own words (frontend #1378). The frontend test uses non-sensitive drafts only; the sensitive case is the backend's (tests/test_blank_setup.py)."
- },
- {
-  "id": "VIS-08",
-  "area": "What a visitor meets",
-  "title": "Meeting someone's chat in the chat you already share",
-  "status": "built",
-  "screen": "chat.person",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "two people already share a chat, and one of them opens their own chat",
-  "when": "the other opens that shared chat",
-  "then": [
-   "the chat's hello is written there once, and what can be tapped shows",
-   "what they write is then answered as a visitor's is",
-   "where both have a chat open, each writes to the other's chat"
-  ],
-  "rules": [
-   "N633 item 2",
-   "N616 item 4"
-  ],
-  "code": [
-   "be:services/assistants.py::def meet(",
-   "be:services/assistants.py::def writes_to("
-  ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
-  "evals": [],
-  "note": "On reading the shared chat (GET /v2/chats/<id>/messages) the other person's welcome row is written, meta.welcome, as joining writes it; that row is the mark, so it is written once (two reads at the same moment keep the earliest). Never in a website chat, never for one's own chat, never while it is not live."
  },
  {
   "id": "PIPE-06",
@@ -7975,60 +7582,6 @@
   "note": "The monthly limit is checked and taken in one database function under the key's row lock; two reserves at the edge on two connections: only one passes (backend #1903, migration 0523)."
  },
  {
-  "id": "TOK-01",
-  "area": "Tokens in a chat",
-  "title": "A host pays when someone else's model runs in their chat",
-  "status": "built",
-  "screen": "tokens",
-  "prototype": "Jump to… A second person sets up: models to choose from, and what it costs",
-  "given": "a host's chat has another person's model",
-  "when": "it runs for one of the host's people",
-  "then": [
-   "the host's tokens are charged the owner's price, once",
-   "the person pays nothing and sees no price"
-  ],
-  "rules": [
-   "N607",
-   "N616 item 1"
-  ],
-  "code": [
-   "be:services/model_api_store.py::def pay_for_chat_line(",
-   "be:services/chat_replies.py::def _payer("
-  ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
-  "evals": [],
-  "note": "The host pays the owner's price as set now, through the ledger's model_answer charge on an id made from the visitor's message and the model, so a message delivered again is charged once; the owner is credited by pay_month from an ai_model_calls row; the host's own model and \"Test my chat\" are free (backend #1910). The host pays the price saved on the recipe's card when they added the model; the owner's newer price does not move it until the host keeps the model at the new price (backend #1914, N630 item 3)."
- },
- {
-  "id": "TOK-02",
-  "area": "Tokens in a chat",
-  "title": "Out of tokens, the model is skipped, the chat goes on",
-  "status": "built",
-  "screen": "chat.person",
-  "prototype": "Jump to… A second person sets up: models to choose from, and what it costs",
-  "given": "the host has too few tokens",
-  "when": "a person sends something",
-  "then": [
-   "that model's line is left out",
-   "the host is told in their Will; the person's chat is not held up"
-  ],
-  "rules": [
-   "N607",
-   "Never 3"
-  ],
-  "code": [
-   "be:services/token_account.py::def mark_model_skipped(",
-   "be:services/chat_recipes.py::def skipped_models("
-  ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
-  "evals": [],
-  "note": "The line is left out and the rest is sent; one model_skipped ledger mark per model per day, read as skipped_models on GET /v2/chats/setup. What Will says to the host waits for the founder's words (backend, this build)."
- },
- {
   "id": "SMALL-01",
   "area": "Small pieces",
   "title": "The training-yes card",
@@ -8070,31 +7623,6 @@
   "evals": []
  },
  {
-  "id": "FIRST-17",
-  "area": "The first person ever sets up a chat",
-  "title": "“Want to make it {profession}-smart?”",
-  "status": "built",
-  "screen": "np",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "the host's chat has its hello, questions and taps",
-  "when": "the setup reaches the models",
-  "then": [
-   "Will says: “Right now your chat isn't a specialist in anything.” and asks “Want to make it {profession}-smart?”",
-   "Yes goes on; Not now leaves the chat without models and goes to who answers"
-  ],
-  "rules": [
-   "N618 item 6"
-  ],
-  "code": [
-   "be:services/chat_recipes.py::def set_part("
-  ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
-  "evals": [],
-  "note": "Not now leaves the chat without models (backend #1893)."
- },
- {
   "id": "FIRST-18",
   "area": "The first person ever sets up a chat",
   "title": "Two ways: use a model that exists, or train your own",
@@ -8116,87 +7644,9 @@
   "code": [
    "be:services/chat_recipes.py::def shared_models("
   ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
+  "tests": [],
   "evals": [],
   "note": "The way and a used model's owner and price are kept (backend #1893); the key a used model gives the chat is not built."
- },
- {
-  "id": "FIRST-20",
-  "area": "The first person ever sets up a chat",
-  "title": "Test my chat opens my own chat",
-  "status": "built",
-  "screen": "np",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "every part is decided",
-  "when": "the host taps “Test my chat”",
-  "then": [
-   "their own chat opens under their name, like any chat in the list",
-   "what can be tapped shows as the orange bubbles of any chat; they send something and get the answer and each model's line",
-   "after the setup the list of chats holds Will and that chat"
-  ],
-  "rules": [
-   "N618 item 8"
-  ],
-  "code": [
-   "be:services/chat_replies.py::def try_it("
-  ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
-  "evals": [],
-  "note": "Test my chat answers as the host's people would, in one provider call, and keeps nothing (backend #1893)."
- },
- {
-  "id": "FIRST-21",
-  "area": "The first person ever sets up a chat",
-  "title": "To change the chat, tell Will",
-  "status": "built",
-  "screen": "will",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "the host's chat is set up",
-  "when": "they type “I want to edit my chat” to Will, in their own words",
-  "then": [
-   "the chat's parts open again, each one tap to change"
-  ],
-  "rules": [
-   "N618 item 8"
-  ],
-  "code": [
-   "be:services/chat_recipes.py::PARTS_LINE"
-  ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
-  "evals": [],
-  "note": "Any words to Will open the chat's parts again (backend #1893)."
- },
- {
-  "id": "FIRST-22",
-  "area": "The first person ever sets up a chat",
-  "title": "Who answers is three plain choices on one screen",
-  "status": "built",
-  "screen": "np",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "the setup reaches who answers",
-  "when": "the screen opens",
-  "then": [
-   "“I draft, you send”, “Only you” and “I answer at once”, each with one line saying what follows",
-   "one tap chooses"
-  ],
-  "rules": [
-   "N618 item 9",
-   "N606"
-  ],
-  "code": [
-   "be:services/chat_recipes.py::WHO"
-  ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
-  "evals": [],
-  "note": "Who answers is one of three (backend #1893)."
  },
  {
   "id": "FIRST-23",
@@ -8218,41 +7668,8 @@
   "code": [
    "be:services/model_launchpad_store.py::def add_example("
   ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
+  "tests": [],
   "evals": [],
   "note": "On the model made in the setup the host adds an example of their own in words (POST /v2/models/<id>/examples) and answers it as the first of their first ten; it stays private to that model (backend #1896). A photo or a file as the example is not built."
- },
- {
-  "id": "FIRST-24",
-  "area": "The first person ever sets up a chat",
-  "title": "A model still learning can be added to a chat",
-  "status": "built",
-  "screen": "np",
-  "prototype": "Jump to… A second person sets up: models to choose from, and what it costs",
-  "given": "someone else's model is still learning (it has not passed its exam)",
-  "when": "the host adds it in “Models you can use”",
-  "then": [
-   "it is marked “Still learning” and costs nothing",
-   "it says nothing to the people who write in the chat",
-   "the host's own words, when they answer someone or change a draft, become its examples, and the host joins its teachers",
-   "once it passes its exam, its price shows as a change from 0, and it answers only after the host keeps it at that price"
-  ],
-  "rules": [
-   "N633 item 1",
-   "N616 item 10",
-   "N630 item 3"
-  ],
-  "code": [
-   "be:services/chat_recipes.py::def _agreed_prices(",
-   "be:services/chat_recipes.py::def teach(",
-   "be:services/chat_replies.py::if not m.get(\"learning\")"
-  ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
-  "evals": [],
-  "note": "GET /v2/chats/setup/models gives learning true and price 0; the card is saved with learning true; the host joins through the models' own door (model_launchpad_store.enter) and each answer in their own words is an example through “Add an example” (model_launchpad_store.add_example), answered by the model's other teachers. A voice answer teaches nothing yet. One that passes while its owner's price is 0 has nothing to accept: on the next read of the recipe (the host's setup, or a person's message) its card becomes a used card at 0 and gives its line, with nothing charged or credited."
  }
 ]
