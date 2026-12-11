@@ -18643,3 +18643,16 @@ The rules: [Speaking Coach build and training plan](docs/SPEAKING-COACH-BUILD-AN
 Why: one minute of Supabase's API logs (10 December 2026) showed this check making 60 of every 100 requests, the same unrated moments asked about every minute, while the project was over the Free plan's log ingestion and egress for the cycle.
 
 No migration. The rules: [`docs/SPEC-training-corpus-and-project-purge.md`](docs/SPEC-training-corpus-and-project-purge.md), changed by the pull request that builds it.
+
+**N787 · The backend talks to the database directly, not through Supabase's REST API** (founder, the Claude Code chat, 11 December 2026, on the Supabase Free-plan usage: "we gotta do that", "I would like to have the new infrastructure in place so that it doesnt send the pings and consume the quatas; that is my main goal", then "yes do both"). Extends N786. Changes the 2026-08-03 note in `docs/DB-TRANSACTIONS.md` ("keep PostgREST for basic CRUD").
+
+1. **A direct connection.** The backend's table and function calls (`table()` and `rpc()`) go to Postgres through Supabase's transaction pooler, not through the REST API (PostgREST). Each call returns the same rows and the same error codes as today, so no caller changes. Storage and sign-in stay on Supabase's API.
+2. **A switch, the worker first.** `DB_TRANSPORT` chooses the path: `rest` (today's, and the default) or `postgres`. The job worker switches first and the web service follows once the worker runs cleanly. Setting it back to `rest` returns to today's path with no code change. The pooler's connection string is set on each Railway service, never in the code or the chat.
+3. **A call the direct path cannot make exactly goes through the REST API,** as today, for example a select that reads a second table inside the first. Each such call is logged, so it can be moved later.
+4. **The same guarantees.** The direct path acts as the service role, as the REST API does, and refuses an update or delete without a filter, as Supabase's API does. Every speaker's recording and every provider call still goes through the processing-authorization path.
+5. **No keep-alive pings on the direct path.** A service that has switched no longer pings the REST API to keep its connections open (`services/warm_connections.py`).
+6. **A cleanup list, separately.** Code that nothing calls, and code that N739 retired, is listed for the founder. Nothing is removed without the founder's OK.
+
+Why: Supabase's API writes a log line for every request and counts every reply as egress. On 10 December 2026 the project was over the Free plan's log ingestion (4.19 of 1 GB) and egress (5.19 of 5 GB) for the 20 November to 20 December cycle, with a restriction announced from 16 December. Queries over a direct connection are not logged one by one, and the pings stop.
+
+No migration. The rules: [`docs/DB-TRANSACTIONS.md`](docs/DB-TRANSACTIONS.md), changed by the pull request that builds it.
