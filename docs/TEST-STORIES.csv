@@ -523,11 +523,6 @@ fresh link, and an answer the coach withdrew since the bake is gone.
 O2  A coach's answer asks for the document to be baked again, off the
 coach's request; a broken queue never fails the answer.","O1 -> test_a_stored_bake_serves_the_coachs_answer_and_video_as_they_stand
 O2 -> test_a_coachs_answer_asks_for_a_rebake_and_a_broken_queue_never_fails_it","Founder 2026-10-21. The bake is retired only by the speaker's own writes (`ideal_text_feedback_surface_touched_at_v1`), never by the coach's, and a signed video link in it went dark after six hours."
-tests/test_blank_setup_journey.py,Story,"As someone who knows a field, I want to set up a chat with Will from a blank start and open it, and as a second person I want to join it and get an answer, so that the whole journey works end to end, for any profession, at a small cost (N619 step 5 ""Joined""; N620).","One test walks the public routes for two professions: setup, the
-link, a visitor who joins, ""Only you answer"" (no provider call),
-""I draft, you send"" (one call, the host sends it), and the
-speaking loop untouched. It prints what the journey cost.","JOURNEY -> JourneyTest::test_the_whole_journey_for_a_trichologist
-JOURNEY -> JourneyTest::test_the_whole_journey_for_a_language_teacher","The build succeeds when a stranger sets up a chat with Will and a second person gets a useful answer in it (N620); a visitor's message costs at most two provider calls, and one setup at most one."
 tests/test_blind_coach_evidence_postgres.py,Story,"As a coach, I want the blind evidence packet to carry only audio and timing, never the machine's or other raters' answers, so that my judgement stays blind.","O1  blind_coach_evidence_v1 gives the assigned coach the moment's audio and
 timing, and nothing else: no owner, machine or peer value, no words.
 O2  coach_evidence_comparison_v1 shows the owner, machine and peer answers
@@ -1299,14 +1294,6 @@ O3  Verdicts go to the shadow log once, under the fit's own version, for
 consented speakers' clips only; the live detector is unchanged.","O1 -> test_switch_off_reads_and_writes_nothing
 O2 -> test_only_consented_train_split_answers_are_fitted
 O3 -> test_verdicts_go_to_the_shadow_log_only_for_consented_clips","3.5 pack, file 22 E3; document 02 v1.2 §3c (dark lane, PLF1 Phase 2)."
-tests/test_dev_mode.py,Story,"As a host, I turn on ""Developer mode"" under Build and see, in plain numbers, how close my chat is to the speaking coach, how each thing my chat notices is doing, and how many people came each week; nobody else sees any of it (N648 items 1, 2, 3, 5 and 7; the pinned prototype docs/design/the-blank-setup-2026-11-10/the-blank-setup.html).","On the public routes: the host gets their numbers; anyone else 404;
-a week with too few people never shows its count.","N648.2 -> DevModeTest::test_the_host_gets_how_close_what_it_notices_and_the_weeks
-N648.3 -> DevModeTest::test_the_host_gets_how_close_what_it_notices_and_the_weeks
-N648.5 -> DevModeTest::test_a_week_of_few_people_is_hidden_in_the_screen_and_the_file
-N648.4 -> DevModeTest::test_what_i_say_and_the_walk_charts
-N648.3 -> DevModeTest::test_the_speaking_host_also_sees_the_speaking_coachs_cues
-N648.5 -> DevModeTest::test_what_i_say_and_the_walk_charts
-N648.7 -> DevModeTest::test_anyone_but_the_host_gets_404",
 tests/test_doc_guard.py,Guard,"scripts/doc_guard.py: every part of the code has one home doc in README.md, every doc is listed there, and a new doc carries the founder's OK (N107, N111).","Code that no row of the home-doc table covers; a row that covers
 nothing or points at a missing, History or Archive doc; two rows
 claiming one file equally; a doc the master doc doesn't list; a new
