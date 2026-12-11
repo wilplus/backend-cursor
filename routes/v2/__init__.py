@@ -12,7 +12,7 @@ by the split.
 # routes/v2_routes.py façade used until audit Q-A3 removed it (2026-09-14);
 # endpoint names and the URL map are unchanged.
 DOMAIN_MODULES = (
-    "blueprint", "common", "arcs", "explore_ideal_text", "user_account",
+    "blueprint", "common", "arcs", "explore_ideal_text", "tremble_support", "user_account",
     "user_whatsapp", "mlc2_consent", "training_consent", "rooting_phrase_qualification",
     "confident_moment_bundles",
     # coach_guidance_delivery (the composers' lanes) and the two mlc3_*
