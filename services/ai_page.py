@@ -1,9 +1,9 @@
-"""The AI page: real recordings, the moment picker's trembling moments, and
-the founder's labels.
+"""The AI page: real recordings, every part of each one, and the founder's labels.
 
 A Take is listed when the Waiting Room would accept it and its speaker holds
 the training yes. An upload is listed once its analysis is ready. The moments
-are kept the first time a recording is opened, and every later read uses those.
+are kept when the recording becomes ready, and a recording that has none yet
+is filled the first time it is opened. Every later read uses those rows.
 The page never receives a score, a pattern, or a suggested cause. Skip writes
 nothing. No ends the moment. Yes keeps the fragment and the cause. A changed
 answer is a new row; the newest wins.
@@ -11,6 +11,7 @@ answer is a new row; the newest wins.
 from __future__ import annotations
 
 import logging
+import math
 from typing import Any
 
 from services import acted_examples, moment_picker_vv, vv_baseline
@@ -25,6 +26,7 @@ logger = logging.getLogger(__name__)
 
 TABLE = "ai_page_labels"
 MOMENTS = "ai_page_moments"
+RULES = "vv-picker-2"
 _CAUSE = {
     "breath/pause": "breath_and_pause",
     "hard word": "hard_word",
@@ -217,22 +219,45 @@ def _visible(database: Any, recording_id: str) -> dict | None:
     return eligible[0]
 
 
+def remember_moments(database: Any, take: dict) -> None:
+    """Keep this recording's moments. A miss never stops the Take.
+
+    A recording that is still being written, and has no parts yet, is left
+    alone. Opening a ready recording with no parts keeps one moment for it.
+    """
+    try:
+        if not isinstance(take, dict) or not take.get("id"):
+            return
+        if _moments(database, take):
+            return
+        if not any(_snippet_window(clip) for clip in _snippets(database, take)):
+            if take.get("analysis_state") != "ready":
+                return
+        _ensure_moments(database, take)
+    except Exception:
+        logger.warning("ai page moments were not kept take=%s",
+                       take.get("id") if isinstance(take, dict) else None, exc_info=True)
+
+
 def _moments(database: Any, take: dict) -> list[dict]:
     """Moments already kept for this recording. The list never computes them."""
     rows = _rows(_table(database, MOMENTS).select(
-        "moment_id,start_ms,end_ms,rules_version").eq("take_id", str(take["id"])))
+        "moment_id,start_ms,end_ms,rules_version,rank").eq("take_id", str(take["id"])))
     found = []
     for row in rows:
         moment_id = str(row.get("moment_id") or "")
         if not moment_id:
             continue
+        rank = row.get("rank")
         found.append({
             "id": moment_id,
             "start_ms": int(row["start_ms"]),
             "end_ms": int(row["end_ms"]),
-            "rules": str(row.get("rules_version") or moment_picker_vv.RULES_VERSION),
+            "rules": str(row.get("rules_version") or RULES),
+            "rank": rank if isinstance(rank, int) else None,
         })
-    found.sort(key=lambda moment: (moment["start_ms"], moment["id"]))
+    found.sort(key=lambda moment: (
+        moment["rank"] is None, moment["rank"] or 0, moment["start_ms"], moment["id"]))
     return found
 
 
@@ -270,20 +295,51 @@ def _keep_moments(database: Any, take: dict, moments: list[dict]) -> None:
             "start_ms": moment["start_ms"],
             "end_ms": moment["end_ms"],
             "rules_version": moment["rules"],
+            "rank": moment.get("rank"),
         }
         for moment in moments
     ], on_conflict="take_id,moment_id,rules_version", ignore_duplicates=True).execute()
 
 
+def _size(cues: dict) -> float:
+    """How far one part sits from the speaker's usual. Unmeasured is zero."""
+    values = [float(value) for value in (cues or {}).values()
+              if isinstance(value, (int, float)) and not isinstance(value, bool)]
+    if not values:
+        return 0.0
+    return math.sqrt(sum(value * value for value in values) / len(values))
+
+
+def _shifts(database: Any, take: dict, snippets: list[dict]) -> dict[str, dict[str, float]]:
+    """Each part's change from the speaker's usual, or from the library when
+    there is no baseline. The pattern and the score stay out of this."""
+    suites = _suites(snippets)
+    if not suites:
+        return {}
+    user_id = str(take.get("user_id") or "")
+    examples: list[dict] = []
+    baseline = None
+    if user_id:
+        try:
+            examples = list((acted_examples.listing(database, user_id) or {}).get("recordings") or [])
+        except Exception as error:
+            logger.warning("ai page library unreadable: %s", error, exc_info=True)
+        try:
+            baseline = vv_baseline.load(database, user_id)
+        except Exception as error:
+            logger.warning("ai page baseline unreadable: %s", error, exc_info=True)
+    found = moment_picker_vv.deviations(suites, baseline)
+    if found or vv_baseline.ready(baseline):
+        return found
+    return moment_picker_vv._from_library(suites, examples)
+
+
 def _pick(database: Any, take: dict) -> list[dict]:
-    """Trembling moments in time order. The picker's score stays here."""
-    snippets, report = picker_report(database, take)
+    """Every part of a ready recording, shakiest first. The score stays here."""
+    snippets = _snippets(database, take)
+    shifts = _shifts(database, take, snippets)
     found = []
-    raw_suggestions = report.get("suggestions")
-    suggested = raw_suggestions if isinstance(raw_suggestions, dict) else {}
     for clip in snippets:
-        if str(clip.get("id")) not in suggested:
-            continue
         window = _snippet_window(clip)
         if not window:
             continue
@@ -291,10 +347,18 @@ def _pick(database: Any, take: dict) -> list[dict]:
             "id": str(clip["id"]),
             "start_ms": window[0],
             "end_ms": window[1],
-            "rules": str(report.get("rules") or moment_picker_vv.RULES_VERSION),
+            "shake": _size(shifts.get(str(clip["id"])) or {}),
         })
-    found.sort(key=lambda moment: (moment["start_ms"], moment["id"]))
-    return found
+    if not found:
+        end = _duration_ms(database, take, [])
+        found.append({
+            "id": "recording", "start_ms": 0, "end_ms": end if end > 0 else 1, "shake": 0.0,
+        })
+    found.sort(key=lambda moment: (-moment["shake"], moment["start_ms"], moment["id"]))
+    return [{
+        "id": moment["id"], "start_ms": moment["start_ms"], "end_ms": moment["end_ms"],
+        "rules": RULES, "rank": index,
+    } for index, moment in enumerate(found)]
 
 
 def picker_report(database: Any, take: dict, extra: dict | None = None) -> tuple[list[dict], dict]:
