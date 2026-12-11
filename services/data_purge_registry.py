@@ -199,6 +199,14 @@ DEPENDENCIES: tuple[PurgeDependency, ...] = (
     # measures. Erasing the Take removes them. Nothing here reaches a speaker.
     PurgeDependency("ai_page_cause_picks_by_take", "ai_page_cause_picks",
                     "take_id", "take", "delete", "derived_feedback", 35),
+    # N782. The one written support for a trembling spot, its check, and the
+    # hold. Erasing the Take removes them. Nothing here reaches a speaker.
+    PurgeDependency("tremble_ladder_rows_by_take", "tremble_ladder_rows",
+                    "take_id", "take", "delete", "derived_feedback", 35),
+    PurgeDependency("tremble_drafts_by_take", "tremble_drafts",
+                    "take_id", "take", "delete", "derived_feedback", 35),
+    PurgeDependency("tremble_writer_accepts_by_take", "tremble_writer_accepts",
+                    "take_id", "take", "delete", "derived_feedback", 35),
     # N780. The Take's voice contribution, spot lists and steady offer.
     # Deleting the contribution subtracts it from the voice reference, so
     # these go before that reference is removed.

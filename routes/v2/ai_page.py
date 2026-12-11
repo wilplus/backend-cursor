@@ -30,6 +30,23 @@ def ai_page_upload():
     return _json(payload, status)
 
 
+@v2_bp.route(_ROOT + "/<recording_id>/cards", methods=["GET", "POST"])
+@require_founder
+def ai_page_cards(recording_id):
+    if not _is_valid_uuid(recording_id):
+        return _json({"code": "NOT_FOUND"}, 404)
+    try:
+        if request.method == "GET":
+            return _json(ai_page.writer_cards(
+                db, recording_id, request.args.get("moment_id"), request.args.get("cause"),
+            ))
+        return _json(ai_page.save_writer_card(
+            db, str(request.user_id), recording_id, request.get_json(silent=True),
+        ))
+    except Refusal as error:
+        return _json(error.body, error.status)
+
+
 @v2_bp.route(_ROOT + "/<recording_id>", methods=["GET", "POST"])
 @require_founder
 def ai_page_recording(recording_id):

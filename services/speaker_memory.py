@@ -55,7 +55,7 @@ from typing import Any, Optional
 logger = logging.getLogger(__name__)
 
 _SURFACE = "speaker_memory"
-KINDS = ("answer", "take")
+KINDS = ("answer", "take", "support")
 MAX_LINES = 5
 MAX_CHARS = 800
 #: How many recent events the AI reads for an update (rebuild reads all).
@@ -152,6 +152,9 @@ def _event_line(event: dict) -> str:
         if p.get("helped") is False:
             return "- Said the feedback did not really help."
         return ""
+    if event.get("kind") == "support":
+        line = str(p.get("line") or "").strip()
+        return f"- {line}" if line else "- A support was kept for one line."
     if event.get("kind") == "take":
         bits = []
         if p.get("practice") == "better":

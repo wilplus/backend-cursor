@@ -425,6 +425,11 @@ def _capture(state: Any, database: Any) -> None:
         keep_capture(database, state, words, clips, flagged, language)
     except Exception:
         logger.warning("cause pick was not kept sid=%s", take_id, exc_info=True)
+    try:
+        from services.intervention_picker_vv import keep_capture as keep_support
+        keep_support(database, state, words, clips, flagged, language)
+    except Exception:
+        logger.warning("tremble support was not kept sid=%s", take_id, exc_info=True)
 
 
 def record_contribution(database: Any, user_id: str, take_id: str, contribution: dict) -> bool:

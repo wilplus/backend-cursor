@@ -6,10 +6,13 @@ is stamped with its surface, the draft's model version, the pattern and the
 moment; the coach is its author; `owner_user_id` names whose passage the
 words are about, for the consent door later (L1 of the learning page).
 
-Five surfaces, and they never mix: the three answer surfaces (the praise
-line, the clearer version, the exercise script) and, since C5-a, the coach's
-own two (``coach_moment_line``, ``coach_take_word``), which are recorded but
-leave by no door since 2026-10-19 (N79, "Close them for now"). The walk's exercise answer records two finals, the
+The answer surfaces and the coach's own two never mix: the praise line, the
+clearer version, the exercise script, and, since C5-a, the coach's own two
+(``coach_moment_line``, ``coach_take_word``), which are recorded but leave by
+no door since 2026-10-19 (N79, "Close them for now"). The four tremble
+surfaces (``tremble_coaching``, ``tremble_rephrase``, ``tremble_praise``,
+``tremble_easier_word``) are recorded by the intervention picker. They need
+the speaker's training yes (N782 item 13, N759) and leave by no door. The walk's exercise answer records two finals, the
 saved instruction and the video's transcript, when its request resolves
 (services.exercise_coach_requests); a Library save records none: it has no
 moment, owner or passage, so no export could ever release it (W6).
@@ -36,15 +39,21 @@ from typing import Any, Optional
 
 _log = logging.getLogger(__name__)
 
-#: The three answer surfaces, and (Phase 7, C5-a) the coach's own two.
+#: The answer surfaces, the coach's own two, and the four tremble surfaces.
+#: The tremble surfaces are here so the weekly consent refresh requires the
+#: speaker's training yes. They are not in DOOR_SURFACES.
 SURFACES = ("praise_line", "clearer_version", "exercise_script",
-            "coach_moment_line", "coach_take_word")
+            "coach_moment_line", "coach_take_word",
+            "tremble_coaching", "tremble_rephrase", "tremble_praise",
+            "tremble_easier_word")
 #: The three answer surfaces: the drafts of services.coach_request_drafts.
 ANSWER_SURFACES = ("praise_line", "clearer_version", "exercise_script")
 #: The coach's own words (Phase 7, C5-a): the drafts of
 #: services.coach_word_pairs, under their own prompts.
 COACH_WORD_SURFACES = ("coach_moment_line", "coach_take_word")
-#: The surfaces doors 2, 3 and 4 know: all five. Privacy/Terms 3.5, signed
+#: The surfaces doors 2, 3 and 4 know. The tremble surfaces are not among
+#: them: no export and no fine-tune run can take one (N782 item 13, N759).
+#: Privacy/Terms 3.5, signed
 #: by the founder 2026-10-08 (decisions log N68; legal/phase1-2026.1/22-…
 #: SIGNED, E2), covers the coach's own words as training data under the
 #: speaker's training yes, and the coach agreement covers the coach's side.
