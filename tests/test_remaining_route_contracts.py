@@ -25,8 +25,6 @@ PROVES   O1 -> test_a_chat_turn_answers_persists_and_charges,
                test_the_admin_session_read_refuses_an_unknown_session
          O5 -> test_a_single_format_reroll_inherits_the_siblings_framing,
                test_community_generate_refusals, test_cover_generation_refusals,
-               test_a_one_thing_edit_records_the_accepted_draft,
-               test_day_update_refusals,
                test_the_profile_saves_what_was_sent_and_reads_back_the_rest,
                test_profile_refusals
          O6 -> test_the_profile_names_the_speakers_first_name
@@ -421,46 +419,6 @@ def test_cover_generation_refusals():
 
 
 # ── PATCH /v2/life/day/<id> ─────────────────────────────────────────────────
-
-def test_a_one_thing_edit_records_the_accepted_draft():
-    from routes import life_routes as life
-    import copy
-    current = {"id": "d1", "draft_meta": {"one_thing": {"drafted": "x"}}}
-    writes = []
-    answers = iter([None, {"id": "d1"}])
-
-    def update_day(*args):
-        writes.append(copy.deepcopy(args))
-        return next(answers)
-    with patch.object(life.store, "day_by_id", return_value=current) as read, \
-            patch.object(life.store, "update_day", side_effect=update_day), \
-            patch.object(life.lp, "serialize_day", side_effect=lambda r: {"day": r["id"]}):
-        status, body = _call(life.life_day_update, "d1", method="PATCH", json={
-            "one_thing": " Ship it ", "evening_measure": " landed ",
-            "ignored": 1})
-    assert (status, body) == (200, {"day": {"day": "d1"}})
-    read.assert_called_once_with(USER, "d1")
-    assert writes[0] == (USER, "d1", {
-        "one_thing": " Ship it ", "evening_measure": "landed",
-        "draft_meta": {"one_thing": {"drafted": "x", "accepted": "Ship it"}}})
-    assert writes[1] == (USER, "d1", {
-        "one_thing": " Ship it ",
-        "draft_meta": {"one_thing": {"drafted": "x", "accepted": "Ship it"}}})
-
-
-def test_day_update_refusals():
-    from routes import life_routes as life
-    view = life.life_day_update
-    with patch.object(life.store, "update_day") as update, \
-            patch.object(life.store, "day_by_id", return_value=None):
-        assert _call(view, "d1", method="PATCH", json={})[:2] == (
-            400, {"code": "INVALID_INPUT", "error": "no fields to update"})
-        assert _call(view, "d1", method="PATCH", json={"one_thing": " "})[0] == 400
-        assert _call(view, "d1", method="PATCH",
-                     json={"one_thing_goal_id": "g"})[:2] == (
-            404, {"code": "NOT_FOUND", "error": "Not found"})
-    update.assert_not_called()
-
 
 # ── POST /v2/user/profile ───────────────────────────────────────────────────
 

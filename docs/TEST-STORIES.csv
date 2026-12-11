@@ -147,29 +147,6 @@ tests/test_a_model_learns_only_from_the_yes_postgres.py,Story,"As a speaker, I w
 O2  A pair that is not released, no longer allowed, or already trained
 is refused.
 O3  An unknown training run is refused.","O1, O2, O3 -> test_a_pair_trains_once_and_only_when_released_and_releasable",Doors 3 and 4 (migration 0406).
-tests/test_a_model_that_learns.py,Story,"As a host whose people's answers teach a model, I want it to answer from what they settled, not from a general model reading its name; to say ""sure"" only when it has been measured right; to be checked by me on examples it never saw before it answers in my chat; and to be shared or sold only after an exam the app computes (N615, N616 items 8, 9, 10 and 23, N620).","LEARN-01  Training reads each settled example once and fits one head on
-the settled examples only: never an exam case, another model's
-example or a withdrawn speaker's.
-LEARN-02  The answer comes from the head: one of its three answers, one
-reader call and no chat call; ""sure"" from the head's measured
-confidence. Without a head, the recipe card answers as before.
-LEARN-03  The owner's check is ten examples the version was not fitted on,
-none of the first 10, the guess first; Keep or Change on each.
-LEARN-04  After the owner's check the model answers in its owner's chat;
-it is not shared for tokens or sold before a passed exam.
-LEARN-05  A version's exam is computed by the app, with the sign test
-against the version before; nobody enters ""passed"" by hand.
-LEARN-06  No model reads a photo: a photo model is never fitted, never
-answers from a head and is never offered to other hosts; the
-host sees the photo and answers it.
-PIPE-06   A withdrawn person's examples mark every version that learned
-from them to retrain, and the next fit leaves them out.","LEARN-01 -> ModelLearnsTest::test_a_head_learns_from_settled_examples_only
-LEARN-02 -> ModelLearnsTest::test_the_answer_comes_from_the_head
-LEARN-03 -> ModelLearnsTest::test_the_owners_check_is_ten_unseen_examples
-LEARN-04 -> ModelLearnsTest::test_two_gates
-LEARN-05 -> ModelLearnsTest::test_the_exam_is_computed_never_entered
-LEARN-06 -> ModelLearnsTest::test_no_photo_model_is_offered
-PIPE-06  -> ModelLearnsTest::test_a_withdrawn_example_marks_its_versions_to_retrain",services/model_head.py (the rules) and services/model_head_store.py (migration a_model_learns_from_its_settled_examples). The reader is mocked: no provider call in CI.
 tests/test_a_moment_may_be_lent_an_ear_postgres.py,Story,"As a speaker, I want a clip I shared for listening to vanish from the shared list as soon as I withdraw it, so that I control who hears me.",O1  A share with revoked_at set leaves shared_clips_live at once.,O1 -> test_a_withdrawn_share_leaves_the_live_view,"Migration 0410 (F3). The Voice Album share switch is RETIRED (services/lend_your_ear.py docstring): the app no longer writes voice_album_shares, so the revocation is written here by hand, and the view's one reader (delayed_measure.clips_for_listener) has no caller. The live sharing path is pinned in test_a_take_may_be_shared_with_a_community_postgres.py. Candidate for deletion together with its lane entry in scripts/rehearsal_tier.sh."
 tests/test_a_moment_opens_before_it_is_judged_postgres.py,Story,"As a coach, I want to know whether a speaker's request came from the open moment or from a judgement, recorded once, so that I answer in the right context.","O1  request_exercise_from_coach_v3 records raised_on; a repeat on the same
 moment keeps the first request.
@@ -408,71 +385,6 @@ test_a_changed_answer_is_a_new_row_and_the_newest_wins,
 test_the_review_payload_carries_no_measure_and_no_suggestion,
 test_labels_and_moments_survive_a_baseline_change,
 test_erasing_a_take_reaches_its_labels.",
-tests/test_ai_voice.py,Story,"As a speaker practising, I want an AI clip of my own voice saying my own words with one improvement, never shown if it fails its check, and fully deleted when I ask, so that I hear a believable better version and keep control of my voice.","O1  One problem is picked against my own usual (or the default), and the
-sentence under the clip names it in words, with no numbers. As the
-walk's one fix on a moment, the clip teaches the strongest problem my
-clip shows, never the runner-up, and with nothing measured no clip is
-made: no default (N425). A clearer version's example keeps the
-default.
-O2  The clip says my own words (or the clearer version I accepted, with
-the ums taken out), in at most 17 seconds. A moment too long for that
-is trimmed to the part around what the clip teaches, and my try is
-asked for the same trimmed words (N459 item 3).
-O3  A clip that fails its check is made once more with a new seed and
-is never shown; a try after it is not scored; a real pause heard in
-the audio passes. Benign transcription spelling differences do not
-hide a Polish clip, while changed words still do.
-O4  One clip per practice, started early once the exercise is known,
-within my daily and monthly limits (3 and 20, N188), and a new voice
-only while the plan has a voice slot free; a voice still being made is waited for a
-few times only; my next try is measured on that one problem. My
-voice starts being made as my spoken Take is stored, beside its
-processing (N84), so the clip can be ready by the walk.
-O5  Delete removes my voice at the provider and every clip, old links
-stop working, and deleting twice is safe; closing my account
-removes the voice first.
-O6  A clip names its problem (pace, pause, stress, fillers or default)
-and the phrase it is made with as soon as they are chosen, ready or
-still being made; never a number (N120).
-O7  A praised moment's practice gets its clip too, started early like a
-corrected moment's (N122).
-O8  On a plan, the clip practises the level's own problem whenever my
-clip shows it; where it doesn't, the pick is as without a plan (G7,
-N209).
-O9  When my whole moment has a comfortable pace, enough pauses and low
-vocal contrast, the AI example can emphasize the first phrase at
-my pace. I only hear an example if its opening moves along.","O1 -> test_a_problem_from_the_line_up_else_the_default,
-test_raw_units_are_never_compared_and_the_phrase_has_a_fallback,
-test_the_sentence_under_the_clip_comes_from_the_transcript_and_their_own_numbers,
-test_a_clean_sentence_never_gets_the_fillers_clip,
-test_the_walks_fix_gets_no_clip_when_nothing_was_off_and_never_the_runner_up
-O2 -> test_the_request_says_the_speakers_own_words,
-test_no_clip_is_longer_than_the_limit,
-test_a_clearer_version_practice_gets_a_clip_of_the_accepted_words,
-test_a_sentence_with_fillers_is_said_without_them_and_the_next_try_is_measured_on_them,
-test_a_moment_too_long_for_a_clip_is_trimmed_around_what_it_teaches,
-test_the_walks_fix_on_a_long_moment_gets_its_clip_and_the_try_the_same_words
-O3 -> test_a_clip_that_fails_its_check_is_made_once_more_and_shown_only_if_it_passes,
-test_a_pause_heard_in_the_audio_passes_when_the_words_hide_it,
-test_validator_accepts_benign_polish_transcription_normalization,
-test_validator_still_rejects_materially_changed_polish_words
-O4 -> test_a_speakers_daily_or_monthly_limit_stops_the_provider_call,
-test_no_new_voice_while_the_plans_voice_slots_are_full,
-test_two_corrected_moments_queue_two_prewarms,
-test_one_recording_makes_one_checked_clip_then_measures_the_next_try,
-test_a_stored_bake_with_a_voice_exercise_queues_one_prewarm_once,
-test_the_bake_queues_the_offered_exercise_and_never_a_rewrite,
-test_prewarm_opens_the_practice_and_the_clip_and_skips_without_a_voice,
-test_a_voice_still_being_made_is_waited_for_a_bounded_number_of_times,
-test_a_spoken_takes_upload_starts_the_voice_and_a_read_take_or_guest_does_not
-O5 -> test_after_delete_an_old_link_no_longer_serves_the_clip,
-test_a_voice_already_gone_at_elevenlabs_counts_as_deleted,
-test_account_deletion_removes_the_voice_before_the_account_is_blocked,
-test_delete_removes_the_voice_and_clips_and_is_safe_twice
-O6 -> test_a_ready_clip_names_its_problem_and_phrase
-O7 -> test_a_praised_moments_practice_gets_a_clip
-O8 -> test_on_a_plan_the_clip_practises_the_levels_problem
-O9 -> test_opening_emphasis_keeps_a_comfortable_pace","Founder lock 2026-10-12 (N71); Never-rule 1 for the sentence under the clip; 2026-10-23 (N120, the short bubble; N122, ""do we practice the confident moments? I think yes we should!"")."
 tests/test_an_attempt_after_the_third_saves_postgres.py,Story,"As a speaker practising, I want my 4th and 10th tries saved like my 1st, so that practice never silently stops recording.","O1  Through the app's writer (DatabaseService.
 insert_confident_voice_practice_attempt), attempts 1, 2, 3, 4 and 10
 of one practice all save.
@@ -611,74 +523,6 @@ fresh link, and an answer the coach withdrew since the bake is gone.
 O2  A coach's answer asks for the document to be baked again, off the
 coach's request; a broken queue never fails the answer.","O1 -> test_a_stored_bake_serves_the_coachs_answer_and_video_as_they_stand
 O2 -> test_a_coachs_answer_asks_for_a_rebake_and_a_broken_queue_never_fails_it","Founder 2026-10-21. The bake is retired only by the speaker's own writes (`ideal_text_feedback_surface_touched_at_v1`), never by the coach's, and a signed video link in it went dark after six hours."
-tests/test_blank_setup.py,Story,"As someone who knows a field, I want to set up a chat with Will from a blank start, one decision per screen, and open it; and as a person who comes to it, I want to get back what that host chose (N612 to N618; the locked prototype docs/design/the-blank-setup-2026-11-10/, its stories FIRST-*, VIS-* and TOK-*; the contract in backend PR #1893; N633 items 1, 2 and 4).","One test per story, on the public routes; the story id leads each
-test's docstring.","FIRST-02 -> SetupTest::test_will_asks_what_you_do_and_works_out_the_choices
-FIRST-03 -> SetupTest::test_one_decision_per_screen_keep_or_change
-FIRST-04 -> SetupTest::test_what_people_send_several_ticked
-FIRST-05 -> SetupTest::test_they_get_back_an_answer_unless_will_suggests_otherwise
-FIRST-06 -> SetupTest::test_the_hello_questions_and_taps_pass_the_hosts_checks
-FIRST-07 -> SetupTest::test_a_model_is_one_question_with_three_answers
-FIRST-08 -> SetupTest::test_a_model_made_here_is_a_real_model_teach_it_opens
-FIRST-23 -> SetupTest::test_the_host_adds_an_example_and_answers_it_first
-FIRST-09 -> SetupTest::test_who_answers_is_three_plain_choices
-FIRST-10 -> SetupTest::test_sharing_keeps_a_price_in_tokens
-FIRST-11 -> VisitorTest::test_not_yet_keeps_it_saved_and_yes_opens_it
-FIRST-13 -> SetupTest::test_models_you_can_use_are_others_shared_models
-FIRST-14 -> SetupTest::test_what_your_chat_costs_you
-FIRST-15 -> SetupTest::test_health_law_or_money_is_yes_until_the_host_says_no
-FIRST-16 -> SetupTest::test_a_new_host_starts_blank_even_without_a_provider
-FIRST-17 -> SetupTest::test_not_now_leaves_the_chat_without_models
-FIRST-18 -> SetupTest::test_two_ways_use_one_or_train_your_own
-FIRST-20 -> SetupTest::test_test_my_chat_answers_as_my_people_would
-FIRST-21 -> SetupTest::test_to_change_the_chat_tell_will
-FIRST-22 -> SetupTest::test_who_answers_is_three_plain_choices
-N642.1   -> SetupTest::test_a_chat_has_a_name_its_first_name_until_given
-N642.1   -> VisitorTest::test_people_who_come_read_the_chats_name
-N642.3   -> SetupTest::test_live_reads_what_a_person_meets_and_can_be_tried
-N642.3   -> TokensTest::test_my_own_trial_answers_at_once_keeps_nothing_costs_nothing
-N646.1   -> SetupTest::test_a_models_answers_come_from_its_question
-N646.3   -> SetupTest::test_the_answers_can_change_until_an_answer_counted
-N641.1   -> SetupTest::test_the_feedback_walk_is_kept_in_a_chat_that_takes_a_recording
-N641.2   -> SetupTest::test_i_want_this_tells_the_founder_once
-N641.2   -> SetupTest::test_the_ask_is_kept_when_the_mail_cannot_go
-N632.2   -> SetupTest::test_what_the_first_take_said_opens_what_you_do
-N632.3   -> SetupTest::test_a_chat_that_takes_a_recording_is_a_skill_chat
-N632.4   -> SetupTest::test_start_again_begins_blank_and_keeps_only_the_same_model
-N632.6   -> SetupTest::test_not_now_is_never_final
-N634.1   -> SetupTest::test_an_own_model_is_built_on_gpt
-N636.6   -> SetupTest::test_an_own_model_gives_back_a_pick
-N636.6   -> SetupTest::test_a_changed_question_keeps_the_same_model
-VIS-01   -> VisitorTest::test_the_hosts_hello_first_questions_and_taps
-VIS-02   -> VisitorTest::test_the_bar_follows_what_the_host_takes
-VIS-03   -> VisitorTest::test_they_get_back_the_output_the_host_chose
-VIS-04   -> VisitorTest::test_each_models_line_names_whose_model_it_is
-VIS-05   -> VisitorTest::test_was_this_useful_never_blocks_the_next_one
-VIS-06   -> VisitorTest::test_before_the_minimum_the_question_waits_for_the_host
-VIS-07   -> VisitorTest::test_in_a_health_law_or_money_chat_the_model_only_suggests
-TOK-01   -> TokensTest::test_a_host_pays_when_someone_elses_model_runs_in_their_chat
-TOK-01   -> TokensTest::test_the_same_message_delivered_twice_is_charged_once
-TOK-02   -> TokensTest::test_out_of_tokens_the_model_is_skipped_and_the_chat_goes_on
-TOK-02   -> TokensTest::test_with_token_pricing_off_nothing_is_charged_or_skipped
-N630.3   -> TokensTest::test_a_host_pays_the_price_shown_when_they_added_the_model
-FIRST-24 -> LearningTest::test_a_model_still_learning_is_listed_free_and_its_host_teaches_it
-FIRST-24 -> LearningTest::test_it_says_nothing_costs_nothing_and_the_hosts_own_words_teach_it
-FIRST-24 -> LearningTest::test_once_it_passes_the_host_keeps_it_at_the_price_they_see
-FIRST-24 -> LearningTest::test_one_that_passes_free_answers_without_a_price_to_accept
-VIS-08   -> MeetTest::test_the_hello_shows_once_in_the_chat_they_share
-VIS-08   -> MeetTest::test_each_writes_to_the_others_chat_both_ways
-VIS-08   -> MeetTest::test_without_the_other_persons_open_chat_nothing_changes
-N647.8   -> WalkTest::test_a_message_gets_the_walk_in_the_hosts_own_words
-N647.8   -> WalkTest::test_a_model_that_is_not_ready_says_nothing_in_the_walk
-N647.8   -> WalkTest::test_outside_the_ring_nothing_runs
-N647.8   -> WalkTest::test_a_chat_with_no_walk_answers_as_before
-N647.6   -> WalkTest::test_the_host_sees_how_each_line_helped_and_changes_it
-N647.6   -> WalkTest::test_a_line_turned_off_is_not_said
-N647.6   -> WalkTest::test_only_the_host_reads_or_changes_the_walk",The build succeeds when a stranger sets up a chat with Will and a second person gets a useful answer in it (N620).
-tests/test_blank_setup_journey.py,Story,"As someone who knows a field, I want to set up a chat with Will from a blank start and open it, and as a second person I want to join it and get an answer, so that the whole journey works end to end, for any profession, at a small cost (N619 step 5 ""Joined""; N620).","One test walks the public routes for two professions: setup, the
-link, a visitor who joins, ""Only you answer"" (no provider call),
-""I draft, you send"" (one call, the host sends it), and the
-speaking loop untouched. It prints what the journey cost.","JOURNEY -> JourneyTest::test_the_whole_journey_for_a_trichologist
-JOURNEY -> JourneyTest::test_the_whole_journey_for_a_language_teacher","The build succeeds when a stranger sets up a chat with Will and a second person gets a useful answer in it (N620); a visitor's message costs at most two provider calls, and one setup at most one."
 tests/test_blind_coach_evidence_postgres.py,Story,"As a coach, I want the blind evidence packet to carry only audio and timing, never the machine's or other raters' answers, so that my judgement stays blind.","O1  blind_coach_evidence_v1 gives the assigned coach the moment's audio and
 timing, and nothing else: no owner, machine or peer value, no words.
 O2  coach_evidence_comparison_v1 shows the owner, machine and peer answers
@@ -719,30 +563,6 @@ O3  A provider error while checking raises (it is never read as
 ""absent""), and nothing is recorded for it.","O1 -> test_preview_keeps_and_execute_deletes_then_confirms
 O2 -> test_a_file_still_there_raises_unrecorded
 O3 -> test_a_provider_error_raises_unrecorded",F4 storage step (scripts/bundled_era_erasure_storage.py drives services.bundled_era_storage.run). Storage and the database are replaced by in-memory fakes.
-tests/test_business_community.py,Story,"As a newcomer who came by the link of someone at a business, I want to be offered that business's community once, while my first Take is processed, so that people there can be suggested to me and I to them; and as a speaker, I want someone new after a Take to come only from my business (founder, 9 November 2026, N559 item 1, N572).","O1  A newcomer whose inviter is in a business's community is offered it
-once, with the inviter's first name; asked again it is the same offer
-until answered, and never after. Join makes them a member.
-O2  Not now is kept and the offer never comes back on its own; the
-newcomer is not in the community. An offer never made cannot be
-answered.
-O3  Someone who came by no member's link, or by a link whose owner is in
-no community, is offered nothing; a failure is no offer, never an
-error, so the wait for Take 1 goes on.
-O4  Only people in the speaker's business community are suggested as
-someone new, never someone outside it, and never from the retired
-passcode communities.
-O5  Only the founder makes a business's community; its owner is its
-first member.
-O6  When the inviter's account is erased, their id goes from the
-newcomer's offer; the newcomer's offer and answer stay theirs.
-O7  A community outlives its owner: when the owner's account is erased
-the community and its other members stay, with no owner.","O1 -> BusinessCommunityTest::test_a_newcomer_is_offered_once_and_join_makes_them_a_member
-O2 -> BusinessCommunityTest::test_not_now_is_never_asked_again
-O3 -> BusinessCommunityTest::test_no_member_link_no_offer
-O4 -> BusinessCommunityTest::test_someone_new_comes_from_the_speakers_business
-O5 -> BusinessCommunityTest::test_only_the_founder_makes_a_community
-O6 -> test_erasing_the_inviter_clears_them_from_the_offer
-O7 -> test_a_community_outlives_its_owner",N559 item 1: the business is the pool; joining is how a person belongs to it.
 tests/test_canonical_tables_are_rpc_only_postgres.py,Story,"As the founder, I want the learning-evidence tables written only through the checked database functions, so that no process holding the service key can slip unchecked data into training.","O1  With the service key, a direct insert is refused on every listed
 table.
 O2  The two checked functions every Take's feedback is written through
@@ -1474,14 +1294,6 @@ O3  Verdicts go to the shadow log once, under the fit's own version, for
 consented speakers' clips only; the live detector is unchanged.","O1 -> test_switch_off_reads_and_writes_nothing
 O2 -> test_only_consented_train_split_answers_are_fitted
 O3 -> test_verdicts_go_to_the_shadow_log_only_for_consented_clips","3.5 pack, file 22 E3; document 02 v1.2 §3c (dark lane, PLF1 Phase 2)."
-tests/test_dev_mode.py,Story,"As a host, I turn on ""Developer mode"" under Build and see, in plain numbers, how close my chat is to the speaking coach, how each thing my chat notices is doing, and how many people came each week; nobody else sees any of it (N648 items 1, 2, 3, 5 and 7; the pinned prototype docs/design/the-blank-setup-2026-11-10/the-blank-setup.html).","On the public routes: the host gets their numbers; anyone else 404;
-a week with too few people never shows its count.","N648.2 -> DevModeTest::test_the_host_gets_how_close_what_it_notices_and_the_weeks
-N648.3 -> DevModeTest::test_the_host_gets_how_close_what_it_notices_and_the_weeks
-N648.5 -> DevModeTest::test_a_week_of_few_people_is_hidden_in_the_screen_and_the_file
-N648.4 -> DevModeTest::test_what_i_say_and_the_walk_charts
-N648.3 -> DevModeTest::test_the_speaking_host_also_sees_the_speaking_coachs_cues
-N648.5 -> DevModeTest::test_what_i_say_and_the_walk_charts
-N648.7 -> DevModeTest::test_anyone_but_the_host_gets_404",
 tests/test_doc_guard.py,Guard,"scripts/doc_guard.py: every part of the code has one home doc in README.md, every doc is listed there, and a new doc carries the founder's OK (N107, N111).","Code that no row of the home-doc table covers; a row that covers
 nothing or points at a missing, History or Archive doc; two rows
 claiming one file equally; a doc the master doc doesn't list; a new
@@ -1650,26 +1462,6 @@ reappraisal tied to the speaker's report and communication goal.
 O2  Compare vocal evidence to suitable prior neutral recordings, withhold
 the prompt and ratings, and keep held-out sessions and speakers separate.","O1 -> test_private_reports_come_one_at_a_time_even_at_low_activation
 O2 -> test_blind_voice_and_multimodal_arms_receive_only_the_exact_span_and_prior_context",
-tests/test_experiments.py,Story,"As a volunteer in the chat builder's experiments area, I keep my own sessions, takes, prompts and interventions, and nobody else's, and I can delete all of it.","O1  The shipped prompts_v1.yaml loads as UTF-8 Polish, and the gate order,
-each cell's reference and the self-rating choices come from that file.
-O2  A session stores my consent and, when I send one, a single PDF page or
-slides. My volunteer id is not my auth id.
-O3  A take keeps the tag, the rating, the words Whisper returned, and the
-audio in the private bucket. A rating outside the prompt set is refused.
-O4  analyze-take returns the fixed grid. Baseline vocal cells can use a
-measured loudness. The gate is the first unsure step in the file's order.
-No feeling is named.
-O5  My prompt library and my interventions are mine. The picker returns at
-most two, and the earlier step in the file's order wins.
-O6  Export is my rows only. A researcher export needs my explicit consent.
-O7  Deleting me removes my rows and my stored files. Someone else cannot
-read or delete them.","O1 -> test_the_shipped_prompt_set_loads
-O2 -> test_a_session_stores_consent_and_not_my_auth_id
-O3 -> test_a_take_keeps_the_words_and_the_rating
-O4 -> test_analyze_take_follows_the_prompt_set
-O5 -> test_the_earlier_step_wins_and_at_most_two_fire
-O6 -> test_export_is_only_mine_and_researcher_needs_consent
-O7 -> test_delete_me_removes_my_rows_and_files",
 tests/test_exposure_bundle_names_the_gate.py,Guard,"A V3 Take whose feedback exposure bundle is not built logs the exact gate that closed (build_feedback_exposure_bundle's `detail` list), naming the condition, not just the step.","One reason name covering several unrelated conditions again: on
 2026-09-19 `exposure_bundle_membership_c...` covered seven, six of
 them not a count mismatch, and pointed the on-call reader at the
@@ -1787,7 +1579,6 @@ tests/test_founder_clears_a_blind_line.py,Story,"As the founder, I want to clear
 O2  A line cleared this week does not refill before next week, on each of
 the two lines still in the app.","O1 -> FounderClearsABlindLineTests::test_a_cleared_item_is_never_shown_again
 O2 -> FounderClearsABlindLineTests::test_a_line_cleared_this_week_waits_for_next_week","Founder 2026-10-20: the ⋯ on Do you hear it? and Pick the moment for feedback (""New ones come next week. Answers already given stay.""); 0482. Pick the most confident and Which sounds surer are gone (N702)."
-tests/test_founder_clip_chat.py,Story,: The founder compares a demonstration with the exact selected passage.,: The conversation uses aligned evidence and a saved blind observation.,,
 tests/test_founder_clip_chat_postgres.py,Guard,: Saved founder conversation data follows the source and curator erasure boundaries.,,,
 tests/test_fragment_voxtral_postgres.py,Story,One private AI example stays with the exact source clip.,The same claim survives repeat requests and erasure follows the original source.,test_fragment_example_keeps_one_recording_and_cannot_reappear_after_erasure.,
 tests/test_golden_set_pool.py,Story,"As the founder, I want the golden set I judge to be drawn only from moments that real, blind, independent listeners labelled, so that the evaluation is measured against the same labels the app learns from (N111, B2).","The confidence pool offers a moment labelled blind by a coach or
@@ -2535,77 +2326,6 @@ O3  The model is ""sure"" only when it is confident and answers with a
 choice its recipe offers.","O1 -> ModelMoneyTest::test_the_split_adds_up_and_the_floor_is_all_infrastructure
 O2 -> ModelMoneyTest::test_points_and_a_month_divided_by_them
 O3 -> ModelMoneyTest::test_sure_needs_confidence_and_an_offered_choice","services/model_api.py holds the money's rules once, for the price screen, every API call and every payout."
-tests/test_model_api_routes.py,Story,"As a business, I want to read a model's card, try it, take a free test key that I see only once, and call its API, paying in tokens only for the answers I use and never more than my monthly limit; as a model's founder, I want to set its price above what an answer costs, with the split shown live; and as a teacher, I want my share of each version and my earnings paid in tokens (N528, N531, N566, N577, N583).","O1  Without the ring row (ai_models) the card, the terms and keys are 404.
-O2  A ready model's card says ""Good at"", ""Not so good at"", ""Not for"",
-""When it isn’t sure"" and ""Version"", with ""Use it in your business"" and
-""Try it""; a model not for sale says ""trying it · not for sale yet"",
-and when it is not sure it says ""I’m not sure about this one, so I
-won’t guess."" with ""Not sure · a coach will answer"".
-O3  ""Create a key"" shows the key once (""This is a test key: free for 100
-answers. You see it only once.""); only its hash is stored; the code
-comes in ""JavaScript"", ""Python"" and ""curl""; the key answers 100 free
-answers and then stops.
-O4  A live key pays the model's price in tokens, split as N577 sets it;
-it gets no answer when the tokens are not charged, and it stops before
-an answer that would pass its monthly limit.
-O5  A business's unsure questions reach the teachers, names removed, only
-once the business allows it.
-O6  ""Set your price"": − and + preview a price and its split without
-saving; ""Use {price}"" saves it, never below what an answer costs to
-run; nobody else can.
-O7  A version fixes its teachers' shares; ""Your share of version 1"" is
-their part of it, and a finished month's earnings are credited in
-tokens, once, however small: there is no minimum.
-O8  ""Download the data"" (the one download route) holds the teachers' own
-ratings and answers, each teacher and example a number, never what a
-speaker said or the sealed exam, and a private example's answers only
-for its owner and the teachers invited to it; someone who never taught
-it is told
-""Only its owner and its teachers can download its data.""
-O9  An API answer runs under its buyer's processing authority: refused
-there, the model is never asked.
-O10 Never an unpaid answer and never a charge with no answer: the price is
-taken first, and refunded when the model gives no answer.
-O11 A monthly limit and a month's payouts count every answer, past the
-database's 1,000 rows an answer; only a finished month is paid.
-O12 (PIPE-07) A call sent again with the same Idempotency-Key is charged
-once and gets the first answer, the model asked once; the same key with
-another question is refused; a call without a key is a new answer, as
-before; a new key after an answer that never came is a new try.
-O13 (N648 item 6) The download as a file, JSON lines or CSV: a manifest
-line first (model, version, date, rows, answers, rules), then each
-answer with its case's settled answer and how many agree; a case
-carries its text only for the person who wrote it, never a speaker's
-words, an exam case or another team's private case; the settled answer
-only for the owner, or on a case the teacher already answered; a cell
-that would run as a spreadsheet formula starts with a quote in the CSV.
-O14 (N648 item 6) The owner's version file: the cases it learned from by
-the data download's numbers, Keep or Change on the check, the exam's
-result only, the confidence table and the reader; never the exam's
-cases, which it got right, or the head's weights; anyone else 404.","O1 -> ModelApiTest::test_without_the_ring_nothing_is_sold
-O2 -> ModelApiTest::test_the_card_and_trying_a_model
-O3 -> ModelApiTest::test_a_test_key_is_shown_once_and_answers_100_times
-O4 -> ModelApiTest::test_a_live_key_pays_in_tokens_and_stops_at_its_limit
-O5 -> ModelApiTest::test_unsure_questions_reach_teachers_only_when_allowed
-O6 -> ModelApiTest::test_the_founder_sets_the_price_above_the_running_cost
-O7 -> ModelApiTest::test_a_version_fixes_shares_and_earnings_are_paid_in_tokens
-O8 -> ModelApiTest::test_the_download_holds_the_teachers_answers_only
-O9 -> ModelApiTest::test_an_api_answer_needs_the_buyers_authority
-O10 -> ModelApiTest::test_no_answer_is_never_charged_and_a_charge_is_never_unanswered
-O11 -> ModelApiTest::test_limits_and_payouts_count_past_a_thousand_rows
-O12 -> ModelApiTest::test_a_paid_answer_is_charged_once
-O13 -> ModelApiTest::test_the_download_file_keeps_only_your_own_cases_text
-O14 -> ModelApiTest::test_the_owners_version_file_holds_the_exams_result_only","The models' API and its money (migration a_business_can_buy_a_model_s_answers), served by services/model_api_store.py over services/model_api.py."
-tests/test_model_coach_tasks.py,Story,"As a coach who teaches models, I want the queue's tasks shown in the models tab as models being taught, each with what waits for me and opening where I answer it today, with nothing moved (N642 item 6, step one; N643 item 4).","O1  GET /v2/models/coach-tasks lists ""Moments to answer"", ""Do you hear
-it?"" and ""Pick the moment for feedback"", each with this coach's
-waiting count as the panel counts it and where it opens; nothing is
-listed as coming (N702).
-O2  Reading it fills no line and answers nothing; a line that cannot be
-read waits 0.
-O3  Someone who is not a coach, or has neither ring, gets empty lists,
-not an error.","O1 -> CoachTasksTest::test_each_task_is_a_model_with_what_waits
-O2 -> CoachTasksTest::test_reading_fills_nothing_and_a_failed_line_waits_nothing
-O3 -> CoachTasksTest::test_others_get_empty_lists","The smallest honest first step: the founder sees the waiting list as models being taught, taught where it is taught today."
 tests/test_model_launchpad.py,Story,"As a person in WillpowerLab, I want to find AI models, see how far each is, teach the ones in my field from one queue, and, as a model's founder, release a version only when it is clearly better (N528, N563, N566; the locked prototype ""The Model Launchpad"").","O1  The list puts my draft on top, then the most mature models, with
 search, the three filters, and an empty state that offers to start one.
 O2  A public model's page is in totals only; a private one is unseen by
@@ -2629,81 +2349,12 @@ O5 -> test_mod15_one_queue_across_models_helpful_first_and_none_starved
 O6 -> test_mod16_same_question_same_scale_counts_for_both
 O7 -> test_mod22_a_close_result_has_no_release_button
 O8 -> test_mod02_only_takes_after_the_training_yes_reach_teachers","The model launchpad, locked on its prototype (N566); its rules live once in services/model_launchpad.py, before its tables."
-tests/test_model_launchpad_actions.py,Story,"As someone who teaches or owns an AI model, I want to put off an invite and find it again, accept it, add a case I know well, give a spoken answer as its words, and, as the owner, archive my model, make it public only after its disclaimer, so the launchpad's actions all work from the app (N528 items 3, 5 and 12, N563 item 4).","O1  ""Not now"" keeps the invite in my list, saying I put it off; accepting
-makes me a teacher of the model; the invite goes through the
-inviter's own chat link, none of its own (N598).
-O2  An example I add is kept as mine, with my answer, and counts once
-another teacher agrees; a spoken answer arrives as its transcript.
-O3  Only the owner archives or makes a model public, and public needs the
-disclaimer's confirm; another person's profile names whose it is and
-each model's id.
-O4  ""Record your answer"" and ""Record one"" turn a recording into its words
-only under my processing authorization and recording consent; without
-them nothing is transcribed, and the recording is never kept.
-O5  A person who joins a model after it went public is never sent one of
-its private examples, and cannot answer one; the teacher invited
-while it was private still is.
-O6  A set of texts becomes one case each, in the order given, private as
-the model is, ready for the first ten; nothing is taken without the
-tick; empties and repeats are skipped; a set is at most 200; someone
-who may not add to the model is refused as on the single route
-(N645 item 4).","O1 -> ModelActionsTest::test_not_now_keeps_the_invite_and_accept_makes_a_teacher
-O2 -> ModelActionsTest::test_an_added_example_and_a_spoken_answer
-O3 -> ModelActionsTest::test_the_owners_actions_and_the_profile
-O4 -> ModelActionsTest::test_a_recording_becomes_words_only_with_authorization
-O5 -> ModelActionsTest::test_a_private_example_never_reaches_someone_who_joins_after_public
-O6 -> ModelActionsTest::test_a_set_of_texts_becomes_one_case_each","routes/v2/learning_models.py over services/model_launchpad_store.py, for the screens built on #1863's routes."
-tests/test_model_launchpad_routes.py,Story,"As a person in WillpowerLab, I want the AI models' list, a model's page, the door, the one queue and teaching to answer from the models' tables through /v2/models, so the launchpad's rules reach me as they are written (N528, N563, N566).","O1  Without the ring row (ai_models, ring 6) every route is 404.
-O2  The list shows public models with how far each is, and never another
-person's private model; its page is 404 to an outsider.
-O3  ""This is my field"" makes me a teacher; the queue then holds the
-model's examples without the machine's read, and Pause empties it.
-O4  One answer to a public clip is saved for both models that ask the
-same question, and the other model's different question follows; the
-answer returns nothing of the machine's read.
-O5  The profile lists the models a person started and teaches; an invite
-I put off says so and stays.
-O6  The queue reads its tables in batches, so teaching more models does
-not add one database round trip per model.","O1 -> ModelRoutesTest::test_without_the_ring_nothing_is_shown
-O2 -> ModelRoutesTest::test_the_list_and_a_private_page
-O3 -> ModelRoutesTest::test_the_door_the_queue_and_pause
-O4 -> ModelRoutesTest::test_one_answer_counts_for_both_and_the_other_question_follows
-O5 -> ModelRoutesTest::test_the_profile_and_the_invite
-O6 -> ModelRoutesTest::test_the_queue_batches_reads_across_models","The model launchpad's first tables (migration a_person_can_teach_and_start_ai_models), served by services/model_launchpad_store.py over services/model_launchpad.py."
 tests/test_model_match.py,Story,"As someone on the models page, I want ""For you"" to show the models that need what I know and the ones I teach, so that my answers go where they count (founder, 5 November 2026, N518 items 7 and 8, N520 item 7; App Model MOD-53).","O1  ""For you"" shows only the models whose words match the person's
 profile at the matching's threshold (2.0) or more, and the ones they
 teach, whatever their score; nothing else, and never a score.
 O2  An answer feeds the one model that fits the profile best at 2.0 or
 more; below it, no model.","O1 -> ModelMatchTest::test_for_you_is_chosen_by_the_knowledge_score
 O2 -> ModelMatchTest::test_an_answer_feeds_the_best_model_or_none","The person-to-model matching reuses the score and threshold of the person-to-Take matching (N518 item 7: ""Yes, reuse the score and threshold"")."
-tests/test_model_pipes.py,Story,"As the founder, I want the model pipes tight before the launchpad opens to anyone else, so that no teacher can teach a model what it is tested on, no newcomer is let in on another newcomer's word, a withdrawn training yes reaches every model, counts are whole, and a private example stays private (N615 item 2).","O1  (PIPE-01) An answer on an exam example is refused and nothing is
-stored; the teacher who added an example gives it a first answer on
-each step and never a second (N645), and it counts only once another
-teacher agrees.
-O2  (PIPE-02) Two new teachers who answer the same examples alike are not
-admitted on each other's answers: a newcomer is measured against
-trusted teachers and known answers only.
-O3  (PIPE-03) A speaker whose Takes are examples in more than twenty models
-turns the training yes off: at the next run their examples leave
-every model.
-O4  (PIPE-04) A model with more than a thousand counted answers shows every
-one of them in its counts.
-O5  (PIPE-09) A teacher the owner invites after the model went public is
-never sent, and cannot answer, the examples that were private; a
-teacher invited while it was private still is.
-O6  (PIPE-05) The same people's Takes reach two models: each model sets
-aside its own people for its exam, and a moment sealed in one model's
-exam is neither served to nor answerable by that exam's expert in the
-other model, while another teacher still gets it there.
-O7  The gathering reaches every model over successive runs, not the same
-first twenty every run.","O1 -> ModelPipesTest::test_an_exam_example_or_your_own_cannot_be_answered
-O2 -> ModelPipesTest::test_a_newcomer_is_measured_against_trusted_teachers_only
-O3 -> SweepTest::test_turning_the_training_yes_off_reaches_every_model
-O4 -> ModelPipesTest::test_counts_read_every_row
-O5 -> ModelPipesTest::test_invited_after_going_public_does_not_open_private_examples
-O6 -> SweepTest::test_each_models_exam_has_its_own_people
-O6 -> ModelPipesTest::test_a_sealed_moment_is_not_taught_by_its_expert_elsewhere
-O7 -> SweepTest::test_every_model_takes_its_turn_in_the_gathering",The audit of the launchpad's code (N615); the build's stories PIPE-01 to PIPE-09 (docs/design/the-blank-setup-2026-11-10).
 tests/test_model_setup.py,Story,"As someone starting a model, I want the setup to walk me through three chapters one step at a time, propose what my model does and which AI does each part, check my data the way a data scientist would, keep the final exam fair, and show me afterwards what needs me, in plain words, so a model I start can learn from day one (N528 item 4, N566 items 2 to 6, N570, N585).","O1  The setup has three chapters with a thin bar; the caption says where
 I am and optional steps say so (MOD-24).
 O2  From my three answers the app proposes what the model does, and each
@@ -2730,62 +2381,6 @@ O4 -> SetupRulesTest::test_uploaded_data_is_checked_before_it_counts
 O5 -> SetupRulesTest::test_the_exam_is_fair
 O6 -> SetupRulesTest::test_shorter_longer_and_the_public_disclaimer
 O7 -> SetupRulesTest::test_the_owners_page_says_what_needs_them","services/model_setup.py holds the setup's rules and signed words (the locked prototype, version 8)."
-tests/test_model_setup_routes.py,Story,"As someone starting a model, I want ""Start your own"" to keep my draft at every step, fill itself from my first Take, tell me when a model like mine exists, let me start right after the scale, take my existing data only with my tick, have me answer the first 10, and let me invite people who each choose; and as a speaker, I want my Takes to teach someone's model only while my training yes is on (N528 item 4, N563 item 4, N566, N570, N571, N575, N582).","O1  Without the ring row every setup route is 404, and a draft is 404 to
-anyone but its owner.
-O2  Three answers, one per screen; ✕ keeps the draft, which the list shows
-with ""You stopped at the scale. Nothing is lost."" and Continue
-(MOD-24, MOD-25).
-O3  ""A model like yours already exists"" slides up over the third answer,
-once; ""Set up mine anyway"" goes on (MOD-26).
-O4  After a first Take, Describe opens filled from its answers, with
-""Filled from your first Take. Change any word."" (MOD-54).
-O5  ""Start with this, finish the rest later"" starts the model learning
-after its scale; the rest is a checklist on its page (MOD-28, MOD-36).
-O6  Existing data counts only after the tick: its rows become the model's
-private examples, their labels never sent to a teacher, and only the
-60 re-rates reach the queue (MOD-31).
-O7  The owner answers the first 10 on the teachers' screen, never an exam
-case, and their answers are kept like any teacher's (MOD-38, MOD-55).
-O8  Public shows its disclaimer before it goes public; the second expert
-and the people invited each get an invite, and ""Copy an invite link""
-is the owner's own chat link (MOD-32, MOD-34, MOD-35, N598).
-O9  When the processing authorization is not current, no provider call is
-made and the rules' draft stands.
-O11 An erased person's id is nowhere in a model's setup: it never keeps
-one, and the expert and the invited people come from rows the purge
-registry deletes.
-O12 The owner's first 10 become the model's known answers; an answer
-counts only once another trusted teacher gives the same one, and two
-matching trusted answers settle an example (N570 item 4).
-O13 A teacher hears a voice example by a signed link, and never receives
-the speaker, the Take or the snippet.
-O14 A deleted Take leaves every model it taught.
-O10 A host's model gathers the moments of Takes sent to them only from
-speakers whose training yes is on, recorded after it; turning it off
-takes them out again (MOD-02).","O1 -> ModelSetupRoutesTest::test_without_the_ring_or_as_someone_else_nothing_is_shown
-O2 -> ModelSetupRoutesTest::test_three_answers_and_the_draft_kept
-O3 -> ModelSetupRoutesTest::test_a_model_like_yours_slides_up_once
-O4 -> ModelSetupRoutesTest::test_the_first_take_fills_describe
-O5 -> ModelSetupRoutesTest::test_start_after_the_scale_leaves_a_checklist
-O6 -> ModelSetupRoutesTest::test_existing_data_counts_only_with_the_tick
-O6 -> ModelSetupRoutesTest::test_the_data_step_takes_its_answer_as_well_as_a_file
-O6 -> ModelSetupRoutesTest::test_start_your_own_in_blocks_makes_the_model_at_once
-O7 -> ModelSetupRoutesTest::test_the_owner_answers_the_first_ten
-O8 -> ModelSetupRoutesTest::test_public_after_its_disclaimer_and_invites
-O9 -> ModelSetupRoutesTest::test_no_provider_call_without_authorization
-O10 -> ModelSetupRoutesTest::test_takes_teach_only_with_the_training_yes
-O11 -> ModelSetupRoutesTest::test_an_erased_person_is_nowhere_in_the_setup
-O12 -> ModelSetupRoutesTest::test_nobody_teaches_a_model_alone
-O13 -> ModelSetupRoutesTest::test_a_voice_example_plays_by_a_signed_link_only
-O14 -> ModelSetupRoutesTest::test_a_deleted_take_leaves_every_model","routes/v2/model_setup.py over services/model_setup_store.py, and the job services/model_examples_from_takes.py."
-tests/test_models_coming.py,Story,"As someone who teaches models, I want to see that models which learn from images, video and recordings are coming, and to tell the founder with one tap that I want one (N642 item 6, N643 item 4, N645).","O1  GET /v2/models/coming lists images, video and recordings, each with
-its title and whether this person asked; only for the ring
-chat_builder or ai_models.
-O2  POST /v2/models/coming/<kind>/want sends the founder one mail and
-keeps the ask on the account; again, nothing more; a mail that cannot
-go is logged and the answer is the same; nothing is counted.","O1 -> ModelsComingTest::test_three_kinds_are_coming_for_the_ring
-O2 -> ModelsComingTest::test_i_want_this_tells_the_founder_once
-O2 -> ModelsComingTest::test_the_ask_is_answered_when_the_mail_cannot_go","The vote of N641 item 3, for the models tab; kept in the account's user_metadata (services/model_coming.py), which goes with the account."
 tests/test_moment_pick.py,Story,"As a speaker, I want each Take to show my strongest moment, praised, and my weakest, fixed with the tool its weakness needs (its words first, else its voice with the AI clip), so that I know what to keep and get one fix on the moment that needs it.","O1  The strongest is the Take's highest willfidence clip, a block's best
 clip standing for it and a clip with enough words before a short
 one; it is praised whatever its voice and called my most confident.
@@ -2905,19 +2500,6 @@ unset it is 2, and never fewer than 1.","O1 -> test_an_orphaned_session_is_marke
 O2 -> test_a_failing_reap_does_not_abort_the_rest
 O3 -> test_config_error_is_terminal_not_retried
 O4 -> test_worker_count_starts_that_many_slots","""Processing forever"" found live 2026-08-04 (no job row to sweep), and jobs dead at fetch_audio after 3 retries on missing R2 creds, 2026-08-06."
-tests/test_own_chats.py,Story,"As a speaker, I want every chat of my own to be the same kind of chat, in one flat list, each holding what I wrote there, so that I decide what a chat is by how I use it (founder, N700).","O1  A message written in a chat stays in it; a message written before
-N700 is read into its project's chat (by its project, or by its Take),
-else into the chat that carries on its old section.
-O2  Will's unprompted message (no chat, no Take) goes to the chat the
-speaker used last; the speaker's own words and a Take's rows keep
-their place.
-O3  A chat turn sent from one of the speaker's own chats names it and
-makes it the chat used last; a chat that is not theirs names none.
-O4  A page of messages says, row by row, the chat each belongs to; with no
-own chats yet it is left as it was.","O1 -> test_a_message_belongs_to_its_chat_and_older_ones_find_theirs
-O2 -> test_will_s_unprompted_message_goes_to_the_chat_used_last
-O3 -> test_a_turn_names_only_the_speaker_s_own_chat
-O4 -> test_a_page_says_each_row_s_chat",
 tests/test_owner_edits_use_current_processing_authority_postgres.py,Story,"As a speaker, I can save and reload my own words after accepting the current agreement, without joining the retired coaching loop.","O1 A committed edit reloads with the same Paragraph and revision.
 O2 Missing/stale agreement or a service block refuses the write.
 O3 Another owner cannot edit my project; strict F2 access stays closed.","O1 -> test_current_authority_saves_and_reloads_without_coaching_enrollment
@@ -3848,8 +3430,6 @@ O4 -> test_the_admin_session_read_flattens_turns_and_highlights,
 test_the_admin_session_read_refuses_an_unknown_session
 O5 -> test_a_single_format_reroll_inherits_the_siblings_framing,
 test_community_generate_refusals, test_cover_generation_refusals,
-test_a_one_thing_edit_records_the_accepted_draft,
-test_day_update_refusals,
 test_the_profile_saves_what_was_sent_and_reads_back_the_rest,
 test_profile_refusals
 O6 -> test_the_profile_names_the_speakers_first_name","Founder 2026-10-12: ""move logic out of the backend routes and cut glue""; 2026-10-23 (N120, ""add the name at the start"")."
@@ -4071,35 +3651,6 @@ how many made an account, by way; nobody else can read it.","O1 -> SignupCountTe
 O2 -> SignupCountTest::test_the_founder_reads_seen_and_made_by_way","Founder 2026-10-26, N207 item 6 (N174 item 6)."
 tests/test_signup_email_in_use.py,Story,"As a person who already has an account and fills in the sign-up form again, I want to be told my email is registered and sent to sign in.","O1  A sign-up with a registered email is answered 409 EMAIL_IN_USE.
 O2  That answer is not reported to Sentry as a server error.","O1, O2 -> test_a_registered_email_is_told_to_sign_in","Sentry 2026-10-29: ""AuthApiError v2.v2_auth_signup — A user with this email address has already been registered"" raised as an error on every repeat sign-up."
-tests/test_silent_tries.py,Story,"As the founder, I want ""Catch more"" or ""Catch fewer"" on one thing the walk notices to run silently beside the live setting first, so that I see what it would catch and what coaches say before anything a speaker sees changes (N647 item 3).","O1  One try per thing at a time; a second start is refused.
-O2  Re-scoring the last 20 stored recordings makes the result ready at
-once; it counts only the cases that differ from live, and only
-SETTLED coach answers (a singleton never counts).
-O3  ""Use it"" makes the candidate live, once, and only when the try is
-ready and at least 10 settled answers exist.
-O4  ""Go back"", or a try left for 60 days, changes nothing live.
-O5  A running try leaves every live verdict on a Take as it was; the
-candidate's verdicts go to the shadow log under their own version.
-O6  The re-score reads the last stored Takes again, and a case counts as
-agreed only once two coaches' blind answers match.
-O7  A case a try sees differently always reaches a second coach, and the
-coach's row never says a try is involved (Never 2).
-O8  After a value is made live, the blind audit still draws that cue's
-cases, old and new; it never draws a silent try's own verdicts.
-O9  Only the founder reaches the routes; what they return is the thing,
-the direction, counts and words, never a threshold, and below 10
-settled answers it says ""Coaches haven't answered enough yet.""
-O10 ""Use it"" is unreachable unless its switch is on; making a value live
-writes a new settings version and keeps the one it replaces.","O1 -> test_one_try_per_thing
-O2 -> test_twenty_stored_recordings_give_the_result_at_once
-O3 -> test_use_it_needs_ten_settled_answers_then_goes_live
-O4 -> test_go_back_and_expiry_change_nothing_live
-O5 -> test_a_running_try_leaves_the_live_verdicts_as_they_were
-O6 -> test_the_rescore_counts_only_settled_answers
-O7 -> test_a_tried_case_gets_a_second_coach_blind
-O8 -> test_the_audit_keeps_drawing_a_cue_after_use_it
-O9 -> test_the_founder_routes_show_counts_and_words_never_a_threshold
-O10 -> test_use_it_is_off_unless_switched_on_and_keeps_the_old_setting",
 tests/test_single_deliverable.py,Story,"As a speaker, I want my Ideal Text free in both states, never the coach's unfinished edit, with the only paid item being key-moment explanations, so that I get my text without a paywall and pay only for extras.","O1  The Ideal Text GET never shows the coach's in-progress edit.
 O2  Never-1: the Ideal Text GET carries the text and no scores or
 internal reads; the stored suggestions snapshot drops internal
@@ -4222,19 +3773,6 @@ O7 -> test_named_older_talk_uses_exact_take_and_hybrid_retrieval
 O8 -> test_similar_talks_are_disambiguated_before_retrieval, test_comparison_grounds_the_same_slide_without_feedback
 O9 -> test_missing_feedback_uses_one_relevant_library_exercise
 O10 -> test_selected_take_supplies_passage_and_delivery_without_shared_feedback","Speaking Coach redesign and activation, 2026-11-18."
-tests/test_speaking_patterns.py,Story,: The founder labels exact examples from Takes and Training Corpus in one private pattern library.,": Hear the clip before seeing cues, preserve multiple observations and save each match independently of retry outcomes.",": test_labels_stay_blind_until_saved, test_error_and_praise_can_coexist_with_distinct_matches,
-test_pattern_routes_require_founder, test_source_gate_rechecks_exact_cohort_and_language,
-test_removed_sources_are_hidden_from_the_library, test_corpus_observation_cannot_store_a_retry,
-test_a_shaped_fix_keeps_its_words_pace_and_pauses, test_the_rewrite_is_the_kept_one_else_made_once,
-test_an_acted_mistake_goes_through_the_import_lane_with_its_state_and_name,
-test_acted_clips_are_only_the_founders_and_never_a_coach_queue (N708 Act it),
-test_the_correct_version_is_paired_with_its_error (N709),
-test_the_corpus_batch_picker_is_gone_and_a_moment_is_accepted_only_after_it_is_played (N722),
-test_the_acted_poll_reads_the_stored_suite_and_does_not_measure,
-test_one_acted_recording_answers_with_its_words_and_suite,
-test_the_founder_keeps_one_moment_of_a_longer_acted_take (N711),
-test_the_exact_played_after_can_be_reopened_without_generation,
-test_a_voice_direction_uses_the_acted_recordings_authorized_elevenlabs_playback (N723).",
 tests/test_state_ratings.py,Story,"As a coach, I want my rating stored exactly as I gave it, blind by default, so that the training data holds only real, independent human judgements.","O1  Never-2: a rating is stored as given and marked blind unless the route
 says the rater saw the machine's read.
 O2  A wrong-typed value (a truthy string, a bool) is refused, never coerced.
@@ -4250,26 +3788,6 @@ O4 -> test_lane_comes_from_provenance
 O5 -> test_bootstrap_and_unclear_rows_stay_out_of_the_label
 O6 -> test_panel_size_outweighs_agreement",
 tests/test_stories_csv.py,Guard,"docs/TEST-STORIES.csv lists every backend test file's story, and every test file has one.","C1  a new or edited test whose STORY/GUARD header is missing, or not copied into the CSV",C1 -> test_every_test_file_has_a_story_and_the_csv_is_current,If removed: the founder reviews a stories file that silently stops matching the tests.
-tests/test_strengths.py,Story,"As a speaker, I want Will to notice a strength that shows in my notes on two different days, let me keep it in my own words, gather the notes that show it, and bring one back the day before my talk, so that I go on stage remembering what I am good at.","O1  A trait in my newest note and on another day (or in my life goals
-answer) is suggested once: ""We spotted a strength!"" with Not now |
-Look; never from one day alone, never one I keep, one at a time (N2).
-O2  In the lens I see the notes it came from with their days; Accept or my
-own words keep it (""Noted. Added to your strengths.""); Not now keeps
-nothing and it is not suggested again (N2).
-O3  A later note that shows a kept strength gets ""That's your 💪 … again.""
-once, and the note is kept under it; the Life Panel lists every note,
-newest first; only I archive one, and it stays (N1, N3, N5).
-O4  The first open of the day before a talk (the plan's deadline or a date
-a note named) brings back one kept strength with its note, once; no
-date, nothing (N4).
-O5  Without the ring row, or for a crisis note, nothing is read or shown.
-O6  The Life Panel's menu has Strengths right after Principles, only with
-the ring row (N1).","O1 -> test_a_trait_on_two_days_is_suggested_once
-O2 -> test_i_keep_it_in_my_words_or_not_at_all
-O3 -> test_a_kept_strength_gathers_its_notes_and_only_i_archive_it
-O4 -> test_the_day_before_my_talk_one_strength_comes_back
-O5 -> test_without_the_ring_or_in_a_crisis_nothing
-O6 -> test_the_life_panel_shows_strengths_only_with_the_ring","Linear WIL-112; founder 2026-10-28, N241; words signed N258."
 tests/test_suggestion_feedback.py,Story,"As a speaker, I want my Accept/Keep taps on a suggestion in the Ideal Text to be saved, so that my choice sticks and I am never told ""Couldn't save that just now"".","O1  POST suggestion-feedback with document_replace or document_bold
 answers 200 {saved: true} and records the decision with the right kind
 (polish/replace, emphasize).
@@ -4466,85 +3984,6 @@ O12 -> test_a_fix_that_worked_on_a_slide_is_not_given_there_again
 O12 -> test_with_no_walk_before_mine_is_picked_as_it_always_was
 O13 -> test_a_moment_whose_ai_clip_cannot_be_made_is_never_the_fix
 O14 -> test_a_weak_moment_no_tool_reaches_is_named_for_a_coach","Founder 2026-10-20 (""the score decides each"", flow page C2, C4), 2026-10-18 (""words first, then voice""), 2026-10-21 (N108, ""the voice decides""; N112, ""There was no single rewrite in the take""), 2026-10-22 (N113, ""After the rewording""), 2026-10-23 (N124, ""Let's do 1-4""; N118 and N122, ""S×W picks, voice names top""), 2026-10-24 (N128; N118); 2026-10-27 (N209, the level's moment); 2026-10-28 (N246: ""at least two confident moments""; ""go for the next confident moment""; ""Two best + level""); 2026-10-30 (N289: ""the praise clips just get the praise"", ""the third moment, the weakest one, is where we display the AI audio""); 2026-10-31 (N309, the One thing walk: ""apply to it the one thing walk""); 2026-11-02 (N323 item 6: ""yes, the pace game for everyone when rushing is the issue""); 2026-11-02 (N359: ""once a fix has worked on a slide, the walk stops picking the same issue on that slide, and picks it again only if it comes back"": ""go"")."
-tests/test_take_match.py,Story,"As a speaker, after my Take, I want the page that chose who hears it to come back once with someone new who fits what I asked, so that the right person can answer; and as that person, I want to hear the Take before anyone knows who I am, so that answering is my yes (founder, 4 November 2026, N477, N478, N481, N485, N486, N493).","O1  With no ring row, or while sending a Take is off, nobody is ever
-suggested: the speaker's routes answer 404.
-O2  After a Take, one person is suggested: someone in the speaker's
-business community (N559 item 1), has no chat with them, and fits what the Take is
-about; shown as a pseudonym made for this match and their role, never
-a name, never the name the coach queue gives them, and never what
-their own Takes are about. Asking again gives the same one; someone
-who fits nothing is never chosen.
-O3  Someone already in a chat with the speaker, or still waiting to be
-let in (N471), is never suggested, and nobody is suggested to the
-same speaker twice.
-O4  Send knocks: the one suggested gets a new asking chat in their list,
-under the speaker's pseudonym, their role and what it is about; never
-a card in Will's chat, no chat made, and the page does not come back.
-O5  The speaker's Not now tells nobody: no inquiry, no chat.
-O6  Before ""Open Take"" the one suggested sees only who is asking and
-about what: no name, no words, no recording, no answering. After it,
-the speaker's name and the Take, words slide by slide; their answer,
-a Take, makes the chat between the two, with the speaker's Take (a
-Take message) and the answer in it, under their names.
-O7  Nobody else can open or answer it, the one suggested cannot before it
-was sent, and a Take recorded before it reached them is no answer.
-O8  Once skills are on, among people who know as much and left matching
-by how they speak on, the one a step ahead is chosen, progressing
-alike, never someone for being at the same level (N559 item 4); what
-made the fit and how likely the pick was are kept, never another
-person's id, and the speaker sees none of it. Someone who turned it
-off is weighed by what they know alone.
-O9  Words that say nothing about the subject make no match: Polish
-function words (""dla"", ""się""), or words everyone in the community
-uses (""presentation"", ""speak"").
-O10 Nobody is suggested who has not recorded a Take in two weeks, or who
-already has three Takes waiting for their answer or five suggestions
-this week.
-O11 Progress is counted within each talk (N494): someone who gets better
-Take by Take in each talk is progressing, even when a harder new talk
-starts lower; an answer, a talk of one Take, adds nothing; with fewer
-than five Takes in talks of two or more there is no progress yet.
-O12 The one suggested's Not now, before or after Open Take, removes the
-asking chat and tells nobody: Send still reads ""sent"" to the speaker.
-Who declined whose Take and when stays, and the two are never matched
-again, whichever of them asks.
-O13 An answer waits five seconds for Undo and nobody sees it: no chat,
-nothing in the speaker's list. Undo leaves no trace. Once the time is
-up the chat is made exactly once, even if the timer was lost, and
-Undo is too late.
-O14 While matching by how people speak is off, the match weighs what
-people know against what the Take needs, and nothing else: the arm is
-""topics"", no speaking read is kept, nothing is shown (MATCH-03).
-O15 The matcher learns from answers and conversations only (N559 item
-3): of two people who know as much, the one who answered earlier
-suggestions within a week and kept talking comes first; one who never
-answered sinks. Nobody is asked to rate anyone; nothing is shown.
-O16 On the screen of who hears a Take, your own chats come best fit
-first: the person who can best answer this Take is first, a chat that
-fits nothing is left to the screen's order, and no score is sent
-(N559 item 2).
-O17 Settings, ""Matching by how you speak"": off by default; Turn off
-deletes what Will learned from how you speak, and your chats stay
-(N465, N559 item 6).
-O18 Nobody is asked to rate a person: no line anywhere asks ""How was
-practising with {name}?"" (N559 item 7, MATCH-12).","O1 -> TakeMatchTest::test_with_no_ring_nobody_is_suggested
-O2 -> TakeMatchTest::test_one_new_person_who_fits_is_suggested_as_a_pseudonym
-O3 -> TakeMatchTest::test_nobody_in_a_chat_waiting_or_suggested_before
-O4 -> TakeMatchTest::test_send_knocks_as_a_new_chat_not_through_will
-O5 -> TakeMatchTest::test_not_now_tells_nobody
-O6 -> TakeMatchTest::test_open_take_then_the_answer_opens_the_chat_for_both
-O7 -> TakeMatchTest::test_only_the_one_suggested_answers_once_sent
-O8 -> TakeMatchTest::test_the_arm_picks_by_speaking_skills_and_progress
-O9 -> TakeMatchTest::test_words_that_say_nothing_make_no_match
-O10 -> TakeMatchTest::test_nobody_quiet_or_already_asked_enough
-O11 -> TakeMatchTest::test_progress_is_counted_within_each_talk
-O12 -> TakeMatchTest::test_not_now_removes_it_tells_nobody_and_never_again
-O13 -> TakeMatchTest::test_an_answer_waits_for_undo_and_counts_once
-O14 -> TakeMatchTest::test_with_skills_off_only_knowledge_counts
-O15 -> TakeMatchTest::test_answers_and_conversations_teach_the_matcher
-O16 -> TakeMatchTest::test_your_own_chats_best_fit_first
-O17 -> TakeMatchTest::test_turning_off_matching_by_how_you_speak
-O18 -> TakeMatchTest::test_nobody_is_asked_to_rate_a_person","Matching people happens in one place only, after the Take (N477); a knock in the chats, opened or turned down, anonymous until the answer, which alone opens the chats (N478, N485, N493); every answer is a Take, and the matching weighs how people speak and progress (N481)."
 tests/test_take_names_its_recording_postgres.py,Story,"As a speaker, I want a retry of my Ideal Text to find my recording whatever the column is called, so that a retry never fails. (Critical path: record -> process -> Ideal Text.)","O1  New code writing only `recording_id` fills `recording_1_id`, and old
 code writing only `recording_1_id` fills `recording_id`.
 O2  Changing either name carries over to the other; clearing either name
@@ -4856,22 +4295,6 @@ O2  The recurrence corpus is one text per spoken Take, in order.
 O3  Each Take's pieces are read at the same time as the others', not one
 database round trip after another.","O1, O3 -> test_my_references_pool_every_recent_take_in_order
 O2, O3 -> test_the_recurrence_corpus_is_one_text_per_take_in_order","2026-11-05, the wait: these reads ran one after another inside the feedback moments, before the Ideal Text. Only the database is faked; its read needs a partner in flight to answer at all."
-tests/test_the_walk_feeds_the_chain.py,Story,"As a coach, I want only my blind answers to become the confidence chain's training judgements, so that an answer given after I saw the machine's side never counts as blind.","O1  NEVER-2: a coach who has seen the moment's non-blind side gets no
-packet, and their answer writes no blind judgement (the rating itself
-is still saved).
-O2  A blind coach gets the packet as four identifiers only (nothing about
-the moment leaves the server), and their answer becomes the chain's
-judgement.
-O3  A coach who already rated the moment gets no packet.
-O4  The walk is never refused because of the chain: a failing chain still
-answers 200 with no packet, and the rating is still saved.
-O5  Dark mode writes nothing to the chain.","O1 -> test_a_coach_who_saw_the_non_blind_side_gets_no_packet
-O1 -> test_an_answer_after_the_non_blind_side_is_never_a_blind_judgement
-O2 -> test_a_blind_coach_gets_four_ids_and_nothing_about_the_moment
-O2 -> test_a_blind_answer_becomes_the_chains_judgement
-O3 -> test_a_coach_who_already_rated_gets_no_packet
-O4 -> test_a_failing_chain_never_refuses_the_walk
-O5 -> test_dark_writes_nothing","Founder 2026-10-05, N48.5 Q27 A; BLIND COACH, 35g-11."
 tests/test_the_walk_pair_is_stamped.py,Story,"As a speaker, I want a coach exercise made about my moment to be used for training only with my training yes, so that my consent decides.","O1  The walk's pair is stamped with the request, the moment, the owner and
 the model version; the draft is the server's (never the client's
 text); the video's transcript is a second pair without the request.
@@ -5385,34 +4808,6 @@ O3 -> test_intake_remuxes_and_the_read_after_write_sha_matches
 O4 -> test_a_quiet_voiced_web_take_survives_intake_and_the_speech_gate",Founder 2026-10-08: Safari could not seek a clip inside its Take (MediaRecorder WebM has no Cues and no Duration).
 tests/test_wedged_job_wall_clock.py,Story,"As a speaker, I want a Take stuck in processing to be recovered, so that I do not stare at ""Working on your take"" forever.","O1  A job running past its time limit, even with a fresh heartbeat, is
 flagged as stuck, released and re-queued once.",O1 -> SweeperRecoversTheWedgedJob::test_the_founder_symptom_is_recovered,"Founder 2026-09-17: ""It got stale and now it needs to function."""
-tests/test_whatsapp_number.py,Story,"As a speaker, I want to save my WhatsApp number and get one message when my coach first shares feedback, so that I know feedback arrived without spam.","O1  A valid number is saved in international form; a number without a
-country code is refused and nothing is written.
-O2  I can read my number back and remove it.
-O3  A coach's first share, told at once when there is no queue to wait
-on, sends one WhatsApp message (with the brand image when the
-template has one); editing a shared note or having WhatsApp switched
-off sends no WhatsApp. (Waiting for the coach to be done:
-tests/test_coach_feedback_notice.py.)
-O4  When WhatsApp refuses a message, the log names its reason.","O1 -> WhatsAppNumberRouteTest::test_a_valid_number_is_saved_in_e164,
-WhatsAppNumberRouteTest::test_a_number_without_country_code_is_refused
-O2 -> WhatsAppNumberRouteTest::test_the_number_reads_back_and_can_be_removed
-O3 -> CoachFeedbackMessageTest::test_the_first_share_sends_one_whatsapp_message,
-CoachFeedbackMessageTest::test_an_image_header_template_carries_its_image,
-CoachFeedbackMessageTest::test_editing_a_shared_word_sends_nothing_more,
-CoachFeedbackMessageTest::test_nothing_is_sent_while_switched_off
-O4 -> CoachFeedbackMessageTest::test_a_refusal_logs_metas_reason","Founder 2026-10-12, ""Add Phone Input for WhatsApp Notifications""."
-tests/test_whatsapp_stop.py,Story,"As someone who gets our WhatsApp messages, I want to reply STOP and have them stop, and have any other reply reach a person, so that I am never messaged against my wish and an answer is never lost.","O1  Meta's check when the webhook is set is answered only with the right
-verify token; with either key unset the door is shut (503).
-O2  A delivery Meta did not sign changes nothing (401).
-O3  STOP turns the messages off for the account at that number and the
-booking that carries it, and answers with the signed words; other
-accounts and other replies are left as they were.
-O4  Once forwarding is on, any other reply reaches the founder by email
-with the number, the account's admin page and the reply's words, or
-what kind of message it was; while it is off nothing is emailed.","O1 -> test_metas_check_needs_the_verify_token
-O2 -> test_an_unsigned_delivery_changes_nothing
-O3 -> test_stop_turns_the_messages_off
-O4 -> test_other_replies_reach_the_founder","Founder 2026-10-28, N237; 2026-10-29, N265."
 tests/test_will_looks_up_history.py,Story,"Before Will answers in the chat, he looks up the speaker's own history (their Takes' transcripts, what their coach sent them, what they told him before) and reads the few pieces that best match the question as a private block (founder 2026-10-20, step 1).","O1  only this speaker's rows can reach Will, never another speaker's,
 never Will's own replies, never an answer to ""Did this help?""
 O2  a coach's unsent word or draft never reaches Will; what they sent does

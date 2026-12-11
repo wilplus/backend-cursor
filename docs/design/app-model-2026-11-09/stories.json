@@ -1572,7 +1572,6 @@
    "fe:src/components/willab/walk/WalkAiVoice.tsx"
   ],
   "tests": [
-   "tests/test_ai_voice.py",
    "src/components/willab/LoungeAiVoiceBubble.test.tsx"
   ],
   "evals": []
@@ -3301,96 +3300,9 @@
    "be:services/take_match.py::def is_on"
   ],
   "tests": [
-   "src/components/willab/TakeMatchSuggestion.test.tsx",
-   "tests/test_take_match.py"
+   "src/components/willab/TakeMatchSuggestion.test.tsx"
   ],
   "evals": []
- },
- {
-  "id": "MATCH-02",
-  "area": "Matching",
-  "title": "The suggested person answers first",
-  "status": "built",
-  "screen": "chat.inquiry",
-  "prototype": null,
-  "given": "a matched Take arrives",
-  "when": "its chat opens in the list",
-  "then": [
-   "who asks (a pseudonym and their role) and what it is about, never a name; \"Open Take\" accepts, \"Not now\" declines and nobody is told",
-   "names show to both only once the answer is sent; left unanswered it stays as it is"
-  ],
-  "rules": [
-   "N478",
-   "N485",
-   "N486",
-   "N504 item 1"
-  ],
-  "code": [
-   "fe:src/components/willab/chats/InquiryThread.tsx::export default function InquiryThread",
-   "be:services/take_match.py::def _pseudonym"
-  ],
-  "tests": [
-   "tests/test_take_match.py"
-  ],
-  "evals": []
- },
- {
-  "id": "MATCH-03",
-  "area": "Matching",
-  "title": "The match weighs knowledge only, for now",
-  "status": "built",
-  "screen": "share.match",
-  "prototype": null,
-  "given": "matching after a Take",
-  "when": "a match is drawn",
-  "then": [
-   "it weighs what people know against what the Take needs",
-   "speaking skills, progress and the communication profile wait until the Terms carry them (TAKE_MATCH_SKILLS unset); none of it is ever shown"
-  ],
-  "rules": [
-   "N481 items 2 to 4",
-   "N515 item 2",
-   "Never 1"
-  ],
-  "code": [
-   "be:services/take_match_knowledge.py",
-   "be:services/take_match_signals.py",
-   "be:services/take_match.py::\"arm\": \"topics\", \"signals\": {\"knowledge\": score}"
-  ],
-  "tests": [
-   "tests/test_take_match.py"
-  ],
-  "evals": [],
-  "note": "Built (BE #1861): with skills off only knowledge counts."
- },
- {
-  "id": "MATCH-05",
-  "area": "Matching",
-  "title": "Someone new comes from the speaker's business",
-  "status": "built",
-  "screen": "share.match",
-  "prototype": null,
-  "given": "a speaker who said Join to their business's community",
-  "when": "the page after a Take looks for someone new",
-  "then": [
-   "only people in the same business's community can be suggested, never someone outside it",
-   "people already in the speaker's chats, or suggested before, are never suggested again"
-  ],
-  "rules": [
-   "N559 item 1",
-   "N473 item 2",
-   "N485 item 3"
-  ],
-  "code": [
-   "be:services/take_match.py::business_community.people(database, speaker_id, cap=MAX_POOL)",
-   "be:services/business_community.py::def people("
-  ],
-  "tests": [
-   "tests/test_take_match.py",
-   "tests/test_business_community.py"
-  ],
-  "evals": [],
-  "note": "Built (#1862): someone new comes only from the speaker's business community. A community is made from the admin route only for the testing ring; no screen makes one yet (N611 item 2)."
  },
  {
   "id": "MATCH-07",
@@ -3415,92 +3327,10 @@
    "fe:src/components/willab/NextTakeShareScreen.tsx::function bestFitFirst("
   ],
   "tests": [
-   "tests/test_take_match.py",
    "src/components/willab/NextTakeShareScreen.test.tsx"
   ],
   "evals": [],
   "note": "Built (BE #1861, FE #1340): your own chats, best fit first; no score."
- },
- {
-  "id": "MATCH-08",
-  "area": "Matching",
-  "title": "The matcher learns from answers and conversations only",
-  "status": "built",
-  "screen": "share.match",
-  "prototype": null,
-  "given": "a suggestion was sent",
-  "when": "the matcher learns from it",
-  "then": [
-   "it counts as good when the person suggested answers within seven days, and better when the two exchange three or more times within 14 days",
-   "nobody is asked to rate anybody; nothing is shown as a score"
-  ],
-  "rules": [
-   "N559 item 3",
-   "N477 item 3",
-   "Never 1"
-  ],
-  "code": [
-   "be:services/take_match.py::EXPLORE = (0.8, 0.1, 0.1)",
-   "be:services/take_match.py::def _with_outcomes(",
-   "be:services/take_match.py::ANSWER_DAYS, TALK_DAYS, KEPT_TALKING = 7, 14, 3"
-  ],
-  "tests": [
-   "tests/test_take_match.py"
-  ],
-  "evals": [],
-  "note": "Built (BE #1861): what came of each earlier suggestion is read back into the pick; nobody is asked to rate anyone."
- },
- {
-  "id": "MATCH-09",
-  "area": "Matching",
-  "title": "By how people speak: a step ahead",
-  "status": "built",
-  "screen": "share.match",
-  "prototype": null,
-  "given": "matching by how people speak is switched on (after the Terms and Privacy carry it, N481 item 4)",
-  "when": "a match is drawn",
-  "then": [
-   "it prefers someone a little further along in what the speaker practises",
-   "never someone chosen for the same level or an opposite style; nothing about how anyone speaks is shown"
-  ],
-  "rules": [
-   "N559 item 4",
-   "N463 item 5",
-   "N481 item 4",
-   "Never 1"
-  ],
-  "code": [
-   "be:services/take_match.py::SKILL_ARM = \"further_along\""
-  ],
-  "tests": [
-   "tests/test_take_match.py"
-  ],
-  "evals": [],
-  "note": "Built (BE #1861), switched off until TAKE_MATCH_SKILLS: the same-level arm is gone."
- },
- {
-  "id": "MATCH-10",
-  "area": "Matching",
-  "title": "The matcher's limits",
-  "status": "built",
-  "screen": "share.match",
-  "prototype": null,
-  "given": "anyone who could be suggested",
-  "when": "the matcher picks",
-  "then": [
-   "only someone with a Take in the last 14 days, a fit of at least 2.0, at most 3 Takes waiting for their answer and 5 suggestions a week",
-   "the best fit 8 times in 10, otherwise the second or the third"
-  ],
-  "rules": [
-   "N559 item 5"
-  ],
-  "code": [
-   "be:services/take_match.py::ACTIVE_DAYS, OPEN_CAP, WEEK_CAP = 14, 3, 5"
-  ],
-  "tests": [
-   "tests/test_take_match.py"
-  ],
-  "evals": []
  },
  {
   "id": "MATCH-11",
@@ -3521,38 +3351,13 @@
   ],
   "code": [
    "be:services/speaking_match.py::def turn(",
-   "be:routes/v2/take_matches.py::/me/speaking-match",
    "fe:src/components/account/SpeakingMatchCard.tsx::export default function SpeakingMatchCard"
   ],
   "tests": [
-   "tests/test_take_match.py",
    "src/components/account/SpeakingMatchCard.test.tsx"
   ],
   "evals": [],
   "note": "Built (BE #1861, FE #1340): the card shows only while available (TAKE_MATCH_SKILLS)."
- },
- {
-  "id": "MATCH-12",
-  "area": "Matching",
-  "title": "Nobody is asked to rate a person",
-  "status": "built",
-  "screen": "chat.inquiry",
-  "prototype": null,
-  "given": "two people matched have talked",
-  "when": "any time after",
-  "then": [
-   "no card asks \"How was practising with {name}?\""
-  ],
-  "rules": [
-   "N559 item 7",
-   "N463 item 6"
-  ],
-  "code": [],
-  "tests": [
-   "tests/test_take_match.py"
-  ],
-  "evals": [],
-  "note": "Retired before it was built: holds because nothing asks it."
  },
  {
   "id": "COACH-02",
@@ -3886,61 +3691,6 @@
    "src/components/willab/coachpanel/v4BlindSheets.test.tsx",
    "tests/test_v4_coach_sheets.py",
    "tests/test_coach_take_word_permit.py"
-  ],
-  "evals": []
- },
- {
-  "id": "AIV-01",
-  "area": "AI voice",
-  "title": "The AI version of your voice in practice",
-  "status": "built",
-  "screen": "walk.ai",
-  "prototype": "https://claude.ai/artifact/G8Am3fR3f3SzAdTkwyUGKZ",
-  "given": "a fix whose voice shows a problem (pace, pause, stress, fillers) against the speaker's own usual delivery",
-  "when": "the voice Exercise runs",
-  "then": [
-   "the library video only when it fits exactly; else the AI clip in its place",
-   "after a try that isn't better yet, a new AI clip; at most 3 per exercise, the Exercise screen's included",
-   "the AI clip is never a label and never enters a training set"
-  ],
-  "rules": [
-   "ai-voice-practice.md §1 2",
-   "feedback-walk-and-chat.md H2, I2",
-   "N93",
-   "N188"
-  ],
-  "code": [
-   "be:services/ai_voice_clip.py::def in_voice_lane",
-   "be:services/ai_voice_limits.py",
-   "be:services/ai_voice_validator.py"
-  ],
-  "tests": [
-   "tests/test_ai_voice.py"
-  ],
-  "evals": []
- },
- {
-  "id": "AIV-02",
-  "area": "AI voice",
-  "title": "The AI voice card in Data & consent",
-  "status": "built",
-  "screen": "settings",
-  "prototype": "https://claude.ai/artifact/1AUfoqBtZThxVbQKz1BTih",
-  "given": "Data & consent",
-  "when": "the speaker opens the AI voice card",
-  "then": [
-   "they turn it off and delete the AI version of their voice fully"
-  ],
-  "rules": [
-   "ai-voice-practice.md §1 3",
-   "consent-screens.md \"What it covers\""
-  ],
-  "code": [
-   "fe:src/components/account/AiVoiceCard.tsx",
-   "be:services/ai_voice_store.py"
-  ],
-  "tests": [
-   "tests/test_ai_voice.py"
   ],
   "evals": []
  },
@@ -4313,9 +4063,7 @@
    "be:services/whatsapp_notify.py::def send_whatsapp"
   ],
   "tests": [
-   "src/components/willab/whatsappOffer.test.tsx",
-   "tests/test_whatsapp_number.py",
-   "tests/test_whatsapp_stop.py"
+   "src/components/willab/whatsappOffer.test.tsx"
   ],
   "evals": []
  },
@@ -4702,7 +4450,6 @@
   ],
   "tests": [
    "src/components/willab/loungeStrengths.test.tsx",
-   "tests/test_strengths.py",
    "tests/test_in_control.py",
    "src/components/willab/loungeYourWhy.test.tsx",
    "tests/test_your_why.py",
@@ -5067,7 +4814,6 @@
    "tests/test_training_consent_postgres.py",
    "tests/test_person_asks.py",
    "tests/test_model_launchpad.py",
-   "tests/test_model_setup_routes.py",
    "tests/test_a_model_learns_only_from_the_yes_postgres.py"
   ],
   "evals": [],
@@ -5095,8 +4841,7 @@
    "be:services/model_launchpad_store.py::def page_for("
   ],
   "tests": [
-   "tests/test_model_launchpad.py",
-   "tests/test_model_launchpad_routes.py"
+   "tests/test_model_launchpad.py"
   ],
   "evals": [],
   "note": "Built: backend #1860, #1863 and #1869, frontend #1339. Behind the ring ai_models, which opens to others only once N615's leaks are fixed (PIPE-01 to PIPE-09). The frontend refs are as #1872 checked them; not checked again here."
@@ -5124,8 +4869,7 @@
    "be:services/model_launchpad_store.py::def chat_rows_for("
   ],
   "tests": [
-   "tests/test_model_launchpad.py",
-   "tests/test_model_launchpad_routes.py"
+   "tests/test_model_launchpad.py"
   ],
   "evals": [],
   "note": "Built: backend #1860, #1863 and #1869, frontend #1339. Behind the ring ai_models, which opens to others only once N615's leaks are fixed (PIPE-01 to PIPE-09). The frontend refs are as #1872 checked them; not checked again here."
@@ -5152,12 +4896,10 @@
   ],
   "code": [
    "be:services/model_launchpad.py::def model_list(",
-   "fe:src/components/willab/models/ModelScreens.tsx::The list (d:2, d:8; MOD-05, MOD-13)",
-   "be:routes/v2/learning_models.py::@v2_bp.route(\"/models\", methods=[\"GET\"])"
+   "fe:src/components/willab/models/ModelScreens.tsx::The list (d:2, d:8; MOD-05, MOD-13)"
   ],
   "tests": [
-   "tests/test_model_launchpad.py",
-   "tests/test_model_launchpad_routes.py"
+   "tests/test_model_launchpad.py"
   ],
   "evals": [],
   "note": "Built: backend #1860, #1863 and #1869, frontend #1339. \"For you\" filters by field, not yet by the knowledge score (MOD-53). Behind the ring ai_models, which opens to others only once N615's leaks are fixed (PIPE-01 to PIPE-09). The frontend refs are as #1872 checked them; not checked again here."
@@ -5182,12 +4924,10 @@
   ],
   "code": [
    "be:services/model_launchpad.py::def page_summary(",
-   "fe:src/components/willab/models/ModelScreens.tsx::A model's page (d:3; MOD-03, MOD-06)",
-   "be:routes/v2/learning_models.py::def v2_models_page("
+   "fe:src/components/willab/models/ModelScreens.tsx::A model's page (d:3; MOD-03, MOD-06)"
   ],
   "tests": [
-   "tests/test_model_launchpad.py",
-   "tests/test_model_launchpad_routes.py"
+   "tests/test_model_launchpad.py"
   ],
   "evals": [],
   "note": "Built: backend #1860, #1863 and #1869, frontend #1339. Behind the ring ai_models, which opens to others only once N615's leaks are fixed (PIPE-01 to PIPE-09). The frontend refs are as #1872 checked them; not checked again here."
@@ -5217,8 +4957,7 @@
    "be:services/model_launchpad_store.py::def enter("
   ],
   "tests": [
-   "tests/test_model_launchpad.py",
-   "tests/test_model_launchpad_routes.py"
+   "tests/test_model_launchpad.py"
   ],
   "evals": [],
   "note": "Built: backend #1860, #1863 and #1869, frontend #1339. Behind the ring ai_models, which opens to others only once N615's leaks are fixed (PIPE-01 to PIPE-09). The frontend refs are as #1872 checked them; not checked again here."
@@ -5252,8 +4991,7 @@
   "tests": [
    "src/components/willab/coachpanel/coachPanel.test.tsx",
    "tests/test_label_quorum.py",
-   "tests/test_model_launchpad.py",
-   "tests/test_model_launchpad_routes.py"
+   "tests/test_model_launchpad.py"
   ],
   "evals": [],
   "note": "Built: backend #1860, #1863 and #1869, frontend #1339. Behind the ring ai_models, which opens to others only once N615's leaks are fixed (PIPE-01 to PIPE-09). The frontend refs are as #1872 checked them; not checked again here."
@@ -5281,8 +5019,7 @@
   ],
   "tests": [
    "src/components/willab/coachpanel/coachPanel.test.tsx",
-   "tests/test_model_launchpad.py",
-   "tests/test_model_launchpad_routes.py"
+   "tests/test_model_launchpad.py"
   ],
   "evals": [],
   "note": "Built: backend #1860, #1863 and #1869, frontend #1339. Behind the ring ai_models, which opens to others only once N615's leaks are fixed (PIPE-01 to PIPE-09). The frontend refs are as #1872 checked them; not checked again here."
@@ -5312,8 +5049,7 @@
    "be:services/model_launchpad_store.py::def _trust_after_answer("
   ],
   "tests": [
-   "tests/test_model_launchpad.py",
-   "tests/test_model_launchpad_routes.py"
+   "tests/test_model_launchpad.py"
   ],
   "evals": [],
   "note": "Merged: backend #1860, #1863 and #1869, frontend #1339. Still partly: a newcomer can still be measured against another newcomer; N615 item 2 makes it trusted teachers only (PIPE-02). Behind the ring ai_models, which opens to others only once N615's leaks are fixed (PIPE-01 to PIPE-09). The frontend refs are as #1872 checked them; not checked again here."
@@ -5367,12 +5103,10 @@
   ],
   "code": [
    "be:services/model_launchpad.py::def what_do_i_get(",
-   "fe:src/components/willab/models/ModelScreens.tsx::What do I get? (d:7; MOD-12)",
-   "be:routes/v2/learning_models.py::@v2_bp.route(\"/models/what-do-i-get\", methods=[\"GET\"])"
+   "fe:src/components/willab/models/ModelScreens.tsx::What do I get? (d:7; MOD-12)"
   ],
   "tests": [
-   "tests/test_model_launchpad.py",
-   "tests/test_model_launchpad_routes.py"
+   "tests/test_model_launchpad.py"
   ],
   "evals": [],
   "note": "Built: backend #1860, #1863 and #1869, frontend #1339. Behind the ring ai_models, which opens to others only once N615's leaks are fixed (PIPE-01 to PIPE-09). The frontend refs are as #1872 checked them; not checked again here."
@@ -5396,12 +5130,10 @@
   ],
   "code": [
    "be:services/model_launchpad.py::\"search_empty_title\": \"No models here yet.\"",
-   "fe:src/components/willab/models/ModelScreens.tsx::The list (d:2, d:8; MOD-05, MOD-13)",
-   "be:routes/v2/learning_models.py::@v2_bp.route(\"/models\", methods=[\"GET\"])"
+   "fe:src/components/willab/models/ModelScreens.tsx::The list (d:2, d:8; MOD-05, MOD-13)"
   ],
   "tests": [
-   "tests/test_model_launchpad.py",
-   "tests/test_model_launchpad_routes.py"
+   "tests/test_model_launchpad.py"
   ],
   "evals": [],
   "note": "Built: backend #1860, #1863 and #1869, frontend #1339. Behind the ring ai_models, which opens to others only once N615's leaks are fixed (PIPE-01 to PIPE-09). The frontend refs are as #1872 checked them; not checked again here."
@@ -5431,8 +5163,7 @@
    "be:services/model_launchpad_store.py::def chat_rows_for("
   ],
   "tests": [
-   "tests/test_model_launchpad.py",
-   "tests/test_model_launchpad_routes.py"
+   "tests/test_model_launchpad.py"
   ],
   "evals": [],
   "note": "The backend queue/model behavior remains and ModelsChatRows is the existing model-list anchor. The founder-approved Speaking Coach project home removes the legacy coach/people row from the primary IA; no other replacement behavior is implied."
@@ -5464,8 +5195,7 @@
   ],
   "tests": [
    "src/components/willab/coachpanel/coachPanel.test.tsx",
-   "tests/test_model_launchpad.py",
-   "tests/test_model_launchpad_routes.py"
+   "tests/test_model_launchpad.py"
   ],
   "evals": [],
   "note": "Built: backend #1860, #1863 and #1869, frontend #1339. Behind the ring ai_models, which opens to others only once N615's leaks are fixed (PIPE-01 to PIPE-09). The frontend refs are as #1872 checked them; not checked again here."
@@ -5492,8 +5222,7 @@
    "be:services/model_launchpad_store.py::def answer("
   ],
   "tests": [
-   "tests/test_model_launchpad.py",
-   "tests/test_model_launchpad_routes.py"
+   "tests/test_model_launchpad.py"
   ],
   "evals": [],
   "note": "Built: backend #1860, #1863 and #1869, frontend #1339. Behind the ring ai_models, which opens to others only once N615's leaks are fixed (PIPE-01 to PIPE-09). The frontend refs are as #1872 checked them; not checked again here."
@@ -5519,8 +5248,7 @@
    "be:services/model_launchpad_store.py::def answer("
   ],
   "tests": [
-   "tests/test_model_launchpad.py",
-   "tests/test_model_launchpad_routes.py"
+   "tests/test_model_launchpad.py"
   ],
   "evals": [],
   "note": "Built: backend #1860, #1863 and #1869, frontend #1339. Behind the ring ai_models, which opens to others only once N615's leaks are fixed (PIPE-01 to PIPE-09). The frontend refs are as #1872 checked them; not checked again here."
@@ -5548,8 +5276,7 @@
    "be:services/model_launchpad_store.py::def _sees_private("
   ],
   "tests": [
-   "tests/test_model_launchpad.py",
-   "tests/test_model_launchpad_actions.py"
+   "tests/test_model_launchpad.py"
   ],
   "evals": [],
   "note": "Merged: backend #1860, #1863 and #1869, frontend #1339. Still partly: a teacher invited after the model went public is still sent its private examples; N615 item 2 closes that (PIPE-09). Behind the ring ai_models, which opens to others only once N615's leaks are fixed (PIPE-01 to PIPE-09). The frontend refs are as #1872 checked them; not checked again here."
@@ -5578,8 +5305,7 @@
   ],
   "tests": [
    "src/components/willab/coachpanel/coachPanel.test.tsx",
-   "tests/test_model_launchpad.py",
-   "tests/test_model_launchpad_routes.py"
+   "tests/test_model_launchpad.py"
   ],
   "evals": [],
   "note": "Built: backend #1860, #1863 and #1869, frontend #1339. Behind the ring ai_models, which opens to others only once N615's leaks are fixed (PIPE-01 to PIPE-09). The frontend refs are as #1872 checked them; not checked again here."
@@ -5605,13 +5331,11 @@
   "code": [
    "fe:src/lib/willab/planCopy.ts::recordAnswer: \"Record your answer\"",
    "be:services/model_launchpad.py::\"words_step\":",
-   "fe:src/services/api/models.ts::A spoken answer, as its words (MOD-20): the transcript of the recording",
-   "be:routes/v2/learning_models.py::def v2_models_transcribe("
+   "fe:src/services/api/models.ts::A spoken answer, as its words (MOD-20): the transcript of the recording"
   ],
   "tests": [
    "src/components/willab/chats/chats.test.tsx",
-   "tests/test_model_launchpad.py",
-   "tests/test_model_launchpad_actions.py"
+   "tests/test_model_launchpad.py"
   ],
   "evals": [],
   "note": "Built: backend #1860, #1863 and #1869, frontend #1339. The recording is turned into words and never kept (#1869). Behind the ring ai_models, which opens to others only once N615's leaks are fixed (PIPE-01 to PIPE-09). The frontend refs are as #1872 checked them; not checked again here."
@@ -5640,8 +5364,7 @@
    "be:services/model_launchpad_store.py::def add_example("
   ],
   "tests": [
-   "tests/test_model_launchpad.py",
-   "tests/test_model_launchpad_actions.py"
+   "tests/test_model_launchpad.py"
   ],
   "evals": [],
   "note": "Merged: backend #1860, #1863 and #1869, frontend #1339. Still partly: an example is added as words, typed or said; \"Upload a file\" has no backend route. Behind the ring ai_models, which opens to others only once N615's leaks are fixed (PIPE-01 to PIPE-09). The frontend refs are as #1872 checked them; not checked again here."
@@ -5673,8 +5396,7 @@
    "be:services/model_api_store.py::def release("
   ],
   "tests": [
-   "tests/test_model_launchpad.py",
-   "tests/test_model_api_routes.py"
+   "tests/test_model_launchpad.py"
   ],
   "evals": [],
   "note": "Merged: backend #1860 and #1866, frontend #1339. Still partly: the release step exists (POST /v2/models/<id>/versions/<n>/release), but no route serves the screen with the exam's result, and the result is entered with the version, not computed on the exam (N615 item 3, LEARN-05). Behind the ring ai_models, which opens to others only once N615's leaks are fixed (PIPE-01 to PIPE-09). The frontend refs are as #1872 checked them; not checked again here."
@@ -5703,8 +5425,7 @@
    "be:services/model_launchpad_store.py::def queue_for("
   ],
   "tests": [
-   "tests/test_model_launchpad.py",
-   "tests/test_model_launchpad_routes.py"
+   "tests/test_model_launchpad.py"
   ],
   "evals": [],
   "note": "Built: backend #1860, #1863 and #1869, frontend #1339. Behind the ring ai_models, which opens to others only once N615's leaks are fixed (PIPE-01 to PIPE-09). The frontend refs are as #1872 checked them; not checked again here."
@@ -5732,59 +5453,7 @@
    "be:services/model_setup.py::def frame("
   ],
   "tests": [
-   "tests/test_model_setup.py",
-   "tests/test_model_setup_routes.py"
-  ],
-  "evals": [],
-  "note": "Built: backend #1867, frontend #1347. Behind the ring ai_models, which opens to others only once N615's leaks are fixed (PIPE-01 to PIPE-09). The frontend refs are as #1872 checked them; not checked again here."
- },
- {
-  "id": "MOD-25",
-  "area": "AI models",
-  "title": "✕ keeps a draft, shown in the list with Continue",
-  "status": "built",
-  "screen": "mod.d-2",
-  "prototype": "https://github.com/wilplus/backend-cursor/blob/main/docs/design/model-launchpad-app-model-2026-11-09/the-launchpad-app-model.html",
-  "given": "Marta is partway through the setup",
-  "when": "she taps ✕",
-  "then": [
-   "the list shows \"Your draft\", \"You stopped at the scale. Nothing is lost.\" and \"Continue\""
-  ],
-  "rules": [
-   "N566 item 2"
-  ],
-  "code": [
-   "fe:src/components/willab/models/ModelScreens.tsx::A draft's \"Continue\" (MOD-25).",
-   "be:services/model_setup_store.py::def state("
-  ],
-  "tests": [
-   "tests/test_model_setup_routes.py"
-  ],
-  "evals": [],
-  "note": "Built: backend #1867, frontend #1347. Behind the ring ai_models, which opens to others only once N615's leaks are fixed (PIPE-01 to PIPE-09). The frontend refs are as #1872 checked them; not checked again here."
- },
- {
-  "id": "MOD-26",
-  "area": "AI models",
-  "title": "A model like yours already exists",
-  "status": "built",
-  "screen": "mod.s-4",
-  "prototype": "https://github.com/wilplus/backend-cursor/blob/main/docs/design/model-launchpad-app-model-2026-11-09/the-launchpad-app-model.html",
-  "given": "a public model is close to what Marta described",
-  "when": "she answers the third question",
-  "then": [
-   "a sheet slides up: \"A model like yours already exists\", the model's card, \"If you teach it, it learns faster, and you share what it earns.\"",
-   "\"Teach this one\" and \"Set up mine anyway\""
-  ],
-  "rules": [
-   "N566 item 2",
-   "N528 item 4"
-  ],
-  "code": [
-   "be:services/model_setup.py::def similar_model("
-  ],
-  "tests": [
-   "tests/test_model_setup_routes.py"
+   "tests/test_model_setup.py"
   ],
   "evals": [],
   "note": "Built: backend #1867, frontend #1347. Behind the ring ai_models, which opens to others only once N615's leaks are fixed (PIPE-01 to PIPE-09). The frontend refs are as #1872 checked them; not checked again here."
@@ -5839,8 +5508,7 @@
    "be:services/model_setup_store.py::def start_now("
   ],
   "tests": [
-   "tests/test_model_setup.py",
-   "tests/test_model_setup_routes.py"
+   "tests/test_model_setup.py"
   ],
   "evals": [],
   "note": "Built: backend #1867, frontend #1347. Behind the ring ai_models, which opens to others only once N615's leaks are fixed (PIPE-01 to PIPE-09). The frontend refs are as #1872 checked them; not checked again here."
@@ -5893,8 +5561,7 @@
    "be:services/model_setup.py::def check_rule("
   ],
   "tests": [
-   "tests/test_model_setup.py",
-   "tests/test_model_setup_routes.py"
+   "tests/test_model_setup.py"
   ],
   "evals": [],
   "note": "Built: backend #1867, frontend #1347. Behind the ring ai_models, which opens to others only once N615's leaks are fixed (PIPE-01 to PIPE-09). The frontend refs are as #1872 checked them; not checked again here."
@@ -5922,8 +5589,7 @@
    "be:services/model_setup.py::def check_data("
   ],
   "tests": [
-   "tests/test_model_setup.py",
-   "tests/test_model_setup_routes.py"
+   "tests/test_model_setup.py"
   ],
   "evals": [],
   "note": "Built: backend #1867, frontend #1347. Behind the ring ai_models, which opens to others only once N615's leaks are fixed (PIPE-01 to PIPE-09). The frontend refs are as #1872 checked them; not checked again here."
@@ -6008,8 +5674,7 @@
    "be:services/model_setup_store.py::def _share("
   ],
   "tests": [
-   "tests/test_model_setup.py",
-   "tests/test_model_setup_routes.py"
+   "tests/test_model_setup.py"
   ],
   "evals": [],
   "note": "Built: backend #1867, frontend #1347. Behind the ring ai_models, which opens to others only once N615's leaks are fixed (PIPE-01 to PIPE-09). The frontend refs are as #1872 checked them; not checked again here."
@@ -6035,9 +5700,7 @@
   "code": [
    "be:services/model_setup_store.py::def _invites("
   ],
-  "tests": [
-   "tests/test_model_setup_routes.py"
-  ],
+  "tests": [],
   "evals": [],
   "note": "Merged: backend #1867, frontend #1347. Still partly: people from the owner's chats are invited; the company's row is not wired to the business communities (#1862). N598 (10 November): inviting a teacher is sharing your own chat's link. Behind the ring ai_models, which opens to others only once N615's leaks are fixed (PIPE-01 to PIPE-09). The frontend refs are as #1872 checked them; not checked again here."
  },
@@ -6105,62 +5768,6 @@
   "note": "Built: backend #1867, frontend #1347. Behind the ring ai_models, which opens to others only once N615's leaks are fixed (PIPE-01 to PIPE-09). The frontend refs are as #1872 checked them; not checked again here."
  },
  {
-  "id": "MOD-38",
-  "area": "AI models",
-  "title": "The founder sets the teachers' question and list and answers the first 10",
-  "status": "built",
-  "screen": "mod.s-6",
-  "prototype": "https://github.com/wilplus/backend-cursor/blob/main/docs/design/model-launchpad-app-model-2026-11-09/the-launchpad-app-model.html",
-  "given": "Marta set her model's scale",
-  "when": "the setup continues",
-  "then": [
-   "the app drafts the question every teacher is asked, and she corrects its words",
-   "a picking model names its list, at least two options",
-   "she answers the first 10 examples on the teachers' screen; none is in the exam"
-  ],
-  "rules": [
-   "N570 item 1",
-   "N570 item 2",
-   "N570 item 3",
-   "N570 item 4"
-  ],
-  "code": [
-   "be:services/model_setup_store.py::def first_ten("
-  ],
-  "tests": [
-   "tests/test_model_setup_routes.py"
-  ],
-  "evals": [],
-  "note": "Built: backend #1867, frontend #1347. Behind the ring ai_models, which opens to others only once N615's leaks are fixed (PIPE-01 to PIPE-09). The frontend refs are as #1872 checked them; not checked again here."
- },
- {
-  "id": "MOD-39",
-  "area": "AI models",
-  "title": "A model card before a business uses a model",
-  "status": "built",
-  "screen": "mod.b-1",
-  "prototype": "https://github.com/wilplus/backend-cursor/blob/main/docs/design/model-launchpad-app-model-2026-11-09/the-launchpad-app-model.html",
-  "given": "a careers website finds Job interview coach, ready to use",
-  "when": "it opens the model",
-  "then": [
-   "\"Good at\", \"Not so good at\", \"Not for\", \"On its final exam\", \"When it isn’t sure\", \"Version\"",
-   "\"Use it in your business\" and \"Try it\""
-  ],
-  "rules": [
-   "N566 item 9",
-   "N528 item 7"
-  ],
-  "code": [
-   "fe:src/components/willab/models/ModelApiScreens.tsx::The card (mod.b-1; MOD-39)",
-   "be:services/model_api.py::def card("
-  ],
-  "tests": [
-   "tests/test_model_api_routes.py"
-  ],
-  "evals": [],
-  "note": "Built: backend #1866, frontend #1342. Behind the ring ai_models, which opens to others only once N615's leaks are fixed (PIPE-01 to PIPE-09). The frontend refs are as #1872 checked them; not checked again here."
- },
- {
   "id": "MOD-40",
   "area": "AI models",
   "title": "Trying a model on its link; it says when it is not sure",
@@ -6181,9 +5788,7 @@
    "fe:src/components/willab/models/ModelApiScreens.tsx::Try it (mod.b-2, mod.u-1; MOD-40, MOD-45)",
    "be:services/model_api.py::\"unsure_mark\": \"Not sure · a coach will answer\""
   ],
-  "tests": [
-   "tests/test_model_api_routes.py"
-  ],
+  "tests": [],
   "evals": [],
   "note": "Merged: backend #1866, frontend #1342. Still partly: the unsure question is queued to the teachers with names removed; bringing the coach's answer back into the try chat is not built. Behind the ring ai_models, which opens to others only once N615's leaks are fixed (PIPE-01 to PIPE-09). The frontend refs are as #1872 checked them; not checked again here."
  },
@@ -6211,122 +5816,9 @@
    "fe:src/components/willab/models/ModelApiScreens.tsx::Use it in your business: the terms (mod.b-3, mod.u-4; MOD-41, MOD-48)",
    "be:services/model_api.py::def terms("
   ],
-  "tests": [
-   "tests/test_model_api_routes.py"
-  ],
+  "tests": [],
   "evals": [],
   "note": "Replaced by N611 item 5 (10 November): money in the models is shown in tokens everywhere, never in euros. The backend (#1866) shows the price in tokens; the test key, the monthly limit and the users' data rule are built as written. The story's \"€0.03 an answer\" is what differs. Behind the ring ai_models, which opens to others only once N615's leaks are fixed (PIPE-01 to PIPE-09). The frontend refs are as #1872 checked them; not checked again here."
- },
- {
-  "id": "MOD-42",
-  "area": "AI models",
-  "title": "The key is shown once",
-  "status": "built",
-  "screen": "mod.b-4",
-  "prototype": "https://github.com/wilplus/backend-cursor/blob/main/docs/design/model-launchpad-app-model-2026-11-09/the-launchpad-app-model.html",
-  "given": "the business created a key",
-  "when": "it opens",
-  "then": [
-   "\"This is your secret key.\"",
-   "\"This is a test key: free for 100 answers. You see it only once.\"",
-   "\"Copy\" and \"I copied it\""
-  ],
-  "rules": [
-   "N566 item 9"
-  ],
-  "code": [
-   "fe:src/components/willab/models/ModelApiScreens.tsx::The key, shown once (mod.b-4; MOD-42, MOD-48)",
-   "be:services/model_api.py::def key_shown_once("
-  ],
-  "tests": [
-   "tests/test_model_api_routes.py"
-  ],
-  "evals": [],
-  "note": "Built: backend #1866, frontend #1342. Only the key's hash is stored. Behind the ring ai_models, which opens to others only once N615's leaks are fixed (PIPE-01 to PIPE-09). The frontend refs are as #1872 checked them; not checked again here."
- },
- {
-  "id": "MOD-43",
-  "area": "AI models",
-  "title": "The code in three languages, with \"sure\" in every answer",
-  "status": "built",
-  "screen": "mod.b-5",
-  "prototype": "https://github.com/wilplus/backend-cursor/blob/main/docs/design/model-launchpad-app-model-2026-11-09/the-launchpad-app-model.html",
-  "given": "the key is copied",
-  "when": "the code screen opens",
-  "then": [
-   "\"JavaScript\", \"Python\", \"curl\"",
-   "\"Each answer comes with “sure”: true or false.\"",
-   "\"Send it to your developer\""
-  ],
-  "rules": [
-   "N566 item 8",
-   "N566 item 9"
-  ],
-  "code": [
-   "fe:src/components/willab/models/ModelApiScreens.tsx::The code (mod.b-5; MOD-43)",
-   "be:services/model_api.py::def code_screen("
-  ],
-  "tests": [
-   "tests/test_model_api_routes.py"
-  ],
-  "evals": [],
-  "note": "Built: backend #1866, frontend #1342. Behind the ring ai_models, which opens to others only once N615's leaks are fixed (PIPE-01 to PIPE-09). The frontend refs are as #1872 checked them; not checked again here."
- },
- {
-  "id": "MOD-44",
-  "area": "AI models",
-  "title": "Usage, the unsure questions back to the teachers, and pinned versions",
-  "status": "built",
-  "screen": "mod.b-6",
-  "prototype": "https://github.com/wilplus/backend-cursor/blob/main/docs/design/model-launchpad-app-model-2026-11-09/the-launchpad-app-model.html",
-  "given": "a month of use",
-  "when": "the business opens Your usage",
-  "then": [
-   "\"Job interview coach answered 1,240 questions for your users this month.\"",
-   "\"Send the questions it wasn’t sure about to its teachers\"",
-   "\"You use version 1. When version 2 passes the same exam, you choose when to switch.\"",
-   "\"Delete this key\""
-  ],
-  "rules": [
-   "N566 item 9",
-   "N563 item 4"
-  ],
-  "code": [
-   "fe:src/components/willab/models/ModelApiScreens.tsx::Your usage (mod.b-6; MOD-44)",
-   "be:services/model_api.py::def usage_screen("
-  ],
-  "tests": [
-   "tests/test_model_api_routes.py"
-  ],
-  "evals": [],
-  "note": "Built: backend #1866, frontend #1342. A paid answer charged once however often it is retried, and a limit two answers cannot pass at once, are N615 item 3's (PIPE-07, PIPE-08), not built. Behind the ring ai_models, which opens to others only once N615's leaks are fixed (PIPE-01 to PIPE-09). The frontend refs are as #1872 checked them; not checked again here."
- },
- {
-  "id": "MOD-45",
-  "area": "AI models",
-  "title": "A model not yet for sale can be tried on its link",
-  "status": "built",
-  "screen": "mod.u-1",
-  "prototype": "https://github.com/wilplus/backend-cursor/blob/main/docs/design/model-launchpad-app-model-2026-11-09/the-launchpad-app-model.html",
-  "given": "Pitch Coach has not passed its final exam",
-  "when": "Marta opens it to try",
-  "then": [
-   "\"trying it · not for sale yet\"",
-   "a chat with the model, in text"
-  ],
-  "rules": [
-   "N528 item 7",
-   "N528 item 9"
-  ],
-  "code": [
-   "fe:src/components/willab/models/ModelApiScreens.tsx::Try it (mod.b-2, mod.u-1; MOD-40, MOD-45)",
-   "be:services/model_api.py::def card("
-  ],
-  "tests": [
-   "tests/test_model_api_routes.py"
-  ],
-  "evals": [],
-  "note": "Built: backend #1866, frontend #1342. Behind the ring ai_models, which opens to others only once N615's leaks are fixed (PIPE-01 to PIPE-09). The frontend refs are as #1872 checked them; not checked again here."
  },
  {
   "id": "MOD-46",
@@ -6355,7 +5847,6 @@
    "be:services/model_api.py::def price_screen("
   ],
   "tests": [
-   "tests/test_model_api_routes.py",
    "tests/test_model_api.py"
   ],
   "evals": [],
@@ -6390,39 +5881,10 @@
    "be:services/model_api_store.py::def pay_month("
   ],
   "tests": [
-   "tests/test_model_api_routes.py",
    "tests/test_model_api.py"
   ],
   "evals": [],
   "note": "Replaced by N614 and N616 item 15 (10 November): nothing is paid out in money, and earned tokens are credited every month with no minimum (TOK-03). The backend (#1866) is built that way: the share fixed per version, earnings in tokens, no euro and no bank line. The story's \"We pay once a month when you have earned €20 or more.\" and its title's minimum are what differs; the code's label \"Next payout\" still stands. Behind the ring ai_models, which opens to others only once N615's leaks are fixed (PIPE-01 to PIPE-09). The frontend refs are as #1872 checked them; not checked again here."
- },
- {
-  "id": "MOD-48",
-  "area": "AI models",
-  "title": "A model's own API key",
-  "status": "built",
-  "screen": "mod.u-4",
-  "prototype": "https://github.com/wilplus/backend-cursor/blob/main/docs/design/model-launchpad-app-model-2026-11-09/the-launchpad-app-model.html",
-  "given": "Pitch Coach is for sale",
-  "when": "Marta creates a key for her own product",
-  "then": [
-   "\"Use Pitch Coach in your own product.\"",
-   "\"This is a test key: free for 100 answers.\""
-  ],
-  "rules": [
-   "N528 item 7",
-   "N566 item 9"
-  ],
-  "code": [
-   "fe:src/services/api/models.ts::The model's own owner: \"Use Pitch Coach in your own product.\" (MOD-48).",
-   "fe:src/components/willab/models/ModelApiScreens.tsx::Use it in your business: the terms (mod.b-3, mod.u-4; MOD-41, MOD-48)",
-   "be:services/model_api.py::def terms("
-  ],
-  "tests": [
-   "tests/test_model_api_routes.py"
-  ],
-  "evals": [],
-  "note": "Built: backend #1866, frontend #1342. The owner's own key is a test key like anyone's. Behind the ring ai_models, which opens to others only once N615's leaks are fixed (PIPE-01 to PIPE-09). The frontend refs are as #1872 checked them; not checked again here."
  },
  {
   "id": "MOD-49",
@@ -6448,9 +5910,7 @@
    "be:services/model_launchpad_store.py::def answer_invite("
   ],
   "tests": [
-   "tests/test_model_launchpad.py",
-   "tests/test_model_launchpad_routes.py",
-   "tests/test_model_launchpad_actions.py"
+   "tests/test_model_launchpad.py"
   ],
   "evals": [],
   "note": "Built: backend #1860, #1863 and #1869, frontend #1339. An invite carries the inviter's own chat link (N598). Behind the ring ai_models, which opens to others only once N615's leaks are fixed (PIPE-01 to PIPE-09). The frontend refs are as #1872 checked them; not checked again here."
@@ -6481,42 +5941,10 @@
    "be:services/model_launchpad_store.py::def make_public("
   ],
   "tests": [
-   "tests/test_model_launchpad.py",
-   "tests/test_model_launchpad_routes.py",
-   "tests/test_model_launchpad_actions.py"
+   "tests/test_model_launchpad.py"
   ],
   "evals": [],
   "note": "Built: backend #1860, #1863 and #1869, frontend #1339. Behind the ring ai_models, which opens to others only once N615's leaks are fixed (PIPE-01 to PIPE-09). The frontend refs are as #1872 checked them; not checked again here."
- },
- {
-  "id": "MOD-51",
-  "area": "AI models",
-  "title": "Downloading a model's data",
-  "status": "built",
-  "screen": "mod.p-3",
-  "prototype": "https://github.com/wilplus/backend-cursor/blob/main/docs/design/model-launchpad-app-model-2026-11-09/the-launchpad-app-model.html",
-  "given": "Marta owns Pitch Coach",
-  "when": "she taps \"Download its data\"",
-  "then": [
-   "\"You get your teachers’ ratings and answers, and what speakers said with names and places removed. Recordings stay with WillpowerLab.\"",
-   "\"To sell a product built on it, you need a licence\"",
-   "\"Download the data\" and \"Not now\"",
-   "until the training yes carries its new line, the download holds the teachers' own ratings and answers only"
-  ],
-  "rules": [
-   "N528 item 12",
-   "N526 item 2"
-  ],
-  "code": [
-   "fe:src/components/willab/models/ProfileModels.tsx::The profile's \"AI models\" (backend N528 items 1 and 5, MOD-50, MOD-51;",
-   "fe:src/components/willab/models/ModelApiScreens.tsx::Downloading its data (mod.p-3; MOD-51)",
-   "be:services/model_api.py::def download_rows("
-  ],
-  "tests": [
-   "tests/test_model_api_routes.py"
-  ],
-  "evals": [],
-  "note": "Built: backend #1866, frontend #1342. Each teacher and example is a number; never an exam answer, never a speaker's words; a private example's answers only for the owner and invited teachers. Behind the ring ai_models, which opens to others only once N615's leaks are fixed (PIPE-01 to PIPE-09). The frontend refs are as #1872 checked them; not checked again here."
  },
  {
   "id": "MOD-52",
@@ -6539,9 +5967,7 @@
    "be:services/model_training.py::def run_training_pass(",
    "be:services/model_api_store.py::def record_version("
   ],
-  "tests": [
-   "tests/test_model_api_routes.py"
-  ],
+  "tests": [],
   "evals": [],
   "note": "The money side is built (#1866): a version fixes the shares, and release is the model founder's step. The launchpad's own training is not built. N616 item 8 (10 November) says what it is: a reader for each kind of input and one small head per model, trained on settled answers (LEARN-01, LEARN-02); was a general model reading the model's name, question and options (N615 Open). model_training.py still trains WillpowerLab's own feedback surfaces at 200 pairs a run."
  },
@@ -6568,64 +5994,10 @@
    "be:services/model_launchpad.py::def _for_you("
   ],
   "tests": [
-   "tests/test_take_match.py",
-   "tests/test_model_match.py",
-   "tests/test_model_launchpad_routes.py"
+   "tests/test_model_match.py"
   ],
   "evals": [],
   "note": "The score and its threshold are built (#1861, model_match.for_you). The launchpad's list is merged (#1863), but its \"For you\" filter matches a model's field against the person's fields (model_launchpad._for_you) and does not call the score yet."
- },
- {
-  "id": "MOD-54",
-  "area": "AI models",
-  "title": "After the first Take, the setup opens filled from its answers",
-  "status": "built",
-  "screen": "tdr.setup-1",
-  "prototype": "https://github.com/wilplus/backend-cursor/blob/main/docs/design/model-launchpad-2026-11-09/the-launchpad-test-drive.html",
-  "given": "Kasia recorded her first Take",
-  "when": "She taps “Start your own”",
-  "then": [
-   "The problem from “Your field”, how she solves it today from “Worth sharing”",
-   "Drafted: “Filled from your first Take. Change any word.”"
-  ],
-  "rules": [
-   "N571 items 1 to 3",
-   "Never 3"
-  ],
-  "code": [
-   "be:services/model_setup_store.py::def _first_take_answers("
-  ],
-  "tests": [
-   "tests/test_model_setup_routes.py"
-  ],
-  "evals": [],
-  "note": "Built: backend #1867, frontend #1347. Behind the ring ai_models, which opens to others only once N615's leaks are fixed (PIPE-01 to PIPE-09). The frontend refs are as #1872 checked them; not checked again here."
- },
- {
-  "id": "MOD-55",
-  "area": "AI models",
-  "title": "The founder answers the first 10; the model reads them from day one and trains on each once a second teacher agrees",
-  "status": "built",
-  "screen": "tdr.setup-21",
-  "prototype": "https://github.com/wilplus/backend-cursor/blob/main/docs/design/model-launchpad-2026-11-09/the-launchpad-test-drive.html",
-  "given": "The setup’s last Shape step",
-  "when": "They answer 10 examples",
-  "then": [
-   "Drafted: “Now answer the first 10 yourself, the way your teachers will.”",
-   "Drafted: “None of these 10 goes into the final exam.”"
-  ],
-  "rules": [
-   "N570 items 3 and 4",
-   "N520 item 11"
-  ],
-  "code": [
-   "be:services/model_setup_store.py::def first_ten_answer("
-  ],
-  "tests": [
-   "tests/test_model_setup_routes.py"
-  ],
-  "evals": [],
-  "note": "Built: backend #1867, frontend #1347. Behind the ring ai_models, which opens to others only once N615's leaks are fixed (PIPE-01 to PIPE-09). The frontend refs are as #1872 checked them; not checked again here."
  },
  {
   "id": "WID-01",
@@ -7895,63 +7267,6 @@
   "note": "Built (BE #1850, FE #1333): a Take's bubble in Will's chat opens its words behind \"Read it\", one paragraph per slide, from the reader's own Take only."
  },
  {
-  "id": "FIRST-02",
-  "area": "The first person ever sets up a chat",
-  "title": "Will asks what you do, and you type it in Will's chat",
-  "status": "built",
-  "screen": "setup.will",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "the person opens Will and taps “Let's start”",
-  "when": "Will asks “What do you do?”",
-  "then": [
-   "the box opens in Will's chat and the person types their work",
-   "Will works out what fits that work: the choices on every later screen",
-   "nothing is copied from another person's chat"
-  ],
-  "rules": [
-   "N612 item 1",
-   "N612 item 2",
-   "N612 item 4",
-   "N588"
-  ],
-  "code": [
-   "be:services/chat_recipes.py::def start(",
-   "be:services/chat_suggestions.py::def suggest("
-  ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
-  "evals": [],
-  "note": "Starts blank from what the host types; the prototype's four professions are built in, any other is one cheap-model call (backend #1893)."
- },
- {
-  "id": "FIRST-03",
-  "area": "The first person ever sets up a chat",
-  "title": "One decision per screen: Keep or Change",
-  "status": "built",
-  "screen": "np",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "Will has suggestions for this person",
-  "when": "a screen opens",
-  "then": [
-   "it shows one line from Will, one thing, and two buttons: Change and Keep",
-   "Change shows Will's next suggestion",
-   "“Type my own” goes to Will's chat for the words and comes back to the same screen"
-  ],
-  "rules": [
-   "N612 item 4",
-   "N578 item 6"
-  ],
-  "code": [
-   "be:services/chat_recipes.py::def set_part("
-  ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
-  "evals": [],
-  "note": "Will's suggestions are kept with the recipe, so Change needs no new call; each part is saved with PUT /v2/chats/setup/<part> (backend #1893). Every step has Back and Back returns to the step before (frontend #1380); the refused-words line is N625."
- },
- {
   "id": "FIRST-04",
   "area": "The first person ever sets up a chat",
   "title": "What people send: tick all that apply",
@@ -7977,37 +7292,10 @@
   ],
   "tests": [
    "tests/test_assistants.py",
-   "tests/test_the_bar.py",
-   "tests/test_blank_setup.py"
+   "tests/test_the_bar.py"
   ],
   "evals": [],
   "note": "Frontend #1380: A recording, A message, A photo, A file each with a tick; several can be ticked, the last tick cannot be unticked, Done keeps them; a new chat starts with A message ticked (backend #1905). Sending a file to a host is a separate thing and is not claimed here."
- },
- {
-  "id": "FIRST-05",
-  "area": "The first person ever sets up a chat",
-  "title": "What they get back is the chat's own output",
-  "status": "built",
-  "screen": "np",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "the setup reaches what people get back",
-  "when": "the screen opens",
-  "then": [
-   "asked only when Will's suggestion is not simply an answer (for a speaking coach: their own words, tidied)",
-   "otherwise people get an answer, and the host can change it from their chat's parts"
-  ],
-  "rules": [
-   "N612 item 3",
-   "N618 item 2"
-  ],
-  "code": [
-   "be:services/chat_recipes.py::def start("
-  ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
-  "evals": [],
-  "note": "Will's first suggestion is kept, an answer unless the profession suggests otherwise (backend #1893)."
  },
  {
   "id": "FIRST-06",
@@ -8034,8 +7322,7 @@
    "be:services/chat_recipes.py::SOMETHING_ELSE"
   ],
   "tests": [
-   "tests/test_assistants.py",
-   "tests/test_blank_setup.py"
+   "tests/test_assistants.py"
   ],
   "evals": [],
   "note": "The hello, up to three questions and three taps, checked as a host's words; \"Something else\" is added on every read (backend #1893)."
@@ -8064,9 +7351,7 @@
    "be:services/model_setup_store.py::def begin_from_chat(",
    "be:services/chat_recipes.py::READY_BASES = "
   ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
+  "tests": [],
   "evals": [],
   "note": "The recipe keeps each model as one question with three answers, and a model made there is a real model, the host's and private (backend #1893, #1894). A used model's key is not built. A host's own model card keeps what it is built on, \"base\": \"gpt\" the only one ready; \"claude\" and \"own\" are refused, and a card with none reads as \"gpt\" (N634 item 1; backend chat_recipes.READY_BASES)."
  },
@@ -8091,9 +7376,7 @@
   "code": [
    "be:services/model_setup_store.py::def begin_from_chat("
   ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
+  "tests": [],
   "evals": [],
   "note": "The model made in the setup is ready for \"Teach it\": its first ten open on the existing routes (backend #1894). Its examples come from what the host's people send, once they say yes to training. Screens: HostTeach.tsx and HostCheck.tsx (frontend); the 'each fix teaches the model' line is the backend's, and examples arrive only once the host's people say yes to training (the training-yes card, SMALL-01, is not built)."
  },
@@ -8120,8 +7403,7 @@
    "be:services/chat_replies.py::MINIMUM"
   ],
   "tests": [
-   "tests/test_question_bundles.py",
-   "tests/test_blank_setup.py"
+   "tests/test_question_bundles.py"
   ],
   "evals": [],
   "note": "The three choices are kept and the assistant answers alone only from the host's 20th own answer (backend #1893)."
@@ -8149,10 +7431,7 @@
    "be:services/model_api_store.py::def pay_month(",
    "be:services/chat_recipes.py::PRICES"
   ],
-  "tests": [
-   "tests/test_model_api_routes.py",
-   "tests/test_blank_setup.py"
-  ],
+  "tests": [],
   "evals": [],
   "note": "The setup keeps Share and a price in tokens (backend #1893); publishing it is the model API's price (#1866)."
  },
@@ -8177,9 +7456,7 @@
   "code": [
    "be:services/chat_recipes.py::def for_visitors("
   ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
+  "tests": [],
   "evals": [],
   "note": "Not yet keeps it saved and nobody meets it; Yes opens it; the host's line is what a newcomer reads before joining, as \"People come to {name} ...\" (N622 item 2; backend #1893, #1894). See it, the play-through, is the frontend's. Frontend #1380: the join card on \"Open your chat to people?\" shows what newcomers read before they join (tested); Yes makes it live and Will's chat then shows the chat. Still untrue: the first \"then\" line, the play-through of the chat as a newcomer (hello, questions, what they send, each model's line, \"Was this useful?\"); no such screen is on main."
  },
@@ -8204,251 +7481,6 @@
   "evals": []
  },
  {
-  "id": "FIRST-13",
-  "area": "The first person ever sets up a chat",
-  "title": "Models you can use, each with its owner's price",
-  "status": "built",
-  "screen": "np",
-  "prototype": "Jump to… A second person sets up: models to choose from, and what it costs",
-  "given": "models other people shared exist",
-  "when": "the setup reaches the models",
-  "then": [
-   "one list shows each model: its question, its three answers, who made it, and its price per use as its owner set it",
-   "a model that does not fit what this host's people send is greyed out and says what it needs",
-   "“Train your own” is under the list"
-  ],
-  "rules": [
-   "N607",
-   "N616 item 1",
-   "N617"
-  ],
-  "code": [
-   "be:services/chat_recipes.py::def shared_models("
-  ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
-  "evals": [],
-  "note": "GET /v2/chats/setup/models lists public, priced models of others, greyed out when they do not fit (backend #1893). Each entry says learning: a model still learning (no passed exam), public or one the host teaches, is listed too for a host with the AI models, at price 0 (N633 item 1, FIRST-24)."
- },
- {
-  "id": "FIRST-14",
-  "area": "The first person ever sets up a chat",
-  "title": "What your chat costs you",
-  "status": "built",
-  "screen": "np",
-  "prototype": "Jump to… A second person sets up: models to choose from, and what it costs",
-  "given": "the host has chosen their models",
-  "when": "the setup reaches the cost",
-  "then": [
-   "each model is listed with its cost: its owner's price per use, or Free for the host's own",
-   "the host types how many people and how often each sends; the month's total follows",
-   "with only the host's own models: “Your chat costs you nothing.”; everything in tokens"
-  ],
-  "rules": [
-   "N607",
-   "N611 item 5",
-   "N617",
-   "N618 item 1",
-   "N618 item 5"
-  ],
-  "code": [
-   "be:services/chat_recipes.py::def cost("
-  ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
-  "evals": [],
-  "note": "Each model's price, Free for the host's own, and the month from the typed numbers (backend #1893)."
- },
- {
-  "id": "FIRST-15",
-  "area": "The first person ever sets up a chat",
-  "title": "Health, law or money is asked once",
-  "status": "built",
-  "screen": "np",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "a host is setting up",
-  "when": "Will asks whether the chat is about health, law or money",
-  "then": [
-   "one yes-or-no question; in doubt, yes",
-   "with yes, the host's models only suggest to the host and never answer a person themselves"
-  ],
-  "rules": [
-   "N616 item 13",
-   "N616 item 22"
-  ],
-  "code": [
-   "be:services/chat_recipes.py::\"sensitive\"",
-   "be:services/chat_recipes.py::\"care\""
-  ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
-  "evals": [],
-  "note": "\"Is your work about health, law or money?\" is the part care, asked right after what the host does; until it is answered, yes; with yes, \"I answer at once\" is refused and falls back to \"I draft, you send\" (N622 item 1; backend #1894)."
- },
- {
-  "id": "FIRST-16",
-  "area": "The first person ever sets up a chat",
-  "title": "A new host starts blank",
-  "status": "built",
-  "screen": "np",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "someone starts the setup",
-  "when": "the first suggestions come",
-  "then": [
-   "nothing is copied from Artur's chat or anyone else's",
-   "the choices come from what this person said they do; with no provider answer, from rules"
-  ],
-  "rules": [
-   "N612 item 2",
-   "N616 item 2"
-  ],
-  "code": [
-   "be:services/chat_suggestions.py::def generic("
-  ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
-  "evals": [],
-  "note": "Nothing comes from Artur's chat; with no provider answer the generic suggestions stand (backend #1893). A recipe with nothing suggested starts at What do you do?, never an empty step (frontend #1380)."
- },
- {
-  "id": "VIS-01",
-  "area": "What a visitor meets",
-  "title": "The host's hello and first questions",
-  "status": "built",
-  "screen": "chat.person",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "a person opens a host's link and joins",
-  "when": "their chat with the host opens",
-  "then": [
-   "the host's own hello is the first line",
-   "then the host's first questions, one at a time",
-   "the host's taps under “Tell me what you'd like to do, and I'll show you where.”, with “Something else”"
-  ],
-  "rules": [
-   "N616 item 4",
-   "N604",
-   "N590 item 2"
-  ],
-  "code": [
-   "be:services/assistants.py::def host_of("
-  ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
-  "evals": [],
-  "note": "The host's hello first, their questions and their taps with \"Something else\" (backend #1893)."
- },
- {
-  "id": "VIS-02",
-  "area": "What a visitor meets",
-  "title": "The bar follows what the host takes",
-  "status": "built",
-  "screen": "chat.person",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "the host ticked what people send",
-  "when": "the person is about to send something",
-  "then": [
-   "a recording: the black button; a message: the box; both: the box with the record button; a photo: “Add a photo”",
-   "the bar is the locked two places, never grey"
-  ],
-  "rules": [
-   "N610",
-   "N616 item 5"
-  ],
-  "code": [
-   "be:services/assistants.py::def may_type"
-  ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
-  "evals": [],
-  "note": "What the host ticked is what the chat takes (backend #1893); the bar itself is the frontend's."
- },
- {
-  "id": "VIS-03",
-  "area": "What a visitor meets",
-  "title": "They get back the output the host chose",
-  "status": "built",
-  "screen": "chat.person",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "the person sent something",
-  "when": "it has been taken in",
-  "then": [
-   "an answer, their own words tidied, or what to do next, as the host chose",
-   "it says who it is from: the host, or “{name}'s assistant” with its mark"
-  ],
-  "rules": [
-   "N612 item 3",
-   "N616 item 4",
-   "N578 item 1"
-  ],
-  "code": [
-   "be:services/chat_replies.py::def on_question("
-  ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
-  "evals": [],
-  "note": "One provider call makes the host's chosen output; it is sent at once or waits for the host (backend #1893)."
- },
- {
-  "id": "VIS-04",
-  "area": "What a visitor meets",
-  "title": "Each model's line names whose model it is",
-  "status": "built",
-  "screen": "chat.person",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "the host's chat has models",
-  "when": "the output has come",
-  "then": [
-   "one line per model, in the host's order",
-   "under each: the model's name and whose it is",
-   "words only: no score and no number about the person"
-  ],
-  "rules": [
-   "N616 item 4",
-   "N616 item 12"
-  ],
-  "code": [
-   "be:services/chat_replies.py::def make("
-  ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
-  "evals": [],
-  "note": "One line per model, in order, each naming whose model; a line that scores the person is left out (backend #1893)."
- },
- {
-  "id": "VIS-05",
-  "area": "What a visitor meets",
-  "title": "“Was this useful?” never blocks the next one",
-  "status": "built",
-  "screen": "chat.person",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "the person read what came back",
-  "when": "the last line is shown",
-  "then": [
-   "“Was this useful?” with Yes, No and Skip",
-   "any of the three, or none, and the bar is ready for the next thing",
-   "the answer is kept with what the person did next"
-  ],
-  "rules": [
-   "N616 item 6"
-  ],
-  "code": [
-   "be:services/chat_replies.py::def useful("
-  ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
-  "evals": [],
-  "note": "Yes, No or Skip is kept on the answer; the next message goes either way (backend #1893)."
- },
- {
   "id": "VIS-06",
   "area": "What a visitor meets",
   "title": "Before the minimum, the question waits for the host",
@@ -8470,345 +7502,10 @@
    "be:services/chat_replies.py::MINIMUM"
   ],
   "tests": [
-   "tests/test_question_bundles.py",
-   "tests/test_blank_setup.py"
+   "tests/test_question_bundles.py"
   ],
   "evals": [],
   "note": "Before the host's 20 own answers the question waits for the host, with Will's draft in their Will (backend #1893). The host's Will lists what needs them and opens each drafted answer on its own screen (frontend #1378, backend N629)."
- },
- {
-  "id": "VIS-07",
-  "area": "What a visitor meets",
-  "title": "In a health, law or money chat the model only suggests to the host",
-  "status": "built",
-  "screen": "chat.person",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "the host answered yes to health, law or money",
-  "when": "a person sends something",
-  "then": [
-   "the person gets nothing from a model",
-   "the host sees the model's suggestion in their Will and sends their own answer"
-  ],
-  "rules": [
-   "N616 item 13"
-  ],
-  "code": [
-   "be:services/chat_replies.py::def drafts("
-  ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
-  "evals": [],
-  "note": "In a health, law or money chat the person gets nothing from a model; the host sees the suggestion in their Will (backend #1893, #1894; N622 item 1). The drafts screen shows the model's line and Change sends the host's own words (frontend #1378). The frontend test uses non-sensitive drafts only; the sensitive case is the backend's (tests/test_blank_setup.py)."
- },
- {
-  "id": "VIS-08",
-  "area": "What a visitor meets",
-  "title": "Meeting someone's chat in the chat you already share",
-  "status": "built",
-  "screen": "chat.person",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "two people already share a chat, and one of them opens their own chat",
-  "when": "the other opens that shared chat",
-  "then": [
-   "the chat's hello is written there once, and what can be tapped shows",
-   "what they write is then answered as a visitor's is",
-   "where both have a chat open, each writes to the other's chat"
-  ],
-  "rules": [
-   "N633 item 2",
-   "N616 item 4"
-  ],
-  "code": [
-   "be:services/assistants.py::def meet(",
-   "be:services/assistants.py::def writes_to("
-  ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
-  "evals": [],
-  "note": "On reading the shared chat (GET /v2/chats/<id>/messages) the other person's welcome row is written, meta.welcome, as joining writes it; that row is the mark, so it is written once (two reads at the same moment keep the earliest). Never in a website chat, never for one's own chat, never while it is not live."
- },
- {
-  "id": "LEARN-01",
-  "area": "A model that learns",
-  "title": "Settled answers train a small head on a shared reader",
-  "status": "built",
-  "screen": "models",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "a model with a question and three answers has settled answers",
-  "when": "training runs",
-  "then": [
-   "each example is read once by the shared reader for its kind (voice or text)",
-   "one small head per model is fitted on the settled answers only",
-   "an exam example, a private example of another model and a withdrawn person's example are never read"
-  ],
-  "rules": [
-   "N616 item 8",
-   "N582 item 2",
-   "N615 item 2"
-  ],
-  "code": [
-   "be:services/model_head_store.py::def settled_examples",
-   "be:services/model_head_store.py::def vectors_for",
-   "be:services/model_head.py::def fit"
-  ],
-  "tests": [
-   "tests/test_a_model_that_learns.py"
-  ],
-  "evals": []
- },
- {
-  "id": "LEARN-02",
-  "area": "A model that learns",
-  "title": "The model's answer comes from its head",
-  "status": "built",
-  "screen": "models",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "a model has a trained head",
-  "when": "it is asked about a new example",
-  "then": [
-   "the answer is one of its three answers, from the head",
-   "“sure” comes from the head's own measured confidence, never from a general model's claim"
-  ],
-  "rules": [
-   "N616 item 8",
-   "N594"
-  ],
-  "code": [
-   "be:services/model_head_store.py::def head_answer",
-   "be:services/model_head.py::def is_sure",
-   "be:services/model_api_store.py::model_head_store.head_answer"
-  ],
-  "tests": [
-   "tests/test_a_model_that_learns.py"
-  ],
-  "evals": []
- },
- {
-  "id": "LEARN-03",
-  "area": "A model that learns",
-  "title": "The owner's check is ten unseen examples",
-  "status": "built",
-  "screen": "np",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "the owner answered the first 10",
-  "when": "the model is checked",
-  "then": [
-   "ten examples the model has not seen are shown, the model's guess first",
-   "the owner taps Keep or Change on each",
-   "none of the first 10 is among them"
-  ],
-  "rules": [
-   "N616 item 23"
-  ],
-  "code": [
-   "be:services/model_head_store.py::def check_for",
-   "be:services/model_head_store.py::def check_answer",
-   "be:services/model_head.py::def check_pool"
-  ],
-  "tests": [
-   "tests/test_a_model_that_learns.py"
-  ],
-  "evals": [],
-  "note": "Backend: the ten unseen examples, none from the first 10. Screen: frontend #1371 (HostCheck.tsx), one example per screen, its guess first, Keep or the right answer."
- },
- {
-  "id": "LEARN-04",
-  "area": "A model that learns",
-  "title": "Two gates",
-  "status": "built",
-  "screen": "models",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "a model passed its owner's check",
-  "when": "it is used",
-  "then": [
-   "it may answer in its owner's chat",
-   "it cannot be shared for tokens or sold until it passes the full exam"
-  ],
-  "rules": [
-   "N616 item 10"
-  ],
-  "code": [
-   "be:services/model_head.py::def gates",
-   "be:services/model_head_store.py::def chat_answers",
-   "be:services/model_api.py::def exam_passed",
-   "be:services/chat_recipes.py::def _shared_for_tokens"
-  ],
-  "tests": [
-   "tests/test_a_model_that_learns.py"
-  ],
-  "evals": []
- },
- {
-  "id": "LEARN-05",
-  "area": "A model that learns",
-  "title": "A version is scored on the exam by the app",
-  "status": "built",
-  "screen": "models",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "a new version is trained",
-  "when": "it is recorded",
-  "then": [
-   "its exam result is computed on the exam examples, with the sign test against the version before",
-   "nobody can enter “passed” by hand"
-  ],
-  "rules": [
-   "N615 item 3"
-  ],
-  "code": [
-   "be:services/model_head.py::def exam_result",
-   "be:services/model_api_store.py::def admin_version"
-  ],
-  "tests": [
-   "tests/test_a_model_that_learns.py"
-  ],
-  "evals": []
- },
- {
-  "id": "LEARN-06",
-  "area": "A model that learns",
-  "title": "No photo model is offered",
-  "status": "built",
-  "screen": "np",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "a host's people send photos",
-  "when": "the setup reaches the models",
-  "then": [
-   "no model that reads a photo is offered",
-   "the host sees the photo and answers"
-  ],
-  "rules": [
-   "N616 item 9"
-  ],
-  "code": [
-   "be:services/model_head_store.py::def readable",
-   "be:services/chat_recipes.py::return False  # no model reads a photo yet"
-  ],
-  "tests": [
-   "tests/test_a_model_that_learns.py"
-  ],
-  "evals": []
- },
- {
-  "id": "PIPE-01",
-  "area": "Tight model pipes",
-  "title": "An exam example, or your own, cannot be answered",
-  "status": "built",
-  "screen": "models",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "a teacher knows the id of an exam example, or added an example",
-  "when": "they send an answer to it",
-  "then": [
-   "the answer is refused, not stored"
-  ],
-  "rules": [
-   "N615 item 2"
-  ],
-  "code": [
-   "be:services/model_launchpad_store.py::OWN_EXAMPLE"
-  ],
-  "tests": [
-   "tests/test_model_pipes.py"
-  ],
-  "evals": [],
-  "note": "An answer on an exam case is 404 to anyone but the exam's two experts; a second answer on an example the teacher added is 409 OWN_EXAMPLE; nothing is stored (backend #1893)."
- },
- {
-  "id": "PIPE-02",
-  "area": "Tight model pipes",
-  "title": "A newcomer is measured against trusted teachers only",
-  "status": "built",
-  "screen": "models",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "two new teachers answer the same examples",
-  "when": "trust is worked out",
-  "then": [
-   "neither is admitted on the other's answers"
-  ],
-  "rules": [
-   "N615 item 2"
-  ],
-  "code": [],
-  "tests": [
-   "tests/test_model_pipes.py"
-  ],
-  "evals": [],
-  "note": "A newcomer is measured only against trusted teachers' answers and known answers, never other newcomers (backend #1893)."
- },
- {
-  "id": "PIPE-03",
-  "area": "Tight model pipes",
-  "title": "Turning the training yes off reaches every model",
-  "status": "built",
-  "screen": "settings",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "a person's Takes are examples in more than twenty models",
-  "when": "they turn the training yes off",
-  "then": [
-   "their examples leave every model at the next run"
-  ],
-  "rules": [
-   "N615 item 2",
-   "N575"
-  ],
-  "code": [],
-  "tests": [
-   "tests/test_model_pipes.py"
-  ],
-  "evals": [],
-  "note": "Every run first takes the examples of anyone whose training yes is off out of every model, reading every page (backend #1893). Gathering takes 20 models a run, those gathered longest ago first, so every model takes its turn (backend #1903)."
- },
- {
-  "id": "PIPE-04",
-  "area": "Tight model pipes",
-  "title": "Counts read every row",
-  "status": "built",
-  "screen": "models",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "a model has more than a thousand answers",
-  "when": "its counts are shown",
-  "then": [
-   "every answer is counted"
-  ],
-  "rules": [
-   "N615 item 2"
-  ],
-  "code": [
-   "be:services/model_api_store.py::def _all("
-  ],
-  "tests": [
-   "tests/test_model_api_routes.py",
-   "tests/test_model_pipes.py"
-  ],
-  "evals": [],
-  "note": "The launchpad's counts read every row, page by page (backend #1893)."
- },
- {
-  "id": "PIPE-05",
-  "area": "Tight model pipes",
-  "title": "Each model's exam has its own people",
-  "status": "built",
-  "screen": "models",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "the same person's Takes reach two models",
-  "when": "each model sets its exam aside",
-  "then": [
-   "being in one model's exam does not put them in the other's",
-   "a moment sealed in one model's exam is not served to the same teacher in another model"
-  ],
-  "rules": [
-   "N615 item 2"
-  ],
-  "code": [
-   "be:services/model_setup.py::def deal(",
-   "be:services/model_launchpad_store.py::def _sealed_to("
-  ],
-  "tests": [
-   "tests/test_model_pipes.py"
-  ],
-  "evals": [],
-  "note": "Each model's exam pick is salted with its id; a speaker already on a side stays there, so no exam with answers is re-dealt. A moment sealed in an exam is not served to, or answerable by, that exam's experts in another model (404) (backend #1903)."
  },
  {
   "id": "PIPE-06",
@@ -8831,7 +7528,6 @@
    "be:migrations/a_model_learns_from_its_settled_examples.sql::CREATE TRIGGER ai_model_examples_mark_retrain"
   ],
   "tests": [
-   "tests/test_a_model_that_learns.py",
    "tests/test_a_model_learns_from_its_settled_examples_postgres.py"
   ],
   "evals": []
@@ -8856,7 +7552,6 @@
    "be:migrations/a_paid_answer_is_charged_once_within_its_limit.sql::CREATE UNIQUE INDEX IF NOT EXISTS ai_model_charges_idempotency_once"
   ],
   "tests": [
-   "tests/test_model_api_routes.py",
    "tests/test_a_paid_answer_is_charged_once_within_its_limit_postgres.py"
   ],
   "evals": [],
@@ -8885,111 +7580,6 @@
   ],
   "evals": [],
   "note": "The monthly limit is checked and taken in one database function under the key's row lock; two reserves at the edge on two connections: only one passes (backend #1903, migration 0523)."
- },
- {
-  "id": "PIPE-09",
-  "area": "Tight model pipes",
-  "title": "Invited after going public does not open private examples",
-  "status": "built",
-  "screen": "models",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "a model went public",
-  "when": "the owner invites a teacher afterwards",
-  "then": [
-   "that teacher is not sent the examples that were private before"
-  ],
-  "rules": [
-   "N615 item 2"
-  ],
-  "code": [
-   "be:services/model_launchpad_store.py::def _sees_private("
-  ],
-  "tests": [
-   "tests/test_model_launchpad_actions.py",
-   "tests/test_model_pipes.py"
-  ],
-  "evals": [],
-  "note": "The time a model first goes public is kept in its setup; an invite made after it opens no private example (backend #1893). Models public before this have no time: their private examples open to no invited teacher."
- },
- {
-  "id": "TOK-01",
-  "area": "Tokens in a chat",
-  "title": "A host pays when someone else's model runs in their chat",
-  "status": "built",
-  "screen": "tokens",
-  "prototype": "Jump to… A second person sets up: models to choose from, and what it costs",
-  "given": "a host's chat has another person's model",
-  "when": "it runs for one of the host's people",
-  "then": [
-   "the host's tokens are charged the owner's price, once",
-   "the person pays nothing and sees no price"
-  ],
-  "rules": [
-   "N607",
-   "N616 item 1"
-  ],
-  "code": [
-   "be:services/model_api_store.py::def pay_for_chat_line(",
-   "be:services/chat_replies.py::def _payer("
-  ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
-  "evals": [],
-  "note": "The host pays the owner's price as set now, through the ledger's model_answer charge on an id made from the visitor's message and the model, so a message delivered again is charged once; the owner is credited by pay_month from an ai_model_calls row; the host's own model and \"Test my chat\" are free (backend #1910). The host pays the price saved on the recipe's card when they added the model; the owner's newer price does not move it until the host keeps the model at the new price (backend #1914, N630 item 3)."
- },
- {
-  "id": "TOK-02",
-  "area": "Tokens in a chat",
-  "title": "Out of tokens, the model is skipped, the chat goes on",
-  "status": "built",
-  "screen": "chat.person",
-  "prototype": "Jump to… A second person sets up: models to choose from, and what it costs",
-  "given": "the host has too few tokens",
-  "when": "a person sends something",
-  "then": [
-   "that model's line is left out",
-   "the host is told in their Will; the person's chat is not held up"
-  ],
-  "rules": [
-   "N607",
-   "Never 3"
-  ],
-  "code": [
-   "be:services/token_account.py::def mark_model_skipped(",
-   "be:services/chat_recipes.py::def skipped_models("
-  ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
-  "evals": [],
-  "note": "The line is left out and the rest is sent; one model_skipped ledger mark per model per day, read as skipped_models on GET /v2/chats/setup. What Will says to the host waits for the founder's words (backend, this build)."
- },
- {
-  "id": "TOK-03",
-  "area": "Tokens in a chat",
-  "title": "Earned tokens are credited every month, with no minimum",
-  "status": "built",
-  "screen": "tokens",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "a teacher's or an owner's model earned tokens last month",
-  "when": "the month is closed",
-  "then": [
-   "the tokens are credited to spend in the app",
-   "nothing is paid out in money"
-  ],
-  "rules": [
-   "N614",
-   "N616 item 15"
-  ],
-  "code": [
-   "be:services/model_api_store.py::def pay_month("
-  ],
-  "tests": [
-   "tests/test_model_api_routes.py"
-  ],
-  "evals": [],
-  "note": "Main already does this (#1866): pay_month credits every finished month in tokens, with no minimum and nothing in money; the founder runs it by hand (POST /v2/admin/models/payouts {\"month\": \"YYYY-MM\", \"pay\": true}), it is never scheduled."
  },
  {
   "id": "SMALL-01",
@@ -9033,31 +7623,6 @@
   "evals": []
  },
  {
-  "id": "FIRST-17",
-  "area": "The first person ever sets up a chat",
-  "title": "“Want to make it {profession}-smart?”",
-  "status": "built",
-  "screen": "np",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "the host's chat has its hello, questions and taps",
-  "when": "the setup reaches the models",
-  "then": [
-   "Will says: “Right now your chat isn't a specialist in anything.” and asks “Want to make it {profession}-smart?”",
-   "Yes goes on; Not now leaves the chat without models and goes to who answers"
-  ],
-  "rules": [
-   "N618 item 6"
-  ],
-  "code": [
-   "be:services/chat_recipes.py::def set_part("
-  ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
-  "evals": [],
-  "note": "Not now leaves the chat without models (backend #1893)."
- },
- {
   "id": "FIRST-18",
   "area": "The first person ever sets up a chat",
   "title": "Two ways: use a model that exists, or train your own",
@@ -9079,87 +7644,9 @@
   "code": [
    "be:services/chat_recipes.py::def shared_models("
   ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
+  "tests": [],
   "evals": [],
   "note": "The way and a used model's owner and price are kept (backend #1893); the key a used model gives the chat is not built."
- },
- {
-  "id": "FIRST-20",
-  "area": "The first person ever sets up a chat",
-  "title": "Test my chat opens my own chat",
-  "status": "built",
-  "screen": "np",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "every part is decided",
-  "when": "the host taps “Test my chat”",
-  "then": [
-   "their own chat opens under their name, like any chat in the list",
-   "what can be tapped shows as the orange bubbles of any chat; they send something and get the answer and each model's line",
-   "after the setup the list of chats holds Will and that chat"
-  ],
-  "rules": [
-   "N618 item 8"
-  ],
-  "code": [
-   "be:services/chat_replies.py::def try_it("
-  ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
-  "evals": [],
-  "note": "Test my chat answers as the host's people would, in one provider call, and keeps nothing (backend #1893)."
- },
- {
-  "id": "FIRST-21",
-  "area": "The first person ever sets up a chat",
-  "title": "To change the chat, tell Will",
-  "status": "built",
-  "screen": "will",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "the host's chat is set up",
-  "when": "they type “I want to edit my chat” to Will, in their own words",
-  "then": [
-   "the chat's parts open again, each one tap to change"
-  ],
-  "rules": [
-   "N618 item 8"
-  ],
-  "code": [
-   "be:services/chat_recipes.py::PARTS_LINE"
-  ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
-  "evals": [],
-  "note": "Any words to Will open the chat's parts again (backend #1893)."
- },
- {
-  "id": "FIRST-22",
-  "area": "The first person ever sets up a chat",
-  "title": "Who answers is three plain choices on one screen",
-  "status": "built",
-  "screen": "np",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "the setup reaches who answers",
-  "when": "the screen opens",
-  "then": [
-   "“I draft, you send”, “Only you” and “I answer at once”, each with one line saying what follows",
-   "one tap chooses"
-  ],
-  "rules": [
-   "N618 item 9",
-   "N606"
-  ],
-  "code": [
-   "be:services/chat_recipes.py::WHO"
-  ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
-  "evals": [],
-  "note": "Who answers is one of three (backend #1893)."
  },
  {
   "id": "FIRST-23",
@@ -9181,41 +7668,8 @@
   "code": [
    "be:services/model_launchpad_store.py::def add_example("
   ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
+  "tests": [],
   "evals": [],
   "note": "On the model made in the setup the host adds an example of their own in words (POST /v2/models/<id>/examples) and answers it as the first of their first ten; it stays private to that model (backend #1896). A photo or a file as the example is not built."
- },
- {
-  "id": "FIRST-24",
-  "area": "The first person ever sets up a chat",
-  "title": "A model still learning can be added to a chat",
-  "status": "built",
-  "screen": "np",
-  "prototype": "Jump to… A second person sets up: models to choose from, and what it costs",
-  "given": "someone else's model is still learning (it has not passed its exam)",
-  "when": "the host adds it in “Models you can use”",
-  "then": [
-   "it is marked “Still learning” and costs nothing",
-   "it says nothing to the people who write in the chat",
-   "the host's own words, when they answer someone or change a draft, become its examples, and the host joins its teachers",
-   "once it passes its exam, its price shows as a change from 0, and it answers only after the host keeps it at that price"
-  ],
-  "rules": [
-   "N633 item 1",
-   "N616 item 10",
-   "N630 item 3"
-  ],
-  "code": [
-   "be:services/chat_recipes.py::def _agreed_prices(",
-   "be:services/chat_recipes.py::def teach(",
-   "be:services/chat_replies.py::if not m.get(\"learning\")"
-  ],
-  "tests": [
-   "tests/test_blank_setup.py"
-  ],
-  "evals": [],
-  "note": "GET /v2/chats/setup/models gives learning true and price 0; the card is saved with learning true; the host joins through the models' own door (model_launchpad_store.enter) and each answer in their own words is an example through “Add an example” (model_launchpad_store.add_example), answered by the model's other teachers. A voice answer teaches nothing yet. One that passes while its owner's price is 0 has nothing to accept: on the next read of the recipe (the host's setup, or a person's message) its card becomes a used card at 0 and gives its line, with nothing charged or credited."
  }
 ]
