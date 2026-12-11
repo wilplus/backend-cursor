@@ -2839,8 +2839,7 @@
    "fe:src/services/api/takeSends.ts"
   ],
   "tests": [
-   "tests/test_take_sends.py",
-   "src/app/api/v2/user/takes/[takeSessionId]/share/route.test.ts"
+   "tests/test_take_sends.py"
   ],
   "evals": [],
   "note": "N470 item 8 and N479 item 6 make \"every Take a speaker sends reaches the people they chose\" a promise; the frontend CLAUDE.md lists it, the backend CLAUDE.md (the source of truth) still lists only three promises."
