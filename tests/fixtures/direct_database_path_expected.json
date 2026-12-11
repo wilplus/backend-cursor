@@ -1,0 +1,2341 @@
+{
+ "datetime filter": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000002"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000004"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000005"
+   }
+  ],
+  null
+ ],
+ "delete from a missing table": [
+  "error",
+  "PGRST205",
+  "Could not find the table 'public.nope' in the schema cache",
+  null,
+  null
+ ],
+ "delete in": [
+  "ok",
+  [
+   {
+    "id": 5,
+    "k": "e",
+    "note": "or",
+    "v": 5
+   },
+   {
+    "id": 6,
+    "k": "f",
+    "note": "or",
+    "v": null
+   }
+  ],
+  null
+ ],
+ "delete minimal": [
+  "ok",
+  [],
+  null
+ ],
+ "delete one": [
+  "ok",
+  [
+   {
+    "id": 7,
+    "k": "g",
+    "note": null,
+    "v": 1
+   }
+  ],
+  null
+ ],
+ "delete with or": [
+  "ok",
+  [
+   {
+    "a": "j",
+    "b": 1,
+    "extra": "plain",
+    "v": null
+   },
+   {
+    "a": "j",
+    "b": 2,
+    "extra": 5,
+    "v": null
+   },
+   {
+    "a": "w",
+    "b": 9,
+    "extra": null,
+    "v": "new"
+   }
+  ],
+  null
+ ],
+ "eq None on text": [
+  "ok",
+  [],
+  null
+ ],
+ "eq None on uuid": [
+  "error",
+  "22P02",
+  "invalid input syntax for type uuid: \"None\"",
+  null,
+  null
+ ],
+ "eq bad uuid": [
+  "error",
+  "22P02",
+  "invalid input syntax for type uuid: \"not-a-uuid\"",
+  null,
+  null
+ ],
+ "eq bool False": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000002"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000005"
+   }
+  ],
+  null
+ ],
+ "eq bool True": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000001"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000004"
+   }
+  ],
+  null
+ ],
+ "eq date": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000002"
+   }
+  ],
+  null
+ ],
+ "eq enum": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000001"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000004"
+   }
+  ],
+  null
+ ],
+ "eq int on text column": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000002"
+   }
+  ],
+  null
+ ],
+ "eq text": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000001"
+   }
+  ],
+  null
+ ],
+ "eq uuid": [
+  "ok",
+  [
+   {
+    "name": "alpha"
+   }
+  ],
+  null
+ ],
+ "gt and lt timestamps": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000002"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000004"
+   }
+  ],
+  null
+ ],
+ "gt float on real": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000001"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000003"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000005"
+   }
+  ],
+  null
+ ],
+ "gte and lte numbers": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000001"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000002"
+   }
+  ],
+  null
+ ],
+ "ilike": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000003"
+   }
+  ],
+  null
+ ],
+ "in empty": [
+  "ok",
+  [],
+  null
+ ],
+ "in generator": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000001"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000002"
+   }
+  ],
+  null
+ ],
+ "in uuids": [
+  "ok",
+  [
+   {
+    "name": "Gamma"
+   },
+   {
+    "name": "alpha"
+   }
+  ],
+  null
+ ],
+ "in with comma value": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000002"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000005"
+   }
+  ],
+  null
+ ],
+ "insert applies defaults": [
+  "ok",
+  [
+   {
+    "id": 4,
+    "k": "d",
+    "note": null,
+    "v": 7
+   }
+  ],
+  null
+ ],
+ "insert bad type": [
+  "error",
+  "22P02",
+  "invalid input syntax for type integer: \"abc\"",
+  null,
+  null
+ ],
+ "insert beside a generated column": [
+  "ok",
+  [
+   {
+    "a": 3,
+    "b": 6,
+    "id": 1
+   }
+  ],
+  null
+ ],
+ "insert empty object": [
+  "ok",
+  [
+   {
+    "id": 8,
+    "k": null,
+    "note": null,
+    "v": 7
+   }
+  ],
+  null
+ ],
+ "insert every type": [
+  "ok",
+  [
+   {
+    "at": "2026-12-05T06:00:00+00:00",
+    "big": 12345678901234,
+    "day": "2026-12-05",
+    "flag": true,
+    "id": "00000000-0000-0000-0000-000000000009",
+    "ids": [
+     "00000000-0000-0000-0000-000000000001"
+    ],
+    "meta": {
+     "a": [
+      1,
+      {
+       "b": null
+      }
+     ],
+     "s": "x"
+    },
+    "mood": "tense",
+    "n": 9,
+    "name": "zeta",
+    "note": "nøte 😀",
+    "owner": null,
+    "price": 1.24,
+    "ratio": 0.5,
+    "raw": [
+     1,
+     2
+    ],
+    "score": 2.25,
+    "tags": [
+     "p",
+     "q,r"
+    ]
+   }
+  ],
+  null
+ ],
+ "insert foreign key violation": [
+  "error",
+  "23503",
+  "insert or update on table \"children\" violates foreign key constraint \"children_item_id_fkey\"",
+  "Key (item_id)=(00000000-0000-0000-0000-0000000000ff) is not present in table \"items\".",
+  null
+ ],
+ "insert generated column": [
+  "error",
+  "428C9",
+  "cannot insert a non-DEFAULT value into column \"b\"",
+  "Column \"b\" is a generated column.",
+  null
+ ],
+ "insert into a missing table": [
+  "error",
+  "PGRST205",
+  "Could not find the table 'public.nope' in the schema cache",
+  null,
+  null
+ ],
+ "insert jsonb string and number": [
+  "ok",
+  [
+   {
+    "a": "j",
+    "b": 1,
+    "extra": "plain",
+    "v": null
+   },
+   {
+    "a": "j",
+    "b": 2,
+    "extra": 5,
+    "v": null
+   }
+  ],
+  null
+ ],
+ "insert many with uneven keys": [
+  "ok",
+  [
+   {
+    "id": 5,
+    "k": "e",
+    "note": null,
+    "v": 5
+   },
+   {
+    "id": 6,
+    "k": "f",
+    "note": null,
+    "v": null
+   }
+  ],
+  null
+ ],
+ "insert minimal": [
+  "ok",
+  [],
+  null
+ ],
+ "insert one": [
+  "ok",
+  [
+   {
+    "id": 3,
+    "k": "c",
+    "note": null,
+    "v": 3
+   }
+  ],
+  null
+ ],
+ "insert unique violation": [
+  "error",
+  "23505",
+  "duplicate key value violates unique constraint \"uniq_k_key\"",
+  "Key (k)=(a) already exists.",
+  null
+ ],
+ "insert unknown column": [
+  "error",
+  "PGRST204",
+  "Could not find the 'nope' column of 'uniq' in the schema cache",
+  null,
+  null
+ ],
+ "is None": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000003"
+   }
+  ],
+  null
+ ],
+ "is True": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000001"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000004"
+   }
+  ],
+  null
+ ],
+ "is null": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000003"
+   }
+  ],
+  null
+ ],
+ "is true": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000001"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000004"
+   }
+  ],
+  null
+ ],
+ "items after the writes": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000001",
+    "meta": {
+     "kind": "u"
+    },
+    "name": "alpha",
+    "note": null,
+    "tags": [
+     "t"
+    ]
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000002",
+    "meta": {
+     "kind": "b",
+     "step": "tempo:try"
+    },
+    "name": "beta",
+    "note": "has, comma",
+    "tags": []
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000003",
+    "meta": {},
+    "name": "Gamma",
+    "note": "quote \" and \\ back",
+    "tags": null
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000004",
+    "meta": {
+     "kind": null
+    },
+    "name": "delta*star",
+    "note": "",
+    "tags": [
+     "a,b"
+    ]
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000005",
+    "meta": {
+     "kind": "a",
+     "step": "try:2"
+    },
+    "name": "epsilon",
+    "note": "kind a",
+    "tags": [
+     "x"
+    ]
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000009",
+    "meta": {
+     "a": [
+      1,
+      {
+       "b": null
+      }
+     ],
+     "s": "x"
+    },
+    "name": "zeta",
+    "note": "nøte 😀",
+    "tags": [
+     "p",
+     "q,r"
+    ]
+   }
+  ],
+  null
+ ],
+ "json deep eq": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000001"
+   }
+  ],
+  null
+ ],
+ "json path eq": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000001"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000005"
+   }
+  ],
+  null
+ ],
+ "json path is null": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000003"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000004"
+   }
+  ],
+  null
+ ],
+ "like percent": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000002"
+   }
+  ],
+  null
+ ],
+ "like star": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000002"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000004"
+   }
+  ],
+  null
+ ],
+ "like underscore": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000001"
+   }
+  ],
+  null
+ ],
+ "limit": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000001"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000002"
+   }
+  ],
+  null
+ ],
+ "limit zero": [
+  "ok",
+  [],
+  null
+ ],
+ "match": [
+  "ok",
+  [
+   {
+    "v": "two"
+   }
+  ],
+  null
+ ],
+ "max rows count": [
+  "value",
+  [
+   1000,
+   1500
+  ]
+ ],
+ "max rows function": [
+  "value",
+  1000
+ ],
+ "max rows over limit": [
+  "value",
+  1000
+ ],
+ "max rows range": [
+  "ok",
+  [
+   {
+    "i": 1496
+   },
+   {
+    "i": 1497
+   },
+   {
+    "i": 1498
+   },
+   {
+    "i": 1499
+   },
+   {
+    "i": 1500
+   }
+  ],
+  null
+ ],
+ "max rows without limit": [
+  "value",
+  1000
+ ],
+ "missing column in filter": [
+  "error",
+  "42703",
+  "column items.nope does not exist",
+  null,
+  "Perhaps you meant to reference the column \"items.note\"."
+ ],
+ "missing column in select": [
+  "error",
+  "42703",
+  "column items.nope does not exist",
+  null,
+  "Perhaps you meant to reference the column \"items.note\"."
+ ],
+ "missing table": [
+  "error",
+  "PGRST205",
+  "Could not find the table 'public.nope' in the schema cache",
+  null,
+  null
+ ],
+ "neq": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000002"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000003"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000004"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000005"
+   }
+  ],
+  null
+ ],
+ "not in": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000003"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000004"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000005"
+   }
+  ],
+  null
+ ],
+ "not is null": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000002"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000003"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000004"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000005"
+   }
+  ],
+  null
+ ],
+ "not match negates the first only": [
+  "ok",
+  [
+   {
+    "v": "uno"
+   }
+  ],
+  null
+ ],
+ "not or negates the next filter": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000002"
+   }
+  ],
+  null
+ ],
+ "offset": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000004"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000005"
+   }
+  ],
+  null
+ ],
+ "or and filters": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000001"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000004"
+   }
+  ],
+  null
+ ],
+ "or ilike with spaces": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000001"
+   }
+  ],
+  null
+ ],
+ "or in": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000001"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000002"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000005"
+   }
+  ],
+  null
+ ],
+ "or like json path": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000001"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000002"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000005"
+   }
+  ],
+  null
+ ],
+ "or nested and": [
+  "ok",
+  [
+   {
+    "v": "two"
+   },
+   {
+    "v": "uno"
+   }
+  ],
+  null
+ ],
+ "or not": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000002"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000003"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000004"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000005"
+   }
+  ],
+  null
+ ],
+ "or quoted value": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000002"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000005"
+   }
+  ],
+  null
+ ],
+ "or simple": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000003"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000004"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000005"
+   }
+  ],
+  null
+ ],
+ "or with timestamp": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000001"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000003"
+   }
+  ],
+  null
+ ],
+ "order desc": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000003",
+    "n": null
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000005",
+    "n": 5
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000004",
+    "n": 4
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000002",
+    "n": 2
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000001",
+    "n": 1
+   }
+  ],
+  null
+ ],
+ "order json path": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000001"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000005"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000002"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000003"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000004"
+   }
+  ],
+  null
+ ],
+ "order nullsfirst": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000003",
+    "n": null
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000001",
+    "n": 1
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000002",
+    "n": 2
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000004",
+    "n": 4
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000005",
+    "n": 5
+   }
+  ],
+  null
+ ],
+ "order nullslast desc": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000005",
+    "n": 5
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000004",
+    "n": 4
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000002",
+    "n": 2
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000001",
+    "n": 1
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000003",
+    "n": null
+   }
+  ],
+  null
+ ],
+ "order two": [
+  "ok",
+  [
+   {
+    "a": "y",
+    "b": 1,
+    "extra": null,
+    "v": "uno"
+   },
+   {
+    "a": "x",
+    "b": 1,
+    "extra": null,
+    "v": "one"
+   },
+   {
+    "a": "x",
+    "b": 2,
+    "extra": {
+     "k": true
+    },
+    "v": "two"
+   }
+  ],
+  null
+ ],
+ "pairs after the writes": [
+  "ok",
+  [
+   {
+    "a": "x",
+    "b": 1,
+    "extra": null,
+    "v": "ONE"
+   },
+   {
+    "a": "x",
+    "b": 2,
+    "extra": {
+     "k": true
+    },
+    "v": "two again"
+   },
+   {
+    "a": "y",
+    "b": 1,
+    "extra": null,
+    "v": "uno"
+   },
+   {
+    "a": "y",
+    "b": 5,
+    "extra": null,
+    "v": "five"
+   }
+  ],
+  null
+ ],
+ "range": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000002"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000003"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000004"
+   }
+  ],
+  null
+ ],
+ "range past the end": [
+  "ok",
+  [],
+  null
+ ],
+ "range with count": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000001"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000002"
+   }
+  ],
+  5
+ ],
+ "rows after the writes": [
+  "ok",
+  [
+   {
+    "k": "a",
+    "note": null,
+    "v": 101
+   },
+   {
+    "k": "b",
+    "note": null,
+    "v": 2
+   },
+   {
+    "k": "c",
+    "note": "upd",
+    "v": 56
+   },
+   {
+    "k": "d",
+    "note": "was null",
+    "v": 7
+   },
+   {
+    "k": "y",
+    "note": null,
+    "v": 25
+   },
+   {
+    "k": null,
+    "note": null,
+    "v": 7
+   }
+  ],
+  null
+ ],
+ "rpc arguments in another order": [
+  "ok",
+  42,
+  null
+ ],
+ "rpc arrays": [
+  "ok",
+  23,
+  null
+ ],
+ "rpc bad argument type": [
+  "error",
+  "22007",
+  "invalid input syntax for type date: \"not a date\"",
+  null,
+  null
+ ],
+ "rpc bigint": [
+  "ok",
+  9007199254740993,
+  null
+ ],
+ "rpc boolean": [
+  "ok",
+  true,
+  null
+ ],
+ "rpc both arguments": [
+  "ok",
+  "ab",
+  null
+ ],
+ "rpc date": [
+  "ok",
+  "2027-01-01",
+  null
+ ],
+ "rpc default argument": [
+  "ok",
+  "az",
+  null
+ ],
+ "rpc empty arrays": [
+  "ok",
+  0,
+  null
+ ],
+ "rpc enum": [
+  "ok",
+  "tense",
+  null
+ ],
+ "rpc float": [
+  "ok",
+  0.30000000000000004,
+  null
+ ],
+ "rpc int without arguments": [
+  "ok",
+  42,
+  null
+ ],
+ "rpc json keeps key order": [
+  "ok",
+  {
+   "a": 1,
+   "b": 2
+  },
+  null
+ ],
+ "rpc jsonb": [
+  "ok",
+  {
+   "got": {
+    "x": [
+     1,
+     null,
+     "s"
+    ],
+    "y": 1.5
+   }
+  },
+  null
+ ],
+ "rpc jsonb string argument": [
+  "ok",
+  {
+   "got": "str"
+  },
+  null
+ ],
+ "rpc missing": [
+  "error",
+  "PGRST202",
+  "Could not find the function public.f_nope(p_a) in the schema cache",
+  "Searched for the function public.f_nope with parameter p_a or with a single unnamed json/jsonb parameter, but no matches were found in the schema cache.",
+  null
+ ],
+ "rpc missing with two arguments": [
+  "error",
+  "PGRST202",
+  "Could not find the function public.f_nope(p_a, p_b) in the schema cache",
+  "Searched for the function public.f_nope with parameters p_a, p_b or with a single unnamed json/jsonb parameter, but no matches were found in the schema cache.",
+  null
+ ],
+ "rpc missing without arguments": [
+  "error",
+  "PGRST202",
+  "Could not find the function public.f_nope without parameters in the schema cache",
+  "Searched for the function public.f_nope without parameters or with a single unnamed json/jsonb parameter, but no matches were found in the schema cache.",
+  null
+ ],
+ "rpc null array": [
+  "ok",
+  1,
+  null
+ ],
+ "rpc null jsonb": [
+  "ok",
+  null,
+  null
+ ],
+ "rpc null text": [
+  "ok",
+  null,
+  null
+ ],
+ "rpc numeric": [
+  "ok",
+  1.5,
+  null
+ ],
+ "rpc one out parameter": [
+  "ok",
+  {
+   "only_out": 12
+  },
+  null
+ ],
+ "rpc one row": [
+  "ok",
+  {
+   "at": "2026-12-01T10:00:00.123456+00:00",
+   "big": 9007199254740993,
+   "day": "2026-12-01",
+   "flag": true,
+   "id": "00000000-0000-0000-0000-000000000001",
+   "ids": [
+    "00000000-0000-0000-0000-0000000000aa"
+   ],
+   "meta": {
+    "kind": "u"
+   },
+   "mood": "calm",
+   "n": 1,
+   "name": "alpha",
+   "note": null,
+   "owner": "00000000-0000-0000-0000-0000000000f1",
+   "price": 10.5,
+   "ratio": 0.1,
+   "raw": {
+    "a": 1
+   },
+   "score": 1.5,
+   "tags": [
+    "t"
+   ]
+  },
+  null
+ ],
+ "rpc one row that is not there": [
+  "ok",
+  {
+   "at": null,
+   "big": null,
+   "day": null,
+   "flag": null,
+   "id": null,
+   "ids": null,
+   "meta": null,
+   "mood": null,
+   "n": null,
+   "name": null,
+   "note": null,
+   "owner": null,
+   "price": null,
+   "ratio": null,
+   "raw": null,
+   "score": null,
+   "tags": null
+  },
+  null
+ ],
+ "rpc out parameters": [
+  "ok",
+  {
+   "a": 4,
+   "b": "b4"
+  },
+  null
+ ],
+ "rpc overload with one argument": [
+  "ok",
+  "one",
+  null
+ ],
+ "rpc overload with two": [
+  "ok",
+  "two",
+  null
+ ],
+ "rpc raises a class 22 code": [
+  "error",
+  "22023",
+  "boom 22023",
+  "the detail",
+  "the hint"
+ ],
+ "rpc raises a plain error": [
+  "error",
+  "P0001",
+  "plain failure",
+  null,
+  null
+ ],
+ "rpc raises its own code": [
+  "error",
+  "P0001",
+  "boom P0001",
+  "the detail",
+  "the hint"
+ ],
+ "rpc required argument missing": [
+  "error",
+  "PGRST202",
+  "Could not find the function public.f_defaults(p_b) in the schema cache",
+  "Searched for the function public.f_defaults with parameter p_b or with a single unnamed json/jsonb parameter, but no matches were found in the schema cache.",
+  null
+ ],
+ "rpc returns a one-column table": [
+  "ok",
+  [
+   {
+    "only_col": 1
+   },
+   {
+    "only_col": 2
+   }
+  ],
+  null
+ ],
+ "rpc returns table": [
+  "ok",
+  [
+   {
+    "x": 1,
+    "y": "v1"
+   },
+   {
+    "x": 2,
+    "y": "v2"
+   },
+   {
+    "x": 3,
+    "y": "v3"
+   }
+  ],
+  null
+ ],
+ "rpc setof a table": [
+  "ok",
+  [
+   {
+    "at": null,
+    "big": 5,
+    "day": null,
+    "flag": null,
+    "id": "00000000-0000-0000-0000-000000000003",
+    "ids": null,
+    "meta": {},
+    "mood": null,
+    "n": null,
+    "name": "Gamma",
+    "note": "quote \" and \\ back",
+    "owner": null,
+    "price": null,
+    "ratio": null,
+    "raw": [
+     1,
+     "x"
+    ],
+    "score": 2,
+    "tags": null
+   },
+   {
+    "at": "2026-12-01T10:00:00.123456+00:00",
+    "big": 9007199254740993,
+    "day": "2026-12-01",
+    "flag": true,
+    "id": "00000000-0000-0000-0000-000000000001",
+    "ids": [
+     "00000000-0000-0000-0000-0000000000aa"
+    ],
+    "meta": {
+     "kind": "u"
+    },
+    "mood": "calm",
+    "n": 1,
+    "name": "alpha",
+    "note": null,
+    "owner": "00000000-0000-0000-0000-0000000000f1",
+    "price": 10.5,
+    "ratio": 0.1,
+    "raw": {
+     "a": 1
+    },
+    "score": 1.5,
+    "tags": [
+     "t"
+    ]
+   }
+  ],
+  null
+ ],
+ "rpc setof int": [
+  "ok",
+  [
+   1,
+   2,
+   3
+  ],
+  null
+ ],
+ "rpc setof jsonb": [
+  "ok",
+  [
+   {
+    "a": 1
+   },
+   [
+    2
+   ]
+  ],
+  null
+ ],
+ "rpc setof without arguments": [
+  "ok",
+  [
+   {
+    "a": "x",
+    "b": 1,
+    "extra": null,
+    "v": "ONE"
+   },
+   {
+    "a": "x",
+    "b": 2,
+    "extra": {
+     "k": true
+    },
+    "v": "two again"
+   },
+   {
+    "a": "y",
+    "b": 1,
+    "extra": null,
+    "v": "uno"
+   },
+   {
+    "a": "y",
+    "b": 5,
+    "extra": null,
+    "v": "five"
+   }
+  ],
+  null
+ ],
+ "rpc skips a middle default": [
+  "ok",
+  "1:5:x",
+  null
+ ],
+ "rpc text array": [
+  "ok",
+  [
+   "a",
+   "b,c",
+   null
+  ],
+  null
+ ],
+ "rpc that writes": [
+  "ok",
+  {
+   "id": 15,
+   "k": "rpc",
+   "note": null,
+   "v": 1
+  },
+  null
+ ],
+ "rpc that writes a duplicate": [
+  "error",
+  "23505",
+  "duplicate key value violates unique constraint \"uniq_k_key\"",
+  "Key (k)=(rpc) already exists.",
+  null
+ ],
+ "rpc timestamptz": [
+  "ok",
+  "2026-12-01T11:00:00+00:00",
+  null
+ ],
+ "rpc void": [
+  "ok",
+  [],
+  null
+ ],
+ "rpc wrong argument name": [
+  "error",
+  "PGRST202",
+  "Could not find the function public.f_text(p_zzz) in the schema cache",
+  "Searched for the function public.f_text with parameter p_zzz or with a single unnamed json/jsonb parameter, but no matches were found in the schema cache.",
+  null
+ ],
+ "select alias": [
+  "ok",
+  [
+   {
+    "ident": "00000000-0000-0000-0000-000000000001",
+    "name": "alpha"
+   },
+   {
+    "ident": "00000000-0000-0000-0000-000000000002",
+    "name": "beta"
+   },
+   {
+    "ident": "00000000-0000-0000-0000-000000000003",
+    "name": "Gamma"
+   },
+   {
+    "ident": "00000000-0000-0000-0000-000000000004",
+    "name": "delta*star"
+   },
+   {
+    "ident": "00000000-0000-0000-0000-000000000005",
+    "name": "epsilon"
+   }
+  ],
+  null
+ ],
+ "select all types": [
+  "ok",
+  [
+   {
+    "at": "2026-12-01T10:00:00.123456+00:00",
+    "big": 9007199254740993,
+    "day": "2026-12-01",
+    "flag": true,
+    "ids": [
+     "00000000-0000-0000-0000-0000000000aa"
+    ],
+    "meta": {
+     "kind": "a",
+     "nested": {
+      "arr": [
+       1,
+       2
+      ],
+      "x": 1
+     },
+     "step": "try:1"
+    },
+    "mood": "calm",
+    "note": null,
+    "price": 10.5,
+    "ratio": 0.1,
+    "raw": {
+     "a": 1
+    },
+    "score": 1.5,
+    "tags": [
+     "one",
+     "two"
+    ]
+   },
+   {
+    "at": "2026-12-02T11:30:00+00:00",
+    "big": null,
+    "day": "2026-12-02",
+    "flag": false,
+    "ids": null,
+    "meta": {
+     "kind": "b",
+     "step": "tempo:try"
+    },
+    "mood": "tense",
+    "note": "has, comma",
+    "price": 3.0,
+    "ratio": 2.5,
+    "raw": null,
+    "score": null,
+    "tags": []
+   },
+   {
+    "at": null,
+    "big": 5,
+    "day": null,
+    "flag": null,
+    "ids": null,
+    "meta": {},
+    "mood": null,
+    "note": "quote \" and \\ back",
+    "price": null,
+    "ratio": null,
+    "raw": [
+     1,
+     "x"
+    ],
+    "score": 2,
+    "tags": null
+   },
+   {
+    "at": "2026-12-03T00:00:00+00:00",
+    "big": 7,
+    "day": "2026-12-03",
+    "flag": true,
+    "ids": null,
+    "meta": {
+     "kind": null
+    },
+    "mood": "calm",
+    "note": "",
+    "price": 0.01,
+    "ratio": -1e-07,
+    "raw": null,
+    "score": 0,
+    "tags": [
+     "a,b"
+    ]
+   },
+   {
+    "at": "2026-12-04T23:59:59.999999+00:00",
+    "big": -3,
+    "day": "2026-12-04",
+    "flag": false,
+    "ids": null,
+    "meta": {
+     "kind": "a",
+     "step": "try:2"
+    },
+    "mood": "tense",
+    "note": "Note",
+    "price": 99.99,
+    "ratio": 1e+20,
+    "raw": null,
+    "score": 3,
+    "tags": [
+     "x"
+    ]
+   }
+  ],
+  null
+ ],
+ "select cast": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000001",
+    "n": "1",
+    "price": "10.50"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000002",
+    "n": "2",
+    "price": "3.00"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000003",
+    "n": null,
+    "price": null
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000004",
+    "n": "4",
+    "price": "0.01"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000005",
+    "n": "5",
+    "price": "99.99"
+   }
+  ],
+  null
+ ],
+ "select columns with spaces": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000001",
+    "n": 1,
+    "name": "alpha"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000002",
+    "n": 2,
+    "name": "beta"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000003",
+    "n": null,
+    "name": "Gamma"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000004",
+    "n": 4,
+    "name": "delta*star"
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000005",
+    "n": 5,
+    "name": "epsilon"
+   }
+  ],
+  null
+ ],
+ "select count exact": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000001"
+   }
+  ],
+  2
+ ],
+ "select count zero": [
+  "ok",
+  [],
+  0
+ ],
+ "select json index": [
+  "ok",
+  [
+   {
+    "first": 1,
+    "raw0": null
+   },
+   {
+    "first": null,
+    "raw0": null
+   },
+   {
+    "first": null,
+    "raw0": 1
+   },
+   {
+    "first": null,
+    "raw0": null
+   },
+   {
+    "first": null,
+    "raw0": null
+   }
+  ],
+  null
+ ],
+ "select json path aliased": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000001",
+    "kind": "a",
+    "nested": {
+     "arr": [
+      1,
+      2
+     ],
+     "x": 1
+    }
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000002",
+    "kind": "b",
+    "nested": null
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000003",
+    "kind": null,
+    "nested": null
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000004",
+    "kind": null,
+    "nested": null
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000005",
+    "kind": "a",
+    "nested": null
+   }
+  ],
+  null
+ ],
+ "select json path deep": [
+  "ok",
+  [
+   {
+    "arr": [
+     1,
+     2
+    ],
+    "x": "1"
+   },
+   {
+    "arr": null,
+    "x": null
+   },
+   {
+    "arr": null,
+    "x": null
+   },
+   {
+    "arr": null,
+    "x": null
+   },
+   {
+    "arr": null,
+    "x": null
+   }
+  ],
+  null
+ ],
+ "select json path unaliased": [
+  "ok",
+  [
+   {
+    "id": "00000000-0000-0000-0000-000000000001",
+    "kind": "a",
+    "nested": {
+     "arr": [
+      1,
+      2
+     ],
+     "x": 1
+    }
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000002",
+    "kind": "b",
+    "nested": null
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000003",
+    "kind": null,
+    "nested": null
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000004",
+    "kind": null,
+    "nested": null
+   },
+   {
+    "id": "00000000-0000-0000-0000-000000000005",
+    "kind": "a",
+    "nested": null
+   }
+  ],
+  null
+ ],
+ "select mixed case table": [
+  "ok",
+  [
+   {
+    "Label": "Hello",
+    "id": 1
+   }
+  ],
+  null
+ ],
+ "select no args": [
+  "ok",
+  [
+   {
+    "a": "x",
+    "b": 1,
+    "extra": null,
+    "v": "one"
+   },
+   {
+    "a": "x",
+    "b": 2,
+    "extra": {
+     "k": true
+    },
+    "v": "two"
+   },
+   {
+    "a": "y",
+    "b": 1,
+    "extra": null,
+    "v": "uno"
+   }
+  ],
+  null
+ ],
+ "select star": [
+  "ok",
+  [
+   {
+    "at": null,
+    "big": 5,
+    "day": null,
+    "flag": null,
+    "id": "00000000-0000-0000-0000-000000000003",
+    "ids": null,
+    "meta": {},
+    "mood": null,
+    "n": null,
+    "name": "Gamma",
+    "note": "quote \" and \\ back",
+    "owner": null,
+    "price": null,
+    "ratio": null,
+    "raw": [
+     1,
+     "x"
+    ],
+    "score": 2,
+    "tags": null
+   },
+   {
+    "at": "2026-12-01T10:00:00.123456+00:00",
+    "big": 9007199254740993,
+    "day": "2026-12-01",
+    "flag": true,
+    "id": "00000000-0000-0000-0000-000000000001",
+    "ids": [
+     "00000000-0000-0000-0000-0000000000aa"
+    ],
+    "meta": {
+     "kind": "a",
+     "nested": {
+      "arr": [
+       1,
+       2
+      ],
+      "x": 1
+     },
+     "step": "try:1"
+    },
+    "mood": "calm",
+    "n": 1,
+    "name": "alpha",
+    "note": null,
+    "owner": "00000000-0000-0000-0000-0000000000f1",
+    "price": 10.5,
+    "ratio": 0.1,
+    "raw": {
+     "a": 1
+    },
+    "score": 1.5,
+    "tags": [
+     "one",
+     "two"
+    ]
+   },
+   {
+    "at": "2026-12-02T11:30:00+00:00",
+    "big": null,
+    "day": "2026-12-02",
+    "flag": false,
+    "id": "00000000-0000-0000-0000-000000000002",
+    "ids": null,
+    "meta": {
+     "kind": "b",
+     "step": "tempo:try"
+    },
+    "mood": "tense",
+    "n": 2,
+    "name": "beta",
+    "note": "has, comma",
+    "owner": "00000000-0000-0000-0000-0000000000f1",
+    "price": 3.0,
+    "ratio": 2.5,
+    "raw": null,
+    "score": null,
+    "tags": []
+   },
+   {
+    "at": "2026-12-03T00:00:00+00:00",
+    "big": 7,
+    "day": "2026-12-03",
+    "flag": true,
+    "id": "00000000-0000-0000-0000-000000000004",
+    "ids": null,
+    "meta": {
+     "kind": null
+    },
+    "mood": "calm",
+    "n": 4,
+    "name": "delta*star",
+    "note": "",
+    "owner": "00000000-0000-0000-0000-0000000000f2",
+    "price": 0.01,
+    "ratio": -1e-07,
+    "raw": null,
+    "score": 0,
+    "tags": [
+     "a,b"
+    ]
+   },
+   {
+    "at": "2026-12-04T23:59:59.999999+00:00",
+    "big": -3,
+    "day": "2026-12-04",
+    "flag": false,
+    "id": "00000000-0000-0000-0000-000000000005",
+    "ids": null,
+    "meta": {
+     "kind": "a",
+     "step": "try:2"
+    },
+    "mood": "tense",
+    "n": 5,
+    "name": "epsilon",
+    "note": "Note",
+    "owner": "00000000-0000-0000-0000-0000000000f2",
+    "price": 99.99,
+    "ratio": 1e+20,
+    "raw": null,
+    "score": 3,
+    "tags": [
+     "x"
+    ]
+   }
+  ],
+  null
+ ],
+ "select star and path": [
+  "ok",
+  [
+   {
+    "a": "x",
+    "b": 1,
+    "extra": null,
+    "k": null,
+    "v": "one"
+   },
+   {
+    "a": "x",
+    "b": 2,
+    "extra": {
+     "k": true
+    },
+    "k": "true",
+    "v": "two"
+   },
+   {
+    "a": "y",
+    "b": 1,
+    "extra": null,
+    "k": null,
+    "v": "uno"
+   }
+  ],
+  null
+ ],
+ "text operator on int": [
+  "error",
+  "42883",
+  "operator does not exist: integer ~~ unknown",
+  null,
+  "No operator matches the given name and argument types. You might need to add explicit type casts."
+ ],
+ "update a missing table": [
+  "error",
+  "PGRST205",
+  "Could not find the table 'public.nope' in the schema cache",
+  null,
+  null
+ ],
+ "update json and array": [
+  "ok",
+  [
+   {
+    "at": "2026-12-01T10:00:00.123456+00:00",
+    "big": 9007199254740993,
+    "day": "2026-12-01",
+    "flag": true,
+    "id": "00000000-0000-0000-0000-000000000001",
+    "ids": [
+     "00000000-0000-0000-0000-0000000000aa"
+    ],
+    "meta": {
+     "kind": "u"
+    },
+    "mood": "calm",
+    "n": 1,
+    "name": "alpha",
+    "note": null,
+    "owner": "00000000-0000-0000-0000-0000000000f1",
+    "price": 10.5,
+    "ratio": 0.1,
+    "raw": {
+     "a": 1
+    },
+    "score": 1.5,
+    "tags": [
+     "t"
+    ]
+   }
+  ],
+  null
+ ],
+ "update matches nothing": [
+  "ok",
+  [],
+  null
+ ],
+ "update minimal": [
+  "ok",
+  [],
+  null
+ ],
+ "update one": [
+  "ok",
+  [
+   {
+    "id": 3,
+    "k": "c",
+    "note": "upd",
+    "v": 55
+   }
+  ],
+  null
+ ],
+ "update unknown column": [
+  "error",
+  "PGRST204",
+  "Could not find the 'nope' column of 'uniq' in the schema cache",
+  null,
+  null
+ ],
+ "update with a json path filter": [
+  "ok",
+  [
+   {
+    "at": "2026-12-04T23:59:59.999999+00:00",
+    "big": -3,
+    "day": "2026-12-04",
+    "flag": false,
+    "id": "00000000-0000-0000-0000-000000000005",
+    "ids": null,
+    "meta": {
+     "kind": "a",
+     "step": "try:2"
+    },
+    "mood": "tense",
+    "n": 5,
+    "name": "epsilon",
+    "note": "kind a",
+    "owner": "00000000-0000-0000-0000-0000000000f2",
+    "price": 99.99,
+    "ratio": 1e+20,
+    "raw": null,
+    "score": 3,
+    "tags": [
+     "x"
+    ]
+   }
+  ],
+  null
+ ],
+ "update with is null": [
+  "ok",
+  [
+   {
+    "id": 4,
+    "k": "d",
+    "note": "was null",
+    "v": 7
+   }
+  ],
+  null
+ ],
+ "update with or": [
+  "ok",
+  [
+   {
+    "id": 5,
+    "k": "e",
+    "note": "or",
+    "v": 5
+   },
+   {
+    "id": 6,
+    "k": "f",
+    "note": "or",
+    "v": null
+   }
+  ],
+  null
+ ],
+ "upsert a conflict target with no constraint": [
+  "error",
+  "42P10",
+  "there is no unique or exclusion constraint matching the ON CONFLICT specification",
+  null,
+  null
+ ],
+ "upsert a list ignoring the primary key": [
+  "ok",
+  [
+   {
+    "a": "y",
+    "b": 5,
+    "extra": null,
+    "v": "five"
+   }
+  ],
+  null
+ ],
+ "upsert a list on a composite key": [
+  "ok",
+  [
+   {
+    "a": "x",
+    "b": 2,
+    "extra": {
+     "k": true
+    },
+    "v": "TWO"
+   },
+   {
+    "a": "w",
+    "b": 9,
+    "extra": null,
+    "v": "new"
+   }
+  ],
+  null
+ ],
+ "upsert conflict target with a space": [
+  "ok",
+  [
+   {
+    "a": "x",
+    "b": 2,
+    "extra": {
+     "k": true
+    },
+    "v": "two again"
+   }
+  ],
+  null
+ ],
+ "upsert ignore inserts a new row": [
+  "ok",
+  [
+   {
+    "id": 13,
+    "k": "y",
+    "note": null,
+    "v": 25
+   }
+  ],
+  null
+ ],
+ "upsert ignores a duplicate": [
+  "ok",
+  [],
+  null
+ ],
+ "upsert inserts a new row": [
+  "ok",
+  [
+   {
+    "id": 11,
+    "k": "z",
+    "note": null,
+    "v": 26
+   }
+  ],
+  null
+ ],
+ "upsert merges on a conflict": [
+  "ok",
+  [
+   {
+    "id": 1,
+    "k": "a",
+    "note": null,
+    "v": 100
+   }
+  ],
+  null
+ ],
+ "upsert minimal": [
+  "ok",
+  [],
+  null
+ ],
+ "upsert on the primary key": [
+  "ok",
+  [
+   {
+    "a": "x",
+    "b": 1,
+    "extra": null,
+    "v": "ONE"
+   }
+  ],
+  null
+ ]
+}

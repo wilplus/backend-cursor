@@ -48,6 +48,14 @@ worker kept warm were eleven Postgres backends held open all day, pinged
 3): the first requests after a quiet spell are warm, and a wide one opens
 the rest cold, about a second each, once. Setting WARM_CONNECTIONS to 11
 on the web service brings the 2026-11-05 width back.
+
+N787, 11 December 2026: a service on the direct database path
+(``DB_TRANSPORT=postgres``, services/db_postgres) sends no pings. Each
+ping was a request Supabase's API logged and counted, on the Free plan
+that was four times over its log quota. A direct connection stays open
+on TCP keep-alives, which Postgres neither logs nor answers, so the web
+worker opens its WARM_CONNECTIONS once at start, and a Take's job opens
+its connections at its first moment, and nothing is sent to keep them.
 """
 from __future__ import annotations
 
@@ -145,6 +153,13 @@ def held_warm(count: int) -> Iterator[None]:
     on a thread of their own, then before the pool would drop them. The
     block never waits for a ping; leaving it stops the pings (a ping still
     in flight is a read and finishes on its own)."""
+    from services import db_postgres
+    if db_postgres.available():
+        # Opened once; TCP keep-alives hold them, no query is sent.
+        threading.Thread(target=db_postgres.open_connections, args=(count,),
+                         name="warm-connections-job", daemon=True).start()
+        yield
+        return
     stop = threading.Event()
 
     def loop() -> None:
@@ -165,5 +180,21 @@ def start() -> None:
     if _started:
         return
     _started = True
+    from services import db_postgres
+    if db_postgres.available():
+        threading.Thread(target=_open_direct_once, name="warm-connections",
+                         daemon=True).start()
+        return
     threading.Thread(target=_loop, args=(threading.Event(),),
                      name="warm-connections", daemon=True).start()
+
+
+def _open_direct_once() -> None:
+    """The direct path's warm-up: the signing keys, and the web worker's
+    WARM_CONNECTIONS opened once (N787). No pings follow."""
+    try:
+        _warm_signing_keys()
+    except Exception:  # noqa: BLE001 -- a cold key fetch is only slower
+        logger.warning("warm_connections: signing keys not warmed", exc_info=True)
+    from services import db_postgres
+    db_postgres.open_connections(_web_connections())
