@@ -97,7 +97,7 @@
   "services/paragraph_history.py": 2,
   "services/part_acoustics.py": 4,
   "services/pipeline_health.py": 2,
-  "services/pipeline_jobs.py": 19,
+  "services/pipeline_jobs.py": 18,
   "services/pipeline_stage_execution.py": 1,
   "services/practice_attempts.py": 1,
   "services/practice_audio_objects.py": 1,

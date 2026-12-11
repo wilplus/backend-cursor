@@ -2401,6 +2401,19 @@ unset it is 2, and never fewer than 1.","O1 -> test_an_orphaned_session_is_marke
 O2 -> test_a_failing_reap_does_not_abort_the_rest
 O3 -> test_config_error_is_terminal_not_retried
 O4 -> test_worker_count_starts_that_many_slots","""Processing forever"" found live 2026-08-04 (no job row to sweep), and jobs dead at fetch_audio after 3 retries on missing R2 creds, 2026-08-06."
+tests/test_own_chats.py,Story,"As a speaker, I want every chat of my own to be the same kind of chat, in one flat list, each holding what I wrote there, so that I decide what a chat is by how I use it (founder, N700).","O1  A message written in a chat stays in it; a message written before
+N700 is read into its project's chat (by its project, or by its Take),
+else into the chat that carries on its old section.
+O2  Will's unprompted message (no chat, no Take) goes to the chat the
+speaker used last; the speaker's own words and a Take's rows keep
+their place.
+O3  A chat turn sent from one of the speaker's own chats names it and
+makes it the chat used last; a chat that is not theirs names none.
+O4  A page of messages says, row by row, the chat each belongs to; with no
+own chats yet it is left as it was.","O1 -> test_a_message_belongs_to_its_chat_and_older_ones_find_theirs
+O2 -> test_will_s_unprompted_message_goes_to_the_chat_used_last
+O3 -> test_a_turn_names_only_the_speaker_s_own_chat
+O4 -> test_a_page_says_each_row_s_chat",
 tests/test_owner_edits_use_current_processing_authority_postgres.py,Story,"As a speaker, I can save and reload my own words after accepting the current agreement, without joining the retired coaching loop.","O1 A committed edit reloads with the same Paragraph and revision.
 O2 Missing/stale agreement or a service block refuses the write.
 O3 Another owner cannot edit my project; strict F2 access stays closed.","O1 -> test_current_authority_saves_and_reloads_without_coaching_enrollment
@@ -2965,7 +2978,9 @@ re-queueing, and the Take is marked so.
 O4  Sending the same recording twice reuses the job already running, and a
 new job carries the current take contract.
 O5  An abandoned job that used up its tries is marked failed, and so is
-its Take; a manual retry re-queues the same job with its audio kept.","O1 -> RunProcessingJobGuardTests::test_completed_job_redelivery_is_noop,
+its Take; a manual retry re-queues the same job with its audio kept.
+O6  The sweep recovers stuck jobs on every run, while the erasure and
+retention passes run once an interval, not every minute.","O1 -> RunProcessingJobGuardTests::test_completed_job_redelivery_is_noop,
 RunProcessingJobGuardTests::test_pre_hotfix_noncanary_job_reaches_the_runner
 O2 -> RunProcessingJobGuardTests::test_failed_run_releases_and_requeues_at_once,
 RunProcessingJobGuardTests::test_a_failed_attempt_log_line_names_the_refusal_code_and_its_cause
@@ -2974,7 +2989,8 @@ RunProcessingJobGuardTests::test_ideal_text_retry_unexpected_failure_stays_in_sp
 O4 -> EnqueueSessionRecordingJobTests::test_dedup_conflict_collapses_onto_active_twin,
 EnqueueSessionRecordingJobTests::test_registered_job_declares_the_canonical_attempt_contract
 O5 -> SweeperTests::test_exhausted_orphan_goes_terminal,
-ManualProcessingRetryTests::test_requeues_the_existing_failed_job_and_preserves_its_payload",Never-rule 3: a delayed re-queue waited 6 min 53 s in production.
+ManualProcessingRetryTests::test_requeues_the_existing_failed_job_and_preserves_its_payload
+O6 -> SweeperTests::test_recovery_runs_every_sweep_and_upkeep_once_an_interval",Never-rule 3: a delayed re-queue waited 6 min 53 s in production.
 tests/test_processing_progress.py,Story,"As a speaker waiting for my take, I want the progress bar to move on real work and the messages to talk about my take, never a score, so that the wait feels alive and honest.","O1  Each stage the run's ledger starts moves the bar once, in run order,
 to a strictly higher point between the job's first (5) and last (90)
 coarse emits; a finished stage does not move it again.

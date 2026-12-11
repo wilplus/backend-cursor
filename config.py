@@ -276,6 +276,12 @@ class Config:
     # of it (N786; services/pipeline_jobs.py::_late_label_sweep_due).
     LATE_LABEL_SWEEP_INTERVAL_SECONDS = _env_int(
         "LATE_LABEL_SWEEP_INTERVAL_SECONDS", 3600)
+    # The erasure and retention passes ride the sweep every ten minutes, not
+    # every run of it (services/pipeline_jobs.py::_upkeep_sweep_due): each
+    # finishes a promise that already has a request-time path, so a few
+    # minutes' wait keeps it, and asking every minute was most of the
+    # project's API requests (Supabase's Free-plan quotas, 2026-12-11).
+    UPKEEP_SWEEP_INTERVAL_SECONDS = _env_int("UPKEEP_SWEEP_INTERVAL_SECONDS", 600)
     # TAKE FEEDBACK V3 SHADOW-WRITE MODE. J1-3 (audit 2026-09-22): the old
     # comment here read "Take Feedback V3 dark mode", which made this look
     # like the switch between the V2 and V3 policies. IT IS NOT, and an
