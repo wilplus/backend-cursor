@@ -16,8 +16,9 @@ import pytest
 
 from services import ai_page
 from services.data_purge import (
-    _AI_PAGE_LABEL_SEALS, _CAUSE_PICK_SEALS, _REAL_TAKE_REVIEW_CONTRACTS,
-    _SPEAKER_NORMAL_RELATIONS, _SPEAKER_NORMAL_SEALS, legacy_additions,
+    _AI_PAGE_LABEL_SEALS, _CAUSE_PICK_SEALS, _LADDER_RELATIONS, _LADDER_SEALS,
+    _REAL_TAKE_REVIEW_CONTRACTS, _SPEAKER_NORMAL_RELATIONS, _SPEAKER_NORMAL_SEALS,
+    legacy_additions,
 )
 from services.data_purge_project_scope import project_placement_sha256
 from services.data_purge_registry import dependency_by_code, dependency_manifest_sha256
@@ -109,6 +110,12 @@ def _yes(cause="searching", start=42000, end=50000):
         "moment_id": "m1", "trembling": "yes", "cause": cause,
         "fragment_start_ms": start, "fragment_end_ms": end,
     }
+
+
+def test_cant_tell_is_kept_as_that_cause(monkeypatch):
+    store = _page(monkeypatch)
+    assert ai_page.save_label(store, "founder", SESSION["id"], _yes("can't tell")) == {"saved": True}
+    assert store.rows[0]["cause"] == "can't tell"
 
 
 def test_confirm_keeps_one_row(monkeypatch):
@@ -319,7 +326,11 @@ def test_erasing_a_take_reaches_its_labels():
     item = dependency_by_code("ai_page_labels_by_take")
     moments = dependency_by_code("ai_page_moments_by_take")
     picks = dependency_by_code("ai_page_cause_picks_by_take")
+    ladder = dependency_by_code("tremble_ladder_rows_by_take")
+    drafts = dependency_by_code("tremble_drafts_by_take")
+    accepts = dependency_by_code("tremble_writer_accepts_by_take")
     assert item is not None and moments is not None and picks is not None
+    assert ladder is not None and drafts is not None and accepts is not None
     assert (item.relation, item.selector_column, item.locator_kind, item.disposition) == (
         "ai_page_labels", "take_id", "take", "delete")
     assert (moments.relation, moments.selector_column, moments.locator_kind, moments.disposition) == (
@@ -332,16 +343,18 @@ def test_a_seal_from_before_the_labels_can_finish():
     assert dependency_manifest_sha256() == _REAL_TAKE_REVIEW_CONTRACTS["account"][1]
     assert project_placement_sha256() == _REAL_TAKE_REVIEW_CONTRACTS["project"][1]
     current = _REAL_TAKE_REVIEW_CONTRACTS["account"][1]
-    with_cause = (*_SPEAKER_NORMAL_RELATIONS, "ai_page_cause_picks")
+    brought = (*_SPEAKER_NORMAL_RELATIONS, "ai_page_cause_picks", *_LADDER_RELATIONS)
     assert legacy_additions("account", _REAL_TAKE_REVIEW_CONTRACTS["account"][0], current) == (
-        "ai_page_moments", "ai_page_labels", "real_take_reviews", *with_cause)
+        "ai_page_moments", "ai_page_labels", "real_take_reviews", *brought)
     assert legacy_additions("account", _AI_PAGE_LABEL_SEALS["account"], current) == (
-        "ai_page_moments", "ai_page_labels", *with_cause)
-    assert legacy_additions("account", _SPEAKER_NORMAL_SEALS["account"], current) == with_cause
+        "ai_page_moments", "ai_page_labels", *brought)
+    assert legacy_additions("account", _SPEAKER_NORMAL_SEALS["account"], current) == brought
     assert legacy_additions("account", _CAUSE_PICK_SEALS["account"], current) == (
-        "ai_page_cause_picks",)
+        "ai_page_cause_picks", *_LADDER_RELATIONS)
+    assert legacy_additions("account", _LADDER_SEALS["account"], current) == _LADDER_RELATIONS
     project = _REAL_TAKE_REVIEW_CONTRACTS["project"][1]
-    assert legacy_additions("project", _SPEAKER_NORMAL_SEALS["project"], project) == with_cause
+    assert legacy_additions("project", _SPEAKER_NORMAL_SEALS["project"], project) == brought
     assert legacy_additions("project", _CAUSE_PICK_SEALS["project"], project) == (
-        "ai_page_cause_picks",)
+        "ai_page_cause_picks", *_LADDER_RELATIONS)
+    assert legacy_additions("project", _LADDER_SEALS["project"], project) == _LADDER_RELATIONS
     assert legacy_additions("account", "other", current) is None

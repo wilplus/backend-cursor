@@ -274,6 +274,7 @@ def _pre_rollout_seal(db, source, scope):
                      if name not in {
                          "real_take_reviews", "ai_page_labels", "ai_page_moments",
                          "ai_page_cause_picks",
+                         "tremble_ladder_rows", "tremble_drafts", "tremble_writer_accepts",
                          "take_voice_contributions", "take_spot_lists", "take_steady_picks",
                      }]
     catalog_hash = hashlib.sha256("\n".join(prior_catalog).encode()).hexdigest()

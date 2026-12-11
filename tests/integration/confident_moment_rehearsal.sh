@@ -997,6 +997,12 @@ if [ "$LANE" = "released" ]; then
   # before this table finishes in tests/test_real_take_reviews_postgres.py.
   hard migrations/a_cause_pick_stays_with_its_moment.sql
   hard migrations/a_cause_pick_stays_with_its_moment.sql
+  # 0555: one written support for a trembling spot, its drafts and the
+  # cards accepted unchanged. Released lane only, after 0553, twice:
+  # apply/reapply idempotency. A purge frozen before these tables finishes
+  # in tests/test_real_take_reviews_postgres.py.
+  hard migrations/a_tremble_support_is_one_per_take.sql
+  hard migrations/a_tremble_support_is_one_per_take.sql
   # 0545: a project deletion finds its Takes by their arc as text. Redefines
   # 0380's resolve_phase1_purge_project_graph_v1 and 0456's
   # void_project_pair_releases_v1, comparing arc_id::text. Released lane
