@@ -109,7 +109,6 @@ ALTER TABLE public.feedback_pairs ADD CONSTRAINT feedback_pairs_one_home
     CHECK (
         request_id IS NOT NULL
         OR exercise_id IS NOT NULL
-        OR take_word_id IS NOT NULL
         OR (
             surface IN (
                 'tremble_coaching', 'tremble_rephrase', 'tremble_praise', 'tremble_easier_word'

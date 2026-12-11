@@ -1899,8 +1899,9 @@ golden eval set. Do not edit by hand: change the test or the eval, then run the 
 - **O4** Three failures leave the spot for the coach. A skip is not a failure.
 - **O5** An edit keeps one pair. Next with no edit keeps none.
 - **O6** A measure, a cause and a decision never reach a speaker.
+- **O7** A pair from a speaker without the training yes is never a writer example, before or after the weekly consent refresh. The tremble surfaces are not a door.
 
-*Why:* N782, N785. Phase 1 is text. The ladder order is fixed.
+*Why:* N782, N785. Phase 1 is text. The ladder order is fixed. N782 item 13 and N759: a tremble pair needs the speaker's yes.
 
 ### : The founder reviews the intervention of a labelled corpus clip, and the app keeps the chain from the moment to the right way (N713).
 

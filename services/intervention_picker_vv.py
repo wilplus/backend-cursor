@@ -1197,7 +1197,7 @@ def _keep_pair(database: Any, *, founder_id: str, owner_user_id: str, take_id: s
     if existing:
         _update_pair_final(database, existing, final)
         return
-    consent = stamp(database, surface="praise_line", owner_user_id=owner_user_id)
+    consent = stamp(database, surface=surface, owner_user_id=owner_user_id)
     row = {
         "surface": surface, "coach_id": str(founder_id), "owner_user_id": str(owner_user_id),
         "take_session_id": str(take_id), "pattern_key": str(moment_id),

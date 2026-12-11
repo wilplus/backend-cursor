@@ -37,10 +37,13 @@ from services.feedback_pairs import SURFACES
 
 _log = logging.getLogger(__name__)
 
-#: The pair surfaces whose release needs the speaker's training yes: all
-#: five (counsel 2026-10-01; founder 2026-09-30, L1; the coach's own words
-#: by 3.5, N68). Every surface a door knows (feedback_pairs.DOOR_SURFACES)
-#: must be here; tests/test_coach_words_in_the_doors.py fails otherwise.
+#: The pair surfaces whose release needs the speaker's training yes: the
+#: five a door knows, and the four tremble surfaces (counsel 2026-10-01;
+#: founder 2026-09-30, L1; the coach's own words by 3.5, N68; the tremble
+#: surfaces by N782 item 13 and N759). Every surface a door knows
+#: (feedback_pairs.DOOR_SURFACES) must be here. A surface listed here and
+#: not on a door still needs the yes: the weekly refresh would otherwise
+#: mark it not_needed and releasable.
 CONSENT_REQUIRED_SURFACES: frozenset = frozenset(SURFACES)
 
 STATES = ("yes", "no", "not_needed", "unknown")

@@ -11,6 +11,9 @@ OUTCOME
   O4  Three failures leave the spot for the coach. A skip is not a failure.
   O5  An edit keeps one pair. Next with no edit keeps none.
   O6  A measure, a cause and a decision never reach a speaker.
+  O7  A pair from a speaker without the training yes is never a writer
+      example, before or after the weekly consent refresh. The tremble
+      surfaces are not a door.
 PROVES   O1 -> test_each_pair_in_the_what_next_table
          O2 -> test_the_lead_in_is_not_checked,
                test_breath_pause_is_checked_at_the_cause_pickers_spot
@@ -21,7 +24,9 @@ PROVES   O1 -> test_each_pair_in_the_what_next_table
          O4 -> test_three_failures_leave_the_spot_and_a_skip_is_not_a_failure
          O5 -> test_an_edit_keeps_one_pair_and_next_without_an_edit_keeps_none
          O6 -> test_no_measure_cause_or_decision_reaches_a_speaker
+         O7 -> test_a_pair_without_the_yes_is_never_a_writer_example
 WHY      N782, N785. Phase 1 is text. The ladder order is fixed.
+         N782 item 13 and N759: a tremble pair needs the speaker's yes.
 """
 from __future__ import annotations
 
@@ -312,6 +317,64 @@ def test_an_edit_keeps_one_pair_and_next_without_an_edit_keeps_none():
     )
     assert len(book.accepts) == 1
     assert cards(book, "take", "m1", "breath_and_pause")[0]["kind"] == "coaching"
+
+
+class _NoYes(_Book):
+    """A speaker with a principal and no training yes. The refresh copies
+    the weekly SQL rule: a surface the job was not given is not_needed and
+    releasable."""
+
+    def get_owner_principal_for_user(self, user_id):
+        return {"id": "principal-speaker"} if user_id == "speaker" else None
+
+    def get_mlc2_training_consent_status(self, _principal_id):
+        return {"active": False}
+
+    def refresh_feedback_pair_consent(self, required):
+        self.required = list(required)
+        for row in self.pairs:
+            if row.get("surface") not in self.required:
+                row["consent_state"] = "not_needed"
+                row["releasable"] = True
+            elif row.get("owner_principal_id"):
+                row["consent_state"] = "no"
+                row["releasable"] = False
+            else:
+                row["consent_state"] = "unknown"
+                row["releasable"] = False
+        return {"refreshed": len(self.pairs)}
+
+
+def test_a_pair_without_the_yes_is_never_a_writer_example():
+    from config import Config
+    from services.feedback_pairs import DOOR_SURFACES, SURFACES as PAIR_SURFACES
+    from services.pair_consent import refresh
+
+    tremble = ("tremble_coaching", "tremble_rephrase", "tremble_praise", "tremble_easier_word")
+    for name in tremble:
+        assert name in PAIR_SURFACES
+        assert name not in DOOR_SURFACES
+        assert name not in Config.PAIR_RELEASE_SURFACES
+        assert name not in Config.TRAINING_SURFACES
+        assert name not in Config.PROMOTION_SURFACES
+    book = _NoYes()
+    _draft(book)
+    save_card(
+        book, founder_id="founder", take_id="take", owner_user_id="speaker",
+        moment_id="m1", cause="breath_and_pause", kind="coaching",
+        text="Take a breath before the line.", commit=False,
+    )
+    pair = book.pairs[0]
+    assert pair["surface"] == "tremble_coaching"
+    assert pair["consent_state"] == "no"
+    assert pair["releasable"] is False
+    assert example_lines(book.pairs) == []
+    refresh(book)
+    for name in tremble:
+        assert name in book.required
+    assert pair["consent_state"] == "no"
+    assert pair["releasable"] is False
+    assert example_lines(book.pairs) == []
 
 
 def test_examples_keep_only_releasable_edits_and_drop_names():
