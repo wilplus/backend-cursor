@@ -28,7 +28,7 @@ DOMAIN_MODULES = (
     "voice_notebook", "walk_voice",
     "account_security", "signup_count", "first_visit", "login_code",
     "chats",
-    "speaking_calibration", "ai_page",
+    "speaking_calibration", "ai_page", "practice",
 )
 
 

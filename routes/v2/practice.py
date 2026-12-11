@@ -1,0 +1,104 @@
+"""The speaker's limited chat: moments, Practice and a try (N790, N793).
+
+A try is heard through the speaker's own processing authorization, at most
+30 seconds, and is not a Take: it creates no session and does not count
+toward the yearly hours (N790 item 11).
+"""
+from __future__ import annotations
+
+import logging
+from uuid import uuid4
+
+from flask import jsonify, request
+
+from auth import require_auth
+from routes.v2.blueprint import v2_bp
+from routes.v2.common import _is_valid_uuid
+from routes.v2.processing_authorization import phase1_provider_route
+from services.db import db
+from services.rate_limits import llm_limit
+from services.refusal import Refusal
+
+logger = logging.getLogger(__name__)
+
+_ROOT = "/practice/takes/<take_id>"
+
+
+def _refused(error: Refusal):
+    return jsonify(error.body), error.status
+
+
+@v2_bp.route(_ROOT + "/moments", methods=["GET"])
+@require_auth
+def v2_practice_moments(take_id):
+    from services.practice_chat import moments
+
+    if not _is_valid_uuid(take_id):
+        return jsonify({"code": "NOT_FOUND"}), 404
+    try:
+        return jsonify(moments(db, str(request.user_id), take_id)), 200
+    except Refusal as error:
+        return _refused(error)
+
+
+@v2_bp.route(_ROOT + "/moments/<moment_id>/practice", methods=["POST"])
+@phase1_provider_route
+@llm_limit
+@require_auth
+def v2_practice_moment(take_id, moment_id):
+    from services.practice_chat import practice
+
+    if not _is_valid_uuid(take_id):
+        return jsonify({"code": "NOT_FOUND"}), 404
+    try:
+        return jsonify(practice(db, str(request.user_id), take_id, str(moment_id))), 200
+    except Refusal as error:
+        return _refused(error)
+
+
+@v2_bp.route(_ROOT + "/moments/<moment_id>/try", methods=["POST"])
+@phase1_provider_route
+@llm_limit
+@require_auth
+def v2_practice_try(take_id, moment_id):
+    from routes.v2.voice_notebook import _adapter
+    from services.chat_voice_attempt import _measure, _words
+    from services.content_language import resolve_content_language
+    from services.practice_chat import TRY_MAX_MS, try_line
+    from services.processing_authorization import ProcessingAuthorizationError
+    from services.will_question import QuestionError, hear_answer_transcription
+
+    if not _is_valid_uuid(take_id):
+        return jsonify({"code": "NOT_FOUND"}), 404
+    upload = request.files.get("audio")
+    if upload is None:
+        return jsonify({"code": "EMPTY_AUDIO"}), 400
+    try:
+        duration = int(request.form.get("duration_ms") or 0) or None
+    except ValueError:
+        duration = None
+    if duration is not None and duration > TRY_MAX_MS:
+        return jsonify({"code": "TRY_TOO_LONG"}), 413
+    user = str(request.user_id)
+    try:
+        audio = upload.read()
+        adapter = _adapter(user)
+        adapter.authorization.require_current(adapter.coordinates.acquisition_principal_id, operation="recording")
+        text, heard_ms, transcript = hear_answer_transcription(
+            adapter, audio, user_id=user, take=str(uuid4()),
+            filename=upload.filename or "try.webm", duration_ms=duration)
+        language = resolve_content_language(recording_language=transcript.get("language"), typed_message=text)
+        suite = (_measure(audio, text, language=language, suite=True) or {}).get("vv")
+        return jsonify(try_line(
+            db, user, take_id, str(moment_id), heard=text, words=_words(transcript.get("words")),
+            suite=suite, duration_ms=heard_ms or duration,
+        )), 200
+    except Refusal as error:
+        return _refused(error)
+    except QuestionError as error:
+        return jsonify({"code": error.code}), error.status
+    except ProcessingAuthorizationError as error:
+        return jsonify({"code": error.code, "error": error.message}), error.status
+    except Exception:
+        logger.error("practice try failed", exc_info=True)
+        return jsonify({"code": "V2_ERROR"}), 500

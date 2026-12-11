@@ -2937,6 +2937,19 @@ O2 -> test_a_refused_half_leaves_neither_attempt_nor_recording
 O3 -> test_no_principal_deletes_the_recording
 test_it_falls_back_to_the_project_when_the_take_has_no_owner
 O4 -> test_the_purge_finds_the_registered_recording","2026-09-16: practice audio was uploaded with nothing recording that it existed, so a purge removed the rows and left the voice in the bucket."
+tests/test_practice_chat.py,Story,": After a Take the speaker sees its moments, taps Practice and tries the line again.",": The rows come shakiest first, with their words, and a moment the
+founder marked ""no"" is gone. Practice gives Will's line, the founder's
+edit of the draft winning over the ladder's own line. A steadier try gets
+Praise; any other try gets the next line, without limit. A try over 30
+seconds is refused. Another speaker's Take is not found. No payload
+carries a cause, a label, a score or a measure, and the chat's rows never
+move the per-Take ladder.",": test_moments_come_shakiest_first_and_a_founder_no_is_gone,
+test_practice_uses_the_founders_edit_and_carries_no_cause,
+test_a_steadier_try_earns_praise_and_feeds_memory,
+test_a_try_that_is_not_steadier_gets_the_next_line,
+test_a_try_over_thirty_seconds_is_refused,
+test_another_speakers_take_is_not_found,
+test_chat_rows_do_not_move_the_per_take_ladder.",
 tests/test_practice_check.py,Story,"As a speaker, I want each practice try judged by the machine as Good job or try again with a word of encouragement, up to three tries, without numbers, so that practice moves me forward.","O1  decide returns praise, again or moved_on with a line key; a ""not yet""
 names the cue that went the wrong way; a rewrite is judged on its
 voice alone; a voice only a little surer is not yet a Good job, one
