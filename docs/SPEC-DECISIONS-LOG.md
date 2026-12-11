@@ -18698,3 +18698,12 @@ No migration. The rules: frontend [`docs/flows/feedback-walk-and-chat.md`](https
 8. **Two promises change.** "Every Take reaches the people they chose" (N470) ends with sharing. "Every moment reaches a coach" now means the founder on dev. CLAUDE.md in both repos is updated in the first deletion pull request.
 
 No migration. No rules page: the removals are listed here, and each pull request that deletes a group says what stops happening.
+
+**N793 · The machine lists a Take's moments at once; the founder's labels correct them later** (founder, the Claude Code chat, 11 December 2026: "A", choosing between "(A) the machine first: the automatic moment picker lists the rows at once, shakiest first, and the writer uses the machine's guessed cause; your labels on dev correct the order and the cause later and train it" and "(B) you first: the rows appear only after you've labelled the Take on dev"). Builds on N790 items 3 and 4.
+
+1. After a Take, the moment picker's trembling moments are the rows, shakiest first, without waiting for the founder.
+2. Practice on a row asks the writer with the machine's guessed cause when the founder has not labelled that moment, and with the founder's cause when they have.
+3. The founder's labels on dev, given later, change the order and the cause for the next read and teach the picker and the writer. A coaching the speaker has already seen stays in their chat as it was.
+4. The speaker never sees the cause, the guess or the label (N788 item 3).
+
+No migration. No rules page: N790 holds the chat's rules.
