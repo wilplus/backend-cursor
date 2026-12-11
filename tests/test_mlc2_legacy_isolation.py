@@ -70,13 +70,8 @@ DOOR_MODULES = (
     "services/pair_release.py",
     "services/pair_release_eligibility.py",
     "services/speaker_split.py",
-    "services/model_training.py",
-    "services/golden_set.py",
-    "services/golden_evaluation.py",
-    "services/model_promotion.py",
     "services/dataset_releases.py",
     "services/training_corpus.py",
-    "scripts/promote_pair_surface.py",
 )
 #: The professional-verdict module reads confidence_labels for the product.
 LEGACY_READERS = ("professional_confidence", "professional_verdicts")

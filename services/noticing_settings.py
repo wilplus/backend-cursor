@@ -106,7 +106,6 @@ SPECS: dict[str, Spec] = {
     "tempo_stretch.GREEN_HIGH": Spec(0.725, PINNED),      # the same
     "willfidence.CEILING_PER_100": Spec(10, PINNED),      # record_v4_willfidence_reads_v1 has a copy
     "rewrite_gate.SLIDE_FIT_FLOOR": Spec(0.5, PINNED),    # the read is only 0, 0.5 or 1
-    "v4_reached_bar.BAR": Spec(0.6, PINNED),              # its own calibration rule
     "moment_pick.MIN_WORDS": Spec(5, PINNED),             # also the policy's block split: structure
     "take_feedback_policy_v3.CONFIDENT_BANDS": Spec(      # shared with confident_voice_practice
         ("delivery_signal_high", "delivery_signal_mid_high"), PINNED),
