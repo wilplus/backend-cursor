@@ -1043,11 +1043,9 @@
    "recording-screens.md \"The rules\""
   ],
   "code": [
-   "fe:src/services/api/recordingConfig.ts",
    "be:services/min_content_gate.py"
   ],
   "tests": [
-   "src/services/api/recordingConfig.test.ts",
    "src/services/api/recordingProgress.test.ts",
    "tests/test_a_short_take_meets_the_served_floor.py"
   ],
@@ -2191,8 +2189,7 @@
    "fe:src/components/willab/chats/ChatComposer.tsx::export default function ChatComposer"
   ],
   "tests": [
-   "src/components/willab/chats/ChatComposer.test.tsx",
-   "src/components/willab/chats/loungePlace.test.tsx"
+   "src/components/willab/chats/ChatComposer.test.tsx"
   ],
   "evals": []
  },
@@ -3043,8 +3040,7 @@
   ],
   "tests": [
    "src/components/willab/chats/chats.test.tsx",
-   "tests/test_the_bar.py",
-   "src/components/willab/chats/chatBar.test.tsx"
+   "tests/test_the_bar.py"
   ],
   "evals": [],
   "note": "N667 defines the shared composer. The host's accepted formats determine which slots are active. Thanks remain above the composer."
@@ -3191,33 +3187,6 @@
   "evals": []
  },
  {
-  "id": "ASK-01",
-  "area": "Asking and answering",
-  "title": "Record a question from the mic",
-  "status": "built",
-  "screen": "chat.person",
-  "prototype": null,
-  "given": "a chat with a person",
-  "when": "the mic is tapped where the chat accepts a recorded question",
-  "then": [
-   "the shared composer keeps Files on the left and the message field in the middle",
-   "\"Record your question\" opens the existing recorder for that person. Files offers the current chat's supported attachments."
-  ],
-  "rules": [
-   "N667",
-   "N483 item 4",
-   "customer-requests.md C1"
-  ],
-  "code": [
-   "fe:src/components/willab/chats/ChatThread.tsx::function PeopleBar",
-   "fe:src/components/willab/chats/ChatComposer.tsx::export default function ChatComposer"
-  ],
-  "tests": [
-   "src/components/willab/chats/chatBar.test.tsx"
-  ],
-  "evals": []
- },
- {
   "id": "ASK-02",
   "area": "Asking and answering",
   "title": "A question is recorded over the default presentation",
@@ -3274,8 +3243,7 @@
    "be:services/chat_not_now.py"
   ],
   "tests": [
-   "src/lib/willab/chatAnswer.test.ts",
-   "src/components/willab/chats/chatBar.test.tsx"
+   "src/lib/willab/chatAnswer.test.ts"
   ],
   "evals": []
  },
@@ -3394,29 +3362,6 @@
   ],
   "evals": [],
   "note": "Built (BE #1861): with skills off only knowledge counts."
- },
- {
-  "id": "MATCH-04",
-  "area": "Matching",
-  "title": "Whoever answers teaches Will",
-  "status": "not built",
-  "screen": "chat.answer518",
-  "prototype": "https://claude.ai/artifact/EAjR9DTKFJsbxEKVtpc1VU",
-  "given": "someone answers a Take",
-  "when": "they send their answer",
-  "then": [
-   "no card after Sent; whoever answers rates the moments first, inside the answer, one vote each and two to settle",
-   "the job in their profile picks the model their answer feeds"
-  ],
-  "rules": [
-   "N518"
-  ],
-  "code": [
-   "fe:src/components/willab/coachwalk/CoachChatRow.tsx::N518 item"
-  ],
-  "tests": [],
-  "evals": [],
-  "note": "N518 is not in force until built; only its item 7 (the profile job names the coach's row) is used, by CoachChatRow.tsx."
  },
  {
   "id": "MATCH-05",
@@ -3610,31 +3555,6 @@
   "note": "Retired before it was built: holds because nothing asks it."
  },
  {
-  "id": "COACH-01",
-  "area": "Coach panel",
-  "title": "The coach's way in is a row in the list",
-  "status": "built",
-  "screen": "coach.list",
-  "prototype": "https://claude.ai/artifact/TEBvGMehRF6wXCvJTEYTUA",
-  "given": "a coach (anyone who may hear speakers)",
-  "when": "they open the list of chats",
-  "then": [
-   "a row right under Will: the round Speakers icon, the job in their own profile (\"Your queue\" with none), and \"Open your queue\" with the new look while someone waits",
-   "nothing of the coach stays at the bottom of Will's chat"
-  ],
-  "rules": [
-   "coach-panel.md B1",
-   "N521"
-  ],
-  "code": [
-   "fe:src/components/willab/coachwalk/CoachChatRow.tsx"
-  ],
-  "tests": [
-   "src/components/willab/coachwalk/coachChatRow.test.tsx"
-  ],
-  "evals": []
- },
- {
   "id": "COACH-02",
   "area": "Coach panel",
   "title": "Your queue, drawn whole",
@@ -3711,11 +3631,9 @@
    "feedback-walk-and-chat.md I1"
   ],
   "code": [
-   "fe:src/components/willab/coachwalk/CoachJudgeSheet.tsx",
    "be:services/coach_blind_gate.py::def has_committed_blind_label"
   ],
   "tests": [
-   "src/components/willab/coachwalk/coachJudgeSheet.test.tsx",
    "src/lib/willab/coachPanel.test.ts",
    "src/lib/willab/coachWalk.test.ts",
    "tests/test_coach_blind_gate.py",
@@ -3938,8 +3856,7 @@
    "src/components/willab/coachpanel/coachPanelCorpus.test.tsx",
    "src/components/willab/coachpanel/coachCorpusJudge.test.tsx",
    "tests/test_corpus_mixed_queue.py",
-   "tests/test_a_corpus_import_is_processed_under_the_founders_basis_postgres.py",
-   "src/app/admin/libraryAndErrorsGate.test.ts"
+   "tests/test_a_corpus_import_is_processed_under_the_founders_basis_postgres.py"
   ],
   "evals": [],
   "note": "N778 removes the admin row and both admin pages. Was N511 item 1 (FE #1332): the row sat under Data, beside Project deletions."
@@ -4752,8 +4669,7 @@
   "tests": [
    "src/components/willab/loungeLifeGoals.test.tsx",
    "src/lib/willab/lifeGoals.test.ts",
-   "tests/test_life_goals.py",
-   "src/components/life/lifeGoalsLadders.test.tsx"
+   "tests/test_life_goals.py"
   ],
   "evals": []
  },
@@ -5151,7 +5067,6 @@
    "tests/test_training_consent_postgres.py",
    "tests/test_person_asks.py",
    "tests/test_model_launchpad.py",
-   "src/components/willab/models/models.test.tsx",
    "tests/test_model_setup_routes.py",
    "tests/test_a_model_learns_only_from_the_yes_postgres.py"
   ],
@@ -5181,7 +5096,6 @@
   ],
   "tests": [
    "tests/test_model_launchpad.py",
-   "src/components/willab/models/models.test.tsx",
    "tests/test_model_launchpad_routes.py"
   ],
   "evals": [],
@@ -5207,12 +5121,10 @@
   ],
   "code": [
    "be:services/model_launchpad.py::def chat_rows(",
-   "fe:src/components/willab/models/ModelsChatRows.tsx::export default function ModelsChatRows()",
    "be:services/model_launchpad_store.py::def chat_rows_for("
   ],
   "tests": [
    "tests/test_model_launchpad.py",
-   "src/components/willab/models/models.test.tsx",
    "tests/test_model_launchpad_routes.py"
   ],
   "evals": [],
@@ -5245,7 +5157,6 @@
   ],
   "tests": [
    "tests/test_model_launchpad.py",
-   "src/components/willab/models/models.test.tsx",
    "tests/test_model_launchpad_routes.py"
   ],
   "evals": [],
@@ -5276,7 +5187,6 @@
   ],
   "tests": [
    "tests/test_model_launchpad.py",
-   "src/components/willab/models/models.test.tsx",
    "tests/test_model_launchpad_routes.py"
   ],
   "evals": [],
@@ -5304,12 +5214,10 @@
   "code": [
    "be:services/model_launchpad.py::def door(",
    "fe:src/components/willab/models/ModelScreens.tsx::The door (d:4; MOD-07)",
-   "fe:src/components/willab/models/ModelsOverlay.tsx::(\"This is my field\" joins it, MOD-07), else teaching at once",
    "be:services/model_launchpad_store.py::def enter("
   ],
   "tests": [
    "tests/test_model_launchpad.py",
-   "src/components/willab/models/models.test.tsx",
    "tests/test_model_launchpad_routes.py"
   ],
   "evals": [],
@@ -5345,7 +5253,6 @@
    "src/components/willab/coachpanel/coachPanel.test.tsx",
    "tests/test_label_quorum.py",
    "tests/test_model_launchpad.py",
-   "src/components/willab/models/models.test.tsx",
    "tests/test_model_launchpad_routes.py"
   ],
   "evals": [],
@@ -5370,13 +5277,11 @@
   "code": [
    "fe:src/components/willab/coachpanel/CoachPanelScreens.tsx::export function JudgeScreen",
    "be:services/model_launchpad.py::def example_for_teacher(",
-   "fe:src/components/willab/models/ModelTeach.tsx::export default function ModelTeach(",
    "be:services/model_launchpad.py::TEACHER_FIELDS ="
   ],
   "tests": [
    "src/components/willab/coachpanel/coachPanel.test.tsx",
    "tests/test_model_launchpad.py",
-   "src/components/willab/models/models.test.tsx",
    "tests/test_model_launchpad_routes.py"
   ],
   "evals": [],
@@ -5404,12 +5309,10 @@
   ],
   "code": [
    "be:services/model_launchpad.py::def trust_status(",
-   "fe:src/components/willab/models/ModelTeach.tsx::now count.\" (MOD-10). While the quiet trust check runs nothing is said:",
    "be:services/model_launchpad_store.py::def _trust_after_answer("
   ],
   "tests": [
    "tests/test_model_launchpad.py",
-   "src/components/willab/models/models.test.tsx",
    "tests/test_model_launchpad_routes.py"
   ],
   "evals": [],
@@ -5469,7 +5372,6 @@
   ],
   "tests": [
    "tests/test_model_launchpad.py",
-   "src/components/willab/models/models.test.tsx",
    "tests/test_model_launchpad_routes.py"
   ],
   "evals": [],
@@ -5499,7 +5401,6 @@
   ],
   "tests": [
    "tests/test_model_launchpad.py",
-   "src/components/willab/models/models.test.tsx",
    "tests/test_model_launchpad_routes.py"
   ],
   "evals": [],
@@ -5526,13 +5427,11 @@
   ],
   "code": [
    "be:services/model_launchpad.py::def queue_row_line(",
-   "fe:src/components/willab/models/ModelsChatRows.tsx::export default function ModelsChatRows()",
    "be:services/model_launchpad_store.py::def queue_for(",
    "be:services/model_launchpad_store.py::def chat_rows_for("
   ],
   "tests": [
    "tests/test_model_launchpad.py",
-   "src/components/willab/models/models.test.tsx",
    "tests/test_model_launchpad_routes.py"
   ],
   "evals": [],
@@ -5566,7 +5465,6 @@
   "tests": [
    "src/components/willab/coachpanel/coachPanel.test.tsx",
    "tests/test_model_launchpad.py",
-   "src/components/willab/models/models.test.tsx",
    "tests/test_model_launchpad_routes.py"
   ],
   "evals": [],
@@ -5591,12 +5489,10 @@
   ],
   "code": [
    "be:services/model_launchpad.py::def counts_for(",
-   "fe:src/components/willab/models/ModelTeach.tsx::this question\" (MOD-16), another model's question on the same clip,",
    "be:services/model_launchpad_store.py::def answer("
   ],
   "tests": [
    "tests/test_model_launchpad.py",
-   "src/components/willab/models/models.test.tsx",
    "tests/test_model_launchpad_routes.py"
   ],
   "evals": [],
@@ -5620,12 +5516,10 @@
   ],
   "code": [
    "be:services/model_launchpad.py::def follow_line(",
-   "fe:src/components/willab/models/ModelTeach.tsx::drawn without loading the clip again (MOD-17), and once, \"Your answers",
    "be:services/model_launchpad_store.py::def answer("
   ],
   "tests": [
    "tests/test_model_launchpad.py",
-   "src/components/willab/models/models.test.tsx",
    "tests/test_model_launchpad_routes.py"
   ],
   "evals": [],
@@ -5655,7 +5549,6 @@
   ],
   "tests": [
    "tests/test_model_launchpad.py",
-   "src/components/willab/models/models.test.tsx",
    "tests/test_model_launchpad_actions.py"
   ],
   "evals": [],
@@ -5686,7 +5579,6 @@
   "tests": [
    "src/components/willab/coachpanel/coachPanel.test.tsx",
    "tests/test_model_launchpad.py",
-   "src/components/willab/models/models.test.tsx",
    "tests/test_model_launchpad_routes.py"
   ],
   "evals": [],
@@ -5719,8 +5611,6 @@
   "tests": [
    "src/components/willab/chats/chats.test.tsx",
    "tests/test_model_launchpad.py",
-   "src/components/willab/models/modelSetup.test.tsx",
-   "src/components/willab/models/models.test.tsx",
    "tests/test_model_launchpad_actions.py"
   ],
   "evals": [],
@@ -5747,14 +5637,10 @@
   ],
   "code": [
    "be:services/model_launchpad.py::def added_example_counts(",
-   "fe:src/components/willab/models/ModelAdd.tsx::Model MOD-21; the locked prototype's q:7): which model, then the case in",
-   "fe:src/components/willab/models/ModelsOverlay.tsx::answer it (MOD-21)",
    "be:services/model_launchpad_store.py::def add_example("
   ],
   "tests": [
    "tests/test_model_launchpad.py",
-   "src/components/willab/models/modelSetup.test.tsx",
-   "src/components/willab/models/models.test.tsx",
    "tests/test_model_launchpad_actions.py"
   ],
   "evals": [],
@@ -5784,12 +5670,10 @@
   ],
   "code": [
    "be:services/model_launchpad.py::def release_screen(",
-   "fe:src/components/willab/models/ModelRelease.tsx::MOD-22; the locked prototype's q:8). Drawn from the backend's",
    "be:services/model_api_store.py::def release("
   ],
   "tests": [
    "tests/test_model_launchpad.py",
-   "src/components/willab/models/models.test.tsx",
    "tests/test_model_api_routes.py"
   ],
   "evals": [],
@@ -5816,13 +5700,10 @@
    "fe:src/lib/willab/coachWalkCopy.ts::queueEmpty: \"Nobody is waiting for you.\"",
    "be:services/model_launchpad.py::\"queue_empty_title\": \"Nothing waits for you.\"",
    "fe:src/components/willab/models/ModelScreens.tsx::The one queue (q:2, q:9; MOD-15, MOD-23)",
-   "fe:src/components/willab/models/ModelsOverlay.tsx::teaching, when nothing more waits → the queue, which says so (MOD-23)",
    "be:services/model_launchpad_store.py::def queue_for("
   ],
   "tests": [
-   "src/components/willab/coachwalk/coachChatRow.test.tsx",
    "tests/test_model_launchpad.py",
-   "src/components/willab/models/models.test.tsx",
    "tests/test_model_launchpad_routes.py"
   ],
   "evals": [],
@@ -5848,11 +5729,9 @@
   ],
   "code": [
    "fe:src/components/willab/models/ModelScreens.tsx::nothing: \"Start your own\" and a draft's \"Continue\" (the setup, MOD-24).",
-   "fe:src/components/willab/models/ModelsOverlay.tsx::list   → Start your own (the setup, MOD-24) · a draft's Continue",
    "be:services/model_setup.py::def frame("
   ],
   "tests": [
-   "src/components/willab/models/modelSetup.test.tsx",
    "tests/test_model_setup.py",
    "tests/test_model_setup_routes.py"
   ],
@@ -5876,11 +5755,9 @@
   ],
   "code": [
    "fe:src/components/willab/models/ModelScreens.tsx::A draft's \"Continue\" (MOD-25).",
-   "fe:src/components/willab/models/ModelSetup.tsx::(MOD-25); a checklist item opens its own step (openSetup). Each answer is saved as it",
    "be:services/model_setup_store.py::def state("
   ],
   "tests": [
-   "src/components/willab/models/modelSetup.test.tsx",
    "tests/test_model_setup_routes.py"
   ],
   "evals": [],
@@ -5904,11 +5781,9 @@
    "N528 item 4"
   ],
   "code": [
-   "fe:src/components/willab/models/SetupSteps.tsx::Describe: three answers, one per screen (MOD-24, MOD-26, MOD-54)",
    "be:services/model_setup.py::def similar_model("
   ],
   "tests": [
-   "src/components/willab/models/modelSetup.test.tsx",
    "tests/test_model_setup_routes.py"
   ],
   "evals": [],
@@ -5933,11 +5808,9 @@
    "N520 item 1"
   ],
   "code": [
-   "fe:src/components/willab/models/SetupSteps.tsx::What it will do, and its name (MOD-27)",
    "be:services/model_setup.py::def suggest_parts("
   ],
   "tests": [
-   "src/components/willab/models/modelSetup.test.tsx",
    "tests/test_model_setup.py"
   ],
   "evals": [],
@@ -5963,11 +5836,9 @@
    "N520 item 4"
   ],
   "code": [
-   "fe:src/components/willab/models/SetupSteps.tsx::One example and a scale with a word for every point (MOD-28)",
    "be:services/model_setup_store.py::def start_now("
   ],
   "tests": [
-   "src/components/willab/models/modelSetup.test.tsx",
    "tests/test_model_setup.py",
    "tests/test_model_setup_routes.py"
   ],
@@ -5992,11 +5863,9 @@
    "N566 item 3"
   ],
   "code": [
-   "fe:src/components/willab/models/SetupSteps.tsx::The AI for each part (MOD-29)",
    "be:services/model_setup.py::def ai_for("
   ],
   "tests": [
-   "src/components/willab/models/modelSetup.test.tsx",
    "tests/test_model_setup.py"
   ],
   "evals": [],
@@ -6021,11 +5890,9 @@
    "N566 item 2"
   ],
   "code": [
-   "fe:src/components/willab/models/SetupSteps.tsx::Starting rules from research (MOD-30; N585)",
    "be:services/model_setup.py::def check_rule("
   ],
   "tests": [
-   "src/components/willab/models/modelSetup.test.tsx",
    "tests/test_model_setup.py",
    "tests/test_model_setup_routes.py"
   ],
@@ -6052,11 +5919,9 @@
    "N531 item 2"
   ],
   "code": [
-   "fe:src/components/willab/models/SetupSteps.tsx::Existing data: the file, its columns, its check (MOD-31)",
    "be:services/model_setup.py::def check_data("
   ],
   "tests": [
-   "src/components/willab/models/modelSetup.test.tsx",
    "tests/test_model_setup.py",
    "tests/test_model_setup_routes.py"
   ],
@@ -6085,13 +5950,11 @@
   "code": [
    "be:services/golden_set.py::SET_SIZE = 50",
    "be:services/golden_set.py::def seal(",
-   "fe:src/components/willab/models/SetupSteps.tsx::The final exam, set aside by two experts (MOD-32)",
    "fe:src/components/willab/models/modelsCopy.ts::before it is saved (\"Ask Daniel\", MOD-32). Every other word of the setup",
    "be:services/model_setup.py::def exam_split("
   ],
   "tests": [
    "tests/test_golden_set_pool.py",
-   "src/components/willab/models/modelSetup.test.tsx",
    "tests/test_model_setup.py"
   ],
   "evals": [],
@@ -6114,11 +5977,9 @@
    "N528 item 4"
   ],
   "code": [
-   "fe:src/components/willab/models/SetupSteps.tsx::The teachers' journey, shorter or longer (MOD-33)",
    "be:services/model_setup.py::def journey_change("
   ],
   "tests": [
-   "src/components/willab/models/modelSetup.test.tsx",
    "tests/test_model_setup.py"
   ],
   "evals": [],
@@ -6144,11 +6005,9 @@
   ],
   "code": [
    "fe:src/components/willab/models/ProfileModels.tsx::\"Make public\" first shows the setup's own disclaimer (MOD-34), read from",
-   "fe:src/components/willab/models/SetupSteps.tsx::Who can see it, and the disclaimer before Public (MOD-34)",
    "be:services/model_setup_store.py::def _share("
   ],
   "tests": [
-   "src/components/willab/models/modelSetup.test.tsx",
    "tests/test_model_setup.py",
    "tests/test_model_setup_routes.py"
   ],
@@ -6174,11 +6033,9 @@
    "N528 item 4"
   ],
   "code": [
-   "fe:src/components/willab/models/SetupSteps.tsx::Inviting teachers (MOD-35)",
    "be:services/model_setup_store.py::def _invites("
   ],
   "tests": [
-   "src/components/willab/models/modelSetup.test.tsx",
    "tests/test_model_setup_routes.py"
   ],
   "evals": [],
@@ -6209,7 +6066,6 @@
    "be:services/model_setup.py::def ready_screen("
   ],
   "tests": [
-   "src/components/willab/models/modelSetup.test.tsx",
    "tests/test_model_setup.py"
   ],
   "evals": [],
@@ -6243,7 +6099,6 @@
    "be:services/model_setup.py::def owner_panel("
   ],
   "tests": [
-   "src/components/willab/models/modelSetup.test.tsx",
    "tests/test_model_setup.py"
   ],
   "evals": [],
@@ -6270,11 +6125,9 @@
    "N570 item 4"
   ],
   "code": [
-   "fe:src/components/willab/models/SetupSteps.tsx::The teachers' question and the list (MOD-38; N570)",
    "be:services/model_setup_store.py::def first_ten("
   ],
   "tests": [
-   "src/components/willab/models/modelSetup.test.tsx",
    "tests/test_model_setup_routes.py"
   ],
   "evals": [],
@@ -6302,7 +6155,6 @@
    "be:services/model_api.py::def card("
   ],
   "tests": [
-   "src/components/willab/models/modelApi.test.tsx",
    "tests/test_model_api_routes.py"
   ],
   "evals": [],
@@ -6330,7 +6182,6 @@
    "be:services/model_api.py::\"unsure_mark\": \"Not sure · a coach will answer\""
   ],
   "tests": [
-   "src/components/willab/models/modelApi.test.tsx",
    "tests/test_model_api_routes.py"
   ],
   "evals": [],
@@ -6361,7 +6212,6 @@
    "be:services/model_api.py::def terms("
   ],
   "tests": [
-   "src/components/willab/models/modelApi.test.tsx",
    "tests/test_model_api_routes.py"
   ],
   "evals": [],
@@ -6386,11 +6236,9 @@
   ],
   "code": [
    "fe:src/components/willab/models/ModelApiScreens.tsx::The key, shown once (mod.b-4; MOD-42, MOD-48)",
-   "fe:src/components/willab/models/ModelApiStack.tsx::for the code, so ‹ never shows it again (MOD-42).",
    "be:services/model_api.py::def key_shown_once("
   ],
   "tests": [
-   "src/components/willab/models/modelApi.test.tsx",
    "tests/test_model_api_routes.py"
   ],
   "evals": [],
@@ -6419,7 +6267,6 @@
    "be:services/model_api.py::def code_screen("
   ],
   "tests": [
-   "src/components/willab/models/modelApi.test.tsx",
    "tests/test_model_api_routes.py"
   ],
   "evals": [],
@@ -6449,7 +6296,6 @@
    "be:services/model_api.py::def usage_screen("
   ],
   "tests": [
-   "src/components/willab/models/modelApi.test.tsx",
    "tests/test_model_api_routes.py"
   ],
   "evals": [],
@@ -6474,11 +6320,9 @@
   ],
   "code": [
    "fe:src/components/willab/models/ModelApiScreens.tsx::Try it (mod.b-2, mod.u-1; MOD-40, MOD-45)",
-   "fe:src/components/willab/models/ModelSetup.tsx::\"Try it\", once the model's code route answers (MOD-45; ModelApiScreens).",
    "be:services/model_api.py::def card("
   ],
   "tests": [
-   "src/components/willab/models/modelApi.test.tsx",
    "tests/test_model_api_routes.py"
   ],
   "evals": [],
@@ -6511,7 +6355,6 @@
    "be:services/model_api.py::def price_screen("
   ],
   "tests": [
-   "src/components/willab/models/modelApi.test.tsx",
    "tests/test_model_api_routes.py",
    "tests/test_model_api.py"
   ],
@@ -6547,7 +6390,6 @@
    "be:services/model_api_store.py::def pay_month("
   ],
   "tests": [
-   "src/components/willab/models/modelApi.test.tsx",
    "tests/test_model_api_routes.py",
    "tests/test_model_api.py"
   ],
@@ -6577,7 +6419,6 @@
    "be:services/model_api.py::def terms("
   ],
   "tests": [
-   "src/components/willab/models/modelApi.test.tsx",
    "tests/test_model_api_routes.py"
   ],
   "evals": [],
@@ -6602,15 +6443,12 @@
   ],
   "code": [
    "be:services/model_launchpad.py::def invite_card(",
-   "fe:src/components/willab/models/ModelInviteCard.tsx::MOD-49; the locked prototype's p:1): \"Maya invited you to teach Pitch",
    "fe:src/components/willab/models/ModelScreens.tsx::An invite's \"Open\" (MOD-49).",
    "be:services/model_launchpad_store.py::def invite_for(",
    "be:services/model_launchpad_store.py::def answer_invite("
   ],
   "tests": [
    "tests/test_model_launchpad.py",
-   "src/components/willab/models/modelSetup.test.tsx",
-   "src/components/willab/models/models.test.tsx",
    "tests/test_model_launchpad_routes.py",
    "tests/test_model_launchpad_actions.py"
   ],
@@ -6644,8 +6482,6 @@
   ],
   "tests": [
    "tests/test_model_launchpad.py",
-   "src/components/willab/models/modelSetup.test.tsx",
-   "src/components/willab/models/models.test.tsx",
    "tests/test_model_launchpad_routes.py",
    "tests/test_model_launchpad_actions.py"
   ],
@@ -6677,8 +6513,6 @@
    "be:services/model_api.py::def download_rows("
   ],
   "tests": [
-   "src/components/willab/models/modelApi.test.tsx",
-   "src/components/willab/models/modelSetup.test.tsx",
    "tests/test_model_api_routes.py"
   ],
   "evals": [],
@@ -6759,12 +6593,9 @@
    "Never 3"
   ],
   "code": [
-   "fe:src/components/willab/models/ModelSetup.tsx::filled from its answers, MOD-54); \"Continue\" opens it where it stopped",
-   "fe:src/components/willab/models/SetupSteps.tsx::Describe: three answers, one per screen (MOD-24, MOD-26, MOD-54)",
    "be:services/model_setup_store.py::def _first_take_answers("
   ],
   "tests": [
-   "src/components/willab/models/modelSetup.test.tsx",
    "tests/test_model_setup_routes.py"
   ],
   "evals": [],
@@ -6788,11 +6619,9 @@
    "N520 item 11"
   ],
   "code": [
-   "fe:src/components/willab/models/ModelSetup.tsx::The owner's first 10 (MOD-55) are answered on the teachers' own screen,",
    "be:services/model_setup_store.py::def first_ten_answer("
   ],
   "tests": [
-   "src/components/willab/models/modelSetup.test.tsx",
    "tests/test_model_setup_routes.py"
   ],
   "evals": [],
@@ -7015,32 +6844,6 @@
   "evals": []
  },
  {
-  "id": "WID-10",
-  "area": "Your chat on any website",
-  "title": "A pasted line draws one pill on any site",
-  "status": "built",
-  "screen": "web.vis.pill",
-  "prototype": "https://github.com/wilplus/backend-cursor/blob/main/docs/design/your-chat-on-any-website-2026-11-09/your-chat-on-any-website.html",
-  "given": "Invita's site has Ariel's line before </body>",
-  "when": "a visitor opens the page",
-  "then": [
-   "one pill at the bottom right: Ariel's circle and \"Ask Ariel\"",
-   "the chat opens in a frame from willpowerlab.com; the site's page never sees the taps"
-  ],
-  "rules": [
-   "N567 items 2 and 3",
-   "customer-requests.md §B8 to B13"
-  ],
-  "code": [
-   "fe:public/w.js::var root = host.attachShadow ? host.attachShadow({ mode: \"closed\" }) : host;",
-   "fe:src/components/willab/chats/joinCopy.ts::export const askName = (name: string) => `Ask ${name}`;"
-  ],
-  "tests": [
-   "src/components/willab/chats/WidgetChat.test.tsx"
-  ],
-  "evals": []
- },
- {
   "id": "WID-11",
   "area": "Your chat on any website",
   "title": "Only the widget's page may be framed",
@@ -7113,7 +6916,6 @@
    "be:services/chat_widget.py::def start(database: Any, token: Any, site: Any, first: Any = None) -> dict:"
   ],
   "tests": [
-   "src/components/willab/chats/WidgetChat.test.tsx",
    "tests/test_chat_widget.py"
   ],
   "evals": [],
@@ -7140,7 +6942,6 @@
    "be:services/chat_widget.py::def preview(database: Any, token: Any) -> dict:"
   ],
   "tests": [
-   "src/components/willab/chats/WidgetChat.test.tsx",
    "tests/test_chat_widget.py"
   ],
   "evals": [],
@@ -7171,8 +6972,7 @@
    "be:services/chat_widget.py::def answer_setup(database: Any, token: Any, guest: Any, message_id: Any, payload: Any) -> dict:"
   ],
   "tests": [
-   "tests/test_chat_widget.py",
-   "src/components/willab/chats/WidgetChat.test.tsx"
+   "tests/test_chat_widget.py"
   ],
   "evals": []
  },
@@ -7243,9 +7043,7 @@
   "code": [
    "fe:src/components/willab/chats/joinCopy.ts::export const widgetWaits = (name: string) => `${name} answers out loud when there's a moment. Come back here to listen.`;"
   ],
-  "tests": [
-   "src/components/willab/chats/WidgetChat.test.tsx"
-  ],
+  "tests": [],
   "evals": [],
   "note": "Retired by N591 item 4 and N595 item 2: the visitor is not told of a call; after signing up, \"Signed up. The first notice of the answer comes to your phone.\" (WID-29). The three emoji in the bar are replaced by N610. Frontend #1344 is not checked from this repo."
  },
@@ -7398,7 +7196,6 @@
    "fe:src/components/willab/chats/joinCopy.ts::export const keepLine = (name: string) => `Join WillpowerLab to keep it, and hear ${name}'s answers on your phone.`;"
   ],
   "tests": [
-   "src/components/willab/chats/WidgetChat.test.tsx",
    "tests/test_chat_widget.py"
   ],
   "evals": [],
@@ -8042,30 +7839,6 @@
   "evals": []
  },
  {
-  "id": "WID-28",
-  "area": "Your chat on any website",
-  "title": "The website chat's voice bubbles open their words",
-  "status": "built",
-  "screen": "web.own.chat",
-  "prototype": "https://github.com/wilplus/backend-cursor/blob/main/docs/design/your-chat-on-any-website-2026-11-09/your-chat-on-any-website.html",
-  "given": "a voice bubble with words in a website chat",
-  "when": "the owner or the visitor taps \"Read it\"",
-  "then": [
-   "its words open under the player; \"Hide\" closes them"
-  ],
-  "rules": [
-   "N331",
-   "N576 item 1"
-  ],
-  "code": [
-   "fe:src/components/willab/chats/WidgetChat.tsx::<VoiceWords words={message."
-  ],
-  "tests": [
-   "src/components/willab/chats/WidgetChat.test.tsx"
-  ],
-  "evals": []
- },
- {
   "id": "WID-29",
   "area": "Your chat on any website",
   "title": "The visitor signs up after asking, to get the answer",
@@ -8173,8 +7946,7 @@
    "be:services/chat_recipes.py::def set_part("
   ],
   "tests": [
-   "tests/test_blank_setup.py",
-   "src/components/willab/chats/hostsetup/hostSetup.test.tsx"
+   "tests/test_blank_setup.py"
   ],
   "evals": [],
   "note": "Will's suggestions are kept with the recipe, so Change needs no new call; each part is saved with PUT /v2/chats/setup/<part> (backend #1893). Every step has Back and Back returns to the step before (frontend #1380); the refused-words line is N625."
@@ -8206,8 +7978,7 @@
   "tests": [
    "tests/test_assistants.py",
    "tests/test_the_bar.py",
-   "tests/test_blank_setup.py",
-   "src/components/willab/chats/hostsetup/hostSetup.test.tsx"
+   "tests/test_blank_setup.py"
   ],
   "evals": [],
   "note": "Frontend #1380: A recording, A message, A photo, A file each with a tick; several can be ticked, the last tick cannot be unticked, Done keeps them; a new chat starts with A message ticked (backend #1905). Sending a file to a host is a separate thing and is not claimed here."
@@ -8407,8 +8178,7 @@
    "be:services/chat_recipes.py::def for_visitors("
   ],
   "tests": [
-   "tests/test_blank_setup.py",
-   "src/components/willab/chats/hostsetup/hostSetup.test.tsx"
+   "tests/test_blank_setup.py"
   ],
   "evals": [],
   "note": "Not yet keeps it saved and nobody meets it; Yes opens it; the host's line is what a newcomer reads before joining, as \"People come to {name} ...\" (N622 item 2; backend #1893, #1894). See it, the play-through, is the frontend's. Frontend #1380: the join card on \"Open your chat to people?\" shows what newcomers read before they join (tested); Yes makes it live and Will's chat then shows the chat. Still untrue: the first \"then\" line, the play-through of the chat as a newcomer (hello, questions, what they send, each model's line, \"Was this useful?\"); no such screen is on main."
@@ -8510,12 +8280,10 @@
   ],
   "code": [
    "be:services/chat_recipes.py::\"sensitive\"",
-   "be:services/chat_recipes.py::\"care\"",
-   "fe:src/components/willab/chats/hostsetup/HostSetup.tsx::\"care\""
+   "be:services/chat_recipes.py::\"care\""
   ],
   "tests": [
-   "tests/test_blank_setup.py",
-   "src/components/willab/chats/hostsetup/hostSetup.test.tsx"
+   "tests/test_blank_setup.py"
   ],
   "evals": [],
   "note": "\"Is your work about health, law or money?\" is the part care, asked right after what the host does; until it is answered, yes; with yes, \"I answer at once\" is refused and falls back to \"I draft, you send\" (N622 item 1; backend #1894)."
@@ -8541,8 +8309,7 @@
    "be:services/chat_suggestions.py::def generic("
   ],
   "tests": [
-   "tests/test_blank_setup.py",
-   "src/components/willab/chats/hostsetup/hostSetup.test.tsx"
+   "tests/test_blank_setup.py"
   ],
   "evals": [],
   "note": "Nothing comes from Artur's chat; with no provider answer the generic suggestions stand (backend #1893). A recipe with nothing suggested starts at What do you do?, never an empty step (frontend #1380)."
@@ -8700,13 +8467,11 @@
   ],
   "code": [
    "be:services/question_bundles.py::def _assistant_sends",
-   "be:services/chat_replies.py::MINIMUM",
-   "fe:src/components/willab/chats/hostsetup/HostDrafts.tsx::export default function HostDrafts"
+   "be:services/chat_replies.py::MINIMUM"
   ],
   "tests": [
    "tests/test_question_bundles.py",
-   "tests/test_blank_setup.py",
-   "src/components/willab/chats/hostsetup/needsYou.test.tsx"
+   "tests/test_blank_setup.py"
   ],
   "evals": [],
   "note": "Before the host's 20 own answers the question waits for the host, with Will's draft in their Will (backend #1893). The host's Will lists what needs them and opens each drafted answer on its own screen (frontend #1378, backend N629)."
@@ -8728,12 +8493,10 @@
    "N616 item 13"
   ],
   "code": [
-   "be:services/chat_replies.py::def drafts(",
-   "fe:src/components/willab/chats/hostsetup/HostDrafts.tsx::export default function HostDrafts"
+   "be:services/chat_replies.py::def drafts("
   ],
   "tests": [
-   "tests/test_blank_setup.py",
-   "src/components/willab/chats/hostsetup/needsYou.test.tsx"
+   "tests/test_blank_setup.py"
   ],
   "evals": [],
   "note": "In a health, law or money chat the person gets nothing from a model; the host sees the suggestion in their Will (backend #1893, #1894; N622 item 1). The drafts screen shows the model's line and Change sends the host's own words (frontend #1378). The frontend test uses non-sensitive drafts only; the sensitive case is the backend's (tests/test_blank_setup.py)."
@@ -8842,12 +8605,10 @@
   "code": [
    "be:services/model_head_store.py::def check_for",
    "be:services/model_head_store.py::def check_answer",
-   "be:services/model_head.py::def check_pool",
-   "fe:src/components/willab/chats/hostsetup/HostCheck.tsx::export default function HostCheck"
+   "be:services/model_head.py::def check_pool"
   ],
   "tests": [
-   "tests/test_a_model_that_learns.py",
-   "src/components/willab/chats/hostsetup/hostSetup.test.tsx"
+   "tests/test_a_model_that_learns.py"
   ],
   "evals": [],
   "note": "Backend: the ten unseen examples, none from the first 10. Screen: frontend #1371 (HostCheck.tsx), one example per screen, its guess first, Keep or the right answer."
@@ -9325,33 +9086,6 @@
   "note": "The way and a used model's owner and price are kept (backend #1893); the key a used model gives the chat is not built."
  },
  {
-  "id": "FIRST-19",
-  "area": "The first person ever sets up a chat",
-  "title": "Your own model: what it is, in two lines, before you start",
-  "status": "built",
-  "screen": "np",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "the host chose to train their own",
-  "when": "before the first model is drafted",
-  "then": [
-   "two lines: “Your own model answers one question the way you would.” and “Four choices, then you teach it by answering examples. It needs about 200 to get good.”",
-   "“Train my own” goes on; “Not now” goes back without a model"
-  ],
-  "rules": [
-   "N618 item 6",
-   "N636",
-   "N637"
-  ],
-  "code": [
-   "fe:src/components/willab/chats/hostsetup/HostSetup.tsx::case \"ownwhy\""
-  ],
-  "tests": [
-   "src/components/willab/chats/hostsetup/hostSetup.test.tsx"
-  ],
-  "evals": [],
-  "note": "Frontend: two lines (N636 item 6, N637 item 3; was three cards), then Train my own goes on; Not now goes back to the list of models, or on without a model when there is none. The screen is the frontend's; the backend keeps the way."
- },
- {
   "id": "FIRST-20",
   "area": "The first person ever sets up a chat",
   "title": "Test my chat opens my own chat",
@@ -9483,55 +9217,5 @@
   ],
   "evals": [],
   "note": "GET /v2/chats/setup/models gives learning true and price 0; the card is saved with learning true; the host joins through the models' own door (model_launchpad_store.enter) and each answer in their own words is an example through “Add an example” (model_launchpad_store.add_example), answered by the model's other teachers. A voice answer teaches nothing yet. One that passes while its owner's price is 0 has nothing to accept: on the next read of the recipe (the host's setup, or a person's message) its card becomes a used card at 0 and gives its line, with nothing charged or credited."
- },
- {
-  "id": "SMALL-04",
-  "area": "Small pieces",
-  "title": "An overlay is as wide as Will's chat",
-  "status": "built",
-  "screen": "models",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "the app is open in a wide browser window",
-  "when": "an overlay opens (AI models, the setup's screens)",
-  "then": [
-   "it uses the same column as Will's chat, not a narrow strip in the middle"
-  ],
-  "rules": [
-   "N618 item 10"
-  ],
-  "code": [
-   "fe:src/components/willab/models/ModelsOverlay.tsx::function useWillColumn"
-  ],
-  "tests": [
-   "src/components/willab/models/models.test.tsx"
-  ],
-  "evals": [],
-  "note": "The models overlay is drawn in the column Will's chat fills (frontend #1363); the host setup is a chat, so it is in that column already."
- },
- {
-  "id": "SMALL-05",
-  "area": "Small pieces",
-  "title": "The typing box grows, and Will shows he is thinking",
-  "status": "partly",
-  "screen": "will",
-  "prototype": "Jump to… The first person ever: the list of chats, then Will",
-  "given": "a person types several lines, or Will is working something out",
-  "when": "the text passes one line, or the wait begins",
-  "then": [
-   "the box grows so the whole text shows",
-   "three dots show until Will answers"
-  ],
-  "rules": [
-   "N618 item 4"
-  ],
-  "code": [
-   "fe:src/components/willab/chats/hostsetup/SetupBits.tsx::export function Box",
-   "fe:src/components/willab/chats/hostsetup/SetupBits.tsx::TypingGlyph"
-  ],
-  "tests": [
-   "src/components/willab/chats/hostsetup/hostSetup.test.tsx"
-  ],
-  "evals": [],
-  "note": "Built in Will's setup chat: the box grows to seven lines (SetupBits.tsx Box) and three dots show while he works (FIRST-02's test). No test checks that the box grows, and the other chats' boxes are not checked here, so 'the box grows' is not proven."
  }
 ]
