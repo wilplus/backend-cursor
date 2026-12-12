@@ -4394,6 +4394,9 @@ O2  Contextual discourse fillers are removed only at paused sentence starts.
 O3  Meaningful Polish constructions and conjunctions remain unchanged.","O1 -> test_polish_fixed_fillers_are_removed_but_unknown_language_stays_safe
 O2 -> test_polish_discourse_fillers_are_removed_only_at_a_paused_sentence_start
 O3 -> test_polish_meaningful_grammar_and_conjunctions_are_preserved",Founder decision N652: Polish filler handling is meaning-preserving.
+tests/test_tremble_detector.py,Story,: A speaker practises one moment even if several fragments tremble.,": Only explicit labels train the detector. A second shaky fragment
+can move the moment up once, with no machine guess in the payload.
+Unvalidated models and models for other versions leave the order alone.",": test_fragment_labels, test_rank_one_parent, test_reject_leakage.",
 tests/test_user_content_not_public.py,Story,"As a speaker, I want my recordings served only through short-lived signed links, so that a leaked link does not expose my voice forever.","O1  Each of the four stored snippet row shapes resolves to a signed link
 against its own bucket, never a URL under a public base; stored public
 URLs are re-signed on read.

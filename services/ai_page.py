@@ -15,7 +15,7 @@ import math
 from functools import partial
 from typing import Any
 
-from services import acted_examples, cause_picker_vv, moment_picker_vv, vv_baseline
+from services import acted_examples, cause_picker_vv, moment_picker_vv, tremble_detector, vv_baseline
 from services.chats import _rows, _table
 from services.pair_consent import take_holds_training_yes
 from services.parallel import run_in_parallel
@@ -488,6 +488,7 @@ def _pick(database: Any, take: dict, duration_ms: int | None = None) -> list[dic
             "id": "recording", "start_ms": 0, "end_ms": end if end > 0 else 1, "shake": 0.0,
         })
     found.sort(key=lambda moment: (-moment["shake"], moment["start_ms"], moment["id"]))
+    found = tremble_detector.order(found, snippets)
     return [{
         "id": moment["id"], "start_ms": moment["start_ms"], "end_ms": moment["end_ms"],
         "rules": RULES, "rank": index,
@@ -555,7 +556,7 @@ def _public_moment(moment: dict, label: dict | None) -> dict:
 
 def _latest(database: Any, take_id: str) -> dict[str, dict]:
     rows = _rows(_table(database, TABLE).select(
-        "id,moment_id,trembling,cause,labeled_at").eq("take_id", take_id))
+        "id,moment_id,trembling,cause,labeled_at,fragment_start_ms,fragment_end_ms").eq("take_id", take_id))
     rows.sort(key=lambda row: (str(row.get("labeled_at") or ""), str(row.get("id") or "")))
     return {str(row.get("moment_id")): row for row in rows}
 
