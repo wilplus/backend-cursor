@@ -66,8 +66,20 @@ def _targets(moment, label, words):
         bounds = ai_page._fragment(part, moment)
         if bounds and bounds != reviewed:
             yield bounds
-    if moment.get("fragments") or reviewed:
+    if moment.get("fragments"):
         return
+    if reviewed:
+        # Keep the other passages available. Never reuse the reviewed cause on them.
+        if moment["end_ms"] - moment["start_ms"] > 4000:
+            for a, b in ((moment["start_ms"], reviewed[0]), (reviewed[1], moment["end_ms"])):
+                rest = [w for w in words if a <= w["start_ms"] and w["end_ms"] <= b]
+                if rest:
+                    yield from _passages({"start_ms": rest[0]["start_ms"], "end_ms": rest[-1]["end_ms"]}, rest)
+        return
+    yield from _passages(moment, words)
+
+
+def _passages(moment, words):
     inside = [w for w in words if moment["start_ms"] <= w["start_ms"] < moment["end_ms"]]
     if moment["end_ms"] - moment["start_ms"] <= 4000 or not inside:
         yield moment["start_ms"], moment["end_ms"]
@@ -114,7 +126,7 @@ def practice(database: Any, user_id: str, take_id: str, moment_id: str) -> dict:
     turn = sum(row["kind"] == "support" and row["cause"] == cause
                and row["facts"].get("fragment") == facts["fragment"] for row in rows)
     key = uuid4().hex
-    if cause == "hard_word":
+    if cause == "hard_word" and not facts.get("infer"):
         facts["old_word"] = facts.get("old_word") or saved["before"].get("word")
         for draft in ladder._draft_rows(database, take_id, moment["id"], cause):
             if draft.get("kind") == "easier" and draft.get("edited"):
@@ -180,6 +192,10 @@ def try_line(database: Any, user_id: str, take_id: str, moment_id: str, *,
         text = (_text(database, take, row["moment_id"], cause, "praise", facts, row["step"])
                 if result["credited"] and cause != ladder.UNCLEAR else "That line sounded steadier.")
         following = {k: row[k] for k in ("text", "support", "step", "did_it_means")}
+    elif result["steadier"] == "cant_tell" and not result["line_found"]:
+        # Leave the last instruction in force if we could not locate the line.
+        following = {k: row[k] for k in ("text", "support", "step", "did_it_means")}
+        text = ladder.PLAIN_RETRY
     else:
         following = _instruction(database, take, cause, facts, row["step"]+1)
         text = following["text"]

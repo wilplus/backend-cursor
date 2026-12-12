@@ -101,9 +101,15 @@ def v2_practice_try(take_id, moment_id):
         prepared = prepare_try(db, user, take_id, str(moment_id), turn, retry)
         if prepared[2]:
             return jsonify(prepared[2]), 200
-        text, heard_ms, transcript = hear_answer_transcription(
-            adapter, audio, user_id=user, take=str(uuid4()),
-            filename=upload.filename or "try.webm", duration_ms=duration)
+        try:
+            text, heard_ms, transcript = hear_answer_transcription(
+                adapter, audio, user_id=user, take=str(uuid4()),
+                filename=upload.filename or "try.webm", duration_ms=duration)
+        except QuestionError as error:
+            if error.code != "NO_WORDS":
+                raise
+            # A valid recording without usable words is still a try.
+            text, heard_ms, transcript = "", duration, {}
         return jsonify(try_line(
             db, user, take_id, str(moment_id), heard=text, words=_words(transcript.get("words")),
             pcm=pcm, turn=turn, retry=retry, prepared=prepared, duration_ms=heard_ms or duration,

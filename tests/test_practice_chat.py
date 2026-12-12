@@ -274,3 +274,20 @@ def test_real_vv_slice_and_replay_before_transcription(chat, monkeypatch):
         practice_chat.prepare_try(db, "u1", TAKE["id"], "m1", turn, "upload")
     json.dumps(db.ladder, allow_nan=False)
     _clean(reply)
+
+
+def test_review_does_not_hide_other_passages_or_change_a_retry(chat, monkeypatch):
+    db, state = chat
+    monkeypatch.setitem(MOMENTS[1], "start_ms", 1000)
+    monkeypatch.setitem(MOMENTS[1], "end_ms", 9000)
+    state["labels"]["m2"] = {"trembling": "yes", "cause": "hard_word",
+                             "fragment_start_ms": 4100, "fragment_end_ms": 4600}
+    moment = practice_chat.moments(db, "u1", TAKE["id"])["moments"][0]
+    assert [part["words"] for part in moment["fragments"]] == ["slowly", "growth came", "then"]
+    turn = practice_chat.practice(db, "u1", TAKE["id"], "m2")["turn"]
+    assert db.ladder[-1]["facts"]["target_line"] == "slowly"
+    state["labels"]["m2"]["cause"] = "searching"
+    neutral = _send(db, turn, words=[])
+    assert neutral["line"] == ladder.PLAIN_RETRY
+    assert db.ladder[-1]["cause"] == "hard_word"
+    assert db.ladder[-1]["payload"]["next"]["did_it_means"] == "slower_and_no_filler"
