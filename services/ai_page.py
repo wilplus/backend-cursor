@@ -15,7 +15,7 @@ import math
 from functools import partial
 from typing import Any
 
-from services import acted_examples, moment_picker_vv, vv_baseline
+from services import acted_examples, cause_picker_vv, moment_picker_vv, vv_baseline
 from services.chats import _rows, _table
 from services.pair_consent import take_holds_training_yes
 from services.parallel import run_in_parallel
@@ -60,11 +60,21 @@ def open_recording(database: Any, recording_id: str) -> dict:
     session = _visible(database, recording_id)
     if not session:
         raise Refusal("NOT_FOUND", None, 404)
-    moments = _ensure_moments(database, session)
-    labels = _latest(database, str(session["id"]))
-    url, duration = _playback(database, session)
-    if not duration:
-        duration = _duration_ms(database, session, moments)
+    # Only after visibility is established. Read independent data together,
+    # then perform any first-open writes on the request thread.
+    take_id = str(session["id"])
+    stored, labels, playback, picked = run_in_parallel(
+        lambda: _moments(database, session),
+        lambda: _latest(database, take_id),
+        lambda: _playback(database, session),
+        lambda: cause_picker_vv.stored_moment_ids(database, take_id),
+    )
+    url, duration = playback
+    moments = stored or _build_moments(database, session, duration)
+    if moments:
+        _keep_causes(database, session, moments, picked)
+    if not duration and _context_ms(session) is None:
+        duration = max((moment["end_ms"] for moment in moments), default=0)
     payload = {
         "id": str(session["id"]),
         "playback": {"url": url, "duration_ms": duration},
@@ -385,24 +395,25 @@ def _moments(database: Any, take: dict) -> list[dict]:
 
 def _ensure_moments(database: Any, take: dict) -> list[dict]:
     """The kept moments, or the first computation when none are kept yet."""
-    stored = _moments(database, take)
-    if stored:
-        _keep_causes(database, take, stored)
-        return stored
-    fresh = _pick(database, take)
+    moments = _moments(database, take) or _build_moments(database, take)
+    if moments:
+        _keep_causes(database, take, moments)
+    return moments
+
+
+def _build_moments(database: Any, take: dict, duration_ms: int | None = None) -> list[dict]:
+    fresh = _pick(database, take, duration_ms)
     if not fresh:
         return []
     _keep_moments(database, take, fresh)
-    kept = _moments(database, take) or fresh
-    _keep_causes(database, take, kept)
-    return kept
+    return _moments(database, take) or fresh
 
 
-def _keep_causes(database: Any, take: dict, moments: list[dict]) -> None:
+def _keep_causes(database: Any, take: dict, moments: list[dict],
+                 picked: set[str] | None = None) -> None:
     """The cause suggestion stays off this page. A miss does not block the label."""
     try:
-        from services.cause_picker_vv import keep_recording
-        keep_recording(database, take, moments)
+        cause_picker_vv.keep_recording(database, take, moments, picked=picked)
     except Exception:
         logger.warning("ai page cause pick was not kept take=%s", take.get("id"), exc_info=True)
 
@@ -456,7 +467,7 @@ def _shifts(database: Any, take: dict, snippets: list[dict]) -> dict[str, dict[s
     return moment_picker_vv._from_library(suites, examples)
 
 
-def _pick(database: Any, take: dict) -> list[dict]:
+def _pick(database: Any, take: dict, duration_ms: int | None = None) -> list[dict]:
     """Every part of a ready recording, shakiest first. The score stays here."""
     snippets = _snippets(database, take)
     shifts = _shifts(database, take, snippets)
@@ -472,7 +483,7 @@ def _pick(database: Any, take: dict) -> list[dict]:
             "shake": _size(shifts.get(str(clip["id"])) or {}),
         })
     if not found:
-        end = _duration_ms(database, take, [])
+        end = duration_ms if duration_ms is not None else _duration_ms(database, take, [])
         found.append({
             "id": "recording", "start_ms": 0, "end_ms": end if end > 0 else 1, "shake": 0.0,
         })
@@ -612,11 +623,12 @@ def _profile_language(database: Any, founder_id: str) -> str:
     return ""
 
 
-def _duration_ms(database: Any, take: dict, moments: list[dict]) -> int:
+def _duration_ms(database: Any, take: dict, moments: list[dict], *, recording: dict | None = None) -> int:
     found = _context_ms(take)
     if found is not None:
         return found
-    recording = _recording(database, take)
+    if recording is None:
+        recording = _recording(database, take)
     try:
         millis = int(float(recording.get("duration") or 0) * 1000)
     except (TypeError, ValueError):
@@ -653,7 +665,7 @@ def _playback(database: Any, take: dict) -> tuple[str | None, int]:
             resolved = None
         if isinstance(resolved, str) and resolved.startswith(("https://", "http://")):
             url = resolved
-    return url, _duration_ms(database, take, [])
+    return url, _duration_ms(database, take, [], recording=recording)
 
 
 def _blind(value: Any) -> None:

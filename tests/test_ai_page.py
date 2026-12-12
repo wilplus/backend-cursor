@@ -499,6 +499,37 @@ def test_a_finished_take_is_counted_before_it_is_opened(monkeypatch):
     assert calls["n"] == 0
 
 
+@pytest.mark.parametrize(("duration", "expected"), [(6.5, 6500), (None, 4500)])
+def test_open_reuses_playback_metadata_and_preserves_blind_labels(duration, expected):
+    reads = []
+    session = {**SESSION, "source": "training_import"}
+    picker = ai_page.cause_picker_vv
+    client = FakeSupabaseClient({
+        ai_page.MOMENTS: [{"moment_id": "m", "start_ms": 2000, "end_ms": 4500}],
+        ai_page.TABLE: [{"moment_id": "m", "trembling": "no", "labeled_at": "2"},
+                        {"moment_id": "m", "trembling": "yes", "cause": "searching", "labeled_at": "1"}],
+        picker.TABLE: [{"moment_id": "m", "spot": "tremble", "rules_version": picker.RULES_VERSION,
+                        "suggestion": "searching"}],
+    })
+
+    def recording(recording_id, *, user_id):
+        reads.append((recording_id, user_id))
+        return {"audio_url": "https://audio.example/take.mp3", "duration": duration}
+
+    db = SimpleNamespace(client=client, v2_get_session_by_id=lambda _: session, get_recording=recording)
+    opened = ai_page.open_recording(db, session["id"])
+    assert reads == [(session["recording_id"], session["user_id"])]
+    assert opened["playback"] == {"url": "https://audio.example/take.mp3", "duration_ms": expected}
+    assert opened["moments"] == [{"id": "m", "start_ms": 2000, "end_ms": 4500,
+                                  "rules": ai_page.RULES, "trembling": "no", "cause": None}]
+    assert not any(c[0] == "upsert" for c in client.tables[picker.TABLE].calls)
+
+    session["intake_context"] = {"archived_at": "2026-12-12"}
+    with pytest.raises(Refusal):
+        ai_page.open_recording(db, session["id"])
+    assert len(reads) == 1
+
+
 def test_a_recording_with_no_windows_is_one_moment(monkeypatch):
     class Database(_Store):
         def get_snippets_by_session(self, *_args, **_kwargs):
