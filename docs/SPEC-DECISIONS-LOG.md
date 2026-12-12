@@ -18731,3 +18731,11 @@ No migration. The rules: [AI voice in practice](https://github.com/wilplus/front
 Private vv-fragment-1 uses mean absolute distance to the same personal steady target in units of personal spread across at least three shared reliable cues. A drop of at least 0.10 counts. Both cutoffs and the quality gates are provisional. Keep the check and instruction with the Take.
 
 No migration. The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
+
+**N798 · Confirm a blind cause and practise the exact fragment** (founder, Cause Picker chat, 12 December 2026). Extends N779, N781, N785 and N793.
+
+1. The Label step starts with no selection. Choose breath/pause, hard word, searching or can't tell. Confirm label saves the answer and fragment immediately, before Rewrite. A failed save keeps the selection for retry. Can't tell skips Rewrite and gives a plain retry. No removes the moment from subsequent practice lists. Skip saves nothing.
+2. On the next read, Practice uses the latest confirmed fragment for playback, its words and coaching. A saved cause overrides the private prediction. Unreviewed moments stay available immediately. Earlier messages stay unchanged.
+3. Add a hard-word detector alongside the existing breath/pause and searching rules. Compare it with blind labels. Keep the original versioned prediction and the correction linked by Take and moment, with the reviewed range. Only eligible examples with a known cause can be used to evaluate a cause. No model training or disclosure of predictions.
+
+The rules: [Speaking Coach build and training plan](SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md), [AI review](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ai-voice-practice.md) and [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
