@@ -18707,3 +18707,17 @@ No migration. No rules page: the removals are listed here, and each pull request
 4. The speaker never sees the cause, the guess or the label (N788 item 3).
 
 No migration. No rules page: N790 holds the chat's rules.
+
+**N794 · A guest's one free recording is at most 3 minutes, not 30 seconds** (founder, the Claude Code chat, 11 December 2026: "make the free recording max 3 min not 30s"). Changes N790 item 10.
+
+1. A guest gets one recording of at most 3 minutes. The server enforces it, as N790 item 10 already requires of the guest limit.
+2. Unchanged: each "Try this line again" stays at most 30 seconds and free, on that one recording without limit, and yearly access after it as N790 items 10 and 11 say.
+
+No migration. No rules page: N790 holds the chat's rules.
+
+**N795 · A person's own chats stay: the list, New chat, rename and archive** (founder, the Claude Code chat, 11 December 2026, after the chat on willpowerlab.com read "Couldn't load your chats" and New chat stopped working: "please make it work as per what described", then "you have my yes" to bringing the routes back). Corrects N792 item 5, which listed `own_chats` among the removed groups; N790 items 2 and 8 need it.
+
+1. `routes/v2/own_chats.py` and `services/own_chats.py` stay, with the frontend's `/api/v2/user/own-chats` routes.
+2. A later deletion pass leaves them in place.
+
+No migration. No rules page: N790 holds the chat's rules.
