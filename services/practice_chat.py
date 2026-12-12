@@ -1,7 +1,7 @@
 """The speaker's limited chat: a Take's moments, Practice, and a try (N790, N793).
 
-The moment picker lists the rows at once, shakiest first; a moment the
-founder marked "no" leaves the list (N793). Practice uses the founder's
+The moment picker lists the rows at once, shakiest first; confirmed steady
+passages remain available for listening (N799). Practice uses the founder's
 cause for the moment when there is one, else the cause picker's guess, and
 the intervention picker's writer words the line (N790 item 4). A founder's
 edit of that draft on dev wins over a fresh draft. A try of at most 30
@@ -36,12 +36,12 @@ def moments(database: Any, user_id: str, take_id: str) -> dict:
     take = _own_take(database, user_id, take_id)
     kept = ai_page._ensure_moments(database, take)
     labels = ai_page._latest(database, str(take["id"]))
-    kept = [moment for moment in kept if (labels.get(moment["id"]) or {}).get("trembling") != "no"]
     snippets, report = ai_page.picker_report(database, take)
     words = _take_words(snippets)
     strength = _strengths(report)
     kept.sort(key=lambda moment: (-strength.get(moment["id"], 0.0), moment["start_ms"], moment["id"]))
     kept = tremble_detector.order(kept, snippets)
+    kept.sort(key=lambda m: (labels.get(m["id"]) or {}).get("trembling") == "no")
     url, duration = ai_page._playback(database, take)
     payload = {
         "take_id": str(take["id"]),
@@ -49,10 +49,13 @@ def moments(database: Any, user_id: str, take_id: str) -> dict:
         "moments": [
             {"id": moment["id"], "start_ms": moment["start_ms"], "end_ms": moment["end_ms"],
              "words": _line_of(words, moment),
-             "fragments": _choices(moment, labels.get(moment["id"]) or {}, words)}
+             "fragments": [] if (labels.get(moment["id"]) or {}).get("trembling") == "no"
+             else _choices(moment, labels.get(moment["id"]) or {}, words)}
             for moment in kept
         ],
     }
+    from services.practice_examples import attach
+    attach(database, take_id, payload["moments"], labels, snippets, strength)
     _speaker_safe(payload)
     return payload
 
