@@ -18722,7 +18722,17 @@ No migration. No rules page: N790 holds the chat's rules.
 
 No migration. No rules page: N790 holds the chat's rules.
 
-**N797 · Confirm a blind cause and practise the exact fragment** (founder, Cause Picker chat, 12 December 2026). Extends N779, N781, N785 and N793.
+**N796 · Rank trembling inside a moment** (founder, 12 December 2026, “let's build that”, after the FCNF0++ and dedicated detector proposal). Extends N793. A moment may contain several fragments. Measure local pitch with FCNF0++ alongside existing voice measures and train a separate detector with eligible Yes and No judgements. Skip and unmarked parts of a Yes are unknown. Keep the moment as the review and practice unit. Use the detector for ranking only after validation on held-out speakers. Preserve the existing order when unavailable. No score or guessed label is shown.
+
+No migration. The rules: [AI voice in practice](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ai-voice-practice.md).
+
+**N797 · Check the instructed fragment on each live try** (founder, 12 December 2026, “Wire the existing VV improvement checker into live practice”). Extends N780, N782, N788, N790 and N793. Keep the moment for context. Pin each instruction and its fragment before a try. Read the matched words and audio with the intervention check. Praise a steadier line, remember the support only when followed too. Missing evidence stays unknown. Unlimited tries of up to thirty seconds. No detector, new provider, baseline contribution or extra audio storage on a try.
+
+Private vv-fragment-1 uses mean absolute distance to the same personal steady target in units of personal spread across at least three shared reliable cues. A drop of at least 0.10 counts. Both cutoffs and the quality gates are provisional. Keep the check and instruction with the Take.
+
+No migration. The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
+
+**N798 · Confirm a blind cause and practise the exact fragment** (founder, Cause Picker chat, 12 December 2026). Extends N779, N781, N785 and N793.
 
 1. The Label step starts with no selection. Choose breath/pause, hard word, searching or can't tell. Confirm label saves the answer and fragment immediately, before Rewrite. A failed save keeps the selection for retry. Can't tell skips Rewrite and gives a plain retry. No removes the moment from subsequent practice lists. Skip saves nothing.
 2. On the next read, Practice uses the latest confirmed fragment for playback, its words and coaching. A saved cause overrides the private prediction. Unreviewed moments stay available immediately. Earlier messages stay unchanged.

@@ -1,0 +1,5 @@
+# Optional Linux CPU dependencies for the detector worker and offline trainer.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.8.0+cpu
+torchaudio==2.8.0+cpu
+penn==1.0.0
