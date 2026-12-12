@@ -8,6 +8,8 @@ from bisect import bisect_right
 from datetime import datetime, timezone
 from typing import Any
 
+import logging
+
 import httpx
 
 from services import acted_examples, moment_picker_vv, real_take_interventions, speaking_patterns, voice_feedback_features, vv_baseline
@@ -19,6 +21,8 @@ from services.project_deletion import ProjectDeletionService
 from services.refusal import Refusal
 from services.audio_ref_resolver import resolve_playable_ref
 from services.processing_authorization import ProcessingAuthorizationError, ProcessingAuthorizationService
+
+logger = logging.getLogger(__name__)
 
 TABLE = "real_take_reviews"
 PAGE = 24
@@ -130,20 +134,15 @@ def _attempt_principals(database, recording_ids):
                 if recording_id and principal and recording_id not in found:
                     found[recording_id] = str(principal)
     except Exception:
+        logger.warning("take acquirers unreadable", exc_info=True)
         return None
     return found
 
 
-def _acquirer(auth, attempts, resolved, principal, user_id, recording_id):
+def _acquirer(auth, attempts, principal, user_id, recording_id):
     """The Take's acquirer. A read that already happened is not repeated."""
-    if attempts is not None and recording_id in attempts:
+    if attempts and recording_id in attempts:
         return attempts[recording_id]
-    if attempts is not None:
-        key = (principal, user_id)
-        if key not in resolved:
-            resolved[key] = auth.resolve_acquisition_principal(
-                principal, user_id=user_id, recording_id=recording_id, attempt_checked=True)
-        return resolved[key]
     return auth.resolve_acquisition_principal(
         principal, user_id=user_id, recording_id=recording_id)
 
@@ -162,7 +161,6 @@ def _eligible(database, rows):
     authorities = {}
     grants, owners, allowed = {}, {}, []
     attempts = _attempt_principals(database, [take.get("recording_id") for take in rows])
-    resolved = {}
     for take in rows:
         arc = str(take.get("arc_id") or "")
         if not arc or arc in excluded or not take.get("user_id") or not take.get("recording_id"):
@@ -182,7 +180,7 @@ def _eligible(database, rows):
         try:
             recording_id = str(take["recording_id"])
             user_id = str(take["user_id"])
-            acquirer = _acquirer(auth, attempts, resolved, principal, user_id, recording_id)
+            acquirer = _acquirer(auth, attempts, principal, user_id, recording_id)
             if acquirer != principal:
                 continue
             if principal not in authorities:
