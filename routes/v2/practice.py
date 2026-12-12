@@ -7,6 +7,7 @@ toward the yearly hours (N790 item 11).
 from __future__ import annotations
 
 import logging
+from hashlib import sha256
 from uuid import uuid4
 
 from flask import jsonify, request
@@ -47,13 +48,19 @@ def v2_practice_moments(take_id):
 @require_auth
 def v2_practice_moment(take_id, moment_id):
     from services.practice_chat import practice
+    from routes.v2.voice_notebook import _adapter
+    from services.processing_authorization import ProcessingAuthorizationError
 
     if not _is_valid_uuid(take_id):
         return jsonify({"code": "NOT_FOUND"}), 404
     try:
+        adapter = _adapter(str(request.user_id))
+        adapter.authorization.require_current(adapter.coordinates.acquisition_principal_id, operation="recording")
         return jsonify(practice(db, str(request.user_id), take_id, str(moment_id))), 200
     except Refusal as error:
         return _refused(error)
+    except ProcessingAuthorizationError as error:
+        return jsonify({"code": error.code}), error.status
 
 
 @v2_bp.route(_ROOT + "/moments/<moment_id>/try", methods=["POST"])
@@ -62,9 +69,9 @@ def v2_practice_moment(take_id, moment_id):
 @require_auth
 def v2_practice_try(take_id, moment_id):
     from routes.v2.voice_notebook import _adapter
-    from services.chat_voice_attempt import _measure, _words
-    from services.content_language import resolve_content_language
-    from services.practice_chat import TRY_MAX_MS, try_line
+    from services.chat_voice_attempt import _words
+    from services.audio_metrics import decode_audio_to_pcm
+    from services.practice_chat import TRY_MAX_MS, try_line, prepare_try
     from services.processing_authorization import ProcessingAuthorizationError
     from services.will_question import QuestionError, hear_answer_transcription
 
@@ -84,14 +91,28 @@ def v2_practice_try(take_id, moment_id):
         audio = upload.read()
         adapter = _adapter(user)
         adapter.authorization.require_current(adapter.coordinates.acquisition_principal_id, operation="recording")
-        text, heard_ms, transcript = hear_answer_transcription(
-            adapter, audio, user_id=user, take=str(uuid4()),
-            filename=upload.filename or "try.webm", duration_ms=duration)
-        language = resolve_content_language(recording_language=transcript.get("language"), typed_message=text)
-        suite = (_measure(audio, text, language=language, suite=True) or {}).get("vv")
+        pcm = decode_audio_to_pcm(audio, max_seconds=31)
+        if pcm is None:
+            return jsonify({"code": "INVALID_AUDIO"}), 400
+        if len(pcm) > 16000 * 30:
+            return jsonify({"code": "TRY_TOO_LONG"}), 413
+        turn = request.form.get("turn", "")
+        retry = sha256(take_id.encode() + audio).hexdigest()
+        prepared = prepare_try(db, user, take_id, str(moment_id), turn, retry)
+        if prepared[2]:
+            return jsonify(prepared[2]), 200
+        try:
+            text, heard_ms, transcript = hear_answer_transcription(
+                adapter, audio, user_id=user, take=str(uuid4()),
+                filename=upload.filename or "try.webm", duration_ms=duration)
+        except QuestionError as error:
+            if error.code != "NO_WORDS":
+                raise
+            # A valid recording without usable words is still a try.
+            text, heard_ms, transcript = "", duration, {}
         return jsonify(try_line(
             db, user, take_id, str(moment_id), heard=text, words=_words(transcript.get("words")),
-            suite=suite, duration_ms=heard_ms or duration,
+            pcm=pcm, turn=turn, retry=retry, prepared=prepared, duration_ms=heard_ms or duration,
         )), 200
     except Refusal as error:
         return _refused(error)

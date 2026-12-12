@@ -16,6 +16,8 @@ PROVES: test_moments_come_shakiest_first_and_a_founder_no_is_gone,
     test_chat_rows_do_not_move_the_per_take_ladder.
 """
 import json
+import numpy as np
+from services import practice_vv as vv
 
 import pytest
 
@@ -73,8 +75,6 @@ def chat(monkeypatch):
 
     def report(_db, _take, extra=None):
         found = {clip: {"score": value} for clip, value in state["scores"].items()}
-        if extra and "try" in state:
-            found[practice_chat.TRY_CLIP] = {"score": state["try"]}
         return [{"id": "s", "words": WORDS}], {"suggestions": found}
 
     monkeypatch.setattr(ai_page, "_ensure_moments", lambda *_a: [dict(m) for m in MOMENTS])
@@ -111,37 +111,83 @@ def test_practice_uses_the_founders_edit_and_carries_no_cause(chat):
     _clean(payload)
 
 
-def test_a_steadier_try_earns_praise_and_feeds_memory(chat):
-    database, state = chat
-    practice_chat.practice(database, "u1", TAKE["id"], "m2")
-    state["try"] = 0.1
-    payload = practice_chat.try_line(database, "u1", TAKE["id"], "m2", heard="slowly",
-                                     words=[], suite={"version": 1}, duration_ms=4000)
-    assert payload["heard"] == "slowly"
-    assert payload["line"]
-    assert [row["decision"] for row in state["remembered"]] == ["praise"]
+def _ready(chat, monkeypatch, mid="m2"):
+    db, state = chat
+    values = dict.fromkeys(vv.vv_baseline.TREMBLE_CUES, 1.)
+    state["labels"][mid] = {"trembling": "yes", "cause": "hard_word"}
+    monkeypatch.setattr(vv, "snapshot", lambda *_: {
+        "original": values, "reason": None, "normal": {}, "before": {"word": "slowly", "syllable_seconds": .2},
+        "reference": {"spread": values, "target": dict.fromkeys(values, 0.)}})
+    monkeypatch.setattr(vv, "cues", lambda pcm, a, b: (dict.fromkeys(values, float(pcm[round(a*16000)])), None))
+    return practice_chat.practice(db, "u1", TAKE["id"], mid)["turn"]
+
+
+def _send(db, turn, retry="r", end=.7, value=0., words=None, mid="m2"):
+    return practice_chat.try_line(db, "u1", TAKE["id"], mid, heard="slowly", turn=turn, retry=retry,
+        words=[{"word": "slowly", "start": .1, "end": end}] if words is None else words,
+        pcm=np.full(160000, value, dtype="float32"), duration_ms=10000)
+
+
+def test_a_steadier_try_earns_praise_and_feeds_memory(chat, monkeypatch):
+    db, state = chat
+    turn = _ready(chat, monkeypatch)
+    state["labels"]["m2"] = {"trembling": "no"}
+    payload = _send(db, turn)
+    assert _send(db, turn) == payload
+    assert len(state["remembered"]) == 1
+    assert state["remembered"][0]["decision"] == "praise"
+    assert set(payload) == {"moment_id", "heard", "line", "turn"}
     _clean(payload)
 
 
-def test_a_try_that_is_not_steadier_gets_the_next_line(chat):
-    database, state = chat
-    first = practice_chat.practice(database, "u1", TAKE["id"], "m1")["line"]
-    state["try"] = 0.39
-    for _ in range(4):
-        payload = practice_chat.try_line(database, "u1", TAKE["id"], "m1", heard="growth came",
-                                         words=[], suite={"version": 1}, duration_ms=3000)
+def test_a_try_that_is_not_steadier_gets_the_next_line(chat, monkeypatch):
+    db, state = chat
+    turn = _ready(chat, monkeypatch)
+    for n in range(5):
+        payload = _send(db, turn, str(n), value=1.)
         assert payload["line"]
+        assert db.ladder[-1]["did_it"] == "yes" and db.ladder[-1]["steadier"] == "no"
         _clean(payload)
-    supports = [row for row in database.ladder if row["kind"] == "support"]
-    assert len(supports) == 5 and supports[0]["text"] == first
-    assert state["remembered"] == []
+        turn = payload["turn"]
+    assert not state["remembered"]
+
+
+def test_praise_without_credit_and_missing_evidence(chat, monkeypatch):
+    db, state = chat
+    turn = _ready(chat, monkeypatch)
+    assert "steadier" in _send(db, turn, end=.3)["line"]
+    assert db.ladder[-1]["decision"] == "no_credit"
+    _send(db, turn, "missing", words=[])
+    assert db.ladder[-1]["steadier"] == db.ladder[-1]["did_it"] == "cant_tell"
+    assert not state["remembered"]
+
+
+def test_three_fragments_match_only_target(chat, monkeypatch):
+    db, state = chat
+    monkeypatch.setitem(MOMENTS[1], "start_ms", 1000)
+    monkeypatch.setitem(MOMENTS[1], "end_ms", 9000)
+    monkeypatch.setitem(MOMENTS[1], "fragments", [
+        {"fragment_start_ms": a, "fragment_end_ms": b, "suggestion": "hard_word"}
+        for a,b in [(1100,2000),(4100,4600),(7200,7500)]])
+    mid = "m2~4100-4600"
+    _ready(chat, monkeypatch)
+    turn = practice_chat.practice(db, "u1", TAKE["id"], mid)["turn"]
+    pcm = np.zeros(160000, dtype="float32")
+    pcm[64000:75000] = 1
+    practice_chat.try_line(db, "u1", TAKE["id"], mid, heard="all", turn=turn, retry="full",
+                           words=WORDS, pcm=pcm, duration_ms=10000)
+    full = db.ladder[-1]
+    _send(db, turn, "part", end=.6, value=1., mid=mid)
+    assert full["steadier"] == db.ladder[-1]["steadier"] == "no"
+    assert full["payload"]["distance"] == db.ladder[-1]["payload"]["distance"]
+    assert not state["remembered"]
 
 
 def test_a_try_over_thirty_seconds_is_refused(chat):
     database, _ = chat
     with pytest.raises(Refusal) as refused:
         practice_chat.try_line(database, "u1", TAKE["id"], "m1", heard="x", words=[],
-                               suite=None, duration_ms=30001)
+                               pcm=None, turn="", retry="", duration_ms=30001)
     assert refused.value.status == 413
 
 
@@ -159,3 +205,89 @@ def test_chat_rows_do_not_move_the_per_take_ladder(chat):
     database, _ = chat
     practice_chat.practice(database, "u1", TAKE["id"], "m1")
     assert database.ladder and ladder.replay(database.ladder) == {}
+
+
+def test_shared_reference_and_degraded_recordings():
+    raw = dict.fromkeys(vv.vv_baseline.TREMBLE_CUES, 4.)
+    ref = {"target": dict.fromkeys(raw, 2.), "spread": dict.fromkeys(raw, 2.)}
+    after = dict.fromkeys(raw, 3.)
+    after["pitch_mean_st"] = None
+    ref["spread"]["shimmer_local"] = 0
+    score = vv.distances(raw, after, ref)
+    assert score["before"] == 1 and score["after"] == .5 and len(score["keys"]) == 3
+    assert vv.distances(raw, after, None) is None
+    after["hnr_db"] = float("nan")
+    assert vv.distances(raw, after, ref) is None
+    assert vv.cues(np.ones(16000), 0, 1)[1] == "clipped"
+    assert vv.cues(np.ones(16000), 0, .1)[1] == "short"
+    assert vv.align(WORDS + WORDS, ["slowly"]) is None
+
+
+@pytest.mark.parametrize("rule,line,draft,spoken,silence,expected", [
+    ("pause_before_target", "we grow", "", "today we grow", True, "yes"),
+    ("pause_before_target", "we grow", "", "today we grow", False, "no"),
+    ("split_with_sentence_end", "today we grow", "Today. We grow.", "today we grow", True, "yes"),
+    ("split_with_sentence_end", "today we grow", "Today. We grow.", "today we grow", False, "no"),
+    ("new_word_in_old_out", "we accelerate", "we hurry", "we hurry", False, "yes"),
+    ("new_word_in_old_out", "we accelerate", "we hurry", "we accelerate", False, "no"),
+    ("hesitation_within_usual", "we grow", "", "today we grow", True, "yes"),
+])
+def test_instruction_independent_of_missing_reference(monkeypatch, rule, line, draft, spoken, silence, expected):
+    normal = {"mid_sentence_gap": {"middle": .6 if "hesitation" in rule else .25, "n": 10}}
+    row = {"facts": {"target_line": line, "left": 0, "right": 0, "old_word": "accelerate",
+                     "easier_word": "hurry"}, "text": draft or "Try that line again", "did_it_means": rule,
+           "support": "rephrase" if draft else "coaching",
+           "payload": {"original": {}, "reference": None, "reason": None, "normal": normal, "before": {}}}
+    pcm = np.full(48000, .2, dtype="float32")
+    if silence:
+        pcm[8000:16000] = 0
+    words = [{"word": token, "start": i, "end": i+.5} for i, token in enumerate(spoken.split())]
+    monkeypatch.setattr(vv, "cues", lambda *_: ({}, None))
+    result, _ = vv.evaluate(row, words, pcm)
+    assert result["did_it"] == expected
+    assert result["steadier"] == "cant_tell" and not result["credited"]
+
+
+def test_real_vv_slice_and_replay_before_transcription(chat, monkeypatch):
+    db, state = chat
+    # Controlled audio, with no picker or network. A different pitch moves toward the same reference.
+    def tone(hz, seconds):
+        return (.15 * np.sin(np.arange(int(16000*seconds))*2*np.pi*hz/16000)).astype("float32")
+    state["labels"]["m2"] = {"trembling": "yes", "cause": "hard_word"}
+    monkeypatch.setattr(ai_page, "_recording", lambda *_: {"storage_path": "test"})
+    monkeypatch.setattr(vv.vv_suite, "_recording_pcm", lambda _: tone(230, 6))
+    monkeypatch.setattr(vv.vv_baseline, "usual", lambda *a, **k: None)
+    retry = tone(175, 1)
+    target, reason = vv.cues(retry, .1, .9)
+    assert not reason
+    monkeypatch.setattr(vv.vv_baseline, "tremble_reference",
+                        lambda *_: {"target": target, "spread": dict.fromkeys(target, 1.)})
+    monkeypatch.setattr(ai_page, "picker_report", lambda *_: pytest.fail("ran the picker"))
+    turn = practice_chat.practice(db, "u1", TAKE["id"], "m2")["turn"]
+    ready = practice_chat.prepare_try(db, "u1", TAKE["id"], "m2", turn, "upload")
+    reply = practice_chat.try_line(db, "u1", TAKE["id"], "m2", heard="slowly", turn=turn,
+        retry="upload", pcm=retry, duration_ms=1000, prepared=ready,
+        words=[{"word": "slowly", "start": .1, "end": .9}])
+    assert len(state["remembered"]) == 1
+    assert practice_chat.prepare_try(db, "u1", TAKE["id"], "m2", turn, "upload")[2] == reply
+    with pytest.raises(Refusal):
+        practice_chat.prepare_try(db, "u1", TAKE["id"], "m1", turn, "upload")
+    json.dumps(db.ladder, allow_nan=False)
+    _clean(reply)
+
+
+def test_review_does_not_hide_other_passages_or_change_a_retry(chat, monkeypatch):
+    db, state = chat
+    monkeypatch.setitem(MOMENTS[1], "start_ms", 1000)
+    monkeypatch.setitem(MOMENTS[1], "end_ms", 9000)
+    state["labels"]["m2"] = {"trembling": "yes", "cause": "hard_word",
+                             "fragment_start_ms": 4100, "fragment_end_ms": 4600}
+    moment = practice_chat.moments(db, "u1", TAKE["id"])["moments"][0]
+    assert [part["words"] for part in moment["fragments"]] == ["slowly", "growth came", "then"]
+    turn = practice_chat.practice(db, "u1", TAKE["id"], "m2")["turn"]
+    assert db.ladder[-1]["facts"]["target_line"] == "slowly"
+    state["labels"]["m2"]["cause"] = "searching"
+    neutral = _send(db, turn, words=[])
+    assert neutral["line"] == ladder.PLAIN_RETRY
+    assert db.ladder[-1]["cause"] == "hard_word"
+    assert db.ladder[-1]["payload"]["next"]["did_it_means"] == "slower_and_no_filler"
