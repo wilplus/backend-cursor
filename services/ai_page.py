@@ -1,9 +1,12 @@
-"""The AI page: real recordings, the moment picker's trembling moments, and
-the founder's labels.
+"""The AI page: real recordings, every moment of each ranked shakiest first,
+and the founder's labels.
 
 A Take is listed when the Waiting Room would accept it and its speaker holds
-the training yes. An upload is listed once its analysis is ready. The moments
-are kept the first time a recording is opened, and every later read uses those.
+the training yes. An upload is listed once its analysis is ready. Every piece
+of a recording is a moment, so a recording with speech is never empty (N793).
+The moments are kept the first time the list or the recording reads them, and
+every later read uses those; the order, shakiest first, is read each time from
+the tremble check's cues against the recording's own spread.
 The page never receives a score, a pattern, or a suggested cause. Skip writes
 nothing. No ends the moment. Yes keeps the fragment and the cause. A changed
 answer is a new row; the newest wins.
@@ -11,6 +14,8 @@ answer is a new row; the newest wins.
 from __future__ import annotations
 
 import logging
+import math
+from statistics import median, pstdev
 from typing import Any
 
 from services import acted_examples, moment_picker_vv, vv_baseline
@@ -25,6 +30,14 @@ logger = logging.getLogger(__name__)
 
 TABLE = "ai_page_labels"
 MOMENTS = "ai_page_moments"
+#: Every piece of a recording is a moment, ranked shakiest first (N793).
+RANK_RULES = "tremble-rank-1"
+#: The tremble check's cues, which way is shakier, and the usual size of one
+#: step of each. Loudness is left out: louder or softer can be either.
+_TREMBLE = {
+    "jitter_local": (1.0, 0.005), "shimmer_local": (1.0, 0.02),
+    "hnr_db": (-1.0, 3.0), "pitch_mean_st": (1.0, 2.0),
+}
 _CAUSE = {
     "breath/pause": "breath_and_pause",
     "hard word": "hard_word",
@@ -177,6 +190,8 @@ def _ready_uploads(database: Any) -> list[dict]:
 
 def _counted(database: Any, take: dict, source: str, title: str) -> dict:
     moments = _moments(database, take)
+    if not any(moment["rules"] == RANK_RULES for moment in moments):
+        moments = _keep_all(database, take, moments)
     labels = _latest(database, str(take["id"]))
     return {
         "id": str(take["id"]),
@@ -218,10 +233,10 @@ def _visible(database: Any, recording_id: str) -> dict | None:
 
 
 def _moments(database: Any, take: dict) -> list[dict]:
-    """Moments already kept for this recording. The list never computes them."""
+    """Moments already kept for this recording, one per piece (the newest rules win)."""
     rows = _rows(_table(database, MOMENTS).select(
         "moment_id,start_ms,end_ms,rules_version").eq("take_id", str(take["id"])))
-    found = []
+    found: list[dict[str, Any]] = []
     for row in rows:
         moment_id = str(row.get("moment_id") or "")
         if not moment_id:
@@ -232,23 +247,71 @@ def _moments(database: Any, take: dict) -> list[dict]:
             "end_ms": int(row["end_ms"]),
             "rules": str(row.get("rules_version") or moment_picker_vv.RULES_VERSION),
         })
-    found.sort(key=lambda moment: (moment["start_ms"], moment["id"]))
-    return found
+    found.sort(key=lambda moment: (moment["rules"] != RANK_RULES, moment["start_ms"], moment["id"]))
+    unique: dict[str, dict[str, Any]] = {}
+    for moment in found:
+        unique.setdefault(str(moment["id"]), moment)
+    return sorted(unique.values(), key=lambda moment: (moment["start_ms"], moment["id"]))
+
+
+def _keep_all(database: Any, take: dict, stored: list[dict]) -> list[dict]:
+    """Every piece kept once as a moment. Kept rows and their labels stay."""
+    try:
+        fresh = _pick(database, take)
+        if fresh:
+            _keep_moments(database, take, fresh)
+            return _moments(database, take) or fresh
+    except Exception:
+        logger.warning("ai page moments were not kept take=%s", take.get("id"), exc_info=True)
+    return stored
 
 
 def _ensure_moments(database: Any, take: dict) -> list[dict]:
-    """The kept moments, or the first computation when none are kept yet."""
+    """Every piece of the recording, shakiest first. Kept the first time."""
     stored = _moments(database, take)
-    if stored:
-        _keep_causes(database, take, stored)
-        return stored
-    fresh = _pick(database, take)
-    if not fresh:
+    if not any(moment["rules"] == RANK_RULES for moment in stored):
+        stored = _keep_all(database, take, stored)
+    if not stored:
         return []
-    _keep_moments(database, take, fresh)
-    kept = _moments(database, take) or fresh
-    _keep_causes(database, take, kept)
-    return kept
+    _keep_causes(database, take, stored)
+    return ranked(_snippets(database, take), stored)
+
+
+def ranked(snippets: list[dict], moments: list[dict]) -> list[dict]:
+    """Shakiest first, steadiest last, unmeasured after them; time breaks ties.
+
+    Each piece's tremble cues are read against this recording's own spread,
+    so the order is within the file. The score never leaves the server."""
+    cues = {str(snippet.get("id")): _tremble_cues(snippet) for snippet in snippets}
+    spread: dict[str, float] = {}
+    middle: dict[str, float] = {}
+    for key, (_sign, scale) in _TREMBLE.items():
+        values = [found[key] for found in cues.values() if key in found]
+        if values:
+            middle[key] = float(median(values))
+            spread[key] = max(pstdev(values) if len(values) > 1 else 0.0, scale * 0.5)
+
+    def shake(moment: dict) -> float | None:
+        heard = cues.get(moment["id"]) or {}
+        steps = [_TREMBLE[key][0] * (heard[key] - middle[key]) / spread[key]
+                 for key in heard if key in spread]
+        return sum(steps) / len(steps) if steps else None
+
+    scored = [(shake(moment), moment) for moment in moments]
+    scored.sort(key=lambda pair: (pair[0] is None, -(pair[0] or 0.0),
+                                  pair[1]["start_ms"], pair[1]["id"]))
+    return [moment for _score, moment in scored]
+
+
+def _tremble_cues(snippet: dict) -> dict[str, float]:
+    metrics = snippet.get("metrics")
+    suite = metrics.get("vv") if isinstance(metrics, dict) else None
+    vocal = suite.get("vocal") if isinstance(suite, dict) else None
+    if not isinstance(vocal, dict):
+        return {}
+    return {key: float(vocal[key]) for key in _TREMBLE
+            if isinstance(vocal.get(key), (int, float)) and not isinstance(vocal.get(key), bool)
+            and math.isfinite(vocal[key])}
 
 
 def _keep_causes(database: Any, take: dict, moments: list[dict]) -> None:
@@ -276,23 +339,14 @@ def _keep_moments(database: Any, take: dict, moments: list[dict]) -> None:
 
 
 def _pick(database: Any, take: dict) -> list[dict]:
-    """Trembling moments in time order. The picker's score stays here."""
-    snippets, report = picker_report(database, take)
+    """Every piece of the recording that has a time window is a moment."""
     found = []
-    raw_suggestions = report.get("suggestions")
-    suggested = raw_suggestions if isinstance(raw_suggestions, dict) else {}
-    for clip in snippets:
-        if str(clip.get("id")) not in suggested:
-            continue
+    for clip in _snippets(database, take):
         window = _snippet_window(clip)
         if not window:
             continue
-        found.append({
-            "id": str(clip["id"]),
-            "start_ms": window[0],
-            "end_ms": window[1],
-            "rules": str(report.get("rules") or moment_picker_vv.RULES_VERSION),
-        })
+        found.append({"id": str(clip["id"]), "start_ms": window[0], "end_ms": window[1],
+                      "rules": RANK_RULES})
     found.sort(key=lambda moment: (moment["start_ms"], moment["id"]))
     return found
 
