@@ -64,7 +64,8 @@ def snapshot(db, take, facts, words):
     start, end = facts["start_ms"] / 1000, facts["end_ms"] / 1000
     original, reason = cues(pcm, start, end)
     spot = {"start": start, "end": end}
-    measured = cause_picker_vv.measure(spot, words, speaker_normal._pauses(pcm), spot=spot)
+    measured = cause_picker_vv.measure(spot, words, speaker_normal._pauses(pcm), spot=spot,
+                                      language=cause_picker_vv._language(take))
     normal, reference = {}, None
     try:
         reference = vv_baseline.tremble_reference(db, uid, tid)

@@ -13,6 +13,8 @@ OUTCOME
   O5  The steady reference keeps measures and no cause. A second keep does
       not write another row.
   O6  A cause, a kind and a measure never reach a speaker.
+  O7  Hard word needs unusually slow syllables and a separate word clue.
+      An uploaded recording uses only that recording as its reference.
 PROVES   O1 -> test_a_short_gap_and_a_long_stretch_suggest_breath_and_pause
          O2 -> test_fillers_a_mid_sentence_pause_and_leaving_the_plan_suggest_searching,
                test_a_first_take_with_fillers_above_usual_suggests_searching
@@ -21,6 +23,8 @@ PROVES   O1 -> test_a_short_gap_and_a_long_stretch_suggest_breath_and_pause
                test_fewer_than_five_samples_pull_nothing
          O5 -> test_the_steady_reference_keeps_measures_and_no_cause
          O6 -> test_a_cause_never_reaches_a_speaker
+         O7 -> test_hard_word_needs_timing_and_a_clue,
+               test_import_uses_its_own_speech_and_persists_the_winning_word
 WHY      N781. The cause stays internal. The founder sets the cutoffs from
          blind labels. Whisper still drops Polish fillers; that is not fixed
          here.
@@ -178,6 +182,9 @@ class _Picks:
     def get_take_steady_pick(self, _take_id):
         return self.pick
 
+    def list_ai_page_cause_picks(self, take_id):
+        return [row for row in self.rows if row["take_id"] == take_id]
+
     def insert_ai_page_cause_pick(self, row):
         key = (row["take_id"], row["moment_id"], row["spot"], row["rules_version"])
         if any((item["take_id"], item["moment_id"], item["spot"], item["rules_version"]) == key
@@ -185,6 +192,70 @@ class _Picks:
             return False
         self.rows.append(row)
         return True
+
+
+def test_hard_word_needs_timing_and_a_clue():
+    window = {"start": 2, "end": 6}
+    words = [{"word": "international", "start": 2, "end": 3.8},
+             {"word": "trade", "start": 3.9, "end": 4.1}]
+    spot = {"syllable_times": [{"time": 1.89, "seconds": .01}, {"time": 2, "seconds": .36}]}
+    measured = measure(window, words, spot=spot)
+    assert measured["hard_word"]["word"] == "international"
+    assert measured["hard_word"]["syllable_seconds"] == .36
+    slot = {"rank": .96, "n": 8, "middle": .18, "spread": .06}
+    normal = {"syllable_time": slot}
+    pick = suggest(window, measured, normal, 2, "")
+    assert pick["suggestion"] == "hard_word"
+    assert pick["kind"] is None and pick["pulled"] == ["syllable_time", "long"]
+    for changed in ({"n": 4}, {"rank": .89}, {"middle": .34}, {"spread": None}):
+        assert suggest(window, measured, {"syllable_time": {**slot, **changed}}, 2, "")["suggestion"] is None
+    assert suggest(window, measure(window, words[1:]), normal, 2, "")["suggestion"] is None
+    assert suggest(window, measured, {}, 2, "")["suggestion"] is None
+    stronger = suggest(window, measured, {**normal, **_normal(stretch_seconds=1)}, 2, "")
+    assert stronger["suggestion"] == "breath_and_pause" and stronger["also_heard"] == ["hard_word"]
+
+
+def test_import_uses_its_own_speech_and_persists_the_winning_word(monkeypatch):
+    store = _Picks()
+    store.pick = None
+    monkeypatch.setattr(cause, "read_normal", lambda *_a, **_kw: pytest.fail("uploader baseline"))
+    take = {"id": "import", "user_id": "uploader", "source": "training_import"}
+    words = [{"word": "go", "start": i * .3, "end": i * .3 + .15} for i in range(7)]
+    words.append({"word": "international", "start": 3, "end": 5})
+    moments = [{"id": "m", "start_ms": 3000, "end_ms": 5000}]
+    keep(store, take, moments, words)
+    assert store.rows[0]["suggestion"] is None and store.rows[0]["kind"] is None
+    assert store.rows[0]["measures"]["hard_word"]["selected"] is True
+    assert cause.prediction(store, "import", "m") == "hard_word"
+    assert cause.for_training(store, "import")[0]["suggestion"] == "hard_word"
+    with pytest.raises(Refusal):
+        guard({"nested": [store.rows[0]["measures"]]})
+
+
+def test_current_abstention_beats_old_answer_in_either_order():
+    store = _Picks()
+    base = {"take_id": "t", "moment_id": "m", "spot": "tremble"}
+    store.rows.append({**base, "rules_version": cause.PREVIOUS_VERSION, "suggestion": "searching"})
+    assert cause.prediction(store, "t", "m") == "searching"
+    store.rows.append({**base, "rules_version": RULES_VERSION, "suggestion": None})
+    assert cause.prediction(store, "t", "m") is None
+    store.rows.reverse()
+    assert cause.prediction(store, "t", "m") is None
+
+
+def test_capture_passes_private_pick_to_the_intervention_only(monkeypatch):
+    from types import SimpleNamespace
+    from services import intervention_picker_vv as ladder
+
+    store = _Picks()
+    store.rows.append({"take_id": "t", "moment_id": "m", "spot": "tremble", "rules_version": RULES_VERSION,
+                       "suggestion": None, "measures": {"hard_word": {"selected": True}}})
+    received = []
+    monkeypatch.setattr(ladder, "settle", lambda _db, **kw: received.extend(kw["trembles"]))
+    clips = [{"id": "m", "start_offset_ms": 300, "duration_ms": 1200}]
+    ladder.keep_capture(store, SimpleNamespace(session_id="t", user_id="u"), [], clips, {"m"}, "en")
+    assert received[0]["suggestion"] == "hard_word"
+    assert "suggestion" not in clips[0]
 
 
 def test_the_steady_reference_keeps_measures_and_no_cause(monkeypatch):

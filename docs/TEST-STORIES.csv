@@ -369,7 +369,8 @@ Erasing a Take reaches the labels. A changed answer is a new row.
 A labeled moment stays after the speaker's baseline changes.
 Three measured parts open shakiest first, with no score, pattern or cause.
 A finished Take is counted before anyone opens it.
-The list counts every recording in one read.",": test_confirm_keeps_one_row, test_no_keeps_a_no_row, test_skip_keeps_nothing,
+The list counts every recording in one read.
+A private comparison pairs an eligible blind correction only with an earlier prediction.",": test_confirm_keeps_one_row, test_no_keeps_a_no_row, test_skip_keeps_nothing,
 test_a_changed_answer_is_a_new_row_and_the_newest_wins,
 test_the_review_payload_carries_no_measure_and_no_suggestion,
 test_labels_and_moments_survive_a_baseline_change,
@@ -378,6 +379,7 @@ test_a_finished_take_is_counted_before_it_is_opened,
 test_a_recording_with_no_windows_is_one_moment,
 test_a_miss_while_keeping_moments_does_not_stop_the_take,
 test_the_list_counts_every_recording_in_one_read,
+test_private_evaluation_uses_the_latest_blind_label_and_original_guess,
 test_erasing_a_take_reaches_its_labels.",
 tests/test_an_attempt_after_the_third_saves_postgres.py,Story,"As a speaker practising, I want my 4th and 10th tries saved like my 1st, so that practice never silently stops recording.","O1  Through the app's writer (DatabaseService.
 insert_confident_voice_practice_attempt), attempts 1, 2, 3, 4 and 10
@@ -580,14 +582,18 @@ O4  When nothing passes, there is no suggestion. Fewer than five samples
 pulls nothing.
 O5  The steady reference keeps measures and no cause. A second keep does
 not write another row.
-O6  A cause, a kind and a measure never reach a speaker.","O1 -> test_a_short_gap_and_a_long_stretch_suggest_breath_and_pause
+O6  A cause, a kind and a measure never reach a speaker.
+O7  Hard word needs unusually slow syllables and a separate word clue.
+An uploaded recording uses only that recording as its reference.","O1 -> test_a_short_gap_and_a_long_stretch_suggest_breath_and_pause
 O2 -> test_fillers_a_mid_sentence_pause_and_leaving_the_plan_suggest_searching,
 test_a_first_take_with_fillers_above_usual_suggests_searching
 O3 -> test_the_same_gap_is_read_against_each_speakers_usual
 O4 -> test_nothing_passes_means_no_suggestion,
 test_fewer_than_five_samples_pull_nothing
 O5 -> test_the_steady_reference_keeps_measures_and_no_cause
-O6 -> test_a_cause_never_reaches_a_speaker",N781. The cause stays internal. The founder sets the cutoffs from blind labels. Whisper still drops Polish fillers; that is not fixed here.
+O6 -> test_a_cause_never_reaches_a_speaker
+O7 -> test_hard_word_needs_timing_and_a_clue,
+test_import_uses_its_own_speech_and_persists_the_winning_word",N781. The cause stays internal. The founder sets the cutoffs from blind labels. Whisper still drops Polish fillers; that is not fixed here.
 tests/test_chat_answers.py,Story,"As a speaker talking to Will in the Lounge, I want answers that use what I already told him and take me straight to the right form or page, and a chat as private as any other AI chat, so that the chat helps me get to my next Take.","O1  JSON and form posts carry the same turn (trimmed question, deck
 context, history only as a list) to the answer.
 O2  A visitor who is not signed in gets two answers, then the sign-up
@@ -2843,8 +2849,11 @@ edit of the draft winning over the ladder's own line. A steadier try gets
 Praise; any other try gets the next line, without limit. A try over 30
 seconds is refused. Another speaker's Take is not found. No payload
 carries a cause, a label, a score or a measure, and the chat's rows never
-move the per-Take ladder.",": test_moments_come_shakiest_first_and_a_founder_no_is_gone,
+move the per-Take ladder. A reviewed fragment controls playback and the
+next instruction. A blind correction overrides any private guess.",": test_moments_come_shakiest_first_and_a_founder_no_is_gone,
 test_practice_uses_the_founders_edit_and_carries_no_cause,
+test_reviewed_fragment_is_used_for_playback_coaching_and_the_try,
+test_correction_overrides_a_guess_and_uncertainty_never_falls_through,
 test_a_steadier_try_earns_praise_and_feeds_memory,
 test_a_try_that_is_not_steadier_gets_the_next_line,
 test_a_try_over_thirty_seconds_is_refused,

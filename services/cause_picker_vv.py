@@ -1,4 +1,4 @@
-"""The cause picker, v0: why a flagged tremble happened (N781).
+"""The cause picker: why a flagged tremble happened (N781, N798).
 
 Rules only. Every measure is read against this speaker's normal
 (``vv_baseline.usual`` and ``percentile``). Fewer than five samples is
@@ -11,7 +11,7 @@ Nothing here reaches a speaker (AC-9): not a cause, not a kind, not a
 measure. The AI page stays blind. ``suggestion_shown`` stays false until
 the founder designs the screen that may show a suggestion.
 
-Hard word is recorded and never suggested in v0. A rare word stays
+Hard word needs unusual timing and a second clue. A rare word stays
 unknown: there is no word-frequency list yet. Text facts (a long word,
 a number, a name, and straying from the previous Ideal Text) are not
 checked again on a retry. Straying adds weight to searching when it is
@@ -20,7 +20,7 @@ previous plan is not blocked.
 
 Known gap: ``snippet_transcription`` asks Whisper to keep fillers only
 with an English prompt, so Polish fillers ("yyy", "eee") are dropped.
-v0 counts the fillers the transcript kept. The transcriber is not
+We count the fillers the transcript kept. The transcriber is not
 changed here.
 """
 from __future__ import annotations
@@ -34,9 +34,10 @@ from services.vv_baseline import MIN_SAMPLES
 
 logger = logging.getLogger(__name__)
 
-RULES_VERSION = "cause-picker-1"
+RULES_VERSION = "cause-picker-2"
+PREVIOUS_VERSION = "cause-picker-1"
 TABLE = "ai_page_cause_picks"
-CAUSES = ("breath_and_pause", "searching")
+CAUSES = ("breath_and_pause", "searching", "hard_word")
 BREATH_KINDS = ("none_before_phrase", "mid_phrase")
 SEARCH_KINDS = ("first_take", "repeated", "long_silence_after_fluent_speech")
 # Provisional until the founder sets them from blind labels (N781).
@@ -52,6 +53,7 @@ STRAY_KEPT = 0.60
 # searching by itself. Provisional, same version as the other cutoffs.
 STRAY_WEIGHT = 0.10
 LONG_WORD_SYLLABLES = 4
+SLOW_SYLLABLE_RANK = 0.90
 # These decide a cause and are never rechecked on a retry.
 TEXT_FACTS = ("strayed", "rare", "long", "number", "name")
 _GAP_MEASURE = {
@@ -59,6 +61,7 @@ _GAP_MEASURE = {
 }
 # Keys that must not appear on anything a speaker is served (AC-9).
 SPEAKER_KEYS = frozenset({
+    "hard_word", "suggestion", "measures", "pulled", "cause",
     "also_heard", "suggestion_shown", "breath_and_pause", "none_before_phrase",
     "mid_phrase", "long_silence_after_fluent_speech", "cause_pick", "cause_picker",
 })
@@ -68,7 +71,7 @@ def guard(payload: Any) -> None:
     """AC-9. Refuse a speaker payload that carries a cause, a kind, or a pulled measure."""
     if isinstance(payload, dict):
         for key, value in payload.items():
-            if key in SPEAKER_KEYS or (key == "rules_version" and value == RULES_VERSION):
+            if key in SPEAKER_KEYS or (key == "rules_version" and value in (RULES_VERSION, PREVIOUS_VERSION)):
                 raise Refusal("CAUSE_PICK", None, 500)
             guard(value)
     elif isinstance(payload, list):
@@ -100,7 +103,7 @@ def measure(window: Any, words: Any, pauses: Any = None, *,
 
 def suggest(moment: Any, measures: dict, normal: Any, take_number: Any,
             previous_ideal_text: Any) -> dict:
-    """The main cause, or none. The other passing cause is kept as also heard."""
+    """The main cause, or none. Other passing causes are kept as also heard."""
     start, _end = _span(moment)
     spoken = _search_words(measures)
     strayed = strayed_from_plan(spoken, previous_ideal_text)
@@ -115,6 +118,9 @@ def suggest(moment: Any, measures: dict, normal: Any, take_number: Any,
         passed.append(("breath_and_pause", breath))
     if search:
         passed.append(("searching", search))
+    hard = _hard_pulls(measures.get("hard_word") or {}, normal)
+    if hard:
+        passed.append(("hard_word", hard))
     passed.sort(key=lambda item: (-_score(item[1]), item[0]))
     winner = passed[0][0] if passed else None
     pulls = [name for name, _excess in passed[0][1]] if passed else []
@@ -176,13 +182,40 @@ def read_normal(database: Any, user_id: str, take_id: str, measures: dict, *,
     return found
 
 
+def _import_normal(spot: dict, measured: dict, leave: list[dict]) -> dict:
+    """An uploaded speaker has only this recording. Never use the uploader's usual."""
+    from services import vv_baseline as baseline
+
+    spans = baseline._excluded(spot, spot["take_id"], leave)
+    found = {}
+    for name, value in _wanted(measured).items():
+        key = _baseline_name(name)
+        if key not in baseline.SPOT_SCALES:
+            continue
+        samples = baseline._numbers(baseline._spot_values(spot, key, spans))
+        summary = baseline._summarise(samples, baseline.SPOT_SCALES[key])
+        if summary:
+            found[name] = {**summary, "rank": baseline._rank(samples, value)}
+    return found
+
+
 def keep(database: Any, take: dict, moments: list[dict], words: Any,
          pauses: Any = None, *, spot: Any = None, language: str = "en",
          previous_ideal_text: Any = None, take_number: Any = None) -> list[dict]:
     """Insert each tremble's suggestion, and the steady reference's measures, once."""
     number = take_number if take_number is not None else _take_number(take)
-    plan = previous_ideal_text if previous_ideal_text is not None else plan_before(database, take)
+    plan = previous_ideal_text
     user_id, take_id = str(take.get("user_id") or ""), str(take.get("id") or "")
+    imported = take.get("source") == "training_import"
+    if imported:
+        from services.speaker_normal import build_spot_record
+        # All parts are reviewable, so exclude the part under review, not
+        # every item in the queue. Never add this reference to a user profile.
+        spot = build_spot_record(words, [], "", language, take_id=take_id, user_id="",
+                                 created_at="", official=False)
+        plan = ""
+    elif plan is None:
+        plan = plan_before(database, take)
     rows = []
     for moment in moments:
         window = _window(moment)
@@ -190,7 +223,10 @@ def keep(database: Any, take: dict, moments: list[dict], words: Any,
             continue
         measured = measure(window, words, pauses, spot=spot, language=language)
         leave = [{"start": window["start"], "end": window["end"]}]
-        normal = read_normal(database, user_id, take_id, measured, leave_out=leave) if user_id else {}
+        if imported:
+            normal = _import_normal(spot, measured, leave)
+        else:
+            normal = read_normal(database, user_id, take_id, measured, leave_out=leave) if user_id else {}
         decision = suggest(window, measured, normal, number, plan)
         rows.append(_stored(take, str(moment.get("id") or ""), "tremble", decision, measured))
     steady = _steady(database, take, words, pauses, spot=spot, language=language)
@@ -239,17 +275,78 @@ def keep_recording(database: Any, take: dict, moments: list[dict],
     snippets = ai_page._snippets(database, take)
     words = [{"word": word["text"], "start": word["start_ms"] / 1000, "end": word["end_ms"] / 1000}
              for word in _words(snippets)]
-    spot = _spot_for(database, str(take.get("user_id") or ""), str(take["id"]))
+    spot = None if take.get("source") == "training_import" else _spot_for(
+        database, str(take.get("user_id") or ""), str(take["id"]))
     keep(database, take, moments, words, None, spot=spot, language=_language(take))
 
 
 def for_training(database: Any, take_id: str) -> list[dict]:
     """The stored picks for one Take. Internal. Empty when the store cannot be read."""
     try:
-        return _rows(database, take_id)
+        return [_decoded(row) for row in _rows(database, take_id)]
     except Exception:
         logger.warning("cause pick: training read failed take=%s", take_id, exc_info=True)
         return []
+
+
+def predictions(database: Any, take_id: str) -> dict[str, str | None]:
+    """Prefer the current rules, including an abstention, regardless of row order."""
+    picks = for_training(database, take_id)
+    return {str(row["moment_id"]): row.get("suggestion")
+            for version in (PREVIOUS_VERSION, RULES_VERSION)
+            for row in picks if row.get("spot") == "tremble" and row.get("rules_version") == version}
+
+
+def prediction(database: Any, take_id: str, moment_id: str) -> str | None:
+    return predictions(database, take_id).get(str(moment_id))
+
+
+def reviewed_examples(database: Any, take_id: str, *, version: str = RULES_VERSION) -> list[dict]:
+    """Private evaluation only. Recheck access and pair the original pick with the last blind answer."""
+    from services import ai_page
+    from services.real_take_reviews import _take_time
+
+    session = ai_page._visible(database, take_id)
+    if not session or session.get("source") != "audit_upload":
+        return []
+    history: dict[str, list[dict]] = {}
+    for label in ai_page._label_history(database, take_id):
+        history.setdefault(str(label["moment_id"]), []).append(label)
+    examples = []
+    for pick in for_training(database, take_id):
+        moment_id = str(pick.get("moment_id"))
+        labels = history.get(moment_id)
+        if not labels or pick.get("spot") != "tremble" or pick.get("rules_version") != version:
+            continue
+        if pick.get("suggestion_shown") is not False or any(row.get("blind") is not True for row in labels):
+            continue
+        # A re-open can compute a later version, after the answer was already known.
+        predicted, first = _take_time(pick.get("computed_at")), _take_time(labels[0].get("labeled_at"))
+        if not predicted or not first or predicted >= first:
+            continue
+        latest = labels[-1]
+        if latest.get("trembling") != "yes" or latest.get("cause") not in CAUSES:
+            continue
+        examples.append({
+            "take_id": take_id, "moment_id": moment_id, "rules_version": version,
+            "suggestion": pick.get("suggestion"), "cause": latest["cause"],
+            "fragment_start_ms": latest["fragment_start_ms"], "fragment_end_ms": latest["fragment_end_ms"],
+        })
+    return examples
+
+
+def hard_word_validation(database: Any, take_ids: list[str]) -> dict[str, int]:
+    """Confusion counts for eligible blind reviews. An abstention on a hard word is a miss."""
+    totals = {"reviewed": 0, "hits": 0, "false_alarms": 0, "misses": 0, "abstained": 0}
+    for take_id in dict.fromkeys(take_ids):
+        for pair in reviewed_examples(database, take_id):
+            totals["reviewed"] += 1
+            totals["abstained"] += int(pair["suggestion"] is None)
+            if pair["suggestion"] == "hard_word":
+                totals["hits" if pair["cause"] == "hard_word" else "false_alarms"] += 1
+            elif pair["cause"] == "hard_word":
+                totals["misses"] += 1
+    return totals
 
 
 def plan_before(database: Any, take: dict) -> str:
@@ -337,6 +434,27 @@ def _search_pulls(measures: dict, normal: Any) -> list[tuple[str, float]]:
     if pause is not None and pause > ABOVE_USUAL_RANK:
         pulls.append(("hesitation", pause - ABOVE_USUAL_RANK))
     return pulls
+
+
+def _hard_clues(hard: dict) -> list[str]:
+    facts = hard.get("text") or {}
+    clues = [key for key in ("long", "name", "number") if facts.get(key)]
+    if hard.get("filler_directly_before"):
+        clues.append("filler_directly_before")
+    return clues
+
+
+def _hard_pulls(hard: dict, normal: Any) -> list[tuple[str, float]]:
+    rank = _rank(normal, "syllable_time")
+    seconds = _finite(hard.get("syllable_seconds"))
+    clues = _hard_clues(hard)
+    if not clues or seconds is None or rank is None or rank < SLOW_SYLLABLE_RANK:
+        return []
+    slot = normal["syllable_time"]
+    middle, spread = _finite(slot.get("middle")), _finite(slot.get("spread"))
+    if middle is None or spread is None or seconds < middle + spread:
+        return []
+    return [("syllable_time", rank - SLOW_SYLLABLE_RANK), *((clue, 0.0) for clue in clues)]
 
 
 def _rushed(normal: Any) -> bool:
@@ -484,14 +602,32 @@ def _fluent_before(words: list[dict], pause: dict | None) -> bool:
 
 
 def _hard_word(words: list[dict], start: float, end: float, spot: Any, language: str) -> dict:
-    word = _word_under(words, start, end)
-    if word is None:
+    from services.speaker_normal import _filler_phrases, _token
+
+    # A picker window often spans a sentence. Look beyond its midpoint.
+    fillers = {parts[0] for parts in _filler_phrases(language) if len(parts) == 1}
+    candidates = []
+    for word in _between(words, start, end):
+        if _token(word["word"]) in fillers:
+            continue
+        candidate = _word_evidence(words, word, spot, language)
+        if candidate["syllable_seconds"] and _hard_clues(candidate):
+            candidates.append(candidate)
+    if candidates:
+        return max(candidates, key=lambda candidate: candidate["syllable_seconds"])
+    center = _word_under(words, start, end)
+    if center is None or _token(center["word"]) in fillers:
         return {"word": None, "syllable_seconds": None, "filler_directly_before": False,
                 "text": {"long": False, "number": False, "name": False, "rare": None}}
+    return _word_evidence(words, center, spot, language)
+
+
+def _word_evidence(words: list[dict], word: dict, spot: Any, language: str) -> dict:
     syllable = _syllable_time(word, spot, language)
     text = str(word.get("word") or "")
     return {
         "word": text.strip(),
+        "start": word["start"], "end": word["end"],
         "syllable_seconds": syllable,
         "filler_directly_before": _filler_before(words, word, language),
         "text": {
@@ -520,7 +656,7 @@ def _syllable_time(word: dict, spot: Any, language: str) -> float | None:
             if not isinstance(item, dict):
                 continue
             when = _finite(item.get("time"))
-            if when is not None and abs(when - word["start"]) <= 0.2 and _finite(item.get("seconds")) is not None:
+            if when is not None and abs(when - word["start"]) <= 0.001 and _finite(item.get("seconds")) is not None:
                 return round(float(item["seconds"]), 3)
     count = _syllables(str(word.get("word") or ""), language)
     duration = word["end"] - word["start"]
@@ -674,9 +810,28 @@ def _stored(take: dict, moment_id: str, spot: str, decision: dict, measures: dic
     }
 
 
+def _encoded(row: dict) -> dict:
+    # N781's SQL suggestion column admits only the original two causes.
+    # Keep the new rule's result with its evidence in the same immutable row.
+    if row["suggestion"] != "hard_word":
+        return row
+    measures = row["measures"]
+    hard = {**measures["hard_word"], "selected": True}
+    return {**row, "suggestion": None, "measures": {**measures, "hard_word": hard}}
+
+
+def _decoded(row: dict) -> dict:
+    if (row.get("rules_version") == RULES_VERSION and row.get("spot") == "tremble"
+            and row.get("suggestion") is None
+            and ((row.get("measures") or {}).get("hard_word") or {}).get("selected") is True):
+        return {**row, "suggestion": "hard_word"}
+    return row
+
+
 def _insert(database: Any, row: dict) -> bool:
     if not row.get("take_id") or not row.get("moment_id"):
         return False
+    row = _encoded(row)
     method = getattr(database, "insert_ai_page_cause_pick", None)
     if method is not None:
         return bool(method(row))

@@ -414,7 +414,7 @@ golden eval set. Do not edit by hand: change the test or the eval, then run the 
 
 `tests/test_ai_page.py` · Story
 
-- : Confirm keeps one row and the next read is that answer. No keeps a no. Skip keeps nothing. The page never receives a measure or a suggestion. Erasing a Take reaches the labels. A changed answer is a new row. A labeled moment stays after the speaker's baseline changes. Three measured parts open shakiest first, with no score, pattern or cause. A finished Take is counted before anyone opens it. The list counts every recording in one read.
+- : Confirm keeps one row and the next read is that answer. No keeps a no. Skip keeps nothing. The page never receives a measure or a suggestion. Erasing a Take reaches the labels. A changed answer is a new row. A labeled moment stays after the speaker's baseline changes. Three measured parts open shakiest first, with no score, pattern or cause. A finished Take is counted before anyone opens it. The list counts every recording in one read. A private comparison pairs an eligible blind correction only with an earlier prediction.
 
 ### As a speaker practising, I want my 4th and 10th tries saved like my 1st, so that practice never silently stops recording.
 
@@ -636,6 +636,7 @@ golden eval set. Do not edit by hand: change the test or the eval, then run the 
 - **O4** When nothing passes, there is no suggestion. Fewer than five samples pulls nothing.
 - **O5** The steady reference keeps measures and no cause. A second keep does not write another row.
 - **O6** A cause, a kind and a measure never reach a speaker.
+- **O7** Hard word needs unusually slow syllables and a separate word clue. An uploaded recording uses only that recording as its reference.
 
 *Why:* N781. The cause stays internal. The founder sets the cutoffs from blind labels. Whisper still drops Polish fillers; that is not fixed here.
 
@@ -2631,7 +2632,7 @@ golden eval set. Do not edit by hand: change the test or the eval, then run the 
 
 `tests/test_practice_chat.py` · Story
 
-- : The rows come shakiest first, with their words, and a moment the founder marked "no" is gone. Practice gives Will's line, the founder's edit of the draft winning over the ladder's own line. A steadier try gets Praise; any other try gets the next line, without limit. A try over 30 seconds is refused. Another speaker's Take is not found. No payload carries a cause, a label, a score or a measure, and the chat's rows never move the per-Take ladder.
+- : The rows come shakiest first, with their words, and a moment the founder marked "no" is gone. Practice gives Will's line, the founder's edit of the draft winning over the ladder's own line. A steadier try gets Praise; any other try gets the next line, without limit. A try over 30 seconds is refused. Another speaker's Take is not found. No payload carries a cause, a label, a score or a measure, and the chat's rows never move the per-Take ladder. A reviewed fragment controls playback and the next instruction. A blind correction overrides any private guess.
 
 ### As a speaker, I want each practice try judged by the machine as Good job or try again with a word of encouragement, up to three tries, without numbers, so that practice moves me forward.
 
