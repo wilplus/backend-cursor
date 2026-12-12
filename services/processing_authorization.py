@@ -367,7 +367,7 @@ class ProcessingAuthorizationService:
 
     def resolve_acquisition_principal(
         self, product_owner_principal_id: str, *, user_id: str | None = None,
-        recording_id: str | None = None,
+        recording_id: str | None = None, attempt_checked: bool = False,
     ) -> str:
         """Resolve immutable acquisition identity without rewriting evidence.
 
@@ -394,7 +394,7 @@ class ProcessingAuthorizationService:
         failing requests for the state it was off for.
         """
         owner_id = str(product_owner_principal_id or "")
-        if recording_id:
+        if recording_id and not attempt_checked:
             try:
                 result = (
                     self.client.table("processing_recording_attempts")

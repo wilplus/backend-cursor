@@ -6,6 +6,7 @@ OUTCOME: Confirm keeps one row and the next read is that answer. No keeps a no.
     A labeled moment stays after the speaker's baseline changes.
     Three measured parts open shakiest first, with no score, pattern or cause.
     A finished Take is counted before anyone opens it.
+    The list counts every recording in one read.
 PROVES: test_confirm_keeps_one_row, test_no_keeps_a_no_row, test_skip_keeps_nothing,
     test_a_changed_answer_is_a_new_row_and_the_newest_wins,
     test_the_review_payload_carries_no_measure_and_no_suggestion,
@@ -14,6 +15,7 @@ PROVES: test_confirm_keeps_one_row, test_no_keeps_a_no_row, test_skip_keeps_noth
     test_a_finished_take_is_counted_before_it_is_opened,
     test_a_recording_with_no_windows_is_one_moment,
     test_a_miss_while_keeping_moments_does_not_stop_the_take,
+    test_the_list_counts_every_recording_in_one_read,
     test_erasing_a_take_reaches_its_labels.
 """
 import json
@@ -253,6 +255,73 @@ def test_labels_and_moments_survive_a_baseline_change(monkeypatch):
         })
     assert len(database.rows) == 1
     assert calls["n"] == 1
+
+
+def test_the_list_counts_every_recording_in_one_read(monkeypatch):
+    takes = []
+    for index in range(3):
+        takes.append({
+            **SESSION, "id": f"id-{index}", "principal": "prin",
+            "created_at": f"2026-12-1{index}T00:00:00+00:00",
+            "intake_context": {"duration_sec": 4},
+        })
+    calls = []
+    yes = {"n": 0}
+
+    class Chain:
+        def __init__(self, name):
+            self.name = name
+
+        def select(self, *_args, **_kwargs):
+            return self
+
+        def in_(self, *_args, **_kwargs):
+            return self
+
+        def execute(self):
+            calls.append(self.name)
+            if self.name == ai_page.MOMENTS:
+                return _Result([
+                    {"take_id": "id-0", "moment_id": "a", "end_ms": 1000},
+                    {"take_id": "id-1", "moment_id": "b", "end_ms": 2000},
+                    {"take_id": "id-2", "moment_id": "c", "end_ms": 3000},
+                    {"take_id": "id-2", "moment_id": "d", "end_ms": 4000},
+                ])
+            return _Result([{"take_id": "id-2", "moment_id": "c"}])
+
+    class Database:
+        def __init__(self):
+            self.client = self
+
+        def table(self, name):
+            return Chain(name)
+
+    def check(*_args):
+        yes["n"] += 1
+        return True
+
+    class _Chain:
+        def order(self, *_args, **_kwargs):
+            return self
+
+        def limit(self, *_args):
+            return self
+
+        def execute(self):
+            return _Result([])
+
+    monkeypatch.setattr(ai_page, "_take_query", lambda _database: _Chain())
+    monkeypatch.setattr(ai_page, "_eligible", lambda _database, _rows: takes)
+    monkeypatch.setattr(ai_page, "take_holds_training_yes", check)
+    monkeypatch.setattr(ai_page, "_ready_uploads", lambda _database: [])
+    page = ai_page.recordings(Database())
+    assert calls == [ai_page.MOMENTS, ai_page.TABLE]
+    assert yes["n"] == 1
+    assert [(row["id"], row["moments"], row["labeled"], row["length_ms"]) for row in page["recordings"]] == [
+        ("id-2", 2, 1, 4000),
+        ("id-1", 1, 0, 4000),
+        ("id-0", 1, 0, 4000),
+    ]
 
 
 def test_a_take_without_the_training_yes_stays_off_the_page(monkeypatch):

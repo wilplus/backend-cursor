@@ -103,6 +103,51 @@ def _project_ids(rows):
     return {str(t["arc_id"]) for t in rows if t.get("arc_id")}
 
 
+def _attempt_principals(database, recording_ids):
+    """{recording_id: acquirer} from one read, or None when that read failed.
+
+    None sends each Take down the ordinary resolver. A dict, even an empty
+    one, means the read worked and a missing id has no stored attempt.
+    """
+    client = getattr(database, "client", None)
+    ids = sorted({str(item) for item in recording_ids if item})
+    if client is None or not ids:
+        return {} if client is not None else None
+    found = {}
+    try:
+        for start in range(0, len(ids), 100):
+            result = _table(database, "processing_recording_attempts").select(
+                "recording_id,acquisition_principal_id").in_(
+                    "recording_id", ids[start:start + 100]).execute()
+            rows = getattr(result, "data", None)
+            if not isinstance(rows, list):
+                return None
+            for row in rows:
+                if not isinstance(row, dict):
+                    return None
+                recording_id = str(row.get("recording_id") or "")
+                principal = row.get("acquisition_principal_id")
+                if recording_id and principal and recording_id not in found:
+                    found[recording_id] = str(principal)
+    except Exception:
+        return None
+    return found
+
+
+def _acquirer(auth, attempts, resolved, principal, user_id, recording_id):
+    """The Take's acquirer. A read that already happened is not repeated."""
+    if attempts is not None and recording_id in attempts:
+        return attempts[recording_id]
+    if attempts is not None:
+        key = (principal, user_id)
+        if key not in resolved:
+            resolved[key] = auth.resolve_acquisition_principal(
+                principal, user_id=user_id, recording_id=recording_id, attempt_checked=True)
+        return resolved[key]
+    return auth.resolve_acquisition_principal(
+        principal, user_id=user_id, recording_id=recording_id)
+
+
 def _eligible(database, rows):
     """The same source and current authority checks on lists, reads and writes."""
     projects = ProjectDeletionService(database)
@@ -116,6 +161,8 @@ def _eligible(database, rows):
     auth = ProcessingAuthorizationService(database, mode="enforce")
     authorities = {}
     grants, owners, allowed = {}, {}, []
+    attempts = _attempt_principals(database, [take.get("recording_id") for take in rows])
+    resolved = {}
     for take in rows:
         arc = str(take.get("arc_id") or "")
         if not arc or arc in excluded or not take.get("user_id") or not take.get("recording_id"):
@@ -133,8 +180,9 @@ def _eligible(database, rows):
         if not grant.get("grant_event_id") or not _at_or_after_grant(take["created_at"], grant.get("granted_at")):
             continue
         try:
-            acquirer = auth.resolve_acquisition_principal(principal, user_id=str(take["user_id"]),
-                                                          recording_id=str(take["recording_id"]))
+            recording_id = str(take["recording_id"])
+            user_id = str(take["user_id"])
+            acquirer = _acquirer(auth, attempts, resolved, principal, user_id, recording_id)
             if acquirer != principal:
                 continue
             if principal not in authorities:

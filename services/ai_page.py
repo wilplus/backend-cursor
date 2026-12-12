@@ -144,11 +144,16 @@ def begin_upload(database: Any, founder_id: str, audio_file: Any, form: Any) -> 
 def _ready_takes(database: Any) -> list[dict]:
     raw = _rows(_take_query(database).order("created_at", desc=True).order("id").limit(200))
     chosen = []
+    answered = {}
     for take in _eligible(database, raw):
-        if not take_holds_training_yes(database, take["id"]):
+        principal = str(take.get("principal") or "")
+        if not principal:
             continue
-        chosen.append(_counted(database, take, "internal", _take_title(take)))
-    return chosen
+        if principal not in answered:
+            answered[principal] = take_holds_training_yes(database, take["id"])
+        if answered[principal]:
+            chosen.append(take)
+    return _with_counts(database, chosen, "internal", _take_title)
 
 
 def _ready_uploads(database: Any) -> list[dict]:
@@ -173,11 +178,123 @@ def _ready_uploads(database: Any) -> list[dict]:
         title = str(context.get("topic") or "").strip()
         if not title or not session.get("id"):
             continue
-        chosen.append(_counted(database, {**session, "intake_context": context}, "external", title))
-    return chosen
+        chosen.append({**session, "intake_context": context, "_title": title})
+    return _with_counts(database, chosen, "external", lambda take: take["_title"])
+
+
+def _with_counts(database: Any, takes: list[dict], source: str, title_of: Any) -> list[dict]:
+    """Counts and lengths for the whole list. Two reads, not one per recording."""
+    tallies = _tallies(database, takes)
+    stored = _recording_rows(database, takes)
+    rows = []
+    for take in takes:
+        moments, labeled, end = tallies.get(str(take["id"]), (0, 0, 0))
+        rows.append({
+            "id": str(take["id"]),
+            "title": title_of(take),
+            "length_ms": _listed_length(take, end, stored),
+            "source": source,
+            "labeled": labeled,
+            "moments": moments,
+            "created_at": str(take.get("created_at") or ""),
+        })
+    return rows
+
+
+def _tallies(database: Any, takes: list[dict]) -> dict[str, tuple[int, int, int]]:
+    """{take id: (moments, labeled, latest end)}. Empty when the read fails."""
+    ids = [str(take["id"]) for take in takes if take.get("id")]
+    empty = {take_id: (0, 0, 0) for take_id in ids}
+    if not ids or getattr(database, "client", None) is None:
+        return empty
+    moment_rows: list[dict] = []
+    labeled: dict[str, set[str]] = {}
+    try:
+        for start in range(0, len(ids), 100):
+            chunk = ids[start:start + 100]
+            moment_rows.extend(_rows(_table(database, MOMENTS).select(
+                "take_id,moment_id,end_ms").in_("take_id", chunk)))
+            for row in _rows(_table(database, TABLE).select(
+                    "take_id,moment_id").in_("take_id", chunk)):
+                labeled.setdefault(str(row.get("take_id") or ""), set()).add(
+                    str(row.get("moment_id") or ""))
+    except Exception as error:
+        logger.warning("ai page counts unreadable: %s", error, exc_info=True)
+        return empty
+    grouped: dict[str, list[str]] = {}
+    ends: dict[str, int] = {}
+    for row in moment_rows:
+        take_id = str(row.get("take_id") or "")
+        grouped.setdefault(take_id, []).append(str(row.get("moment_id") or ""))
+        try:
+            end = int(row.get("end_ms") or 0)
+        except (TypeError, ValueError):
+            end = 0
+        ends[take_id] = max(ends.get(take_id, 0), end)
+    out = {}
+    for take_id in ids:
+        moments = grouped.get(take_id, [])
+        marked = labeled.get(take_id, set())
+        out[take_id] = (
+            len(moments),
+            sum(1 for moment_id in moments if moment_id in marked),
+            ends.get(take_id, 0),
+        )
+    return out
+
+
+def _recording_rows(database: Any, takes: list[dict]) -> dict[str, dict]:
+    """Lengths for the Takes that do not already carry one, in one read."""
+    needed = []
+    for take in takes:
+        if _context_ms(take) is not None or not take.get("recording_id"):
+            continue
+        needed.append(str(take["recording_id"]))
+    if not needed or getattr(database, "client", None) is None:
+        return {}
+    found: dict[str, dict] = {}
+    try:
+        for start in range(0, len(set(needed)), 100):
+            chunk = sorted(set(needed))[start:start + 100]
+            for row in _rows(_table(database, "recordings").select(
+                    "id,duration,user_id").in_("id", chunk)):
+                if isinstance(row, dict) and row.get("id"):
+                    found[str(row["id"])] = row
+    except Exception as error:
+        logger.warning("ai page lengths unreadable: %s", error, exc_info=True)
+    return found
+
+
+def _context_ms(take: dict) -> int | None:
+    raw_context = take.get("intake_context")
+    context = raw_context if isinstance(raw_context, dict) else {}
+    seconds = context.get("duration_sec")
+    if seconds in (None, ""):
+        return None
+    try:
+        return max(0, int(float(seconds) * 1000))
+    except (TypeError, ValueError):
+        return None
+
+
+def _listed_length(take: dict, end_ms: int, recordings: dict[str, dict]) -> int:
+    found = _context_ms(take)
+    if found is not None:
+        return found
+    row = recordings.get(str(take.get("recording_id") or ""))
+    user_id = str(take.get("user_id") or "")
+    if isinstance(row, dict) and (not user_id or str(row.get("user_id") or "") == user_id):
+        try:
+            millis = int(float(row.get("duration") or 0) * 1000)
+        except (TypeError, ValueError):
+            millis = 0
+        if millis:
+            return millis
+    return end_ms or 0
 
 
 def _counted(database: Any, take: dict, source: str, title: str) -> dict:
+    """One recording's counts. The list uses ``_with_counts`` for many at once."""
     moments = _moments(database, take)
     labels = _latest(database, str(take["id"]))
     return {
@@ -491,14 +608,9 @@ def _profile_language(database: Any, founder_id: str) -> str:
 
 
 def _duration_ms(database: Any, take: dict, moments: list[dict]) -> int:
-    raw_context = take.get("intake_context")
-    context = raw_context if isinstance(raw_context, dict) else {}
-    seconds = context.get("duration_sec")
-    if seconds not in (None, ""):
-        try:
-            return max(0, int(float(seconds) * 1000))
-        except (TypeError, ValueError):
-            pass
+    found = _context_ms(take)
+    if found is not None:
+        return found
     recording = _recording(database, take)
     try:
         millis = int(float(recording.get("duration") or 0) * 1000)
