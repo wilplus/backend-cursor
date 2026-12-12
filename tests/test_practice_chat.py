@@ -1,14 +1,14 @@
 """
 STORY: After a Take the speaker sees its moments, taps Practice and tries the line again.
 OUTCOME: The rows come shakiest first, with their words, and a moment the
-    founder marked "no" is gone. Practice gives Will's line, the founder's
+    founder marked "no" remains for listening. Comparable steady passages can be replayed. Practice gives Will's line, the founder's
     edit of the draft winning over the ladder's own line. A steadier try gets
     Praise; any other try gets the next line, without limit. A try over 30
     seconds is refused. Another speaker's Take is not found. No payload
     carries a cause, a label, a score or a measure, and the chat's rows never
     move the per-Take ladder. A reviewed fragment controls playback and the
     next instruction. A blind correction overrides any private guess.
-PROVES: test_moments_come_shakiest_first_and_a_founder_no_is_gone,
+PROVES: test_moments_come_shakiest_first_and_steady_passages_remain,
     test_practice_uses_the_founders_edit_and_carries_no_cause,
     test_reviewed_fragment_is_used_for_playback_coaching_and_the_try,
     test_correction_overrides_a_guess_and_uncertainty_never_falls_through,
@@ -96,10 +96,10 @@ def _clean(payload):
         assert word not in text, word
 
 
-def test_moments_come_shakiest_first_and_a_founder_no_is_gone(chat):
+def test_moments_come_shakiest_first_and_steady_passages_remain(chat):
     database, _ = chat
     payload = practice_chat.moments(database, "u1", TAKE["id"])
-    assert [moment["id"] for moment in payload["moments"]] == ["m2", "m1"]
+    assert [moment["id"] for moment in payload["moments"]] == ["m2", "m1", "m3"]
     assert payload["moments"][1]["words"] == "growth came"
     _clean(payload)
 
@@ -337,3 +337,33 @@ def test_review_does_not_hide_other_passages_or_change_a_retry(chat, monkeypatch
     assert neutral["line"] == ladder.PLAIN_RETRY
     assert db.ladder[-1]["cause"] == "hard_word"
     assert db.ladder[-1]["payload"]["next"]["did_it_means"] == "slower_and_no_filler"
+
+
+def test_steady_comparison_is_local_comparable_and_optional(chat, monkeypatch):
+    db, state = chat
+    state["labels"]["m2"] = {"trembling": "no"}
+    words = WORDS + [{"word": "came", "start": 4.7, "end": 5.1},
+                     {"word": "growth", "start": 7.6, "end": 8.1},
+                     {"word": "came", "start": 8.2, "end": 8.7}]
+    clips = [{"id": m["id"], "words": words if not i else [],
+              "metrics": {"vv": {"vocal": {"hnr_db": 14, "loudness_mean_db": 65}}}}
+             for i, m in enumerate(MOMENTS)]
+    monkeypatch.setattr(ai_page, "picker_report", lambda *_: (clips, {}))
+    def rows():
+        payload = practice_chat.moments(db, "u1", TAKE["id"])
+        _clean(payload)
+        return payload["moments"]
+    result = rows()
+    assert result[0]["example"] == {"startMs": 4000, "endMs": 6000, "words": "slowly came"}
+    assert all(r["listenOnly"] and "example" not in r for r in result[1:])
+    clips[1]["metrics"]["vv"]["vocal"]["hnr_db"] = 0
+    assert rows()[0]["example"]["startMs"] == 7000
+    clips[2]["metrics"] = {}
+    assert "example" not in rows()[0]
+    state["labels"].pop("m2")
+    clips[1]["metrics"]["vv"]["vocal"]["hnr_db"] = 10
+    assert "example" not in rows()[0]
+    db.get_take_steady_pick = lambda _: {"answer": "a", "candidates": [{"label": "a", "snippet_id": "m2"}]}
+    assert rows()[0]["example"]["startMs"] == 4000
+    monkeypatch.setitem(MOMENTS[1], "start_ms", 2800)
+    assert "example" not in rows()[0]

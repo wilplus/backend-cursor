@@ -2632,7 +2632,7 @@ golden eval set. Do not edit by hand: change the test or the eval, then run the 
 
 `tests/test_practice_chat.py` · Story
 
-- : The rows come shakiest first, with their words, and a moment the founder marked "no" is gone. Practice gives Will's line, the founder's edit of the draft winning over the ladder's own line. A steadier try gets Praise; any other try gets the next line, without limit. A try over 30 seconds is refused. Another speaker's Take is not found. No payload carries a cause, a label, a score or a measure, and the chat's rows never move the per-Take ladder. A reviewed fragment controls playback and the next instruction. A blind correction overrides any private guess.
+- : The rows come shakiest first, with their words, and a moment the founder marked "no" remains for listening. Comparable steady passages can be replayed. Practice gives Will's line, the founder's edit of the draft winning over the ladder's own line. A steadier try gets Praise; any other try gets the next line, without limit. A try over 30 seconds is refused. Another speaker's Take is not found. No payload carries a cause, a label, a score or a measure, and the chat's rows never move the per-Take ladder. A reviewed fragment controls playback and the next instruction. A blind correction overrides any private guess.
 
 ### As a speaker, I want each practice try judged by the machine as Good job or try again with a word of encouragement, up to three tries, without numbers, so that practice moves me forward.
 

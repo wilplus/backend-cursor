@@ -2844,13 +2844,13 @@ O3 -> test_no_principal_deletes_the_recording
 test_it_falls_back_to_the_project_when_the_take_has_no_owner
 O4 -> test_the_purge_finds_the_registered_recording","2026-09-16: practice audio was uploaded with nothing recording that it existed, so a purge removed the rows and left the voice in the bucket."
 tests/test_practice_chat.py,Story,": After a Take the speaker sees its moments, taps Practice and tries the line again.",": The rows come shakiest first, with their words, and a moment the
-founder marked ""no"" is gone. Practice gives Will's line, the founder's
+founder marked ""no"" remains for listening. Comparable steady passages can be replayed. Practice gives Will's line, the founder's
 edit of the draft winning over the ladder's own line. A steadier try gets
 Praise; any other try gets the next line, without limit. A try over 30
 seconds is refused. Another speaker's Take is not found. No payload
 carries a cause, a label, a score or a measure, and the chat's rows never
 move the per-Take ladder. A reviewed fragment controls playback and the
-next instruction. A blind correction overrides any private guess.",": test_moments_come_shakiest_first_and_a_founder_no_is_gone,
+next instruction. A blind correction overrides any private guess.",": test_moments_come_shakiest_first_and_steady_passages_remain,
 test_practice_uses_the_founders_edit_and_carries_no_cause,
 test_reviewed_fragment_is_used_for_playback_coaching_and_the_try,
 test_correction_overrides_a_guess_and_uncertainty_never_falls_through,
