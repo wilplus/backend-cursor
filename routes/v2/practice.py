@@ -56,7 +56,9 @@ def v2_practice_moment(take_id, moment_id):
     try:
         adapter = _adapter(str(request.user_id))
         adapter.authorization.require_current(adapter.coordinates.acquisition_principal_id, operation="recording")
-        return jsonify(practice(db, str(request.user_id), take_id, str(moment_id))), 200
+        body = request.get_json(silent=True)
+        whole = isinstance(body, dict) and body.get("scope") == "moment"
+        return jsonify(practice(db, str(request.user_id), take_id, str(moment_id), whole=whole)), 200
     except Refusal as error:
         return _refused(error)
     except ProcessingAuthorizationError as error:
@@ -97,8 +99,11 @@ def v2_practice_try(take_id, moment_id):
         if len(pcm) > 16000 * 30:
             return jsonify({"code": "TRY_TOO_LONG"}), 413
         turn = request.form.get("turn", "")
-        retry = sha256(take_id.encode() + audio).hexdigest()
-        prepared = prepare_try(db, user, take_id, str(moment_id), turn, retry)
+        fragment = request.form.get("fragment") or None
+        # A transport retry is idempotent within its instruction and scope.
+        key = repr((take_id, str(moment_id), turn, fragment)).encode()
+        retry = sha256(key + audio).hexdigest()
+        prepared = prepare_try(db, user, take_id, str(moment_id), turn, retry, fragment)
         if prepared[2]:
             return jsonify(prepared[2]), 200
         try:
@@ -113,6 +118,7 @@ def v2_practice_try(take_id, moment_id):
         return jsonify(try_line(
             db, user, take_id, str(moment_id), heard=text, words=_words(transcript.get("words")),
             pcm=pcm, turn=turn, retry=retry, prepared=prepared, duration_ms=heard_ms or duration,
+            fragment=fragment,
         )), 200
     except Refusal as error:
         return _refused(error)

@@ -50,8 +50,8 @@ def distances(original, retry, ref):
     return {"before": distance(original), "after": distance(retry), "spread": 1.0, "keys": keys}
 
 
-def snapshot(db, take, facts, words):
-    """Run once when issuing the instruction. Never put PCM into the row."""
+def source(db, take):
+    """Decode and obtain the reference once per moment. Never persist PCM."""
     uid, tid = str(take["user_id"]), str(take["id"])
     audio = ai_page._recording(db, take)
     ref = audio.get("audio_url") or audio.get("storage_path")
@@ -61,14 +61,24 @@ def snapshot(db, take, facts, words):
             pcm = vv_suite._recording_pcm(ref)
     except Exception:
         log.warning("Practice original unavailable", exc_info=True)
+    try:
+        reference = vv_baseline.tremble_reference(db, uid, tid)
+    except Exception:
+        log.warning("Practice reference unavailable", exc_info=True)
+        reference = None
+    return pcm, speaker_normal._pauses(pcm), reference
+
+
+def snapshot(db, take, facts, words, *, original_source=None):
+    uid, tid = str(take["user_id"]), str(take["id"])
+    pcm, pauses, reference = original_source or source(db, take)
     start, end = facts["start_ms"] / 1000, facts["end_ms"] / 1000
     original, reason = cues(pcm, start, end)
     spot = {"start": start, "end": end}
-    measured = cause_picker_vv.measure(spot, words, speaker_normal._pauses(pcm), spot=spot,
+    measured = cause_picker_vv.measure(spot, words, pauses, spot=spot,
                                       language=cause_picker_vv._language(take))
-    normal, reference = {}, None
+    normal = {}
     try:
-        reference = vv_baseline.tremble_reference(db, uid, tid)
         for key in set(ladder._GAP_MEASURE.values()):
             normal[key] = vv_baseline.usual(db, uid, key, take_id=tid, leave_out=[spot])
     except Exception:
@@ -143,12 +153,58 @@ def hard_target(saved, words, i, j):
     return old, words[max(0, i+single[0]-1):i+single[1]], None
 
 
-def evaluate(row, words, pcm):
+def _occurrence(row, words, original, draft, replacement):
+    facts = row["facts"]
+    hit = align(words, [original, draft, replacement])
+    # When a repeated phrase has an exact, complete surrounding transcript,
+    # the original word offsets disambiguate its occurrence. Never guess.
+    if row.get("context") and facts.get("indices") and not row.get("isolated"):
+        context = tokens(row["context"])
+        expected = tokens(original)
+        if expected and sum(context[i:i + len(expected)] == expected for i in range(len(context))) > 1:
+            hit = None
+        first, last = facts["indices"]
+        bounds = align(words, [row["context"]])
+        if bounds:
+            i, j = bounds[0] + first, bounds[0] + last
+            if j <= bounds[1] and tokens(original) == [tokens(w["word"])[0] for w in words[i:j]]:
+                hit = i, j
+    return hit
+
+
+def _instruction_window(row, words, i, j, draft, replacement, pauses):
+    rule, saved = row["did_it_means"], row["payload"]
+    start = words[i]["start"]
+    unavailable = None
+    target = " ".join(w["word"] for w in words[i:j])
+    scoped = words[:j]
+    if ladder._find_line(scoped, target) != i:
+        scoped = words[max(0, i - 1):j]
+        if ladder._find_line(scoped, target) != min(i, 1):
+            unavailable = "ambiguous_lead_in"
+    if rule == "pause_before_target":
+        pauses = [(a, b) for a, b in pauses if start - .15 <= b <= start + .05]
+    if rule in ("hesitation_within_usual", "pause_before_target") and not i:
+        unavailable = "missing_lead_in"
+    if rule == "new_word_in_old_out" and not replacement:
+        unavailable = "missing_replacement"
+    if draft:
+        scoped = words[i:j]
+        if tokens(draft) == tokens(row["facts"]["target_line"]) and rule != "split_with_sentence_end":
+            unavailable = "unchanged_draft"
+    if rule == "split_with_sentence_end":
+        scoped, unavailable = split_words(scoped, draft, pauses)
+    if rule == "slower_and_no_filler":
+        target, scoped, unavailable = hard_target(saved, words, i, j)
+    return target, scoped, pauses, unavailable
+
+
+def evaluate(row, words, pcm, *, retry_pauses=None):
     facts, saved = row["facts"], row["payload"]
     original = facts["target_line"]
     draft = row["text"] if row["support"] == "rephrase" else ""
     replacement = replacement_line(row, facts, original, draft)
-    hit = align(words, [original, draft, replacement])
+    hit = _occurrence(row, words, original, draft, replacement)
     retry, reason, target, pauses, scoped = {}, "ambiguous_or_missing", "", [], []
     rule = row["did_it_means"]
     unavailable = None
@@ -159,29 +215,15 @@ def evaluate(row, words, pcm):
         left = start + facts["left"] * (words[i]["end"] - start)
         right = end - facts["right"] * (end - words[j-1]["start"])
         retry, reason = cues(pcm, left, right)
-        target = " ".join(w["word"] for w in words[i:j])
-        scoped = words[:j]
-        pauses = speaker_normal._pauses(pcm)
-        if rule == "pause_before_target":
-            pauses = [(a, b) for a, b in pauses if start - .15 <= b <= start + .05]
-        if rule in ("hesitation_within_usual", "pause_before_target") and not i:
-            unavailable = "missing_lead_in"
-        if rule == "new_word_in_old_out" and not replacement:
-            unavailable = "missing_replacement"
-        if draft:
-            scoped = words[i:j]
-            if tokens(draft) == tokens(original) and rule != "split_with_sentence_end":
-                unavailable = "unchanged_draft"
-        if rule == "split_with_sentence_end":
-            scoped, unavailable = split_words(scoped, draft, pauses)
-        if rule == "slower_and_no_filler":
-            target, scoped, unavailable = hard_target(saved, words, i, j)
+        pauses = retry_pauses if retry_pauses is not None else speaker_normal._pauses(pcm)
+        target, scoped, pauses, unavailable = _instruction_window(row, words, i, j, draft, replacement, pauses)
     reference = distances(saved["original"], retry, saved["reference"])
     result = ladder.check(scoped, target=target, support=row["support"], did_it_means=rule,
                           normal=saved["normal"], pauses=pauses, reference=reference,
                           drafted=draft, before=saved["before"], old_word=facts.get("old_word", ""),
                           new_word=facts.get("easier_word", ""), noisy=bool(unavailable or reason in ("short", "weak_voicing", "clipped", "audio_missing")))
     evidence = {"version": VERSION, "before": saved["original"], "after": retry, "distance": reference,
+                "indices": list(hit) if hit else None,
                 "measures": result["measures"], "rule": rule, "instruction": row["text"],
                 "window": [left, right] if hit else None,
                 "voice_unknown": (reason or saved["reason"] or "insufficient_reference") if not reference else None,
