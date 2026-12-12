@@ -77,7 +77,9 @@ def chat(monkeypatch):
             found[practice_chat.TRY_CLIP] = {"score": state["try"]}
         return [{"id": "s", "words": WORDS}], {"suggestions": found}
 
-    monkeypatch.setattr(ai_page, "_ensure_moments", lambda *_a: [dict(m) for m in MOMENTS])
+    # ai_page ranks the kept moments shakiest first; the chat keeps that order.
+    ranked_order = [MOMENTS[1], MOMENTS[0], MOMENTS[2]]
+    monkeypatch.setattr(ai_page, "_ensure_moments", lambda *_a: [dict(m) for m in ranked_order])
     monkeypatch.setattr(ai_page, "_latest", lambda *_a: state["labels"])
     monkeypatch.setattr(ai_page, "picker_report", report)
     monkeypatch.setattr(ai_page, "_snippets", lambda *_a: [{"id": "s", "words": WORDS}])

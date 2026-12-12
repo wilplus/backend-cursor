@@ -1,6 +1,6 @@
 """The speaker's limited chat: a Take's moments, Practice, and a try (N790, N793).
 
-The moment picker lists the rows at once, shakiest first; a moment the
+Every moment of the Take is a row at once, shakiest first (ai_page.ranked); a moment the
 founder marked "no" leaves the list (N793). Practice uses the founder's
 cause for the moment when there is one, else the cause picker's guess, and
 the intervention picker's writer words the line (N790 item 4). A founder's
@@ -35,10 +35,7 @@ def moments(database: Any, user_id: str, take_id: str) -> dict:
     kept = ai_page._ensure_moments(database, take)
     labels = ai_page._latest(database, str(take["id"]))
     kept = [moment for moment in kept if (labels.get(moment["id"]) or {}).get("trembling") != "no"]
-    snippets, report = ai_page.picker_report(database, take)
-    words = _take_words(snippets)
-    strength = _strengths(report)
-    kept.sort(key=lambda moment: (-strength.get(moment["id"], 0.0), moment["start_ms"], moment["id"]))
+    words = _take_words(ai_page._snippets(database, take))
     url, duration = ai_page._playback(database, take)
     payload = {
         "take_id": str(take["id"]),

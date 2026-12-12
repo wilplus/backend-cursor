@@ -3,11 +3,12 @@ STORY: The founder labels a real trembling moment, and the answer stays with the
 OUTCOME: Confirm keeps one row and the next read is that answer. No keeps a no.
     Skip keeps nothing. The page never receives a measure or a suggestion.
     Erasing a Take reaches the labels. A changed answer is a new row.
-    A labeled moment stays after the speaker's baseline changes.
+    Every piece of a recording is a moment, counted in the list before it is
+    opened and ranked shakiest first; a label stays when the order changes.
 PROVES: test_confirm_keeps_one_row, test_no_keeps_a_no_row, test_skip_keeps_nothing,
     test_a_changed_answer_is_a_new_row_and_the_newest_wins,
     test_the_review_payload_carries_no_measure_and_no_suggestion,
-    test_labels_and_moments_survive_a_baseline_change,
+    test_every_piece_is_a_moment_listed_at_once_shakiest_first,
     test_erasing_a_take_reaches_its_labels.
 """
 import json
@@ -192,71 +193,52 @@ def test_the_review_payload_carries_no_measure_and_no_suggestion(monkeypatch):
     for word in ("suggestion", "score", "pattern", "cue", "deviation", "rewrite", "measure"):
         assert word not in text
     assert payload["moments"] == [{
-        "id": "m1", "start_ms": 41000, "end_ms": 55000, "rules": "vv-picker-1",
+        "id": "m1", "start_ms": 41000, "end_ms": 55000, "rules": ai_page.RANK_RULES,
         "trembling": None, "cause": None,
     }]
 
 
-def test_labels_and_moments_survive_a_baseline_change(monkeypatch):
-    snippets = [
-        {"id": "m1", "start_offset_ms": 41000, "duration_ms": 14000,
-         "metrics": {"vv": {"vocal": {}}}},
-        {"id": "m2", "start_offset_ms": 70000, "duration_ms": 8000,
-         "metrics": {"vv": {"vocal": {}}}},
-    ]
-    baseline = {"version": 1}
-    calls = {"n": 0}
+def _piece(moment_id, start_ms, jitter, hnr):
+    return {"id": moment_id, "start_offset_ms": start_ms, "duration_ms": 8000,
+            "metrics": {"vv": {"vocal": {"jitter_local": jitter, "hnr_db": hnr}}}}
 
-    def pick(_suites, _examples, loaded):
-        calls["n"] += 1
-        chosen = "m1" if loaded["version"] == 1 else "m2"
-        return {
-            "rules": "vv-picker-1",
-            "suggestions": {chosen: {"pattern": "rushing", "score": 0.8, "cues": ["pace"]}},
-        }
+
+def test_every_piece_is_a_moment_listed_at_once_shakiest_first(monkeypatch):
+    snippets = [
+        _piece("steady", 1000, 0.010, 18.0),
+        _piece("shaky", 10000, 0.030, 9.0),
+        _piece("middle", 20000, 0.018, 14.0),
+        {"id": "unmeasured", "start_offset_ms": 30000, "duration_ms": 5000, "metrics": {}},
+    ]
 
     class Database(_Store):
         def get_snippets_by_session(self, *_args, **_kwargs):
             return snippets
 
-    monkeypatch.setattr(ai_page.moment_picker_vv, "for_recording", pick)
     monkeypatch.setattr(ai_page, "_visible", lambda *_args: dict(SESSION))
-    monkeypatch.setattr(ai_page, "_playback", lambda *_args: (None, 134000))
-    monkeypatch.setattr(ai_page.acted_examples, "listing", lambda *_args: {"recordings": []})
-    monkeypatch.setattr(ai_page.vv_baseline, "load", lambda *_args: dict(baseline))
+    monkeypatch.setattr(ai_page, "_playback", lambda *_args: (None, 40000))
+    monkeypatch.setattr(ai_page, "_keep_causes", lambda *_args: None)
     database = Database()
     monkeypatch.setattr(ai_page, "_ready_takes", lambda _database: [
         ai_page._counted(database, dict(SESSION), "internal", "Take 4")])
     monkeypatch.setattr(ai_page, "_ready_uploads", lambda _database: [])
 
     listed = ai_page.recordings(database)
-    assert listed["recordings"][0]["moments"] == 0
-    assert calls["n"] == 0
+    assert listed["recordings"][0]["moments"] == 4
 
     opened = ai_page.open_recording(database, SESSION["id"])
-    assert calls["n"] == 1
-    assert opened["moments"][0]["id"] == "m1"
-    assert opened["moments"][0]["start_ms"] == 41000
-    ai_page.save_label(database, "founder", SESSION["id"], _yes("breath/pause"))
+    assert [moment["id"] for moment in opened["moments"]] == ["shaky", "middle", "steady", "unmeasured"]
+    ai_page.save_label(database, "founder", SESSION["id"], {
+        "moment_id": "middle", "trembling": "yes", "cause": "breath/pause",
+        "fragment_start_ms": 21000, "fragment_end_ms": 25000,
+    })
 
-    baseline["version"] = 2
+    snippets[0]["metrics"]["vv"]["vocal"].update(jitter_local=0.05, hnr_db=6.0)
     again = ai_page.open_recording(database, SESSION["id"])
-    page = ai_page.recordings(database)
-    assert calls["n"] == 1
-    assert [moment["id"] for moment in again["moments"]] == ["m1"]
-    assert again["moments"][0]["cause"] == "breath_and_pause"
-    assert again["moments"][0]["start_ms"] == 41000
-    assert page["recordings"][0]["moments"] == 1
-    assert page["recordings"][0]["labeled"] == 1
-    assert [row["moment_id"] for row in database.moments] == ["m1"]
-    assert database.moments[0]["recording_id"] == "rec"
-    with pytest.raises(Refusal):
-        ai_page.save_label(database, "founder", SESSION["id"], {
-            "moment_id": "m2", "trembling": "yes", "cause": "searching",
-            "fragment_start_ms": 71000, "fragment_end_ms": 76000,
-        })
-    assert len(database.rows) == 1
-    assert calls["n"] == 1
+    assert [moment["id"] for moment in again["moments"]][0] == "steady"
+    assert {moment["id"]: moment["cause"] for moment in again["moments"]}["middle"] == "breath_and_pause"
+    assert len(database.moments) == 4
+    assert ai_page.recordings(database)["recordings"][0]["labeled"] == 1
 
 
 def test_a_take_without_the_training_yes_stays_off_the_page(monkeypatch):

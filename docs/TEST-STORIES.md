@@ -414,7 +414,7 @@ golden eval set. Do not edit by hand: change the test or the eval, then run the 
 
 `tests/test_ai_page.py` · Story
 
-- : Confirm keeps one row and the next read is that answer. No keeps a no. Skip keeps nothing. The page never receives a measure or a suggestion. Erasing a Take reaches the labels. A changed answer is a new row. A labeled moment stays after the speaker's baseline changes.
+- : Confirm keeps one row and the next read is that answer. No keeps a no. Skip keeps nothing. The page never receives a measure or a suggestion. Erasing a Take reaches the labels. A changed answer is a new row. Every piece of a recording is a moment, counted in the list before it is opened and ranked shakiest first; a label stays when the order changes.
 
 ### As a speaker practising, I want my 4th and 10th tries saved like my 1st, so that practice never silently stops recording.
 

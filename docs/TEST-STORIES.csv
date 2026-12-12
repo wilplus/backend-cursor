@@ -366,10 +366,11 @@ O9 -> test_the_visit_reads_the_keys_it_needs_not_the_words","Founder 2026-10-20:
 tests/test_ai_page.py,Story,": The founder labels a real trembling moment, and the answer stays with the Take.",": Confirm keeps one row and the next read is that answer. No keeps a no.
 Skip keeps nothing. The page never receives a measure or a suggestion.
 Erasing a Take reaches the labels. A changed answer is a new row.
-A labeled moment stays after the speaker's baseline changes.",": test_confirm_keeps_one_row, test_no_keeps_a_no_row, test_skip_keeps_nothing,
+Every piece of a recording is a moment, counted in the list before it is
+opened and ranked shakiest first; a label stays when the order changes.",": test_confirm_keeps_one_row, test_no_keeps_a_no_row, test_skip_keeps_nothing,
 test_a_changed_answer_is_a_new_row_and_the_newest_wins,
 test_the_review_payload_carries_no_measure_and_no_suggestion,
-test_labels_and_moments_survive_a_baseline_change,
+test_every_piece_is_a_moment_listed_at_once_shakiest_first,
 test_erasing_a_take_reaches_its_labels.",
 tests/test_an_attempt_after_the_third_saves_postgres.py,Story,"As a speaker practising, I want my 4th and 10th tries saved like my 1st, so that practice never silently stops recording.","O1  Through the app's writer (DatabaseService.
 insert_confident_voice_practice_attempt), attempts 1, 2, 3, 4 and 10
