@@ -6,9 +6,12 @@ OUTCOME: The rows come shakiest first, with their words, and a moment the
     Praise; any other try gets the next line, without limit. A try over 30
     seconds is refused. Another speaker's Take is not found. No payload
     carries a cause, a label, a score or a measure, and the chat's rows never
-    move the per-Take ladder.
+    move the per-Take ladder. A reviewed fragment controls playback and the
+    next instruction. A blind correction overrides any private guess.
 PROVES: test_moments_come_shakiest_first_and_a_founder_no_is_gone,
     test_practice_uses_the_founders_edit_and_carries_no_cause,
+    test_reviewed_fragment_is_used_for_playback_coaching_and_the_try,
+    test_correction_overrides_a_guess_and_uncertainty_never_falls_through,
     test_a_steadier_try_earns_praise_and_feeds_memory,
     test_a_try_that_is_not_steadier_gets_the_next_line,
     test_a_try_over_thirty_seconds_is_refused,
@@ -109,6 +112,49 @@ def test_practice_uses_the_founders_edit_and_carries_no_cause(chat):
     payload = practice_chat.practice(database, "u1", TAKE["id"], "m1")
     assert payload["line"] == "Begin with the first word you know."
     _clean(payload)
+
+
+def test_reviewed_fragment_is_used_for_playback_coaching_and_the_try(chat, monkeypatch):
+    database, state = chat
+    # Keep full playback for context. Both Practice buttons target the confirmed words.
+    state["labels"]["m1"].update(fragment_start_ms=1660, fragment_end_ms=1890)
+    payload = practice_chat.moments(database, "u1", TAKE["id"])
+    found = payload["moments"][1]
+    assert found["words"] == "growth came"
+    assert found["fragments"] == [{"id": "m1~1660-1890", "startMs": 1660, "endMs": 1890, "words": "came"}]
+    reply = practice_chat.practice(database, "u1", TAKE["id"], "m1")
+    assert reply["line"] == "Start with 'came'."
+    issued = database.ladder[-1]
+    assert issued["facts"]["lead_in"] == "We grew growth"
+    assert issued["facts"]["target_line"] == "came"
+    assert issued["facts"]["start_ms"] == 1660 and issued["facts"]["end_ms"] == 1890
+    practice_chat.practice(database, "u1", TAKE["id"], found["fragments"][0]["id"])
+    assert database.ladder[-1]["facts"]["fragment"] == issued["facts"]["fragment"]
+    state["labels"]["m1"].update(cause="hard_word", fragment_start_ms=1100, fragment_end_ms=1500)
+    practice_chat.practice(database, "u1", TAKE["id"], "m1")
+    assert database.ladder[-1]["facts"]["target_line"] == "growth"
+    assert database.ladder[-1]["cause"] == "hard_word"
+    assert issued["cause"] == "searching" and issued["facts"]["target_line"] == "came"
+    with pytest.raises(Refusal):
+        practice_chat.practice(database, "u1", TAKE["id"], found["fragments"][0]["id"])
+    _clean(payload)
+    _clean(reply)
+
+
+def test_correction_overrides_a_guess_and_uncertainty_never_falls_through(chat, monkeypatch):
+    database, state = chat
+    monkeypatch.setattr(practice_chat.cause_picker_vv, "prediction", lambda *_a: "hard_word")
+    reply = practice_chat.practice(database, "u1", TAKE["id"], "m2")
+    assert database.ladder[-1]["cause"] == "hard_word"
+    _clean(reply)
+    monkeypatch.setattr(practice_chat.cause_picker_vv, "prediction", lambda *_a: pytest.fail("already reviewed"))
+    state["labels"]["m2"] = {"trembling": "yes", "cause": "searching"}
+    assert practice_chat.practice(database, "u1", TAKE["id"], "m2")["line"] == "Start with 'slowly'."
+    state["labels"]["m2"]["cause"] = "can't tell"
+    assert practice_chat.practice(database, "u1", TAKE["id"], "m2")["line"] == ladder.PLAIN_RETRY
+    state["labels"]["m2"] = {"trembling": "no"}
+    with pytest.raises(Refusal):
+        practice_chat.practice(database, "u1", TAKE["id"], "m2")
 
 
 def _ready(chat, monkeypatch, mid="m2"):

@@ -871,7 +871,15 @@ def keep_capture(database: Any, state: Any, words: list, clips: list, flagged: A
         trembles = _trembles(clips, flagged, words)
         if not trembles:
             return
+        from services.cause_picker_vv import predictions
+
         take_id = str(getattr(state, "session_id", "") or "")
+        # Capture stores guesses separately. Never put them on shared clip
+        # objects, which are also used to build the speaker's response.
+        guesses = predictions(database, take_id)
+        for tremble in trembles:
+            if tremble["moment_id"] in guesses:
+                tremble["suggestion"] = guesses[tremble["moment_id"]]
         user_id = str(getattr(state, "user_id", "") or "")
         recording_id = None
         session: dict[str, Any] = {}

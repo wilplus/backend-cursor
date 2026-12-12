@@ -245,7 +245,7 @@ def _moment_facts(database, user_id, take_id, choice):
     labelled = label.get("cause") if label.get("trembling") == "yes" and reviewed in (None, selected) else None
     guess = part.get("suggestion")
     if not labelled and not guess and len(ranges) == 1:
-        guess = _guess(database, take_id, mid)
+        guess = cause_picker_vv.prediction(database, take_id, mid)
     cause = ladder.cause_of(labelled, guess)
     facts = {"infer": not labelled and not guess and len(ranges) > 1,
              "moment": mid, "choice": choice, "fragment": part.get("fragment_id") or f"{mid}:{a}-{b}",
@@ -267,20 +267,6 @@ def _trim(facts, inside, a, b):
         facts.update(start_ms=max(a, first["start_ms"]), end_ms=min(b, last["end_ms"]))
 
 
-def _guess(database, take_id, moment_id):
-    prediction = getattr(cause_picker_vv, "prediction", None)
-    if prediction:
-        return prediction(database, take_id, moment_id)
-    guess = None
-    try:
-        for row in cause_picker_vv.for_training(database, take_id):
-            if str(row.get("moment_id") or "") == moment_id and row.get("spot") == "tremble":
-                guess = row.get("suggestion")
-    except Exception:
-        logger.warning("practice cause unreadable take=%s", take_id, exc_info=True)
-    return guess
-
-
 def _steps(cause: str, facts: dict) -> list[dict]:
     steps = [step for step in ladder.steps_for(cause, facts, ladder.PHASES_ON)
              if step["support"] in _CHAT_SUPPORTS]
@@ -299,7 +285,13 @@ def _text(database: Any, take: dict, moment_id: str, cause: str, support: str,
     choice = {"take_id": str(take["id"]), "spot_id": f"chat:{moment_id}:{turn}",
               "cause": cause, "facts": facts, "support": support}
     written = ladder._write_support(database, choice, support).get(support)
-    return written or ladder._line(cause, support, facts)
+    if written:
+        return written
+    if cause == "searching" and support == "coaching":
+        helper = str(facts.get("helper") or "")
+        if not helper or any(char.isdigit() for char in helper):
+            return ladder.PLAIN_RETRY
+    return ladder._line(cause, support, facts)
 
 
 def _keep_drafts(database: Any, take: dict, moment: dict, cause: str, facts: dict) -> None:
@@ -359,5 +351,6 @@ def _row(take: dict, moment: dict, cause: str, facts: dict, **fields: Any) -> di
 
 
 def _speaker_safe(payload: dict) -> None:
+    cause_picker_vv.guard(payload)
     ladder.guard(payload)
     ai_page._blind(payload)

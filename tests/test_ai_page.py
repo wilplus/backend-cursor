@@ -7,6 +7,7 @@ OUTCOME: Confirm keeps one row and the next read is that answer. No keeps a no.
     Three measured parts open shakiest first, with no score, pattern or cause.
     A finished Take is counted before anyone opens it.
     The list counts every recording in one read.
+    A private comparison pairs an eligible blind correction only with an earlier prediction.
 PROVES: test_confirm_keeps_one_row, test_no_keeps_a_no_row, test_skip_keeps_nothing,
     test_a_changed_answer_is_a_new_row_and_the_newest_wins,
     test_the_review_payload_carries_no_measure_and_no_suggestion,
@@ -16,6 +17,7 @@ PROVES: test_confirm_keeps_one_row, test_no_keeps_a_no_row, test_skip_keeps_noth
     test_a_recording_with_no_windows_is_one_moment,
     test_a_miss_while_keeping_moments_does_not_stop_the_take,
     test_the_list_counts_every_recording_in_one_read,
+    test_private_evaluation_uses_the_latest_blind_label_and_original_guess,
     test_erasing_a_take_reaches_its_labels.
 """
 import json
@@ -140,6 +142,47 @@ def test_confirm_keeps_one_row(monkeypatch):
     assert row["rules_version"] == "vv-picker-1"
     assert row["fragment_start_ms"] == 42000
     assert row["take_id"] == SESSION["id"]
+
+
+def test_private_evaluation_uses_the_latest_blind_label_and_original_guess(monkeypatch):
+    from services import cause_picker_vv as picker
+
+    store = _page(monkeypatch)
+    take_id = SESSION["id"]
+    ai_page.save_label(store, "founder", take_id, _yes("searching"))
+    ai_page.save_label(store, "founder", take_id, _yes("hard word", 43000, 44000))
+    store.rows[0]["labeled_at"] = "2026-12-10T12:00:00Z"
+    store.rows[1]["labeled_at"] = "2026-12-10T12:10:00Z"
+    original = {"take_id": take_id, "moment_id": "m1", "spot": "tremble",
+                "rules_version": picker.RULES_VERSION, "suggestion_shown": False,
+                "computed_at": "2026-12-10T11:00:00Z", "suggestion": "searching"}
+    store.list_ai_page_cause_picks = lambda _id: [
+        original, {**original, "spot": "steady"}, {**original, "rules_version": picker.PREVIOUS_VERSION},
+    ]
+    assert picker.reviewed_examples(store, take_id) == [{
+        "take_id": take_id, "moment_id": "m1", "rules_version": picker.RULES_VERSION,
+        "suggestion": "searching", "cause": "hard_word", "fragment_start_ms": 43000, "fragment_end_ms": 44000,
+    }]
+    assert picker.hard_word_validation(store, [take_id, take_id]) == {
+        "reviewed": 1, "misses": 1, "hits": 0, "false_alarms": 0, "abstained": 0}
+    original.update(suggestion=None, measures={"hard_word": {"selected": True}})
+    assert picker.hard_word_validation(store, [take_id])["hits"] == 1
+    store.rows[-1]["cause"] = "breath_and_pause"
+    assert picker.hard_word_validation(store, [take_id])["false_alarms"] == 1
+    for edit in ({"cause": "can't tell"}, {"trembling": "no"}, {"blind": False}):
+        with monkeypatch.context() as change:
+            for key, value in edit.items():
+                change.setitem(store.rows[-1], key, value)
+            assert picker.reviewed_examples(store, take_id) == []
+    original["suggestion_shown"] = True
+    assert picker.reviewed_examples(store, take_id) == []
+    original.update(suggestion_shown=False, computed_at="2026-12-10T12:05:00Z")
+    assert picker.reviewed_examples(store, take_id) == []
+    original["computed_at"] = "2026-12-10T11:00:00Z"
+    monkeypatch.setattr(ai_page, "_visible", lambda *_a: {"source": "training_import"})
+    assert picker.reviewed_examples(store, take_id) == []
+    monkeypatch.setattr(ai_page, "_visible", lambda *_a: None)
+    assert picker.reviewed_examples(store, take_id) == []
 
 
 def test_no_keeps_a_no_row(monkeypatch):

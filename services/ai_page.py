@@ -554,11 +554,15 @@ def _public_moment(moment: dict, label: dict | None) -> dict:
     return body
 
 
-def _latest(database: Any, take_id: str) -> dict[str, dict]:
+def _label_history(database: Any, take_id: str) -> list[dict]:
     rows = _rows(_table(database, TABLE).select(
-        "id,moment_id,trembling,cause,labeled_at,fragment_start_ms,fragment_end_ms").eq("take_id", take_id))
+        "id,moment_id,trembling,cause,labeled_at,fragment_start_ms,fragment_end_ms,blind").eq("take_id", take_id))
     rows.sort(key=lambda row: (str(row.get("labeled_at") or ""), str(row.get("id") or "")))
-    return {str(row.get("moment_id")): row for row in rows}
+    return rows
+
+
+def _latest(database: Any, take_id: str) -> dict[str, dict]:
+    return {str(row.get("moment_id")): row for row in _label_history(database, take_id)}
 
 
 def _moment(database: Any, session: dict, moment_id: Any) -> dict:
