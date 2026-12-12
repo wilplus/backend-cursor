@@ -138,6 +138,27 @@ def refresh(database: Any) -> dict:
 # database fault. A lane skips that speaker; it never waits or guesses.
 
 
+def possible_training_grants(database: Any, principals: set[str]) -> set[str]:
+    """Skip speakers who have never granted anything on a multi-speaker read.
+
+    This can only exclude. A prior grant (even a withdrawn or retired one)
+    still needs the ordinary current status and learning-stop checks. If
+    this optional index read is incomplete, check everyone as usual.
+    """
+    if len(principals) < 2:
+        return principals
+    try:
+        result = (database.client.table("ml_consent_events")
+                  .select("acquisition_principal_id", count="exact")
+                  .in_("acquisition_principal_id", sorted(principals))
+                  .eq("event_kind", "grant").execute())
+        if isinstance(result.data, list) and result.count == len(result.data):
+            return {str(row["acquisition_principal_id"]) for row in result.data}
+    except Exception:
+        _log.warning("Training grant prefilter unavailable, checking each speaker", exc_info=True)
+    return principals
+
+
 def holds_training_yes(database: Any, principal_id: Optional[str]) -> bool:
     """True only while this principal holds an active training yes and
     their service is not ending. Fails closed."""

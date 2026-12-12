@@ -12,11 +12,13 @@ from __future__ import annotations
 
 import logging
 import math
+from functools import partial
 from typing import Any
 
 from services import acted_examples, moment_picker_vv, vv_baseline
 from services.chats import _rows, _table
 from services.pair_consent import take_holds_training_yes
+from services.parallel import run_in_parallel
 from services.real_take_reviews import _eligible, _snippet_window, _take_query
 from services.refusal import Refusal
 from services.take_error_match import _suites
@@ -45,7 +47,8 @@ _PUBLIC = ("id", "title", "length_ms", "source", "labeled", "moments")
 def recordings(database: Any) -> dict:
     """The recordings the page opens on. A still-processing upload is absent:
     the screen has no words for that state."""
-    rows = [*_ready_takes(database), *_ready_uploads(database)]
+    takes, uploads = run_in_parallel(lambda: _ready_takes(database), lambda: _ready_uploads(database))
+    rows = [*takes, *uploads]
     rows.sort(key=lambda row: row["created_at"], reverse=True)
     payload = {"recordings": [{key: row[key] for key in _PUBLIC} for row in rows]}
     _blind(payload)
@@ -143,16 +146,18 @@ def begin_upload(database: Any, founder_id: str, audio_file: Any, form: Any) -> 
 
 def _ready_takes(database: Any) -> list[dict]:
     raw = _rows(_take_query(database).order("created_at", desc=True).order("id").limit(200))
-    chosen = []
-    answered = {}
-    for take in _eligible(database, raw):
-        principal = str(take.get("principal") or "")
-        if not principal:
-            continue
-        if principal not in answered:
-            answered[principal] = take_holds_training_yes(database, take["id"])
-        if answered[principal]:
-            chosen.append(take)
+    eligible = _eligible(database, raw)
+    # Keep the final consent recheck, once per speaker, even on a large page.
+    first: dict[str, str] = {}
+    for take in eligible:
+        if take.get("principal"):
+            first.setdefault(take["principal"], take["id"])
+    answers = run_in_parallel(*(
+        partial(take_holds_training_yes, database, take_id)
+        for take_id in first.values()
+    ))
+    approved = {owner for owner, yes in zip(first, answers) if yes}
+    chosen = [take for take in eligible if take.get("principal") in approved]
     return _with_counts(database, chosen, "internal", _take_title)
 
 

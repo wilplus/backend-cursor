@@ -19,9 +19,12 @@ PROVES: test_confirm_keeps_one_row, test_no_keeps_a_no_row, test_skip_keeps_noth
     test_erasing_a_take_reaches_its_labels.
 """
 import json
+from types import SimpleNamespace
+from uuid import UUID
 
 import pytest
 
+from tests.fakes import FakeResult, FakeSupabaseClient
 from services import ai_page
 from services.data_purge import (
     _AI_PAGE_LABEL_SEALS, _CAUSE_PICK_SEALS, _LADDER_RELATIONS, _LADDER_SEALS,
@@ -322,6 +325,51 @@ def test_the_list_counts_every_recording_in_one_read(monkeypatch):
         ("id-1", 1, 0, 4000),
         ("id-0", 1, 0, 4000),
     ]
+
+
+def test_queue_batches_projects_but_rechecks_each_speakers_authority():
+    arcs = [str(UUID(int=n + 1)) for n in range(50)]
+    owners = ["other", "revoked", "never"] + ["owner"] * 47
+    sessions = [
+        {**SESSION, "id": str(i), "arc_id": arc, "owner_principal_id": owner,
+         "user_id": owner, "recording_id": f"r{i}", "intake_context": {"duration_sec": 6}}
+        for i, (arc, owner) in enumerate(zip(arcs, owners))
+    ]
+    grant = {"active": True, "grant_event_id": "grant", "granted_at": "2026-01-02T12:00:00Z"}
+    checked = []
+    grants = FakeResult([{"acquisition_principal_id": p} for p in ("owner", "revoked", "other")])
+
+    def status(owner):
+        checked.append(owner)
+        return grant if owner in ("owner", "other") else {"active": False}
+
+    client = FakeSupabaseClient({
+        "v2_sessions": sessions,
+        "projects": [{"id": arc, "owner_principal_id": "wrong" if i == 3 else owners[i],
+                      "archived_at": i == 4, "tombstoned_at": i == 5} for i, arc in enumerate(arcs)],
+        "project_deletion_requests": [{"project_id": arcs[6], "state": "pending"}],
+        "owner_principals": [{"id": p, "user_id": p} for p in set(owners)],
+        "ml_consent_events": lambda _: grants,
+        "processing_recording_attempts": [
+            {"recording_id": "r7", "acquisition_principal_id": "different"},
+            {"recording_id": "r0", "acquisition_principal_id": "other"},
+        ],
+    }, rpc_rows={
+        "resolve_phase1_acquisition_principal_v1": ["owner"],
+        "get_phase1_processing_authorization_v1": [{"authorized": True, "pooled_learning_eligible": False}],
+    })
+    db = SimpleNamespace(client=client, get_mlc2_training_consent_status=status,
+                         v2_get_session_by_id=lambda take_id: sessions[int(take_id)])
+    expected = ["0", *map(str, range(8, 50))]
+    assert [row["id"] for row in ai_page.recordings(db)["recordings"]] == expected
+    assert "never" not in checked and "revoked" in checked
+    assert len([c for c in client.tables["projects"].calls if c[0] == "select"]) <= 3
+    assert len(client.rpcs["resolve_phase1_acquisition_principal_v1"].calls) == 1
+
+    # A truncated grant read must never hide an eligible speaker.
+    grants.data = grants.data[:1]
+    assert [row["id"] for row in ai_page.recordings(db)["recordings"]] == expected
+    assert "never" in checked
 
 
 def test_a_take_without_the_training_yes_stays_off_the_page(monkeypatch):

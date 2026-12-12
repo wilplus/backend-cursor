@@ -6,6 +6,7 @@ import re
 import uuid
 from bisect import bisect_right
 from datetime import datetime, timezone
+from functools import partial
 from typing import Any
 
 import logging
@@ -16,7 +17,8 @@ from services import acted_examples, moment_picker_vv, real_take_interventions, 
 from services.account_deletion import learning_stopped
 from services.chats import _rows, _table
 from services.feedback_data_contract import code_commit, content_hash
-from services.pair_consent import consent_for_principal
+from services.pair_consent import consent_for_principal, possible_training_grants
+from services.parallel import run_in_parallel
 from services.project_deletion import ProjectDeletionService
 from services.refusal import Refusal
 from services.audio_ref_resolver import resolve_playable_ref
@@ -121,76 +123,117 @@ def _attempt_principals(database, recording_ids):
     try:
         for start in range(0, len(ids), 100):
             result = _table(database, "processing_recording_attempts").select(
-                "recording_id,acquisition_principal_id").in_(
+                "recording_id,acquisition_principal_id", count="exact").in_(
                     "recording_id", ids[start:start + 100]).execute()
             rows = getattr(result, "data", None)
-            if not isinstance(rows, list):
+            if not isinstance(rows, list) or getattr(result, "count", None) != len(rows):
                 return None
             for row in rows:
                 if not isinstance(row, dict):
                     return None
                 recording_id = str(row.get("recording_id") or "")
                 principal = row.get("acquisition_principal_id")
-                if recording_id and principal and recording_id not in found:
-                    found[recording_id] = str(principal)
+                if not recording_id or not principal or recording_id in found:
+                    return None
+                found[recording_id] = str(principal)
     except Exception:
         logger.warning("take acquirers unreadable", exc_info=True)
         return None
     return found
 
 
-def _acquirer(auth, attempts, principal, user_id, recording_id):
-    """The Take's acquirer. A read that already happened is not repeated."""
-    if attempts and recording_id in attempts:
-        return attempts[recording_id]
-    return auth.resolve_acquisition_principal(
-        principal, user_id=user_id, recording_id=recording_id)
+def _review_owners(database, arcs):
+    """Read the authoritative project owners in batches, never from a Take's copy."""
+    ids = sorted(arcs)
+    if len(ids) == 1:
+        return {ids[0]: str(database.get_project_owner_principal(ids[0]) or "")}
+    owners = {}
+    for start in range(0, len(ids), 100):
+        rows = _rows(_table(database, "projects").select("id,owner_principal_id")
+                     .in_("id", ids[start:start + 100]))
+        for row in rows:
+            if row.get("owner_principal_id"):
+                owners[str(row["id"])] = str(row["owner_principal_id"])
+    return owners
 
 
-def _eligible(database, rows):
-    """The same source and current authority checks on lists, reads and writes."""
-    projects = ProjectDeletionService(database)
-    arcs = _project_ids(rows)
-    if not arcs:
-        return []
-    excluded = projects.erased_projects(arcs) | projects.archived_projects(arcs) | set(projects.open_for_projects(arcs))
-    users = sorted({str(t["user_id"]) for t in rows if t.get("user_id")})
+def _review_principals(database, users):
     principals = _principal_ids(database, users)
-    erasing = _pending_erasure(database, set(principals.values()))
+    candidates = possible_training_grants(database, set(principals.values()))
+    candidates = candidates - _pending_erasure(database, candidates)
+    return {user: owner for user, owner in principals.items() if owner in candidates}
+
+
+def _acquirer(auth, attempts, principal, user_id, recording_id, resolved):
+    # Only a complete batch proves there is no recording-specific attempt.
+    # Otherwise keep the normal per-recording lookup and resolver.
+    if attempts is None:
+        return auth.resolve_acquisition_principal(principal, user_id=user_id, recording_id=recording_id)
+    if recording_id in attempts:
+        return attempts[recording_id]
+    if user_id not in resolved:
+        resolved[user_id] = auth.resolve_acquisition_principal(principal, user_id=user_id)
+    return resolved[user_id]
+
+
+def _authorized_takes(database, principal, takes, attempts):
+    """One current grant and processing status per owner, scoped to this request."""
+    grant = consent_for_principal(database, principal)
+    if (grant.get("active") is not True or not grant.get("grant_event_id")
+            or learning_stopped(database, principal)):
+        return []
     auth = ProcessingAuthorizationService(database, mode="enforce")
-    authorities = {}
-    grants, owners, allowed = {}, {}, []
-    attempts = _attempt_principals(database, [take.get("recording_id") for take in rows])
-    for take in rows:
-        arc = str(take.get("arc_id") or "")
-        if not arc or arc in excluded or not take.get("user_id") or not take.get("recording_id"):
-            continue
-        if arc not in owners:
-            owners[arc] = database.get_project_owner_principal(arc)
-        principal = str(owners[arc] or "")
-        if (principals.get(str(take["user_id"])) != principal or principal in erasing
-                or not _owned_project(take, principal, arc)):
-            continue
-        if principal not in grants:
-            consent = consent_for_principal(database, principal)
-            grants[principal] = consent if consent.get("active") is True and not learning_stopped(database, principal) else {}
-        grant = grants[principal]
-        if not grant.get("grant_event_id") or not _at_or_after_grant(take["created_at"], grant.get("granted_at")):
+    status = None
+    resolved = {}
+    allowed = []
+    for index, take in takes:
+        if not _at_or_after_grant(take["created_at"], grant.get("granted_at")):
             continue
         try:
             recording_id = str(take["recording_id"])
-            user_id = str(take["user_id"])
-            acquirer = _acquirer(auth, attempts, principal, user_id, recording_id)
+            acquirer = _acquirer(auth, attempts, principal, str(take["user_id"]), recording_id, resolved)
             if acquirer != principal:
                 continue
-            if principal not in authorities:
-                authorities[principal] = auth.status(principal)
-            auth.require_current(principal, operation="ai_conversation", status=authorities[principal])
+            if status is None:
+                status = auth.status(principal)
+            auth.require_current(principal, operation="ai_conversation", status=status)
         except ProcessingAuthorizationError:
             continue
-        allowed.append({**take, "principal": principal, "grant": str(grant["grant_event_id"]),
-                        "granted_at": str(grant["granted_at"]), "grant_policy": grant.get("consent_policy_version")})
+        allowed.append((index, {**take, "principal": principal, "grant": str(grant["grant_event_id"]),
+                                "granted_at": str(grant["granted_at"]), "grant_policy": grant.get("consent_policy_version")}))
     return allowed
+
+
+def _eligible(database, rows):
+    """Check current authority per owner and restore the original ordering."""
+    arcs = _project_ids(rows)
+    if not arcs:
+        return []
+    users = sorted({str(t["user_id"]) for t in rows if t.get("user_id")})
+    projects = ProjectDeletionService(database)
+    principals, owners, erased, archived, pending, attempts = run_in_parallel(
+        lambda: _review_principals(database, users),
+        lambda: _review_owners(database, arcs),
+        lambda: projects.erased_projects(arcs),
+        lambda: projects.archived_projects(arcs),
+        lambda: projects.open_for_projects(arcs),
+        lambda: _attempt_principals(database, [take.get("recording_id") for take in rows]),
+        max_workers=3,
+    )
+    excluded = erased | archived | set(pending)
+    grouped: dict[str, list] = {}
+    for index, take in enumerate(rows):
+        arc = str(take.get("arc_id") or "")
+        principal = owners.get(arc)
+        if (arc in excluded or not principal or not take.get("recording_id") or not take.get("user_id")
+                or principals.get(str(take["user_id"])) != principal or not _owned_project(take, principal, arc)):
+            continue
+        grouped.setdefault(principal, []).append((index, take))
+    groups = run_in_parallel(*(
+        partial(_authorized_takes, database, owner, takes, attempts)
+        for owner, takes in grouped.items()
+    ))
+    return [take for _, take in sorted(item for group in groups for item in group)]
 
 
 def _take(database, take_id):
