@@ -224,9 +224,14 @@ def keep_capture(database: Any, state: Any, words: list, clips: list, flagged: s
          language=language or "en")
 
 
-def keep_recording(database: Any, take: dict, moments: list[dict]) -> None:
+def keep_recording(database: Any, take: dict, moments: list[dict],
+                   *, picked: set[str] | None = None) -> None:
     """When a recording is opened and its picks are not stored yet. Already-stored rows stay."""
-    if not moments or _stored_already(database, take, moments):
+    if not moments:
+        return
+    if picked is None:
+        picked = stored_moment_ids(database, str(take.get("id") or ""))
+    if all(str(moment.get("id") or "") in picked for moment in moments):
         return
     from services.real_take_reviews import _words
     from services import ai_page
@@ -697,14 +702,20 @@ def _rows(database: Any, take_id: str) -> list[dict]:
             if isinstance(row, dict)]
 
 
-def _stored_already(database: Any, take: dict, moments: list[dict]) -> bool:
+def stored_moment_ids(database: Any, take_id: str) -> set[str]:
+    """Only existence is needed here. Leave the measurements in the store."""
     try:
-        found = {str(row.get("moment_id")) for row in _rows(database, str(take.get("id") or ""))
-                 if row.get("spot") == "tremble" and row.get("rules_version") == RULES_VERSION}
+        if getattr(database, "list_ai_page_cause_picks", None) is not None:
+            rows = _rows(database, take_id)
+        else:
+            from services.chats import _rows as read_rows, _table
+            rows = read_rows(_table(database, TABLE).select("moment_id,spot,rules_version")
+                             .eq("take_id", take_id).eq("spot", "tremble").eq("rules_version", RULES_VERSION))
+        return {str(row.get("moment_id")) for row in rows
+                if row.get("spot") == "tremble" and row.get("rules_version") == RULES_VERSION}
     except Exception:
-        logger.warning("cause pick: stored rows were not read take=%s", take.get("id"), exc_info=True)
-        return False
-    return all(str(moment.get("id") or "") in found for moment in moments)
+        logger.warning("cause pick: stored rows were not read take=%s", take_id, exc_info=True)
+        return set()
 
 
 def _spot_for(database: Any, user_id: str, take_id: str) -> dict | None:
