@@ -276,6 +276,17 @@ def dispatch_recording_analysis(
                 )
                 sync_phase1("completed")
                 database.takes.set_session_analysis_state(inputs.session_id, "ready")
+                try:
+                    from services.ai_page import remember_moments
+                    remember_moments(database, {
+                        "id": str(inputs.session_id),
+                        "user_id": inputs.user_id,
+                        "recording_id": inputs.recording_id,
+                        "analysis_state": "ready",
+                    })
+                except Exception:
+                    log.warning(
+                        "lab: moments not kept sid=%s", inputs.session_id, exc_info=True)
             except IdealTextUnconfirmedError as exc:
                 log.error(
                     "lab: Take 1 Ideal Text unconfirmed sid=%s: %s",

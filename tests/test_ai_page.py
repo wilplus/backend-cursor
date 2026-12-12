@@ -4,10 +4,18 @@ OUTCOME: Confirm keeps one row and the next read is that answer. No keeps a no.
     Skip keeps nothing. The page never receives a measure or a suggestion.
     Erasing a Take reaches the labels. A changed answer is a new row.
     A labeled moment stays after the speaker's baseline changes.
+    Three measured parts open shakiest first, with no score, pattern or cause.
+    A finished Take is counted before anyone opens it.
+    The list counts every recording in one read.
 PROVES: test_confirm_keeps_one_row, test_no_keeps_a_no_row, test_skip_keeps_nothing,
     test_a_changed_answer_is_a_new_row_and_the_newest_wins,
     test_the_review_payload_carries_no_measure_and_no_suggestion,
     test_labels_and_moments_survive_a_baseline_change,
+    test_three_measured_parts_open_shakiest_first,
+    test_a_finished_take_is_counted_before_it_is_opened,
+    test_a_recording_with_no_windows_is_one_moment,
+    test_a_miss_while_keeping_moments_does_not_stop_the_take,
+    test_the_list_counts_every_recording_in_one_read,
     test_erasing_a_take_reaches_its_labels.
 """
 import json
@@ -178,21 +186,16 @@ def test_the_review_payload_carries_no_measure_and_no_suggestion(monkeypatch):
         def v2_get_session_by_id(self, _recording_id):
             return dict(SESSION)
 
-    monkeypatch.setattr(ai_page.moment_picker_vv, "for_recording", lambda *_args, **_kwargs: {
-        "rules": "vv-picker-1",
-        "suggestions": {"m1": {"pattern": "rushing", "score": 0.91, "cues": ["pace"]}},
-        "baseline": True, "normalisation": "recording", "errors": {"rushing": 1},
-    })
     monkeypatch.setattr(ai_page, "_visible", lambda *_args: dict(SESSION))
     monkeypatch.setattr(ai_page, "_playback", lambda *_args: ("https://audio.example/take.m4a", 134000))
-    monkeypatch.setattr(ai_page.acted_examples, "listing", lambda *_args: {"recordings": [{"score": 1}]})
-    monkeypatch.setattr(ai_page.vv_baseline, "load", lambda *_args: {"score": 3, "suggestion": "hidden"})
+    monkeypatch.setattr(ai_page.acted_examples, "listing", lambda *_args: {"recordings": []})
+    monkeypatch.setattr(ai_page.vv_baseline, "load", lambda *_args: None)
     payload = ai_page.open_recording(Database(), SESSION["id"])
     text = json.dumps(payload)
     for word in ("suggestion", "score", "pattern", "cue", "deviation", "rewrite", "measure"):
         assert word not in text
     assert payload["moments"] == [{
-        "id": "m1", "start_ms": 41000, "end_ms": 55000, "rules": "vv-picker-1",
+        "id": "m1", "start_ms": 41000, "end_ms": 55000, "rules": "vv-picker-2",
         "trembling": None, "cause": None,
     }]
 
@@ -200,30 +203,28 @@ def test_the_review_payload_carries_no_measure_and_no_suggestion(monkeypatch):
 def test_labels_and_moments_survive_a_baseline_change(monkeypatch):
     snippets = [
         {"id": "m1", "start_offset_ms": 41000, "duration_ms": 14000,
-         "metrics": {"vv": {"vocal": {}}}},
+         "metrics": {"vv": {"vocal": {"speech_rate_wpm": 120}}}},
         {"id": "m2", "start_offset_ms": 70000, "duration_ms": 8000,
-         "metrics": {"vv": {"vocal": {}}}},
+         "metrics": {"vv": {"vocal": {"speech_rate_wpm": 200}}}},
     ]
-    baseline = {"version": 1}
     calls = {"n": 0}
 
-    def pick(_suites, _examples, loaded):
+    def load(*_args):
         calls["n"] += 1
-        chosen = "m1" if loaded["version"] == 1 else "m2"
-        return {
-            "rules": "vv-picker-1",
-            "suggestions": {chosen: {"pattern": "rushing", "score": 0.8, "cues": ["pace"]}},
-        }
+        return {"speech_seconds": 60, "cues": {
+            "speech_rate_wpm": {"mean": 120, "sd": 25},
+            "articulation_rate_wpm": {"mean": 140, "sd": 25},
+            "pause_share": {"mean": 0.1, "sd": 0.08},
+        }}
 
     class Database(_Store):
         def get_snippets_by_session(self, *_args, **_kwargs):
             return snippets
 
-    monkeypatch.setattr(ai_page.moment_picker_vv, "for_recording", pick)
     monkeypatch.setattr(ai_page, "_visible", lambda *_args: dict(SESSION))
     monkeypatch.setattr(ai_page, "_playback", lambda *_args: (None, 134000))
     monkeypatch.setattr(ai_page.acted_examples, "listing", lambda *_args: {"recordings": []})
-    monkeypatch.setattr(ai_page.vv_baseline, "load", lambda *_args: dict(baseline))
+    monkeypatch.setattr(ai_page.vv_baseline, "load", load)
     database = Database()
     monkeypatch.setattr(ai_page, "_ready_takes", lambda _database: [
         ai_page._counted(database, dict(SESSION), "internal", "Take 4")])
@@ -235,28 +236,92 @@ def test_labels_and_moments_survive_a_baseline_change(monkeypatch):
 
     opened = ai_page.open_recording(database, SESSION["id"])
     assert calls["n"] == 1
-    assert opened["moments"][0]["id"] == "m1"
-    assert opened["moments"][0]["start_ms"] == 41000
+    assert [moment["id"] for moment in opened["moments"]] == ["m2", "m1"]
     ai_page.save_label(database, "founder", SESSION["id"], _yes("breath/pause"))
 
-    baseline["version"] = 2
     again = ai_page.open_recording(database, SESSION["id"])
     page = ai_page.recordings(database)
     assert calls["n"] == 1
-    assert [moment["id"] for moment in again["moments"]] == ["m1"]
-    assert again["moments"][0]["cause"] == "breath_and_pause"
-    assert again["moments"][0]["start_ms"] == 41000
-    assert page["recordings"][0]["moments"] == 1
+    assert [moment["id"] for moment in again["moments"]] == ["m2", "m1"]
+    assert again["moments"][1]["cause"] == "breath_and_pause"
+    assert page["recordings"][0]["moments"] == 2
     assert page["recordings"][0]["labeled"] == 1
-    assert [row["moment_id"] for row in database.moments] == ["m1"]
+    assert [row["moment_id"] for row in database.moments] == ["m2", "m1"]
     assert database.moments[0]["recording_id"] == "rec"
     with pytest.raises(Refusal):
         ai_page.save_label(database, "founder", SESSION["id"], {
-            "moment_id": "m2", "trembling": "yes", "cause": "searching",
+            "moment_id": "missing", "trembling": "yes", "cause": "searching",
             "fragment_start_ms": 71000, "fragment_end_ms": 76000,
         })
     assert len(database.rows) == 1
     assert calls["n"] == 1
+
+
+def test_the_list_counts_every_recording_in_one_read(monkeypatch):
+    takes = []
+    for index in range(3):
+        takes.append({
+            **SESSION, "id": f"id-{index}", "principal": "prin",
+            "created_at": f"2026-12-1{index}T00:00:00+00:00",
+            "intake_context": {"duration_sec": 4},
+        })
+    calls = []
+    yes = {"n": 0}
+
+    class Chain:
+        def __init__(self, name):
+            self.name = name
+
+        def select(self, *_args, **_kwargs):
+            return self
+
+        def in_(self, *_args, **_kwargs):
+            return self
+
+        def execute(self):
+            calls.append(self.name)
+            if self.name == ai_page.MOMENTS:
+                return _Result([
+                    {"take_id": "id-0", "moment_id": "a", "end_ms": 1000},
+                    {"take_id": "id-1", "moment_id": "b", "end_ms": 2000},
+                    {"take_id": "id-2", "moment_id": "c", "end_ms": 3000},
+                    {"take_id": "id-2", "moment_id": "d", "end_ms": 4000},
+                ])
+            return _Result([{"take_id": "id-2", "moment_id": "c"}])
+
+    class Database:
+        def __init__(self):
+            self.client = self
+
+        def table(self, name):
+            return Chain(name)
+
+    def check(*_args):
+        yes["n"] += 1
+        return True
+
+    class _Chain:
+        def order(self, *_args, **_kwargs):
+            return self
+
+        def limit(self, *_args):
+            return self
+
+        def execute(self):
+            return _Result([])
+
+    monkeypatch.setattr(ai_page, "_take_query", lambda _database: _Chain())
+    monkeypatch.setattr(ai_page, "_eligible", lambda _database, _rows: takes)
+    monkeypatch.setattr(ai_page, "take_holds_training_yes", check)
+    monkeypatch.setattr(ai_page, "_ready_uploads", lambda _database: [])
+    page = ai_page.recordings(Database())
+    assert calls == [ai_page.MOMENTS, ai_page.TABLE]
+    assert yes["n"] == 1
+    assert [(row["id"], row["moments"], row["labeled"], row["length_ms"]) for row in page["recordings"]] == [
+        ("id-2", 2, 1, 4000),
+        ("id-1", 1, 0, 4000),
+        ("id-0", 1, 0, 4000),
+    ]
 
 
 def test_a_take_without_the_training_yes_stays_off_the_page(monkeypatch):
@@ -320,6 +385,95 @@ def test_upload_uses_the_profile_language_and_stops_without_one(monkeypatch):
         ai_page.begin_upload(Empty(), "founder", audio, {})
     assert caught.value.status == 400
     assert seen["language"] == "pl"
+
+
+def _part(name, start, rate):
+    return {
+        "id": name, "start_offset_ms": start, "duration_ms": 4000,
+        "metrics": {"vv": {"vocal": {
+            "speech_rate_wpm": rate, "articulation_rate_wpm": rate, "pause_share": 0.1,
+        }}},
+    }
+
+
+def _usual():
+    return {"speech_seconds": 60, "cues": {
+        "speech_rate_wpm": {"mean": 120, "sd": 25},
+        "articulation_rate_wpm": {"mean": 120, "sd": 25},
+        "pause_share": {"mean": 0.1, "sd": 0.08},
+    }}
+
+
+def test_three_measured_parts_open_shakiest_first(monkeypatch):
+    snippets = [_part("calm", 0, 120), _part("mid", 5000, 170), _part("late", 20000, 220)]
+
+    class Database(_Store):
+        def get_snippets_by_session(self, *_args, **_kwargs):
+            return snippets
+
+    monkeypatch.setattr(ai_page, "_visible", lambda *_args: dict(SESSION))
+    monkeypatch.setattr(ai_page, "_playback", lambda *_args: (None, 30000))
+    monkeypatch.setattr(ai_page.acted_examples, "listing", lambda *_args: {"recordings": []})
+    monkeypatch.setattr(ai_page.vv_baseline, "load", lambda *_args: _usual())
+    payload = ai_page.open_recording(Database(), SESSION["id"])
+    text = json.dumps(payload)
+    for word in ("suggestion", "score", "pattern", "cue", "deviation"):
+        assert word not in text
+    assert [moment["id"] for moment in payload["moments"]] == ["late", "mid", "calm"]
+    assert [moment["cause"] for moment in payload["moments"]] == [None, None, None]
+
+
+def test_a_finished_take_is_counted_before_it_is_opened(monkeypatch):
+    snippets = [_part("a", 0, 120), _part("b", 5000, 150), _part("c", 10000, 180)]
+
+    class Database(_Store):
+        def get_snippets_by_session(self, *_args, **_kwargs):
+            return snippets
+
+    monkeypatch.setattr(ai_page.acted_examples, "listing", lambda *_args: {"recordings": []})
+    monkeypatch.setattr(ai_page.vv_baseline, "load", lambda *_args: None)
+    database = Database()
+    ai_page.remember_moments(database, dict(SESSION))
+    calls = {"n": 0}
+    real = ai_page._pick
+
+    def counting(*args, **kwargs):
+        calls["n"] += 1
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(ai_page, "_pick", counting)
+    monkeypatch.setattr(ai_page, "_ready_takes", lambda _database: [
+        ai_page._counted(database, dict(SESSION), "internal", "Take 1")])
+    monkeypatch.setattr(ai_page, "_ready_uploads", lambda _database: [])
+    listed = ai_page.recordings(database)
+    assert listed["recordings"][0]["moments"] == 3
+    assert listed["recordings"][0]["labeled"] == 0
+    assert calls["n"] == 0
+
+
+def test_a_recording_with_no_windows_is_one_moment(monkeypatch):
+    class Database(_Store):
+        def get_snippets_by_session(self, *_args, **_kwargs):
+            return [{"id": "loose", "metrics": {"vv": {"vocal": {}}}}]
+
+    session = {**SESSION, "intake_context": {"duration_sec": 8}}
+    monkeypatch.setattr(ai_page, "_visible", lambda *_args: dict(session))
+    monkeypatch.setattr(ai_page, "_playback", lambda *_args: (None, 8000))
+    monkeypatch.setattr(ai_page.acted_examples, "listing", lambda *_args: {"recordings": []})
+    monkeypatch.setattr(ai_page.vv_baseline, "load", lambda *_args: None)
+    payload = ai_page.open_recording(Database(), SESSION["id"])
+    assert payload["moments"] == [{
+        "id": "recording", "start_ms": 0, "end_ms": 8000, "rules": "vv-picker-2",
+        "trembling": None, "cause": None,
+    }]
+
+
+def test_a_miss_while_keeping_moments_does_not_stop_the_take():
+    class Broken:
+        def table(self, _name):
+            raise RuntimeError("down")
+
+    ai_page.remember_moments(Broken(), {"id": "take"})
 
 
 def test_erasing_a_take_reaches_its_labels():

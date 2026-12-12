@@ -376,6 +376,16 @@ def _process_lab_recording_impl(
 
     # Stage 4 — persist exact canonical rows and the raw candidate corpus.
     state = persist_recording_snippets(state, database=db, log=logger)
+    try:
+        from services.ai_page import remember_moments
+        remember_moments(db, {
+            "id": str(session_id),
+            "user_id": state.user_id,
+            "recording_id": state.recording_id,
+        })
+    except Exception:
+        logger.warning(
+            "process_lab_recording: moments not kept sid=%s", session_id, exc_info=True)
     snippets_data = list(state.persisted_snippets)
     stickiness_list = list(state.stickiness_payload)
 
