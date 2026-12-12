@@ -6,6 +6,7 @@ import logging
 import time
 
 from services.recording_state import RecordingState
+from services import tremble_detector
 
 
 logger = logging.getLogger(__name__)
@@ -107,6 +108,7 @@ def join_recording_feedback(
         if isinstance(suite, dict):
             metrics["vv"] = suite
         pieces.append({**piece, "metrics": metrics})
+    tremble_detector.annotate(enriched.signal, pieces)
     return replace(
         enriched,
         analyzed_pieces=tuple(pieces),

@@ -19,6 +19,7 @@ from typing import Any, Optional
 
 from services import ai_page, intervention_picker_vv as ladder
 from services.refusal import Refusal
+from services import tremble_detector
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +40,7 @@ def moments(database: Any, user_id: str, take_id: str) -> dict:
     words = _take_words(snippets)
     strength = _strengths(report)
     kept.sort(key=lambda moment: (-strength.get(moment["id"], 0.0), moment["start_ms"], moment["id"]))
+    kept = tremble_detector.order(kept, snippets)
     url, duration = ai_page._playback(database, take)
     payload = {
         "take_id": str(take["id"]),
