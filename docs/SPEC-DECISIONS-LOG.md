@@ -18721,3 +18721,7 @@ No migration. No rules page: N790 holds the chat's rules.
 2. A later deletion pass leaves them in place.
 
 No migration. No rules page: N790 holds the chat's rules.
+
+**N796 · Rank trembling inside a moment** (founder, 12 December 2026, “let's build that”, after the FCNF0++ and dedicated detector proposal). Extends N793. A moment may contain several fragments. Measure local pitch with FCNF0++ alongside existing voice measures and train a separate detector with eligible Yes and No judgements. Skip and unmarked parts of a Yes are unknown. Keep the moment as the review and practice unit. Use the detector for ranking only after validation on held-out speakers. Preserve the existing order when unavailable. No score or guessed label is shown.
+
+No migration. The rules: [AI voice in practice](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ai-voice-practice.md).
