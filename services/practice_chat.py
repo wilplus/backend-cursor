@@ -3,8 +3,8 @@
 The moment picker lists the rows at once, shakiest first; confirmed steady
 passages remain available for listening (N799). Practice uses the founder's
 cause for the moment when there is one, else the cause picker's guess, and
-the intervention picker's writer words the line (N790 item 4). A founder's
-edit of that draft on dev wins over a fresh draft. A try of at most 30
+the intervention picker's writer words the line (N790 item 4). Private
+edits stay in review until explicitly shared. A try of at most 30
 seconds is read against the same baseline: steadier earns Praise, anything
 else earns the next line of coaching, never "worse" (N790 item 5).
 
@@ -119,7 +119,11 @@ def _instruction(database, take, cause, facts, turn):
     return {"text": text, "support": support, "did_it_means": step["did_it"], "step": turn}
 
 
-def practice(database: Any, user_id: str, take_id: str, moment_id: str) -> dict:
+def practice(database: Any, user_id: str, take_id: str, moment_id: str, *, whole=False) -> dict:
+    if whole:
+        from services.practice_moment import issue
+        take = _own_take(database, user_id, take_id)
+        return issue(database, take, moment_id)
     take, moment, facts, cause, words = _moment_facts(database, user_id, take_id, moment_id)
     rows = _rows(database, user_id, take_id, moment["id"])
     saved = vv.snapshot(database, take, facts, words)
@@ -156,7 +160,7 @@ def _saved(database, user_id, take_id, spot):
     return next(iter(rows), None)
 
 
-def prepare_try(database, user_id, take_id, moment_id, turn, retry):
+def prepare_try(database, user_id, take_id, moment_id, turn, retry, fragment=None):
     """Check ownership and replay completed requests before any provider work."""
     take = _own_take(database, user_id, take_id)
     def lookup(spot):
@@ -168,7 +172,13 @@ def prepare_try(database, user_id, take_id, moment_id, turn, retry):
             row = {**prior, **prior["payload"]["next"], "payload": prior["payload"]["snapshot"]}
     if not row or row["facts"].get("choice") != moment_id:
         raise Refusal("NOT_READY", None, 409)
+    if fragment is not None and not any(
+        p["id"] == fragment for p in row["payload"].get("parts", [])
+    ):
+        raise Refusal("NOT_READY", None, 409)
     existing = lookup("retry:"+retry)
+    if existing and existing["payload"].get("fragment") != fragment:
+        raise Refusal("NOT_READY", None, 409)
     return take, row, _reply(existing, moment_id, turn, retry) if existing else None
 
 
@@ -177,17 +187,23 @@ def _reply(existing, moment_id, turn, retry):
         raise Refusal("NOT_READY", None, 409)
     reply = {"moment_id": moment_id, "heard": existing["payload"]["heard"],
              "line": existing["text"], "turn": retry}
+    if "focus" in existing["payload"]:
+        reply["focus"] = existing["payload"]["focus"]
     _speaker_safe(reply)
     return reply
 
 
 def try_line(database: Any, user_id: str, take_id: str, moment_id: str, *,
-             heard: str, words: list, pcm, duration_ms: Optional[int], turn: str, retry: str, prepared=None) -> dict:
+             heard: str, words: list, pcm, duration_ms: Optional[int], turn: str, retry: str,
+             prepared=None, fragment=None) -> dict:
     if duration_ms is not None and int(duration_ms) > TRY_MAX_MS:
         raise Refusal("TRY_TOO_LONG", None, 413)
-    take, row, replay = prepared or prepare_try(database, user_id, take_id, moment_id, turn, retry)
+    take, row, replay = prepared or prepare_try(database, user_id, take_id, moment_id, turn, retry, fragment)
     if replay:
         return replay
+    if "parts" in row["payload"]:
+        from services.practice_moment import check_moment
+        return check_moment(database, take, row, turn, retry, fragment, heard, ladder._seconds(words), pcm)
     facts, cause = row["facts"], row["cause"]
     spot = "retry:"+retry
     result, evidence = vv.evaluate(row, ladder._seconds(words), pcm)
@@ -221,6 +237,8 @@ def _own_take(database: Any, user_id: str, take_id: str) -> dict:
     getter = getattr(database, "v2_get_session_by_id", None)
     take = getter(str(take_id)) if getter else None
     if not isinstance(take, dict) or not take.get("id") or str(take.get("user_id") or "") != str(user_id):
+        raise Refusal("NOT_FOUND", None, 404)
+    if take.get("source") == "training_import" or take.get("deleted_at"):
         raise Refusal("NOT_FOUND", None, 404)
     if (take.get("analysis_state") or "ready") != "ready":
         raise Refusal("NOT_READY", None, 409)
@@ -276,19 +294,23 @@ def _steps(cause: str, facts: dict) -> list[dict]:
     return steps or [{"support": "plain_retry", "did_it": "target_line_present"}]
 
 
+def _writer_safe(text: str) -> bool:
+    """Keep verdicts and private labels out of both coaching and praise."""
+    blocked = {"worse", "worst", "score", "trembling", "ranking", "rank", "baseline", "cause",
+               "hard_word", "breath_and_pause", "cant_tell", "searching"}
+    return bool(text) and blocked.isdisjoint(vv.tokens(text))
+
+
 def _text(database: Any, take: dict, moment_id: str, cause: str, support: str,
           facts: dict, turn: int) -> str:
-    """The founder's edit, else the writer, else the ladder's own approved line."""
+    """Only newly written coaching or the approved fallback, even on older clients."""
     if support == "plain_retry":
         return ladder.PLAIN_RETRY
-    drafts = [] if facts.get("infer") else ladder._draft_rows(database, str(take["id"]), moment_id, cause)
-    for row in drafts:
-        if row.get("kind") == support and row.get("edited") and str(row.get("text") or "").strip():
-            return str(row["text"]).strip()
-    choice = {"take_id": str(take["id"]), "spot_id": f"chat:{moment_id}:{turn}",
+    spot = facts.get("fragment") or moment_id
+    choice = {"take_id": str(take["id"]), "spot_id": f"chat:{moment_id}:{spot}:{turn}",
               "cause": cause, "facts": facts, "support": support}
     written = ladder._write_support(database, choice, support).get(support)
-    if written:
+    if written and _writer_safe(written):
         return written
     if cause == "searching" and support == "coaching":
         helper = str(facts.get("helper") or "")

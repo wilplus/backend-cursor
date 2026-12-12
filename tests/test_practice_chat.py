@@ -1,15 +1,28 @@
 """
 STORY: After a Take the speaker sees its moments, taps Practice and tries the line again.
 OUTCOME: The rows come shakiest first, with their words, and a moment the
-    founder marked "no" remains for listening. Comparable steady passages can be replayed. Practice gives Will's line, the founder's
-    edit of the draft winning over the ladder's own line. A steadier try gets
+    founder marked "no" remains for listening. Comparable steady passages can be replayed. Practice gives Will's line and keeps
+    private draft edits off the speaker's screen. A steadier try gets
     Praise; any other try gets the next line, without limit. A try over 30
     seconds is refused. Another speaker's Take is not found. No payload
     carries a cause, a label, a score or a measure, and the chat's rows never
     move the per-Take ladder. A reviewed fragment controls playback and the
     next instruction. A blind correction overrides any private guess.
+    Each assigned phrase is checked separately. Only shared answers for
+    this speaker appear. Unclear matches earn no credit. The writer combines
+    verified actions and the next instruction in a single reply.
 PROVES: test_moments_come_shakiest_first_and_steady_passages_remain,
-    test_practice_uses_the_founders_edit_and_carries_no_cause,
+    test_steady_comparison_is_local_comparable_and_optional,
+    test_legacy_practice_keeps_the_founders_edit_and_cause_private,
+    test_one_recording_checks_each_instruction_and_returns_one_reply,
+    test_phrase_only_scope_and_missing_evidence_are_private,
+    test_explicit_recipient_and_audio_bounds_control_fragment_delivery,
+    test_repeated_words_need_unambiguous_context,
+    test_writer_receives_only_verified_actions_once_per_try,
+    test_confirmed_ranges_pin_separate_instructions_without_review_text,
+    test_unaligned_shared_audio_keeps_its_comment_without_a_quote,
+    test_try_route_checks_consent_and_scopes_retries_before_transcription,
+    test_a_negative_writer_verdict_never_reaches_the_speaker,
     test_reviewed_fragment_is_used_for_playback_coaching_and_the_try,
     test_correction_overrides_a_guess_and_uncertainty_never_falls_through,
     test_a_steadier_try_earns_praise_and_feeds_memory,
@@ -104,13 +117,13 @@ def test_moments_come_shakiest_first_and_steady_passages_remain(chat):
     _clean(payload)
 
 
-def test_practice_uses_the_founders_edit_and_carries_no_cause(chat):
+def test_legacy_practice_keeps_the_founders_edit_and_cause_private(chat):
     database, _ = chat
     database.drafts.append({"take_id": TAKE["id"], "moment_id": "m1", "cause": "searching",
                             "writer_version": ladder.WRITER_VERSION, "kind": "coaching",
                             "text": "Begin with the first word you know.", "edited": True})
     payload = practice_chat.practice(database, "u1", TAKE["id"], "m1")
-    assert payload["line"] == "Begin with the first word you know."
+    assert payload["line"] == "Start with 'growth'."
     _clean(payload)
 
 
@@ -367,3 +380,237 @@ def test_steady_comparison_is_local_comparable_and_optional(chat, monkeypatch):
     assert rows()[0]["example"]["startMs"] == 4000
     monkeypatch.setitem(MOMENTS[1], "start_ms", 2800)
     assert "example" not in rows()[0]
+
+
+def _whole(chat, monkeypatch):
+    db, state = chat
+    monkeypatch.setitem(MOMENTS[0], "end_ms", 6000)
+    monkeypatch.setitem(MOMENTS[0], "fragments", [
+        {"fragment_id": "later", "fragment_start_ms": 4100, "fragment_end_ms": 4600, "suggestion": "hard_word"},
+        {"fragment_id": "first", "fragment_start_ms": 1100, "fragment_end_ms": 1500, "suggestion": "hard_word"},
+    ])
+    state["labels"]["m1"].update(cause="hard_word", fragment_start_ms=1100, fragment_end_ms=1500,
+                                    fragments=[{"id": "secret", "comment": "unshared secret"}])
+    db.drafts.append({"take_id": TAKE["id"], "moment_id": "m1", "cause": "hard_word", "edited": True,
+                      "kind": "coaching", "writer_version": ladder.WRITER_VERSION, "text": "Private draft."})
+    values = dict.fromkeys(vv.vv_baseline.TREMBLE_CUES, 1.)
+    monkeypatch.setattr(vv, "source", lambda *_: (None, [], {}))
+    monkeypatch.setattr(vv, "snapshot", lambda _db, _take, facts, words, **kw: {
+        "original": values, "reason": None, "normal": {},
+        "before": {"word": facts["target_line"], "syllable_seconds": .05},
+        "reference": {"spread": values, "target": dict.fromkeys(values, 0.)}})
+    monkeypatch.setattr(vv, "cues", lambda pcm, a, b: (dict.fromkeys(values, float(pcm[round(a*16000)])), None))
+    from config import Config
+    monkeypatch.setattr(Config, "MISTRAL_API_KEY", "")
+    return practice_chat.practice(db, "u1", TAKE["id"], "m1", whole=True)
+
+
+def test_one_recording_checks_each_instruction_and_returns_one_reply(chat, monkeypatch):
+    db, state = chat
+    opened = _whole(chat, monkeypatch)
+    assert [p["id"] for p in opened["fragments"]] == ["first", "later"]
+    assert [p["words"] for p in opened["fragments"]] == ["growth", "slowly"]
+    assert "secret" not in json.dumps(opened) and "Private" not in json.dumps(opened)
+    _clean(opened)
+    audio = np.zeros(100000, dtype="float32")
+    audio[60000:] = 1
+    def send(turn, key):
+        return practice_chat.try_line(db, "u1", TAKE["id"], "m1", turn=turn, retry=key,
+            heard="growth came slowly", words=WORDS[2:5], pcm=audio, duration_ms=6000)
+    reply = send(opened["turn"], "a")
+    assert send(opened["turn"], "a") == reply
+    assert [r["facts"]["fragment"] for r in state["remembered"]] == ["first"]
+    assert reply["line"] == "You landed the word. Say it slower, every sound clear."
+    assert reply["focus"] == [{"start": 2, "end": 3}]
+    checks = db.ladder[-1]["payload"]["checks"]
+    assert checks["first"]["outcome"]["steadier"] == "yes"
+    assert checks["later"]["outcome"]["steadier"] == "no"
+    _clean(reply)
+    # A new label cannot change any instruction that the speaker already received.
+    state["labels"]["m1"] = {"trembling": "no"}
+    audio[:] = 0
+    assert send(reply["turn"], "b")["line"] == "You landed the word."
+    assert len(state["remembered"]) == 3
+    json.dumps(db.ladder, allow_nan=False)
+
+
+def test_phrase_only_scope_and_missing_evidence_are_private(chat, monkeypatch):
+    db, state = chat
+    turn = _whole(chat, monkeypatch)["turn"]
+    def isolated(key, retry, token):
+        return practice_chat.try_line(db, "u1", TAKE["id"], "m1", turn=token, retry=retry,
+            heard="", words=[], pcm=None, duration_ms=1000, fragment=key)
+    with pytest.raises(Refusal):
+        isolated("unknown", "bad", turn)
+    reply = isolated("later", "c", turn)
+    assert reply["line"] == ladder.PLAIN_RETRY and not state["remembered"]
+    assert list(db.ladder[-1]["payload"]["checks"]) == ["later"]
+    assert len(db.ladder[-1]["payload"]["snapshot"]["parts"]) == 2
+    with pytest.raises(Refusal):
+        isolated("first", "c", turn)
+    _clean(reply)
+
+
+def test_explicit_recipient_and_audio_bounds_control_fragment_delivery(chat, monkeypatch):
+    db, _ = chat
+    rows = {key: {"snippet_id": key, "owner_user_id": "u1", "take_session_id": TAKE["id"],
+                  "resolution": "note_written", "shared_at": "today", "answer_text": "Shared " + key,
+                  "draft": "Private draft"} for key in ["a", "b", "c", "d", "e"]}
+    rows["c"]["shared_at"] = None
+    rows["d"]["owner_user_id"] = "else"
+    rows["e"]["take_session_id"] = "else"
+    db.list_exercise_coach_requests_for_take = lambda _: rows
+    snippets = [{"id": key, "start_offset_ms": 1100 if key != "a" else 1600,
+                 "duration_ms": 400, "words": WORDS} for key in rows]
+    monkeypatch.setattr(ai_page, "_snippets", lambda *_: snippets)
+    opened = _whole(chat, monkeypatch)
+    assert [(p["line"], p["words"]) for p in opened["fragments"]] == [
+        ("Shared b", "growth"), ("Shared a", "came")]
+    assert "Private" not in json.dumps(opened)
+    _clean(opened)
+    db.v2_get_session_by_id = lambda _: {**TAKE, "source": "training_import"}
+    with pytest.raises(Refusal):
+        practice_chat.practice(db, "u1", TAKE["id"], "m1", whole=True)
+
+
+def test_repeated_words_need_unambiguous_context(chat, monkeypatch):
+    db, _ = chat
+    words = [dict(w) for w in WORDS[2:5]]
+    words[0]["word"] = "slowly"
+    monkeypatch.setattr(ai_page, "_snippets", lambda *_: [{"id": "s", "words": words}])
+    turn = _whole(chat, monkeypatch)["turn"]
+    practice_chat.try_line(db, "u1", TAKE["id"], "m1", turn=turn, retry="repeated",
+                           heard="slowly came slowly", words=words, pcm=np.zeros(80000), duration_ms=5000)
+    checks = db.ladder[-1]["payload"]["checks"]
+    assert checks["first"]["evidence"]["window"] == [1.1, 1.5]
+    assert checks["later"]["evidence"]["window"] == [4.1, 4.6]
+    reply = practice_chat.try_line(db, "u1", TAKE["id"], "m1", turn=turn, retry="ambiguous",
+                                   heard="slowly", words=words[:1], pcm=np.zeros(80000), duration_ms=5000)
+    assert reply["line"] == ladder.PLAIN_RETRY
+    assert all(not c["evidence"]["window"] for c in db.ladder[-1]["payload"]["checks"].values())
+
+
+def test_writer_receives_only_verified_actions_once_per_try(chat, monkeypatch):
+    from config import Config
+    from types import SimpleNamespace
+    db, _ = chat
+    opened = _whole(chat, monkeypatch)
+    calls = []
+
+    def writer(_db, choice, asked, prompt, system):
+        calls.append((choice, asked, json.loads(prompt.split("Data: ")[1])))
+        return SimpleNamespace(text="You gave the word room. Say it slower, every sound clear.")
+
+    monkeypatch.setattr(Config, "MISTRAL_API_KEY", "unused")
+    monkeypatch.setattr(ladder, "_authorized_line", writer)
+    audio = np.zeros(100000, dtype="float32")
+    audio[60000:] = 1
+    for _ in range(2):
+        reply = practice_chat.try_line(db, "u1", TAKE["id"], "m1", turn=opened["turn"], retry="saved",
+            heard="growth came slowly", words=WORDS[2:5], pcm=audio, duration_ms=6000)
+        assert reply["line"] == "You gave the word room. Say it slower, every sound clear."
+    assert calls == [({"take_id": TAKE["id"], "spot_id": "retry:saved"}, "praise", {
+        "verified": [{"words": "growth", "followed": opened["fragments"][0]["line"]}],
+        "next": "Say it slower, every sound clear."})]
+
+
+def test_confirmed_ranges_pin_separate_instructions_without_review_text(chat, monkeypatch):
+    db, state = chat
+    _whole(chat, monkeypatch)
+    label = state["labels"]["m1"]
+    label["fragments"] = [
+        {"id": "second", "start_ms": 1600, "end_ms": 2000, "cause": "searching", "comment": "private"},
+        {"id": "opening", "start_ms": 1100, "end_ms": 1800, "cause": "hard_word", "draft": "hidden"},
+    ]
+    spots = []
+    def write(_db, choice, support):
+        spots.append(choice["spot_id"])
+        return {}
+    monkeypatch.setattr(ladder, "_write_support", write)
+    reply = practice_chat.practice(db, "u1", TAKE["id"], "m1", whole=True)
+    assert [p["words"] for p in reply["fragments"]] == ["growth came", "came"]
+    assert reply["fragments"][1]["line"] == "Start with 'came'."
+    assert len(set(spots)) == 2
+    assert [p["cause"] for p in db.ladder[-1]["payload"]["parts"]] == ["hard_word", "searching"]
+    assert "private" not in json.dumps(reply) and "hidden" not in json.dumps(reply)
+    _clean(reply)
+    monkeypatch.delitem(MOMENTS[0], "fragments")
+    del label["fragments"]
+    single = practice_chat.practice(db, "u1", TAKE["id"], "m1", whole=True)
+    assert [p["words"] for p in single["fragments"]] == ["growth"]
+    assert len(single["spans"]) == 3
+
+
+def test_unaligned_shared_audio_keeps_its_comment_without_a_quote(chat, monkeypatch):
+    db, _ = chat
+    db.list_exercise_coach_requests_for_take = lambda _: {"s": {
+        "snippet_id": "s", "owner_user_id": "u1", "take_session_id": TAKE["id"],
+        "resolution": "note_written", "shared_at": "today", "answer_text": "Leave a gap."}}
+    monkeypatch.setattr(ai_page, "_snippets", lambda *_: [
+        {"id": "s", "start_offset_ms": 1300, "duration_ms": 900, "words": []}])
+    reply = _whole(chat, monkeypatch)
+    assert reply["spans"] == []
+    assert reply["fragments"] == [
+        {"id": "s", "startMs": 1300, "endMs": 2200, "words": "", "line": "Leave a gap."}]
+
+
+def test_try_route_checks_consent_and_scopes_retries_before_transcription(chat, monkeypatch):
+    from flask import Flask, request
+    from inspect import unwrap
+    from io import BytesIO
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    from routes.v2 import practice, voice_notebook
+    from services import audio_metrics, will_question
+
+    db, _ = chat
+    _whole(chat, monkeypatch)
+    app = Flask(__name__)
+    authorize = Mock()
+    adapter = SimpleNamespace(authorization=SimpleNamespace(require_current=authorize),
+                              coordinates=SimpleNamespace(acquisition_principal_id="owner"))
+    hear = Mock(return_value=("growth came slowly", 6000, {"words": WORDS[2:5]}))
+    monkeypatch.setattr(voice_notebook, "_adapter", lambda _user: adapter)
+    monkeypatch.setattr(practice, "db", db)
+    monkeypatch.setattr(audio_metrics, "decode_audio_to_pcm", lambda *a, **kw: np.zeros(96000))
+    monkeypatch.setattr(will_question, "hear_answer_transcription", hear)
+    with app.test_request_context(method="POST", json={"scope": "moment"}):
+        request.user_id = "u1"
+        response, status = unwrap(practice.v2_practice_moment)(TAKE["id"], "m1")
+        assert status == 200 and len(response.json["fragments"]) == 2
+        turn = response.json["turn"]
+
+    def upload(**fields):
+        data = {"turn": turn, "audio": (BytesIO(b"same audio"), "try.webm"), **fields}
+        with app.test_request_context(method="POST", data=data):
+            request.user_id = "u1"
+            response, status = unwrap(practice.v2_practice_try)(TAKE["id"], "m1")
+            return status, response.json
+    assert upload(fragment="missing")[0] == 409
+    assert not hear.called
+    first = upload()
+    assert first[0] == 200 and upload() == first
+    assert hear.call_count == 1
+    isolated = upload(fragment="first")
+    assert isolated[0] == 200 and isolated[1]["turn"] != first[1]["turn"]
+    assert hear.call_count == 2
+    assert authorize.call_count == 5
+    authorize.assert_called_with("owner", operation="recording")
+    db.v2_get_session_by_id = lambda _: {**TAKE, "deleted_at": "today"}
+    assert upload()[0] == 404
+    assert hear.call_count == 2
+
+
+def test_a_negative_writer_verdict_never_reaches_the_speaker(chat, monkeypatch):
+    from config import Config
+    from types import SimpleNamespace
+    db, _ = chat
+    rejected = "That sounded worse."
+    monkeypatch.setattr(ladder, "_write_support", lambda _db, choice, support: {support: rejected})
+    opened = _whole(chat, monkeypatch)
+    assert rejected not in json.dumps(opened)
+    monkeypatch.setattr(Config, "MISTRAL_API_KEY", "unused")
+    monkeypatch.setattr(ladder, "_authorized_line", lambda *_: SimpleNamespace(text=rejected))
+    reply = practice_chat.try_line(db, "u1", TAKE["id"], "m1", turn=opened["turn"], retry="safe",
+        heard="growth came slowly", words=WORDS[2:5], pcm=np.zeros(96000), duration_ms=6000)
+    assert reply["line"] == "You landed the word."
