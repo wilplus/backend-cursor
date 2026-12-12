@@ -18743,3 +18743,9 @@ The rules: [Speaking Coach build and training plan](SPEAKING-COACH-BUILD-AND-TRA
 **N799 · Hear a steadier passage from the same Take** (founder, 12 December 2026). Updates N793 and N798. Keep all moments in practice, including confirmed No. Keep those at the steady end for listening without corrective coaching. Offer comparison at every trembling moment with a reliable, non-overlapping steady example. Match speech content, duration, pace and loudness. Prefer existing reviewed examples and abstain when evidence is thin. Never equate steadiness with confidence. Use existing playback, no extra labels, cause for No, stored audio or change to retry measurement.
 
 No migration. The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
+
+**N803 · Practice a whole moment and hear one reply** (founder, 12 December 2026, speaker chat walkthrough and implementation approval). Extends N790, N793, N797 and N798. A speaker can practice the moment with the words visible, repeat it or go straight to Next moment. All moments returns to the list. New chat starts a fresh recording. Keep fragments in playback order under one moment. Coach comments require an explicit share for that speaker. Saving a private review never publishes it.
+
+Check each instructed fragment independently against the original and the same personal reference. The writer combines supported praise and a next step into one answer. A missing match is unknown. Remember only an instruction followed on a steadier fragment. No score, verdict, cause or measurement reaches the speaker. Practice is the button label throughout.
+
+The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
