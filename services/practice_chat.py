@@ -141,10 +141,8 @@ def _saved(database, user_id, take_id, spot):
     return next(iter(rows), None)
 
 
-def try_line(database: Any, user_id: str, take_id: str, moment_id: str, *,
-             heard: str, words: list, pcm, duration_ms: Optional[int], turn: str, retry: str) -> dict:
-    if duration_ms is not None and int(duration_ms) > TRY_MAX_MS:
-        raise Refusal("TRY_TOO_LONG", None, 413)
+def prepare_try(database, user_id, take_id, moment_id, turn, retry):
+    """Check ownership and replay completed requests before any provider work."""
     take = _own_take(database, user_id, take_id)
     def lookup(spot):
         return _saved(database, user_id, take_id, spot)
@@ -155,36 +153,49 @@ def try_line(database: Any, user_id: str, take_id: str, moment_id: str, *,
             row = {**prior, **prior["payload"]["next"], "payload": prior["payload"]["snapshot"]}
     if not row or row["facts"].get("choice") != moment_id:
         raise Refusal("NOT_READY", None, 409)
-    facts, cause = row["facts"], row["cause"]
-    spot = "retry:"+retry
-    existing = lookup(spot)
-    if not existing:
-        result, evidence = vv.evaluate(row, ladder._seconds(words), pcm)
-        if result["steadier"] == "yes":
-            text = (_text(database, take, row["moment_id"], cause, "praise", facts, row["step"])
-                    if result["credited"] and cause != ladder.UNCLEAR else "That line sounded steadier.")
-            following = {k: row[k] for k in ("text", "support", "step", "did_it_means")}
-        else:
-            following = _instruction(database, take, cause, facts, row["step"]+1)
-            text = following["text"]
-        moment = {"id": row["moment_id"], "start_ms": facts["start_ms"]}
-        outcome = _row(take, moment, cause, facts, kind="check", spot_id=spot,
-                       step=0, support=row["support"], text=text, did_it_means=row["did_it_means"],
-                       payload={**evidence, "turn": turn, "next": following, "snapshot": row["payload"],
-                                "heard": heard.strip()[:2000]},
-                       **{k: result[k] for k in ("credited", "did_it", "steadier", "decision")})
-        if ladder._insert_row(database, ladder._LADDER_TABLE, outcome, _CONFLICT):
-            existing = outcome
-            if result["credited"]:
-                ladder._remember(database, user_id, take_id, outcome)
-        else:
-            existing = lookup(spot)
+    existing = lookup("retry:"+retry)
+    return take, row, _reply(existing, moment_id, turn, retry) if existing else None
+
+
+def _reply(existing, moment_id, turn, retry):
     if not existing or existing["payload"]["turn"] != turn:
         raise Refusal("NOT_READY", None, 409)
     reply = {"moment_id": moment_id, "heard": existing["payload"]["heard"],
              "line": existing["text"], "turn": retry}
     _speaker_safe(reply)
     return reply
+
+
+def try_line(database: Any, user_id: str, take_id: str, moment_id: str, *,
+             heard: str, words: list, pcm, duration_ms: Optional[int], turn: str, retry: str, prepared=None) -> dict:
+    if duration_ms is not None and int(duration_ms) > TRY_MAX_MS:
+        raise Refusal("TRY_TOO_LONG", None, 413)
+    take, row, replay = prepared or prepare_try(database, user_id, take_id, moment_id, turn, retry)
+    if replay:
+        return replay
+    facts, cause = row["facts"], row["cause"]
+    spot = "retry:"+retry
+    result, evidence = vv.evaluate(row, ladder._seconds(words), pcm)
+    if result["steadier"] == "yes":
+        text = (_text(database, take, row["moment_id"], cause, "praise", facts, row["step"])
+                if result["credited"] and cause != ladder.UNCLEAR else "That line sounded steadier.")
+        following = {k: row[k] for k in ("text", "support", "step", "did_it_means")}
+    else:
+        following = _instruction(database, take, cause, facts, row["step"]+1)
+        text = following["text"]
+    moment = {"id": row["moment_id"], "start_ms": facts["start_ms"]}
+    outcome = _row(take, moment, cause, facts, kind="check", spot_id=spot,
+                   step=0, support=row["support"], text=text, did_it_means=row["did_it_means"],
+                   payload={**evidence, "turn": turn, "next": following, "snapshot": row["payload"],
+                            "heard": heard.strip()[:2000]},
+                   **{k: result[k] for k in ("credited", "did_it", "steadier", "decision")})
+    if ladder._insert_row(database, ladder._LADDER_TABLE, outcome, _CONFLICT):
+        existing = outcome
+        if result["credited"]:
+            ladder._remember(database, user_id, take_id, outcome)
+    else:
+        existing = _saved(database, user_id, take_id, spot)
+    return _reply(existing, moment_id, turn, retry)
 
 
 def _own_take(database: Any, user_id: str, take_id: str) -> dict:

@@ -71,7 +71,7 @@ def v2_practice_try(take_id, moment_id):
     from routes.v2.voice_notebook import _adapter
     from services.chat_voice_attempt import _words
     from services.audio_metrics import decode_audio_to_pcm
-    from services.practice_chat import TRY_MAX_MS, try_line, _own_take
+    from services.practice_chat import TRY_MAX_MS, try_line, prepare_try
     from services.processing_authorization import ProcessingAuthorizationError
     from services.will_question import QuestionError, hear_answer_transcription
 
@@ -91,7 +91,6 @@ def v2_practice_try(take_id, moment_id):
         audio = upload.read()
         adapter = _adapter(user)
         adapter.authorization.require_current(adapter.coordinates.acquisition_principal_id, operation="recording")
-        _own_take(db, user, take_id)
         pcm = decode_audio_to_pcm(audio, max_seconds=31)
         if pcm is None:
             return jsonify({"code": "INVALID_AUDIO"}), 400
@@ -99,12 +98,15 @@ def v2_practice_try(take_id, moment_id):
             return jsonify({"code": "TRY_TOO_LONG"}), 413
         turn = request.form.get("turn", "")
         retry = sha256(take_id.encode() + audio).hexdigest()
+        prepared = prepare_try(db, user, take_id, str(moment_id), turn, retry)
+        if prepared[2]:
+            return jsonify(prepared[2]), 200
         text, heard_ms, transcript = hear_answer_transcription(
             adapter, audio, user_id=user, take=str(uuid4()),
             filename=upload.filename or "try.webm", duration_ms=duration)
         return jsonify(try_line(
             db, user, take_id, str(moment_id), heard=text, words=_words(transcript.get("words")),
-            pcm=pcm, turn=turn, retry=retry, duration_ms=heard_ms or duration,
+            pcm=pcm, turn=turn, retry=retry, prepared=prepared, duration_ms=heard_ms or duration,
         )), 200
     except Refusal as error:
         return _refused(error)

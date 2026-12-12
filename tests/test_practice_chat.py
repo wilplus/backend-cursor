@@ -246,3 +246,31 @@ def test_instruction_independent_of_missing_reference(monkeypatch, rule, line, d
     result, _ = vv.evaluate(row, words, pcm)
     assert result["did_it"] == expected
     assert result["steadier"] == "cant_tell" and not result["credited"]
+
+
+def test_real_vv_slice_and_replay_before_transcription(chat, monkeypatch):
+    db, state = chat
+    # Controlled audio, with no picker or network. A different pitch moves toward the same reference.
+    def tone(hz, seconds):
+        return (.15 * np.sin(np.arange(int(16000*seconds))*2*np.pi*hz/16000)).astype("float32")
+    state["labels"]["m2"] = {"trembling": "yes", "cause": "hard_word"}
+    monkeypatch.setattr(ai_page, "_recording", lambda *_: {"storage_path": "test"})
+    monkeypatch.setattr(vv.vv_suite, "_recording_pcm", lambda _: tone(230, 6))
+    monkeypatch.setattr(vv.vv_baseline, "usual", lambda *a, **k: None)
+    retry = tone(175, 1)
+    target, reason = vv.cues(retry, .1, .9)
+    assert not reason
+    monkeypatch.setattr(vv.vv_baseline, "tremble_reference",
+                        lambda *_: {"target": target, "spread": dict.fromkeys(target, 1.)})
+    monkeypatch.setattr(ai_page, "picker_report", lambda *_: pytest.fail("ran the picker"))
+    turn = practice_chat.practice(db, "u1", TAKE["id"], "m2")["turn"]
+    ready = practice_chat.prepare_try(db, "u1", TAKE["id"], "m2", turn, "upload")
+    reply = practice_chat.try_line(db, "u1", TAKE["id"], "m2", heard="slowly", turn=turn,
+        retry="upload", pcm=retry, duration_ms=1000, prepared=ready,
+        words=[{"word": "slowly", "start": .1, "end": .9}])
+    assert len(state["remembered"]) == 1
+    assert practice_chat.prepare_try(db, "u1", TAKE["id"], "m2", turn, "upload")[2] == reply
+    with pytest.raises(Refusal):
+        practice_chat.prepare_try(db, "u1", TAKE["id"], "m1", turn, "upload")
+    json.dumps(db.ladder, allow_nan=False)
+    _clean(reply)
