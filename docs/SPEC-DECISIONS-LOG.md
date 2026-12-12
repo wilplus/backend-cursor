@@ -18739,3 +18739,7 @@ No migration. The rules: [Feedback walk and chat](https://github.com/wilplus/fro
 3. Add a hard-word detector alongside the existing breath/pause and searching rules. Compare it with blind labels. Keep the original versioned prediction and the correction linked by Take and moment, with the reviewed range. Only eligible examples with a known cause can be used to evaluate a cause. No model training or disclosure of predictions.
 
 The rules: [Speaking Coach build and training plan](SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md), [AI review](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ai-voice-practice.md) and [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
+
+**N799 · Hear a steadier passage from the same Take** (founder, 12 December 2026). Updates N793 and N798. Keep all moments in practice, including confirmed No. Keep those at the steady end for listening without corrective coaching. Offer comparison at every trembling moment with a reliable, non-overlapping steady example. Match speech content, duration, pace and loudness. Prefer existing reviewed examples and abstain when evidence is thin. Never equate steadiness with confidence. Use existing playback, no extra labels, cause for No, stored audio or change to retry measurement.
+
+No migration. The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
