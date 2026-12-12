@@ -15,6 +15,8 @@ recording and Will's line: no cause, label, score, measure or decision
 from __future__ import annotations
 
 import logging
+from uuid import uuid4
+from services import cause_picker_vv, practice_vv as vv
 from typing import Any, Optional
 
 from services import ai_page, intervention_picker_vv as ladder
@@ -24,7 +26,6 @@ from services import tremble_detector
 logger = logging.getLogger(__name__)
 
 TRY_MAX_MS = 30_000
-TRY_CLIP = "practice-try"
 _LEAD_WORDS = 8
 _CONFLICT = "take_id,spot_id,kind,step,ladder_version"
 _CHAT_SUPPORTS = ("coaching", "rephrase", "plain_retry")
@@ -47,7 +48,8 @@ def moments(database: Any, user_id: str, take_id: str) -> dict:
         "playback": {"url": url, "duration_ms": duration},
         "moments": [
             {"id": moment["id"], "start_ms": moment["start_ms"], "end_ms": moment["end_ms"],
-             "words": _line_of(words, moment)}
+             "words": _line_of(words, moment),
+             "fragments": _choices(moment, labels.get(moment["id"]) or {}, words)}
             for moment in kept
         ],
     }
@@ -55,55 +57,134 @@ def moments(database: Any, user_id: str, take_id: str) -> dict:
     return payload
 
 
-def practice(database: Any, user_id: str, take_id: str, moment_id: str) -> dict:
-    """Will's next line for this moment. Every tap gives the next step, without limit."""
-    take, moment, facts = _moment_facts(database, user_id, take_id, moment_id)
-    cause = _cause(database, str(take["id"]), moment["id"])
-    rows = _rows(database, user_id, str(take["id"]), moment["id"])
-    turn = sum(1 for row in rows if row.get("kind") == "support")
+def _targets(moment, label, words):
+    """Reviewed range first. Other passages are practice choices, never labels."""
+    reviewed = ai_page._fragment(label, moment) if label.get("trembling") == "yes" else None
+    if reviewed:
+        yield reviewed
+    for part in moment.get("fragments") or []:
+        bounds = ai_page._fragment(part, moment)
+        if bounds and bounds != reviewed:
+            yield bounds
+    if moment.get("fragments") or reviewed:
+        return
+    inside = [w for w in words if moment["start_ms"] <= w["start_ms"] < moment["end_ms"]]
+    if moment["end_ms"] - moment["start_ms"] <= 4000 or not inside:
+        yield moment["start_ms"], moment["end_ms"]
+        return
+    start = inside[0]["start_ms"]
+    for n, word in enumerate(inside):
+        if n == len(inside)-1 or word["end_ms"] - start >= 3000 or word["text"].endswith((".", "!", "?")):
+            yield start, min(word["end_ms"], moment["end_ms"])
+            if n+1 < len(inside):
+                start = inside[n+1]["start_ms"]
+
+
+def _inside(words, a, b):
+    return [w for w in words if a < w["end_ms"] and w["start_ms"] < b]
+
+
+def _choices(moment, label, words):
+    return [{"id": f"{moment['id']}~{a}-{b}", "startMs": a, "endMs": b,
+             "words": " ".join(w["text"] for w in _inside(words, a, b))}
+            for a, b in _targets(moment, label, words)
+            if (a, b) != (moment["start_ms"], moment["end_ms"])]
+
+
+def _instruction(database, take, cause, facts, turn):
     steps = _steps(cause, facts)
     step = steps[turn % len(steps)]
-    support = str(step["support"])
-    text = _text(database, take, moment["id"], cause, support, facts, turn)
-    row = _row(take, moment, cause, facts, kind="support", step=turn, support=support,
-               did_it_means=str(step.get("did_it") or ""), text=text, sent=True, suitable=True)
-    ladder._insert_row(database, ladder._LADDER_TABLE, row, _CONFLICT)
-    if turn == 0:
+    support = step["support"]
+    text = _text(database, take, facts["moment"], cause, support, facts, turn)
+    if step["did_it"] == "new_word_in_old_out" and text == ladder._line(cause, support, facts):
+        import re
+        old, new = facts.get("old_word"), facts.get("easier_word")
+        if old and new:
+            text = re.sub(r"\b" + re.escape(old) + r"\b", lambda _: new, facts["target_line"], flags=re.I)
+    return {"text": text, "support": support, "did_it_means": step["did_it"], "step": turn}
+
+
+def practice(database: Any, user_id: str, take_id: str, moment_id: str) -> dict:
+    take, moment, facts, cause, words = _moment_facts(database, user_id, take_id, moment_id)
+    rows = _rows(database, user_id, take_id, moment["id"])
+    saved = vv.snapshot(database, take, facts, words)
+    if facts.get("infer"):
+        cause = ladder.cause_of(None, facts.get("suggestion"))
+        facts["cause_passed"] = cause != ladder.UNCLEAR
+    turn = sum(row["kind"] == "support" and row["cause"] == cause
+               and row["facts"].get("fragment") == facts["fragment"] for row in rows)
+    key = uuid4().hex
+    if cause == "hard_word":
+        facts["old_word"] = facts.get("old_word") or saved["before"].get("word")
+        for draft in ladder._draft_rows(database, take_id, moment["id"], cause):
+            if draft.get("kind") == "easier" and draft.get("edited"):
+                facts["easier_word"] = draft.get("text")
+    instruction = _instruction(database, take, cause, facts, turn)
+    row = _row(take, moment, cause, facts, kind="support", sent=True, suitable=True,
+               payload=saved, spot_id="support:"+key, **instruction)
+    if not ladder._insert_row(database, ladder._LADDER_TABLE, row, _CONFLICT):
+        raise Refusal("NOT_READY", None, 409)
+    if turn == 0 and not facts.get("infer"):
         _keep_drafts(database, take, moment, cause, facts)
-    payload = {"moment_id": moment["id"], "line": text}
+    payload = {"moment_id": moment_id, "line": instruction["text"], "turn": key}
     _speaker_safe(payload)
     return payload
+
+
+def _saved(database, user_id, take_id, spot):
+    if getattr(database, "client", None) is not None:
+        rows = ladder._rows(database, ladder._LADDER_TABLE, user_id=user_id, take_id=take_id,
+                            spot_id=spot, ladder_version=ladder.PRACTICE_VERSION)
+    else:
+        rows = [r for r in ladder._load(database, user_id) if r["take_id"] == take_id
+                and r["spot_id"] == spot and r["ladder_version"] == ladder.PRACTICE_VERSION]
+    return next(iter(rows), None)
 
 
 def try_line(database: Any, user_id: str, take_id: str, moment_id: str, *,
-             heard: str, words: list, suite: Optional[dict], duration_ms: Optional[int]) -> dict:
-    """One try, already heard through the speaker's authorization. Praise or the next line."""
+             heard: str, words: list, pcm, duration_ms: Optional[int], turn: str, retry: str) -> dict:
     if duration_ms is not None and int(duration_ms) > TRY_MAX_MS:
         raise Refusal("TRY_TOO_LONG", None, 413)
-    take, moment, facts = _moment_facts(database, user_id, take_id, moment_id)
-    cause = _cause(database, str(take["id"]), moment["id"])
-    rows = _rows(database, user_id, str(take["id"]), moment["id"])
-    tries = sum(1 for row in rows if row.get("kind") == "check")
-    before, after = _scores(database, take, moment["id"], suite)
-    steadier = ladder._steadier({"before": before, "after": after, "spread": 1.0})
-    praise = steadier == "yes"
-    text = _text(database, take, moment["id"], cause, "praise", facts, tries) if praise else None
-    row = _row(take, moment, cause, facts, kind="check", step=tries,
-               support="praise" if praise else None, text=text,
-               decision="praise" if praise else "next_step", steadier=steadier,
-               did_it="cant_tell", credited=praise,
-               payload={"measures": {"before": before, "after": after}, "heard": str(heard or "")[:2000],
-                        "words": ladder._seconds(words)[:400]})
-    # A try that worked feeds the memory note (N788 item 4). The ladder's
-    # "next step waits for the next Take" line is not true here, so a miss
-    # is kept on the row only.
-    if ladder._insert_row(database, ladder._LADDER_TABLE, row, _CONFLICT) and praise:
-        ladder._remember(database, str(user_id), str(take["id"]), row)
-    if not praise:
-        text = practice(database, user_id, take_id, moment_id)["line"]
-    payload = {"moment_id": moment["id"], "heard": str(heard or "").strip(), "line": text}
-    _speaker_safe(payload)
-    return payload
+    take = _own_take(database, user_id, take_id)
+    def lookup(spot):
+        return _saved(database, user_id, take_id, spot)
+    row = lookup("support:"+turn) if len(turn) == 32 else None
+    if not row:
+        prior = lookup("retry:"+turn)
+        if prior:
+            row = {**prior, **prior["payload"]["next"], "payload": prior["payload"]["snapshot"]}
+    if not row or row["facts"].get("choice") != moment_id:
+        raise Refusal("NOT_READY", None, 409)
+    facts, cause = row["facts"], row["cause"]
+    spot = "retry:"+retry
+    existing = lookup(spot)
+    if not existing:
+        result, evidence = vv.evaluate(row, ladder._seconds(words), pcm)
+        if result["steadier"] == "yes":
+            text = (_text(database, take, row["moment_id"], cause, "praise", facts, row["step"])
+                    if result["credited"] and cause != ladder.UNCLEAR else "That line sounded steadier.")
+            following = {k: row[k] for k in ("text", "support", "step", "did_it_means")}
+        else:
+            following = _instruction(database, take, cause, facts, row["step"]+1)
+            text = following["text"]
+        moment = {"id": row["moment_id"], "start_ms": facts["start_ms"]}
+        outcome = _row(take, moment, cause, facts, kind="check", spot_id=spot,
+                       step=0, support=row["support"], text=text, did_it_means=row["did_it_means"],
+                       payload={**evidence, "turn": turn, "next": following, "snapshot": row["payload"],
+                                "heard": heard.strip()[:2000]},
+                       **{k: result[k] for k in ("credited", "did_it", "steadier", "decision")})
+        if ladder._insert_row(database, ladder._LADDER_TABLE, outcome, _CONFLICT):
+            existing = outcome
+            if result["credited"]:
+                ladder._remember(database, user_id, take_id, outcome)
+        else:
+            existing = lookup(spot)
+    if not existing or existing["payload"]["turn"] != turn:
+        raise Refusal("NOT_READY", None, 409)
+    reply = {"moment_id": moment_id, "heard": existing["payload"]["heard"],
+             "line": existing["text"], "turn": retry}
+    _speaker_safe(reply)
+    return reply
 
 
 def _own_take(database: Any, user_id: str, take_id: str) -> dict:
@@ -116,38 +197,61 @@ def _own_take(database: Any, user_id: str, take_id: str) -> dict:
     return take
 
 
-def _moment_facts(database: Any, user_id: str, take_id: str, moment_id: str) -> tuple[dict, dict, dict]:
+def _moment_facts(database, user_id, take_id, choice):
     take = _own_take(database, user_id, take_id)
-    kept = {moment["id"]: moment for moment in ai_page._ensure_moments(database, take)}
-    moment = kept.get(str(moment_id or ""))
-    label = ai_page._latest(database, str(take["id"])).get(str(moment_id or "")) or {}
-    if moment is None or label.get("trembling") == "no":
+    mid, _, requested = choice.partition("~")
+    kept = {m["id"]: m for m in ai_page._ensure_moments(database, take)}
+    moment = kept.get(mid)
+    label = ai_page._latest(database, take_id).get(mid) or {}
+    if not moment or label.get("trembling") == "no":
         raise Refusal("NOT_FOUND", None, 404)
     words = _take_words(ai_page._snippets(database, take))
-    inside = [word for word in words if moment["start_ms"] <= word["start_ms"] < moment["end_ms"]]
-    lead = [word for word in words if word["end_ms"] <= moment["start_ms"]]
-    facts = {
-        "target_line": " ".join(word["text"] for word in inside).strip(),
-        "lead_in": " ".join(word["text"] for word in lead[-_LEAD_WORDS:]).strip(),
-        "first_word": not lead,
-        "cause_passed": True,
-    }
-    return take, moment, facts
+    ranges = list(_targets(moment, label, words))
+    selected = next(((a, b) for a, b in ranges if not requested or requested == f"{a}-{b}"), None)
+    if not selected:
+        raise Refusal("NOT_FOUND", None, 404)
+    a, b = selected
+    inside = _inside(words, a, b)
+    lead = [w for w in words if w["end_ms"] <= a]
+    part = next((p for p in moment.get("fragments") or [] if ai_page._fragment(p, moment) == selected), {})
+    reviewed = ai_page._fragment(label, moment)
+    labelled = label.get("cause") if label.get("trembling") == "yes" and reviewed in (None, selected) else None
+    guess = part.get("suggestion")
+    if not labelled and not guess and len(ranges) == 1:
+        guess = _guess(database, take_id, mid)
+    cause = ladder.cause_of(labelled, guess)
+    facts = {"infer": not labelled and not guess and len(ranges) > 1,
+             "moment": mid, "choice": choice, "fragment": part.get("fragment_id") or f"{mid}:{a}-{b}",
+             "start_ms": a, "end_ms": b, "left": 0, "right": 0,
+             "target_line": " ".join(w["text"] for w in inside),
+             "helper": inside[0]["text"] if inside else "",
+             "lead_in": " ".join(w["text"] for w in lead[-_LEAD_WORDS:]),
+             "first_word": not lead, "cause_passed": cause != ladder.UNCLEAR,
+             "old_word": part.get("old_word"), "easier_word": part.get("easier_word")}
+    _trim(facts, inside, a, b)
+    return take, {**moment, "start_ms": facts["start_ms"]}, facts, cause, ladder._seconds(words)
 
 
-def _cause(database: Any, take_id: str, moment_id: str) -> str:
-    """The founder's label wins; otherwise the cause picker's guess (N793)."""
-    label = ai_page._latest(database, take_id).get(moment_id) or {}
-    labelled = label.get("cause") if label.get("trembling") == "yes" else None
+def _trim(facts, inside, a, b):
+    if inside:
+        first, last = inside[0], inside[-1]
+        facts["left"] = max(0, a-first["start_ms"]) / max(1, first["end_ms"]-first["start_ms"])
+        facts["right"] = max(0, last["end_ms"]-b) / max(1, last["end_ms"]-last["start_ms"])
+        facts.update(start_ms=max(a, first["start_ms"]), end_ms=min(b, last["end_ms"]))
+
+
+def _guess(database, take_id, moment_id):
+    prediction = getattr(cause_picker_vv, "prediction", None)
+    if prediction:
+        return prediction(database, take_id, moment_id)
     guess = None
     try:
-        from services.cause_picker_vv import for_training
-        for row in for_training(database, take_id):
+        for row in cause_picker_vv.for_training(database, take_id):
             if str(row.get("moment_id") or "") == moment_id and row.get("spot") == "tremble":
                 guess = row.get("suggestion")
     except Exception:
         logger.warning("practice cause unreadable take=%s", take_id, exc_info=True)
-    return ladder.cause_of(labelled, guess)
+    return guess
 
 
 def _steps(cause: str, facts: dict) -> list[dict]:
@@ -161,7 +265,8 @@ def _text(database: Any, take: dict, moment_id: str, cause: str, support: str,
     """The founder's edit, else the writer, else the ladder's own approved line."""
     if support == "plain_retry":
         return ladder.PLAIN_RETRY
-    for row in ladder._draft_rows(database, str(take["id"]), moment_id, cause):
+    drafts = [] if facts.get("infer") else ladder._draft_rows(database, str(take["id"]), moment_id, cause)
+    for row in drafts:
         if row.get("kind") == support and row.get("edited") and str(row.get("text") or "").strip():
             return str(row["text"]).strip()
     choice = {"take_id": str(take["id"]), "spot_id": f"chat:{moment_id}:{turn}",
@@ -178,22 +283,6 @@ def _keep_drafts(database: Any, take: dict, moment: dict, cause: str, facts: dic
         ladder._store_drafts(database, choice, str(take["id"]), take.get("recording_id"))
     except Exception:
         logger.warning("practice drafts not kept take=%s", take.get("id"), exc_info=True)
-
-
-def _scores(database: Any, take: dict, moment_id: str, suite: Optional[dict]) -> tuple[Any, Any]:
-    """The moment's picker score and the try's, read against one baseline."""
-    if not isinstance(suite, dict):
-        return None, None
-    try:
-        _, report = ai_page.picker_report(database, take, {TRY_CLIP: suite})
-    except Exception:
-        logger.warning("practice try not scored take=%s", take.get("id"), exc_info=True)
-        return None, None
-    found = _strengths(report)
-    before = found.get(moment_id)
-    if before is None:
-        return None, None
-    return before, found.get(TRY_CLIP, 0.0)
 
 
 def _strengths(report: dict) -> dict[str, float]:
@@ -222,10 +311,12 @@ def _spot(moment_id: str) -> str:
 
 
 def _rows(database: Any, user_id: str, take_id: str, moment_id: str) -> list[dict]:
-    spot = _spot(moment_id)
+    if getattr(database, "client", None) is not None:
+        return ladder._rows(database, ladder._LADDER_TABLE, user_id=user_id, take_id=take_id,
+                            moment_id=moment_id, kind="support", ladder_version=ladder.PRACTICE_VERSION)
     return [row for row in ladder._load(database, str(user_id))
             if row.get("ladder_version") == ladder.PRACTICE_VERSION
-            and str(row.get("take_id") or "") == take_id and row.get("spot_id") == spot]
+            and str(row.get("take_id") or "") == take_id and row.get("moment_id") == moment_id]
 
 
 def _row(take: dict, moment: dict, cause: str, facts: dict, **fields: Any) -> dict:
