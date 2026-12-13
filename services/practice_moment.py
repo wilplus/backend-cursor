@@ -121,7 +121,7 @@ def issue(db, take, mid):
     tid = str(take["id"])
     moment = next((m for m in ai_page._ensure_moments(db, take) if m["id"] == mid), None)
     label = ai_page._latest(db, tid).get(mid) or {}
-    if not moment or label.get("trembling") == "no":
+    if not moment or ai_page.listen_only(label):
         raise Refusal("NOT_FOUND", None, 404)
     snippets = ai_page._snippets(db, take)
     words = chat._take_words(snippets)
@@ -136,7 +136,7 @@ def issue(db, take, mid):
     payload = {"parts": parts, "context": " ".join(w["text"] for w in context)}
     row = chat._row(take, moment, None, {"choice": mid}, kind="support", sent=True, suitable=True,
                     payload=payload, spot_id="support:"+turn, text=parts[0]["text"], step=0)
-    if not ladder._insert_row(db, ladder._LADDER_TABLE, row, chat._CONFLICT):
+    if not chat._save_turn(db, row):
         raise Refusal("NOT_READY", None, 409)
     # Backfill the existing private correction cards without sending them to chat.
     kept = set()
@@ -242,7 +242,7 @@ def check_moment(db, take, row, turn, retry, fragment, heard, words, pcm):
     moment = {"id": mid, "start_ms": round(row["spot_at"] * 1000)}
     outcome = chat._row(take, moment, None, row["facts"], kind="check", spot_id="retry:"+retry,
                         step=0, payload=payload, text=text)
-    if ladder._insert_row(db, ladder._LADDER_TABLE, outcome, chat._CONFLICT):
+    if chat._save_turn(db, outcome):
         existing = outcome
         for part, result in praise:
             if result["credited"]:

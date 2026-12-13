@@ -1,7 +1,7 @@
 """The speaker's limited chat: a Take's moments, Practice, and a try (N790, N793).
 
-The moment picker lists the rows at once, shakiest first; confirmed steady
-passages remain available for listening (N799). Practice uses the founder's
+The moment picker lists the rows at once, shakiest first; confirmed steady and
+skipped passages remain available for listening (N799, N804). Practice uses the founder's
 cause for the moment when there is one, else the cause picker's guess, and
 the intervention picker's writer words the line (N790 item 4). Private
 edits stay in review until explicitly shared. A try of at most 30
@@ -41,7 +41,7 @@ def moments(database: Any, user_id: str, take_id: str) -> dict:
     strength = _strengths(report)
     kept.sort(key=lambda moment: (-strength.get(moment["id"], 0.0), moment["start_ms"], moment["id"]))
     kept = tremble_detector.order(kept, snippets)
-    kept.sort(key=lambda m: (labels.get(m["id"]) or {}).get("trembling") == "no")
+    kept.sort(key=lambda m: ai_page.listen_only(labels.get(m["id"])))
     url, duration = ai_page._playback(database, take)
     payload = {
         "take_id": str(take["id"]),
@@ -49,7 +49,7 @@ def moments(database: Any, user_id: str, take_id: str) -> dict:
         "moments": [
             {"id": moment["id"], "start_ms": moment["start_ms"], "end_ms": moment["end_ms"],
              "words": _line_of(words, moment),
-             "fragments": [] if (labels.get(moment["id"]) or {}).get("trembling") == "no"
+             "fragments": [] if ai_page.listen_only(labels.get(moment["id"]))
              else _choices(moment, labels.get(moment["id"]) or {}, words)}
             for moment in kept
         ],
@@ -141,7 +141,7 @@ def practice(database: Any, user_id: str, take_id: str, moment_id: str, *, whole
     instruction = _instruction(database, take, cause, facts, turn)
     row = _row(take, moment, cause, facts, kind="support", sent=True, suitable=True,
                payload=saved, spot_id="support:"+key, **instruction)
-    if not ladder._insert_row(database, ladder._LADDER_TABLE, row, _CONFLICT):
+    if not _save_turn(database, row):
         raise Refusal("NOT_READY", None, 409)
     if turn == 0 and not facts.get("infer"):
         _keep_drafts(database, take, moment, cause, facts)
@@ -172,6 +172,7 @@ def prepare_try(database, user_id, take_id, moment_id, turn, retry, fragment=Non
             row = {**prior, **prior["payload"]["next"], "payload": prior["payload"]["snapshot"]}
     if not row or row["facts"].get("choice") != moment_id:
         raise Refusal("NOT_READY", None, 409)
+    _check_skip(database, take_id, row)
     if fragment is not None and not any(
         p["id"] == fragment for p in row["payload"].get("parts", [])
     ):
@@ -180,6 +181,19 @@ def prepare_try(database, user_id, take_id, moment_id, turn, retry, fragment=Non
     if existing and existing["payload"].get("fragment") != fragment:
         raise Refusal("NOT_READY", None, 409)
     return take, row, _reply(existing, moment_id, turn, retry) if existing else None
+
+
+def _check_skip(database, take_id, row):
+    # A cached instruction cannot override an admin exclusion. Use the stored
+    # parent ID even for a request scoped to a fragment.
+    if row["moment_id"] in ai_page.skipped_ids(database, take_id):
+        raise Refusal("NOT_FOUND", None, 404)
+
+
+def _save_turn(database, row):
+    # A model call may have taken several seconds since the first read.
+    _check_skip(database, row["take_id"], row)
+    return ladder._insert_row(database, ladder._LADDER_TABLE, row, _CONFLICT)
 
 
 def _reply(existing, moment_id, turn, retry):
@@ -199,6 +213,9 @@ def try_line(database: Any, user_id: str, take_id: str, moment_id: str, *,
     if duration_ms is not None and int(duration_ms) > TRY_MAX_MS:
         raise Refusal("TRY_TOO_LONG", None, 413)
     take, row, replay = prepared or prepare_try(database, user_id, take_id, moment_id, turn, retry, fragment)
+    if prepared:
+        # The reviewer may have skipped this spot during transcription.
+        _check_skip(database, take_id, row)
     if replay:
         return replay
     if "parts" in row["payload"]:
@@ -224,7 +241,7 @@ def try_line(database: Any, user_id: str, take_id: str, moment_id: str, *,
                    payload={**evidence, "turn": turn, "next": following, "snapshot": row["payload"],
                             "heard": heard.strip()[:2000]},
                    **{k: result[k] for k in ("credited", "did_it", "steadier", "decision")})
-    if ladder._insert_row(database, ladder._LADDER_TABLE, outcome, _CONFLICT):
+    if _save_turn(database, outcome):
         existing = outcome
         if result["credited"]:
             ladder._remember(database, user_id, take_id, outcome)
@@ -251,7 +268,7 @@ def _moment_facts(database, user_id, take_id, choice):
     kept = {m["id"]: m for m in ai_page._ensure_moments(database, take)}
     moment = kept.get(mid)
     label = ai_page._latest(database, take_id).get(mid) or {}
-    if not moment or label.get("trembling") == "no":
+    if not moment or ai_page.listen_only(label):
         raise Refusal("NOT_FOUND", None, 404)
     words = _take_words(ai_page._snippets(database, take))
     ranges = list(_targets(moment, label, words))

@@ -56,7 +56,7 @@ def dataset(db):
             ident = str(clip["id"])
             label = labels.get(ident)
             bounds = ai_page._snippet_window(clip)
-            if not label or not bounds:
+            if not label or label.get("trembling") not in ("yes", "no") or not bounds:
                 continue
             vocal = ((clip.get("metrics") or {}).get("vv") or {}).get("vocal") or {}
             rows = detector.fragments(track, *bounds, vocal)

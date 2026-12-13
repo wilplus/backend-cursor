@@ -475,8 +475,19 @@ def contribution_row(database: Any, take_id: str) -> dict | None:
     return _one(database, "get_take_voice_contribution", "take_voice_contributions", take_id)
 
 
-def steady_row(database: Any, take_id: str) -> dict | None:
-    return _one(database, "get_take_steady_pick", "take_steady_picks", take_id)
+def steady_row(database: Any, take_id: str, *, excluded: set[str] | None = None) -> dict | None:
+    """A stored reference predates review. Never reuse an excluded candidate."""
+    pick = _one(database, "get_take_steady_pick", "take_steady_picks", take_id)
+    if not pick:
+        return None
+    if excluded is None and _client(database) is not None:
+        from services.ai_page import skipped_ids
+
+        excluded = skipped_ids(database, take_id)
+    if not excluded:
+        return pick
+    candidates = [c for c in pick.get("candidates") or [] if str(c.get("snippet_id")) not in excluded]
+    return {**pick, "candidates": candidates}
 
 
 def spot_rows(database: Any, user_id: str) -> list:
