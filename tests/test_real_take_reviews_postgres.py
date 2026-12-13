@@ -104,22 +104,45 @@ def _save(db, source, **changes):
 def test_skip_overrides_old_labels_until_an_explicit_correction(db, source):
     take = source["take"]
     def decision():
-        return _one(db, "SELECT trembling FROM public.ai_page_current_reviews WHERE take_id = %s", (take,))
+        return _one(db, "SELECT trembling FROM public.ai_page_current_reviews WHERE take_id = %s AND moment_id = 'm'",
+                    (take,))
 
     _one(db, """INSERT INTO public.ai_page_moments (take_id, moment_id, start_ms, end_ms, rules_version)
                 VALUES (%s, 'm', 10, 3010, 'r1') RETURNING id""", (take,))
     label = """INSERT INTO public.ai_page_labels
                (take_id, moment_id, start_ms, end_ms, rules_version, labeled_by, trembling, labeled_at)
                VALUES (%s, 'm', 10, 3010, 'r1', %s, 'no', now() + %s::interval) RETURNING id"""
+    _one(db, """INSERT INTO public.ai_page_labels
+                (take_id, moment_id, start_ms, end_ms, rules_version, labeled_by, trembling, labeled_at,
+                 fragment_start_ms, fragment_end_ms, cause, fragments)
+                VALUES (%s, 'm', 10, 3010, 'r1', %s, 'yes', now() - interval '2 hours',
+                        30, 550, 'searching', '[{"id":"f","start_ms":30,"end_ms":550,"cause":"searching"}]')
+                RETURNING id""", (take, source["curator"]))
+    for key, start in [("overlap", 3009), ("adjacent", 3010)]:
+        _one(db, """INSERT INTO public.ai_page_moments (take_id, moment_id, start_ms, end_ms, rules_version)
+                    VALUES (%s, %s, %s, 6100, 'r1') RETURNING id""", (take, key, start))
     _one(db, label, (take, source["curator"], "-1 hour"))
     assert decision() == "no"
     _one(db, """UPDATE public.ai_page_moments SET skipped_at = 'now'
                 WHERE take_id = %s AND moment_id = 'm' RETURNING id""", (take,))
     assert decision() == "skip"
-    assert _one(db, "SELECT count(*) FROM public.ai_page_labels WHERE take_id = %s", (take,)) == 1
+    assert _one(db, "SELECT count(*) FROM public.ai_page_labels WHERE take_id = %s", (take,)) == 2
+    assert _one(db, "SELECT excluded_fragment_ids FROM public.ai_page_current_reviews WHERE take_id = %s",
+                (take,)) == ["f"]
+    _one(db, """INSERT INTO public.ai_page_moments (take_id, moment_id, start_ms, end_ms, rules_version)
+                VALUES (%s, 'reused', 8000, 10000, 'r1') RETURNING id""", (take,))
+    _one(db, """INSERT INTO public.ai_page_labels
+                (take_id, moment_id, start_ms, end_ms, rules_version, labeled_by, trembling,
+                 fragment_start_ms, fragment_end_ms, cause, fragments)
+                VALUES (%s, 'reused', 8000, 10000, 'r1', %s, 'yes', 8100, 9100, 'hard_word',
+                        '[{"id":"f","start_ms":8100,"end_ms":9100,"cause":"hard_word"}]') RETURNING id""",
+         (take, source["curator"]))
+    excluded = "SELECT array_agg(moment_id ORDER BY moment_id) FROM public.ai_page_excluded_moments WHERE take_id = %s"
+    assert _one(db, excluded, (take,)) == ["m", "overlap", "reused"]
     _one(db, label, (take, source["curator"], "1 hour"))
+    assert _one(db, excluded, (take,)) is None
     assert decision() == "no"
-    assert _one(db, "SELECT count(*) FROM public.ai_page_current_reviews WHERE take_id = %s", (take,)) == 1
+    assert _one(db, "SELECT count(*) FROM public.ai_page_current_reviews WHERE take_id = %s", (take,)) == 2
 
 
 def test_one_exact_observation_and_immutable_approved_versions(db, source):

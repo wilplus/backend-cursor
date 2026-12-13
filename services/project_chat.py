@@ -1079,7 +1079,7 @@ def _pace_offer(database, context: ProjectChatContext, state: ProjectChatState, 
         anchor = _dict(_dict(review).get("anchor"))
         if anchor.get("step") == "ideal":
             return None
-        repeated = chat_practice.repeat_offer(context.project_rows, context.user_id, language)
+        repeated = chat_practice.repeat_offer(context.project_rows, context.user_id, language, database)
         if repeated and _practice_on_review(repeated, context, anchor):
             text, metadata = repeated
             return _reply(context, state, text, fast_path=True, extra_metadata=metadata)

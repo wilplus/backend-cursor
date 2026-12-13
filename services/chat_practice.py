@@ -52,7 +52,7 @@ def main_chat_continuation(database, user: str, turn: str, question: str, *, row
 
     if rows is None:
         rows = speaking_rows(database, user)
-    return repeat_offer(rows, user, language) if (
+    return repeat_offer(rows, user, language, database) if (
         asks_how(question) or continues_passage(question, rehearsal_only=True)
     ) else None
 
@@ -174,7 +174,7 @@ def authorized_retry(database, user: str, retry: str, arc: str, take: str, snipp
     if not _retry_scope_matches(source, project, take, snippet):
         return None
     offer = offer_from_row(original, user)
-    if offer and offer[1]["tool"] == "sniper" and _matches(offer[0], arc, take, snippet):
+    if offer and offer[1]["tool"] == "sniper" and _matches(offer[0], arc, take, snippet) and not _blocked(database, offer[0]):
         from services.lounge_clips import owned_chat_moment
 
         owned = owned_chat_moment(database, user, take, snippet)
@@ -216,6 +216,13 @@ def opening_after_completion(database, user: str, row: dict, arc: str, take: str
                                      "Listen to how the opening could sound."), language))
 
 
+def _has_pace_fix(bake):
+    return any(
+        (row.get("one_fix") or (row.get("presentation") or {}).get("one_fix")) == "tempo"
+        for row in (bake.get("changes") or ()) if isinstance(row, dict)
+    )
+
+
 def published_pace(database, user: str, arc: str, take: str, language: str,
                    *, snippet: str | None = None, completed_rows: Any = ()) -> tuple[str, dict] | None:
     """Serve the Take's published Sniper only for the same recording and passage."""
@@ -231,10 +238,7 @@ def published_pace(database, user: str, arc: str, take: str, language: str,
     if str(core.get("source_take_session_id") or "") != take or not core.get("id"):
         return None
     bake = read_bake(arc, user, str(core["id"])) or {}
-    if not any(
-        (row.get("one_fix") or (row.get("presentation") or {}).get("one_fix")) == "tempo"
-        for row in (bake.get("changes") or ()) if isinstance(row, dict)
-    ):
+    if not _has_pace_fix(bake):
         return None
     snippets = database.get_snippets_by_session(take) or []
     if not (chosen := pick_for_take(take, snippets)):
@@ -243,7 +247,8 @@ def published_pace(database, user: str, arc: str, take: str, language: str,
     clip_id, words = str(clip.get("id") or ""), str(clip.get("transcript") or "").strip()
     if not clip_id or not words or (snippet and snippet != clip_id):
         return None
-    if _completed_pace(completed_rows, user, take, clip_id):
+    from services.ai_page import blocked_clip
+    if blocked_clip(database, take, clip_id) or _completed_pace(completed_rows, user, take, clip_id):
         return None
     answer, metadata = sniper(arc, take, clip_id, words, chosen["reading"], language)
     metadata[META]["original_wpm"] = _pace_rate(_spoken_words(clip))
@@ -260,12 +265,28 @@ def offer_from_row(row: dict, user: str) -> tuple[dict, dict] | None:
     return moment, plan
 
 
-def repeat_offer(rows: Any, user: str, language: str):
+def blocked_reply(database, user, reply_id):
+    if not is_uuid(reply_id):
+        return False
+    row = database.get_lounge_message_by_client_id(user, reply_id) or {}
+    offer = offer_from_row(row, user)
+    return bool(offer and _blocked(database, offer[0]))
+
+
+def _blocked(database, moment):
+    from services.ai_page import blocked_clip
+
+    return blocked_clip(database, moment.get("take_session_id"), moment.get("snippet_id"))
+
+
+def repeat_offer(rows: Any, user: str, language: str, database=None):
     latest = _open_offer(rows, user)
     current = offer_from_row(latest, user)
     if not current:
         return None
     moment, plan = current
+    if _blocked(database, moment):
+        return None
     if plan["tool"] == "sniper":
         return _offer(moment, plan, _copy(_PACE_COPY, language))
     if plan["tool"] == "right_way":
@@ -416,7 +437,7 @@ def recorded_retry(database, user: str, turn: str, project: str | None, question
     language = resolve_content_language(typed_message=question)
     if retry := retry_reply(database, user, turn, project, language):
         return retry
-    exhausted = _had_unheard_try(database, user, reply_id)
+    exhausted = blocked_reply(database, user, reply_id) or _had_unheard_try(database, user, reply_id)
     return _copy(_ENOUGH_TRIES if exhausted else _UNHEARD_RETRY, language), {
         RESOLUTION: {"reply_id": reply_id, "outcome": "stopped" if exhausted else "unresolved",
                      "keep_offer": not exhausted},
@@ -520,7 +541,8 @@ def retry_reply(database, user: str, turn: str, project: str | None, language: s
     from services.take_door import practice_allowed
 
     original = owned_chat_moment(database, user, take, snippet)
-    if not original or str(original[0].get("arc_id")) != arc or not practice_allowed(database, take):
+    if (not original or str(original[0].get("arc_id")) != arc or not practice_allowed(database, take)
+            or _blocked(database, moment)):
         return None
     return _take_retry_result(database, user, project, language, moment, plan, original[1], heard, source, reply_id)
 

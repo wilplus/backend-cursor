@@ -748,7 +748,12 @@ def v2_explore_arc_will_question_voice(arc_id):
         if request.form.get("transcribe_only") == "1":
             from routes.v2.common import _is_valid_uuid
             from services.chat_voice_attempt import hear
+            from services.ai_page import blocked_clip
+            from services.chat_practice import blocked_reply
             snippet = request.form.get("snippet_id")
+            if ((_is_valid_uuid(snippet) and blocked_clip(db, take, snippet))
+                    or blocked_reply(db, user_id, request.form.get("chat_practice_reply_id"))):
+                return jsonify({"code": "NOT_FOUND"}), 404
             voice = hear(
                 _adapter(user_id), upload.read(), user=user_id, take=take,
                 filename=upload.filename or "answer.webm", duration=duration,

@@ -239,7 +239,11 @@ def start_practice(database, *, snippet_id: str, body: dict, user_id: Any,
     PER MOMENT, founder 2026-09-29), on the sentence asked while it has no
     try (``_resumed``); otherwise a new one is written.
     Raises ``Refusal`` for every refused start."""
+    from services.ai_page import blocked_clip
+
     snip, session = _owned_moment(database, snippet_id, user_id)
+    if blocked_clip(database, str(session["id"]), snippet_id):
+        raise Refusal("NOT_FOUND", "snippet not found", 404)
     _answer_gate(database, session=session, snippet_id=str(snippet_id),
                  user_id=str(user_id), answer=answer)
     kind, exercise_id, exercise = _start_kind(database, body)

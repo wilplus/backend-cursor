@@ -183,8 +183,9 @@ def prepare_chat_example(database: Any, *, arc_id: str, take_id: str,
     moment = owned_chat_moment(database, user_id, take_id, snippet_id)
     if not moment or str(moment[0]["arc_id"]) != arc_id:
         raise Refusal("NOT_FOUND", "This recording fragment is unavailable.", 404)
+    from services.ai_page import blocked_clip
     if (not available_to(user_id) or _voice_turned_off(database, user_id)
-            or not practice_allowed(database, take_id)):
+            or not practice_allowed(database, take_id) or blocked_clip(database, take_id, snippet_id)):
         return {"demo": "none", "clip": None}
     practice = database.get_confident_voice_practice_by_moment(take_id, snippet_id, user_id)
     if not practice:

@@ -42,17 +42,14 @@ def moments(database: Any, user_id: str, take_id: str) -> dict:
     kept.sort(key=lambda moment: (-strength.get(moment["id"], 0.0), moment["start_ms"], moment["id"]))
     kept = tremble_detector.order(kept, snippets)
     kept.sort(key=lambda m: ai_page.listen_only(labels.get(m["id"])))
+    excluded = ai_page.Exclusions(labels, kept)
+    read = getattr(database, "list_exercise_coach_requests_for_take", None)
+    requests = read(str(take["id"])) if excluded.ids and read else {}
     url, duration = ai_page._playback(database, take)
     payload = {
         "take_id": str(take["id"]),
         "playback": {"url": url, "duration_ms": duration},
-        "moments": [
-            {"id": moment["id"], "start_ms": moment["start_ms"], "end_ms": moment["end_ms"],
-             "words": _line_of(words, moment),
-             "fragments": [] if ai_page.listen_only(labels.get(moment["id"]))
-             else _choices(moment, labels.get(moment["id"]) or {}, words)}
-            for moment in kept
-        ],
+        "moments": [_listed(m, labels, words, excluded, database, take, snippets, requests) for m in kept],
     }
     from services.practice_examples import attach
     attach(database, take_id, payload["moments"], labels, snippets, strength)
@@ -60,8 +57,38 @@ def moments(database: Any, user_id: str, take_id: str) -> dict:
     return payload
 
 
+def _listed(moment, labels, words, excluded, database, take, snippets, requests):
+    mid = moment["id"]
+    label = labels.get(mid) or {}
+    blocked = ai_page.listen_only(label) or excluded.blocks(mid)
+    partial = not blocked and excluded.whole(moment)
+    if excluded.ids and not blocked:
+        # Match the actual issued choices, including explicitly shared clips.
+        from services.practice_moment import _targets as issued_targets
+        parts = [{"id": key, "startMs": a, "endMs": b,
+                  "words": " ".join(w["text"] for w in _inside(words, a, b))}
+                 for a, b, key, *_ in issued_targets(database, take, moment, label, snippets, words, requests)]
+    else:
+        parts = [] if blocked else _choices(moment, label, words)
+    eligible = [p for p in parts if not excluded.blocks(p["id"], p["startMs"], p["endMs"])]
+    partial = partial or len(eligible) != len(parts)
+    item = {"id": mid, "start_ms": moment["start_ms"], "end_ms": moment["end_ms"],
+            "words": _line_of(words, moment), "fragments": eligible}
+    if blocked or (partial and not eligible):
+        item["listenOnly"] = True
+    elif partial:
+        item["fragmentOnly"] = True
+    return item
+
+
 def _targets(moment, label, words):
     """Reviewed range first. Other passages are practice choices, never labels."""
+    if label.get("trembling") == "yes" and label.get("fragments"):
+        from services.practice_moment import _reviewed_ranges
+        reviewed_parts = _reviewed_ranges(label, moment)
+        if reviewed_parts:
+            yield from ((a, b) for a, b, *_ in reviewed_parts)
+            return
     reviewed = ai_page._fragment(label, moment) if label.get("trembling") == "yes" else None
     if reviewed:
         yield reviewed
@@ -100,6 +127,12 @@ def _inside(words, a, b):
 
 
 def _choices(moment, label, words):
+    from services.practice_moment import _reviewed_ranges
+    parts = _reviewed_ranges(label, moment)
+    if parts:
+        return [{"id": key, "startMs": a, "endMs": b,
+                 "words": " ".join(w["text"] for w in _inside(words, a, b))}
+                for a, b, key, *_ in parts]
     return [{"id": f"{moment['id']}~{a}-{b}", "startMs": a, "endMs": b,
              "words": " ".join(w["text"] for w in _inside(words, a, b))}
             for a, b in _targets(moment, label, words)
@@ -172,7 +205,7 @@ def prepare_try(database, user_id, take_id, moment_id, turn, retry, fragment=Non
             row = {**prior, **prior["payload"]["next"], "payload": prior["payload"]["snapshot"]}
     if not row or row["facts"].get("choice") != moment_id:
         raise Refusal("NOT_READY", None, 409)
-    _check_skip(database, take_id, row)
+    _check_skip(database, take_id, row, fragment)
     if fragment is not None and not any(
         p["id"] == fragment for p in row["payload"].get("parts", [])
     ):
@@ -183,16 +216,36 @@ def prepare_try(database, user_id, take_id, moment_id, turn, retry, fragment=Non
     return take, row, _reply(existing, moment_id, turn, retry) if existing else None
 
 
-def _check_skip(database, take_id, row):
-    # A cached instruction cannot override an admin exclusion. Use the stored
-    # parent ID even for a request scoped to a fragment.
-    if row["moment_id"] in ai_page.skipped_ids(database, take_id):
+def _check_skip(database, take_id, row, fragment=None, *, issuing=False):
+    # A cached lesson cannot authorize an excluded target. Older turns have
+    # only facts. New turns retain the exact interval for every instruction.
+    labels = ai_page._latest(database, take_id)
+    excluded = ai_page.Exclusions(labels)
+    mid = row["moment_id"]
+    facts = row.get("facts") or {}
+    payload = row.get("payload") or {}
+    parts = (payload.get("snapshot") or payload).get("parts", [])
+    if excluded.blocks(mid) or excluded.blocks(
+            facts.get("fragment"), facts.get("start_ms"), facts.get("end_ms")):
         raise Refusal("NOT_FOUND", None, 404)
+    if any(excluded.blocks(p["id"], p["startMs"], p["endMs"]) for p in parts):
+        raise Refusal("NOT_FOUND", None, 404)
+    if parts and not (issuing and facts.get("fragment_only")) and fragment is None:
+        if facts.get("fragment_only") or mid in excluded.partial or excluded.blocks(
+                mid, facts.get("from_ms"), facts.get("to_ms")):
+            raise Refusal("NOT_FOUND", None, 404)
+        if excluded.ids and "from_ms" not in facts and mid in ai_page.skipped_ids(database, take_id):
+            raise Refusal("NOT_FOUND", None, 404)
 
 
 def _save_turn(database, row):
     # A model call may have taken several seconds since the first read.
-    _check_skip(database, row["take_id"], row)
+    _check_skip(database, row["take_id"], row, row["payload"].get("fragment"), issuing=row["kind"] == "support")
+    if row["kind"] == "check":
+        snapshot = row["payload"]["snapshot"]
+        take = {"user_id": row["user_id"], "id": row["take_id"]}
+        if vv.refresh_reference(database, take, {"payload": snapshot})["payload"] != snapshot:
+            raise Refusal("NOT_READY", None, 409)
     return ladder._insert_row(database, ladder._LADDER_TABLE, row, _CONFLICT)
 
 
@@ -215,9 +268,10 @@ def try_line(database: Any, user_id: str, take_id: str, moment_id: str, *,
     take, row, replay = prepared or prepare_try(database, user_id, take_id, moment_id, turn, retry, fragment)
     if prepared:
         # The reviewer may have skipped this spot during transcription.
-        _check_skip(database, take_id, row)
+        _check_skip(database, take_id, row, fragment)
     if replay:
         return replay
+    row = vv.refresh_reference(database, take, row)
     if "parts" in row["payload"]:
         from services.practice_moment import check_moment
         return check_moment(database, take, row, turn, retry, fragment, heard, ladder._seconds(words), pcm)
@@ -262,23 +316,40 @@ def _own_take(database: Any, user_id: str, take_id: str) -> dict:
     return take
 
 
-def _moment_facts(database, user_id, take_id, choice):
-    take = _own_take(database, user_id, take_id)
-    mid, _, requested = choice.partition("~")
-    kept = {m["id"]: m for m in ai_page._ensure_moments(database, take)}
-    moment = kept.get(mid)
-    label = ai_page._latest(database, take_id).get(mid) or {}
-    if not moment or ai_page.listen_only(label):
-        raise Refusal("NOT_FOUND", None, 404)
-    words = _take_words(ai_page._snippets(database, take))
+def _legacy_target(moment, label, words, requested, excluded):
+    from services.practice_moment import _reviewed_ranges
+
+    mid = moment["id"]
     ranges = list(_targets(moment, label, words))
     selected = next(((a, b) for a, b in ranges if not requested or requested == f"{a}-{b}"), None)
     if not selected:
         raise Refusal("NOT_FOUND", None, 404)
     a, b = selected
+    part = next((p for p in moment.get("fragments") or [] if ai_page._fragment(p, moment) == selected), {})
+    match = next((p for p in _reviewed_ranges(label, moment) if p[:2] == selected), None)
+    key = match[2] if match else part.get("fragment_id") or f"{mid}:{a}-{b}"
+    if excluded.blocks(mid) or excluded.blocks(key, a, b):
+        raise Refusal("NOT_FOUND", None, 404)
+    if match:
+        label = {"trembling": "yes", "cause": match[4], "fragment_start_ms": a, "fragment_end_ms": b}
+    return selected, part, label, key, ranges
+
+
+def _moment_facts(database, user_id, take_id, choice):
+    take = _own_take(database, user_id, take_id)
+    mid, _, requested = choice.partition("~")
+    kept = {m["id"]: m for m in ai_page._ensure_moments(database, take)}
+    moment = kept.get(mid)
+    labels = ai_page._latest(database, take_id)
+    label = labels.get(mid) or {}
+    if not moment or ai_page.listen_only(label):
+        raise Refusal("NOT_FOUND", None, 404)
+    words = _take_words(ai_page._snippets(database, take))
+    excluded = ai_page.Exclusions(labels, kept.values())
+    (a, b), part, label, key, ranges = _legacy_target(moment, label, words, requested, excluded)
+    selected = a, b
     inside = _inside(words, a, b)
     lead = [w for w in words if w["end_ms"] <= a]
-    part = next((p for p in moment.get("fragments") or [] if ai_page._fragment(p, moment) == selected), {})
     reviewed = ai_page._fragment(label, moment)
     labelled = label.get("cause") if label.get("trembling") == "yes" and reviewed in (None, selected) else None
     guess = part.get("suggestion")
@@ -286,7 +357,7 @@ def _moment_facts(database, user_id, take_id, choice):
         guess = cause_picker_vv.prediction(database, take_id, mid)
     cause = ladder.cause_of(labelled, guess)
     facts = {"infer": not labelled and not guess and len(ranges) > 1,
-             "moment": mid, "choice": choice, "fragment": part.get("fragment_id") or f"{mid}:{a}-{b}",
+             "moment": mid, "choice": choice, "fragment": key,
              "start_ms": a, "end_ms": b, "left": 0, "right": 0,
              "target_line": " ".join(w["text"] for w in inside),
              "helper": inside[0]["text"] if inside else "",

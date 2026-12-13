@@ -1006,6 +1006,8 @@ if [ "$LANE" = "released" ]; then
   # 0557: the latest decision covers both a private skip and a later correction.
   hard migrations/a_skipped_moment_is_listen_only.sql
   hard migrations/a_skipped_moment_is_listen_only.sql
+  hard migrations/a_review_keeps_each_fragment.sql
+  hard migrations/a_review_keeps_each_fragment.sql
   # 0545: a project deletion finds its Takes by their arc as text. Redefines
   # 0380's resolve_phase1_purge_project_graph_v1 and 0456's
   # void_project_pair_releases_v1, comparing arc_id::text. Released lane

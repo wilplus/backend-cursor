@@ -22,6 +22,7 @@ PROVES   O1 -> test_one_take_with_a_minute_of_speech_is_ready_without_chat
                test_the_same_gap_sits_differently_for_two_speakers,
                test_fewer_than_five_gaps_of_a_kind_cannot_be_told
          O5 -> test_a_steady_pick_is_the_target_and_neither_uses_the_reference,
+               test_skips_leave_both_historical_and_same_take_comparisons,
                test_no_measure_reaches_a_speaker
          O6 -> test_an_imported_recording_adds_nothing,
                test_an_unread_session_adds_nothing
@@ -245,6 +246,28 @@ def test_fewer_than_five_gaps_of_a_kind_cannot_be_told():
     save_spot_list(store, _spot("speaker", "take", _gaps("comma", [0.2, 0.3, 0.4, 0.5]), "2026-12-01"))
     assert usual(store, "speaker", "comma_gap", take_id="take") is None
     assert percentile(store, "speaker", "comma_gap", 0.4, take_id="take") is None
+
+
+def test_skips_leave_both_historical_and_same_take_comparisons(monkeypatch):
+    from unittest.mock import MagicMock
+    from services import ai_page
+
+    store = _Voice()
+    store.client = MagicMock()
+    safe = [{"snippet_id": str(i), "cues": dict.fromkeys(TREMBLE_CUES, 4.)} for i in range(5)]
+    outlier = {"snippet_id": "overlap", "cues": dict.fromkeys(TREMBLE_CUES, 100.)}
+    store.insert_take_voice_contribution({"take_id": "past", "user_id": "u",
+                                         "contribution": {"seconds": 80., "samples": [*safe, outlier]}})
+    query = store.client.table.return_value.select.return_value.eq.return_value.neq.return_value
+    result = query.order.return_value.order.return_value.range.return_value.execute.return_value
+    result.data = [{"sample": outlier, "take_id": "past", "ord": 6}]
+    assert tremble_reference(store, "u", "today")["target"]["pitch_mean_st"] == 4.
+    assert store.baselines["u"]["cues"]["pitch_mean_st"]["n"] == 6
+    result.data = []
+    monkeypatch.setattr(ai_page, "skipped_ids", lambda *_: {"overlap"})
+    assert tremble_reference(store, "u", "past")["target"]["pitch_mean_st"] == 4.
+    monkeypatch.setattr(ai_page, "skipped_ids", lambda *_: {"overlap", "0"})
+    assert tremble_reference(store, "u", "past") is None
 
 
 def test_a_steady_pick_is_the_target_and_neither_uses_the_reference(monkeypatch):

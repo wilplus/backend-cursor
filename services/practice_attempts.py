@@ -143,6 +143,10 @@ def add_attempt(database, *, practice: dict, practice_id: str,
                 user_id: Any) -> list:
     """Transcribe, check, measure, store and record one try; the practice's
     attempts afterwards. Raises ``Refusal`` for a try that is turned down."""
+    from services.ai_page import blocked_clip
+
+    if blocked_clip(database, practice.get("take_session_id"), practice.get("snippet_id")):
+        raise Refusal("NOT_FOUND", None, 404)
     audio_bytes, mime, ext = _audio(upload)
     transcription, alignment = _heard(database, practice, audio_bytes, ext)
     from services.audio_metrics import analyze_audio

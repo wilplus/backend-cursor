@@ -40,6 +40,7 @@ def dataset(db):
         key = str(take["principal"])
         split = corpus_split.corpus_split(key)
         labels = ai_page._latest(db, entry["id"])
+        excluded = ai_page.Exclusions(labels)
         recording = ai_page._recording(db, take)
         ref = recording.get("audio_url") or recording.get("storage_path")
         if not ref:
@@ -58,22 +59,28 @@ def dataset(db):
             bounds = ai_page._snippet_window(clip)
             if not label or label.get("trembling") not in ("yes", "no") or not bounds:
                 continue
+            if ident in excluded.partial or excluded.blocks(ident, *bounds):
+                # Full-clip measurements also feed evaluation.
+                continue
             vocal = ((clip.get("metrics") or {}).get("vv") or {}).get("vocal") or {}
             rows = detector.fragments(track, *bounds, vocal)
             if not rows:
                 continue
-            marked = rows
-            if label.get("trembling") == "yes":
-                fragment = ai_page._fragment(label, {"start_ms": bounds[0], "end_ms": bounds[1]})
-                if not fragment:
+            selected = examples(rows, label) if label["trembling"] == "no" else []
+            seen = set()
+            for part in ai_page.training_parts(label, excluded):
+                a, b = part["start_ms"], part["end_ms"]
+                if not bounds[0] <= a < b <= bounds[1]:
                     continue
-                marked = detector.fragments(track, *fragment, vocal)
-            selected = examples(marked, label)
+                for start, end, vector in detector.fragments(track, a, b, vocal):
+                    if a <= start < end <= b and (start, end) not in seen:
+                        seen.add((start, end))
+                        selected.append(vector)
             if not selected:
                 continue
             group.append((int(label["trembling"] == "yes"), selected, rows,
                           ai_page._size(admin.get(ident, {})), speaker.get(ident, 0.)))
-        if group and ai_page._visible(db, entry["id"]):
+        if group and ai_page._visible(db, entry["id"]) and ai_page._latest(db, entry["id"]) == labels:
             yield split, key, group
 
 

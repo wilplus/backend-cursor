@@ -342,15 +342,16 @@ def _shown_take_reply(database, user, project, question, row, moment, language, 
     arc, take, snippet = (moment.get(key) for key in ("arc_id", "take_session_id", "snippet_id"))
     if not all(isinstance(value, str) and value for value in (arc, take, snippet)) or project and arc != project:
         return _CHOOSE_CLIP[language != "pl"], {}
+    from services.ai_page import blocked_clip
     owned = owned_chat_moment(database, user, take, snippet)
-    if not owned or str(owned[0].get("arc_id") or "") != arc:
+    if not owned or str(owned[0].get("arc_id") or "") != arc or blocked_clip(database, take, snippet):
         return _CHOOSE_CLIP[language != "pl"], {}
     if ai_audio:
         if opening := opening_after_completion(database, user, row, arc, take, snippet, language):
             return opening
         exact = chat_moment_reference(arc, take, snippet, practise=True, intervention="ai_audio", playback=False)
         return _AI_CLIP[language != "pl"], {"coach_moment": exact}
-    if asks_how(question) and (saved := repeat_offer([row], user, language)):
+    if asks_how(question) and (saved := repeat_offer([row], user, language, database)):
         return saved
     _, clip = owned
     exact = chat_moment_reference(arc, take, snippet, playback=False)

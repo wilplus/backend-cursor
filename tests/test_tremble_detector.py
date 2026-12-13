@@ -2,7 +2,7 @@
 OUTCOME: Only explicit labels train the detector. A second shaky fragment
     can move the moment up once, with no machine guess in the payload.
     Unvalidated models and models for other versions leave the order alone.
-PROVES: test_fragment_labels, test_rank_one_parent, test_reject_leakage.
+PROVES: test_dataset_uses_each_eligible_fragment_once, test_fragment_labels, test_rank_one_parent, test_reject_leakage.
 """
 import json
 
@@ -36,6 +36,27 @@ def test_fragment_labels():
     yes = {"trembling": "yes", "fragment_start_ms": 5000, "fragment_end_ms": 5200}
     assert len(train_tremble.examples(rows, yes)) == 1
     assert not detector.fragments((np.ones(100), np.zeros(100)), 0, 1000, {})
+
+
+def test_dataset_uses_each_eligible_fragment_once(monkeypatch):
+    from services import ai_page
+    good = {"id": "safe", "start_ms": 3200, "end_ms": 3400}
+    parts = [good, {**good, "id": "duplicate"}, {"id": "other", "start_ms": 5000, "end_ms": 5200}]
+    labels = {"clip": {"trembling": "yes", "fragments": parts}}
+    monkeypatch.setattr(ai_page, "_ready_takes", lambda *_: [{"id": "t", "labeled": 1}])
+    monkeypatch.setattr(ai_page, "_visible", lambda *_: {"principal": "p", "source": "audit_upload"})
+    monkeypatch.setattr(ai_page, "_latest", lambda *_: labels)
+    monkeypatch.setattr(ai_page, "_recording", lambda *_: {"audio_url": "test"})
+    monkeypatch.setattr(ai_page, "_shifts", lambda *_: {})
+    monkeypatch.setattr(ai_page, "picker_report", lambda *_: ([{"id": "clip"}], {}))
+    monkeypatch.setattr(ai_page, "_snippet_window", lambda *_: (3000, 6000))
+    monkeypatch.setattr(train_tremble.vv_suite, "_recording_pcm", lambda *_: np.zeros(96000))
+    monkeypatch.setattr(detector, "contour", lambda *_: _track())
+    assert len(next(train_tremble.dataset(None))[2][0][1]) == 2
+    labels["blocked"] = {"trembling": "skip", "start_ms": 5999, "end_ms": 8000}
+    assert not list(train_tremble.dataset(None))
+    labels["blocked"]["start_ms"] = 6000
+    assert len(next(train_tremble.dataset(None))[2][0][1]) == 2
 
 
 def test_reject_leakage():

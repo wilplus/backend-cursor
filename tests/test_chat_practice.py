@@ -76,6 +76,13 @@ def test_retry_advances_only_after_the_same_passage_lands(monkeypatch, retry_wpm
         assert chat_practice.repeat_offer([offer_row, saved], "user", "pl") is None
     assert chat_practice.retry_reply(database, "someone-else", TURN, ARC, "pl") is None
     assert chat_practice.repeat_offer([offer_row], "user", "pl")[1]["chat_practice"]["words"] == WORDS
+    with monkeypatch.context() as change:
+        change.setattr(database, "client", object(), raising=False)
+        change.setattr("services.ai_page.skipped_ids", lambda *_: {SNIPPET})
+        assert chat_practice.published_pace(database, "user", ARC, TAKE, "pl") is None
+        assert chat_practice.repeat_offer([offer_row], "user", "pl", database) is None
+        assert chat_practice.blocked_reply(database, "user", REPLY)
+        assert chat_practice.retry_reply(database, "user", TURN, ARC, "pl") is None
     metadata["chat_practice"]["words"] = "An altered offer"
     assert chat_practice.repeat_offer([offer_row], "user", "pl") is None
     assert chat_practice.retry_reply(database, "user", TURN, ARC, "pl") is None

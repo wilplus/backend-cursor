@@ -14,6 +14,9 @@ OUTCOME: The rows come shakiest first, with their words, and a moment the
 PROVES: test_moments_come_shakiest_first_and_steady_passages_remain,
     test_steady_comparison_is_local_comparable_and_optional,
     test_skip_blocks_cached_and_new_coaching,
+    test_skip_follows_reused_audio_and_identity_across_moments,
+    test_withdrawn_shared_clip_does_not_offer_a_generated_replacement,
+    test_retry_does_not_use_a_withdrawn_comparison,
     test_skip_during_writing_withholds_the_instruction,
     test_legacy_practice_keeps_the_founders_edit_and_cause_private,
     test_one_recording_checks_each_instruction_and_returns_one_reply,
@@ -452,6 +455,71 @@ def _whole(chat, monkeypatch):
     from config import Config
     monkeypatch.setattr(Config, "MISTRAL_API_KEY", "")
     return practice_chat.practice(db, "u1", TAKE["id"], "m1", whole=True)
+
+
+def test_skip_follows_reused_audio_and_identity_across_moments(chat, monkeypatch):
+    db, state = chat
+    tid = TAKE["id"]
+    old = _whole(chat, monkeypatch)
+    def prepare(opened, key):
+        return practice_chat.prepare_try(db, "u1", tid, "m1", opened["turn"], "retry", key)
+    def listed():
+        return next(m for m in practice_chat.moments(db, "u1", tid)["moments"] if m["id"] == "m1")
+    state["labels"]["m2"] = {"trembling": "skip", "start_ms": 4000, "end_ms": 6000}
+    for key in (None, "later"):
+        with pytest.raises(Refusal):
+            prepare(old, key)
+    item = listed()
+    assert item["fragmentOnly"] and [p["id"] for p in item["fragments"]] == ["first"]
+    partial = practice_chat.practice(db, "u1", tid, "m1", whole=True)
+    assert partial["fragmentOnly"] and [p["id"] for p in partial["fragments"]] == ["first"]
+    with pytest.raises(Refusal):
+        prepare(partial, None)
+    prepared = prepare(partial, "first")
+    state["labels"]["m3"] = {"trembling": "skip", "start_ms": 7000, "end_ms": 9000,
+                              "excluded_fragment_ids": ["first"]}
+    assert listed()["listenOnly"] and not listed()["fragments"]
+    with pytest.raises(Refusal):
+        practice_chat.try_line(db, "u1", tid, "m1", turn=partial["turn"], retry="retry",
+                               fragment="first", heard="", words=[], pcm=None, duration_ms=1000, prepared=prepared)
+    with pytest.raises(Refusal):
+        practice_chat.practice(db, "u1", tid, "m1", whole=True)
+    state["labels"]["m3"] = {"trembling": "no"}
+    assert listed()["fragmentOnly"]
+    state["labels"]["m2"] = {"trembling": "no"}
+    assert not listed().get("fragmentOnly")
+    assert len(practice_chat.practice(db, "u1", tid, "m1", whole=True)["fragments"]) == 2
+
+
+def test_withdrawn_shared_clip_does_not_offer_a_generated_replacement(chat, monkeypatch):
+    db, state = chat
+    _whole(chat, monkeypatch)
+    tid = TAKE["id"]
+    db.list_exercise_coach_requests_for_take = lambda _: {"s": {
+        "snippet_id": "s", "owner_user_id": "u1", "take_session_id": tid, "resolution": "note_written",
+        "shared_at": "today", "answer_text": "Shared before Skip"}}
+    clips = [{"id": "s", "start_offset_ms": 4100, "duration_ms": 500, "words": WORDS}]
+    monkeypatch.setattr(ai_page, "_snippets", lambda *_: clips)
+    monkeypatch.setattr(ai_page, "picker_report", lambda *_: (clips, {}))
+    state["labels"]["m2"] = {"trembling": "skip", "start_ms": 4000, "end_ms": 6000}
+    rows = practice_chat.moments(db, "u1", tid)["moments"]
+    assert next(m for m in rows if m["id"] == "m1")["listenOnly"]
+    with pytest.raises(Refusal):
+        practice_chat.practice(db, "u1", tid, "m1", whole=True)
+
+
+def test_retry_does_not_use_a_withdrawn_comparison(chat, monkeypatch):
+    db, state = chat
+    opened = _whole(chat, monkeypatch)
+    for part in db.ladder[0]["payload"]["parts"]:
+        part["payload"]["reference"]["source"] = "steady"
+    monkeypatch.setattr(vv.vv_baseline, "tremble_reference", lambda *_: None)
+    practice_chat.try_line(db, "u1", TAKE["id"], "m1", turn=opened["turn"], retry="r",
+                           heard="growth came slowly", words=WORDS[2:5], pcm=np.zeros(100000), duration_ms=6000)
+    saved = db.ladder[-1]["payload"]
+    assert not state["remembered"]
+    assert all(p["payload"]["reference"] is None for p in saved["snapshot"]["parts"])
+    assert all(c["outcome"]["steadier"] == "cant_tell" for c in saved["checks"].values())
 
 
 def test_one_recording_checks_each_instruction_and_returns_one_reply(chat, monkeypatch):

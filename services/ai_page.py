@@ -103,12 +103,39 @@ def save_label(database: Any, founder_id: str, recording_id: str, body: Any) -> 
         return {"saved": True}
     if trembling != "yes":
         raise Refusal("INVALID_LABEL", None, 400)
+    if "fragments" in body:
+        parts = _review_parts(body, moment)
+        first = parts[0]
+        _insert(database, session, moment, founder_id, "yes", (first["start_ms"], first["end_ms"]),
+                first["cause"], parts)
+        return {"saved": True}
     cause = _cause(body.get("cause"))
     fragment = _fragment(body, moment)
     if not cause or not fragment:
         raise Refusal("INVALID_LABEL", None, 400)
     _insert(database, session, moment, founder_id, "yes", fragment, cause)
     return {"saved": True}
+
+
+def _review_parts(body: dict, moment: dict) -> list[dict]:
+    raw = body.get("fragments")
+    if not isinstance(raw, list) or not raw:
+        raise Refusal("INVALID_LABEL", None, 400)
+    seen: set[str] = set()
+    parts = []
+    for item in raw:
+        if not isinstance(item, dict):
+            raise Refusal("INVALID_LABEL", None, 400)
+        key = item.get("id")
+        cause = _cause(item.get("cause"))
+        a, b = item.get("start_ms"), item.get("end_ms")
+        if (not isinstance(key, str) or not key or len(key) > 128 or key.strip() != key or key in seen
+                or not cause or type(a) is not int or type(b) is not int
+                or not moment["start_ms"] <= a <= b - 200 or b > moment["end_ms"]):
+            raise Refusal("INVALID_LABEL", None, 400)
+        seen.add(key)
+        parts.append({"id": key, "start_ms": a, "end_ms": b, "cause": cause})
+    return sorted(parts, key=lambda p: (p["start_ms"], p["end_ms"], p["id"]))
 
 
 def _skip(database: Any, session: dict, moment: dict) -> None:
@@ -565,6 +592,11 @@ def _public_moment(moment: dict, label: dict | None) -> dict:
     elif label.get("trembling") == "yes":
         body["trembling"] = "yes"
         body["cause"] = label.get("cause")
+        if label.get("fragments"):
+            body["fragments"] = label["fragments"]
+        elif label.get("fragment_start_ms") is not None:
+            body["fragments"] = [{"id": moment["id"] + "~original", "cause": label["cause"],
+                                  "start_ms": label["fragment_start_ms"], "end_ms": label["fragment_end_ms"]}]
     return body
 
 
@@ -581,7 +613,8 @@ def _latest(database: Any, take_id: str) -> dict[str, dict]:
     offset = 0
     while True:
         query = (_table(database, REVIEWS).select(
-            "moment_id,trembling,cause,labeled_at,fragment_start_ms,fragment_end_ms")
+            "moment_id,trembling,cause,labeled_at,fragment_start_ms,fragment_end_ms,"
+            "start_ms,end_ms,fragments,excluded_fragment_ids")
             .eq("take_id", take_id).order("moment_id"))
         page = _rows(query.range(offset, offset + 499))
         offset += len(page)
@@ -594,8 +627,63 @@ def listen_only(review: dict | None) -> bool:
     return (review or {}).get("trembling") in ("no", "skip")
 
 
+class Exclusions:
+    """One Take only. Match identities and half-open original recording times."""
+
+    def __init__(self, labels: dict, moments=()):
+        skipped = {k: v for k, v in labels.items() if v.get("trembling") == "skip"}
+        self.ids = set(skipped)
+        self.ranges: list[tuple[int, int]] = []
+        known = {m["id"]: m for m in moments}
+        for key, row in skipped.items():
+            self.ids.update(row.get("excluded_fragment_ids") or ())
+            self.ids.update(p["id"] for p in row.get("fragments") or () if p.get("id"))
+            window = row if row.get("start_ms") is not None else known.get(key, row)
+            if window.get("start_ms") is not None and window.get("end_ms") is not None:
+                self.ranges.append((window["start_ms"], window["end_ms"]))
+
+        self.partial = {k for k, label in labels.items() if any(
+            part.get("id") in self.ids for part in label.get("fragments") or () if isinstance(part, dict))}
+
+    def whole(self, moment: dict) -> bool:
+        return moment["id"] in self.partial or self.blocks(moment["id"], moment["start_ms"], moment["end_ms"])
+
+    def blocks(self, key, start=None, end=None) -> bool:
+        if key in self.ids:
+            return True
+        return start is not None and end is not None and any(
+            start < b and a < end for a, b in self.ranges)
+
+
+def training_parts(label: dict, excluded: Exclusions):
+    """Emit the current Yes ranges only. No draft or skipped identity can be a target."""
+    if label.get("trembling") != "yes":
+        return
+    parts = label.get("fragments") or [{
+        "start_ms": label.get("fragment_start_ms"), "end_ms": label.get("fragment_end_ms"),
+        "cause": label.get("cause"),
+    }]
+    for part in parts:
+        a, b = part.get("start_ms"), part.get("end_ms")
+        if type(a) is int and type(b) is int and b > a and not excluded.blocks(part.get("id"), a, b):
+            yield part
+
+
+def blocked_clip(database: Any, take_id: str | None, snippet_id: str | None) -> bool:
+    """Legacy practice must verify a whole clip before offering it or hearing a retry."""
+    if getattr(database, "client", None) is None:
+        return False
+    if not take_id or not snippet_id:
+        return True
+    try:
+        return str(snippet_id) in skipped_ids(database, str(take_id))
+    except Exception:
+        logger.warning("Cannot verify moment eligibility", exc_info=True)
+        return True
+
+
 def skipped_ids(database: Any, take_id: str) -> set[str]:
-    return {mid for mid, review in _latest(database, take_id).items() if review.get("trembling") == "skip"}
+    return {mid for _, mid in skipped_pairs(database, {str(take_id)})}
 
 
 def skipped_pairs(database: Any, take_ids: set[str]) -> set[tuple[str, str]]:
@@ -605,8 +693,8 @@ def skipped_pairs(database: Any, take_ids: set[str]) -> set[tuple[str, str]]:
     for start in range(0, len(ids), 50):
         offset = 0
         while True:
-            query = (_table(database, REVIEWS).select("take_id,moment_id")
-                     .in_("take_id", ids[start:start + 50]).eq("trembling", "skip")
+            query = (_table(database, "ai_page_excluded_moments").select("take_id,moment_id")
+                     .in_("take_id", ids[start:start + 50])
                      .order("take_id").order("moment_id"))
             page = _rows(query.range(offset, offset + 499))
             found.update((str(row["take_id"]), str(row["moment_id"])) for row in page)
@@ -646,7 +734,8 @@ def _fragment(body: dict, moment: dict) -> tuple[int, int] | None:
 
 
 def _insert(database: Any, session: dict, moment: dict, founder_id: str,
-            trembling: str, fragment: tuple[int, int] | None, cause: str | None) -> None:
+            trembling: str, fragment: tuple[int, int] | None, cause: str | None,
+            fragments: list[dict] | None = None) -> None:
     payload = {
         "take_id": str(session["id"]),
         "recording_id": str(session["recording_id"]) if session.get("recording_id") else None,
@@ -662,6 +751,8 @@ def _insert(database: Any, session: dict, moment: dict, founder_id: str,
         "blind": True,
         "rules_version": moment["rules"],
     }
+    if fragments:
+        payload["fragments"] = fragments
     result = _table(database, TABLE).insert(payload).execute()
     if not getattr(result, "data", None):
         raise Refusal("NOT_KEPT", None, 409)
