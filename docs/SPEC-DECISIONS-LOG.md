@@ -18755,3 +18755,7 @@ The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/b
 A skipped moment stays available for listening. Exclude it from new instructions, retries, steady comparisons and tremble and cause training labels. A later explicit Yes or No replaces the exclusion. Unreviewed moments keep their existing behavior. Preserve earlier messages and review history. Older skips left no record and cannot be inferred.
 
 The rules: [AI review](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ai-voice-practice.md), [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md) and [Speaking Coach build and training plan](SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md).
+
+**N805 · Match the open chat to its sidebar avatar** (founder, 13 December 2026, speaker chat screenshot and request). Updates N700 and N795. The chat header uses the same avatar as its row. New chat starts with N. Keep the WillpowerLab mark on the sidebar itself. Remove the Archived chats shortcut from the bottom of the chat list. Keep the existing per-chat Archive action and preserve archive management in Settings under N737.
+
+The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md) and [Consent screens](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/consent-screens.md).
