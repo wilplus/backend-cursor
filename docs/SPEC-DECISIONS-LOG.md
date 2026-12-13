@@ -18759,3 +18759,9 @@ The rules: [AI review](https://github.com/wilplus/frontend-cursor/blob/main/docs
 **N805 · Match the open chat to its sidebar avatar** (founder, 13 December 2026, speaker chat screenshot and request). Updates N700 and N795. The chat header uses the same avatar as its row. New chat starts with N. Keep the WillpowerLab mark on the sidebar itself. Remove the Archived chats shortcut from the bottom of the chat list. Keep the existing per-chat Archive action and preserve archive management in Settings under N737.
 
 The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md) and [Consent screens](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/consent-screens.md).
+
+**N806 · Apply Skip across fragments and retries** (founder, 13 December 2026, Codex request to fix the five N804 review gaps). Extends N804 and N803. Skip covers the whole moment and all its fragments, including the same passage in another moment of that Take. Keep listening and prior messages. Recheck before recording, coaching, retries, comparisons and training, including older practice paths. A later explicit Yes or No replaces Skip.
+
+A Yes can save several independently timed fragments with stable IDs and separate causes as one private review. A private save never publishes text. The speaker sees only eligible practice and explicitly shared feedback.
+
+The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md), [AI review](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ai-voice-practice.md) and [Speaking Coach build and training plan](SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md).
