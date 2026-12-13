@@ -18749,3 +18749,9 @@ No migration. The rules: [Feedback walk and chat](https://github.com/wilplus/fro
 Check each instructed fragment independently against the original and the same personal reference. The writer combines supported praise and a next step into one answer. A missing match is unknown. Remember only an instruction followed on a steadier fragment. No score, verdict, cause or measurement reaches the speaker. Practice is the button label throughout.
 
 The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md).
+
+**N804 · Skip a moment in the admin review** (founder, 13 December 2026). Updates N796, N798, N799 and N803. When the reviewer hears a blocked or strained voice without trembling, Skip must prevent coaching and use as a steady example. Keep the existing Skip button and save the exclusion before advancing. Back leaves the review unchanged.
+
+A skipped moment stays available for listening. Exclude it from new instructions, retries, steady comparisons and tremble and cause training labels. A later explicit Yes or No replaces the exclusion. Unreviewed moments keep their existing behavior. Preserve earlier messages and review history. Older skips left no record and cannot be inferred.
+
+The rules: [AI review](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ai-voice-practice.md), [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md) and [Speaking Coach build and training plan](SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md).
