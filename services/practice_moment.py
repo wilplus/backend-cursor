@@ -15,14 +15,13 @@ from services.walk_voice import check as voice_check
 log = logging.getLogger(__name__)
 
 
-def _shared(db, take, moment, snippets):
+def _shared(db, take, moment, snippets, requests=None):
     """Only the final shared answer for a snippet on this owner's Take.
     Neither an AI review nor a writer edit is a publication event.
     """
     read = getattr(db, "list_exercise_coach_requests_for_take", None)
-    if not read:
-        return []
-    requests = read(str(take["id"]))
+    if requests is None:
+        requests = read(str(take["id"])) if read else {}
     out = []
     for snippet in snippets:
         key = str(snippet["id"])
@@ -58,8 +57,8 @@ def _reviewed_ranges(label, moment):
     return sorted(targets, key=lambda t: t[:3])
 
 
-def _targets(db, take, moment, label, snippets, words):
-    shared = _shared(db, take, moment, snippets)
+def _targets(db, take, moment, label, snippets, words, requests=None):
+    shared = _shared(db, take, moment, snippets, requests)
     if shared:
         return [(*t, None) for t in shared]
     reviewed = _reviewed_ranges(label, moment)
@@ -117,24 +116,37 @@ def _prompt(db, take, moment, target, words, context, source, single):
             "startMs": a, "endMs": b, **instruction}
 
 
+def _eligible(moment, options, excluded):
+    targets = [t for t in options if not excluded.blocks(t[2], t[0], t[1])]
+    partial = len(targets) != len(options) or excluded.whole(moment)
+    if excluded.blocks(moment["id"]) or (partial and not targets):
+        raise Refusal("NOT_FOUND", None, 404)
+    if not targets or len({t[2] for t in targets}) != len(targets):
+        raise Refusal("NOT_READY", None, 409)
+    return targets, partial
+
+
 def issue(db, take, mid):
     tid = str(take["id"])
-    moment = next((m for m in ai_page._ensure_moments(db, take) if m["id"] == mid), None)
-    label = ai_page._latest(db, tid).get(mid) or {}
+    kept = ai_page._ensure_moments(db, take)
+    moment = next((m for m in kept if m["id"] == mid), None)
+    labels = ai_page._latest(db, tid)
+    label = labels.get(mid) or {}
+    excluded = ai_page.Exclusions(labels, kept)
     if not moment or ai_page.listen_only(label):
         raise Refusal("NOT_FOUND", None, 404)
     snippets = ai_page._snippets(db, take)
     words = chat._take_words(snippets)
     context = chat._inside(words, moment["start_ms"], moment["end_ms"])
-    targets = _targets(db, take, moment, label, snippets, words)
-    if not targets or len({t[2] for t in targets}) != len(targets):
-        raise Refusal("NOT_READY", None, 409)
+    options = _targets(db, take, moment, label, snippets, words)
+    targets, partial = _eligible(moment, options, excluded)
     source = vv.source(db, take)
     parts = [_prompt(db, take, moment, t, words, context, source, len(targets) == 1)
              for t in targets]
     turn = uuid4().hex
     payload = {"parts": parts, "context": " ".join(w["text"] for w in context)}
-    row = chat._row(take, moment, None, {"choice": mid}, kind="support", sent=True, suitable=True,
+    facts = {"choice": mid, "from_ms": moment["start_ms"], "to_ms": moment["end_ms"], "fragment_only": partial}
+    row = chat._row(take, moment, None, facts, kind="support", sent=True, suitable=True,
                     payload=payload, spot_id="support:"+turn, text=parts[0]["text"], step=0)
     if not chat._save_turn(db, row):
         raise Refusal("NOT_READY", None, 409)
@@ -150,6 +162,8 @@ def issue(db, take, mid):
              "spans": [{"startMs": w["start_ms"], "endMs": w["end_ms"], "text": w["text"]} for w in context],
              "fragments": [{"id": p["id"], "startMs": p["startMs"], "endMs": p["endMs"],
                             "words": p["facts"]["target_line"], "line": p["text"]} for p in parts]}
+    if partial:
+        reply["fragmentOnly"] = True
     chat._speaker_safe(reply)
     return reply
 

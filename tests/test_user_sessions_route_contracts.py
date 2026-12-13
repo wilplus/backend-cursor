@@ -24,6 +24,7 @@ PROVES   O1 -> SuggestionFeedbackContract.test_a_dismissed_star_is_saved
             -> PracticeStartContract.test_refusals_and_the_resume
             -> PracticeStartContract.test_the_other_sentence_moves_an_untried_practice
          O3 -> PracticeAttemptContract.test_an_attempt_is_recorded
+         O3 -> PracticeAttemptContract.test_withdrawn_attempt_stops_before_transcription
             -> PracticeAttemptContract.test_refusals
          O4 -> PracticeCompleteContract.test_a_kept_attempt_completes_the_practice
             -> PracticeCompleteContract.test_refusals_and_the_dismissal
@@ -129,6 +130,10 @@ class PracticeStartContract(unittest.TestCase):
     EVIDENCE = {"project_id": ARC, "take_session_id": SID, "slide_index": 1,
                 "paragraph_index": 0, "span": {"start": 2, "end": 9}}
 
+    def setUp(self):
+        self.skipped = set()
+        self.enterContext(patch("services.ai_page.skipped_ids", return_value=self.skipped))
+
     def _post(self, body):
         return _call(us.v2_start_confident_voice_practice, SNIP, method="POST",
                      json=body)
@@ -219,11 +224,24 @@ class PracticeAttemptContract(unittest.TestCase):
                     "snippet_id": SNIP,
                     "acoustic_evidence": {"snapshot": {"orig": 1}}}
 
+    def setUp(self):
+        self.skipped = set()
+        self.enterContext(patch("services.ai_page.skipped_ids", return_value=self.skipped))
+
     def _post(self, audio=b"x" * 2000):
         return _call(us.v2_add_confident_voice_practice_attempt, PRACTICE,
                      method="POST", content_type="multipart/form-data",
                      data={"audio_file": (io.BytesIO(audio), "a.webm", "audio/webm"),
                            "duration_sec": "3"})
+
+    def test_withdrawn_attempt_stops_before_transcription(self):
+        self.skipped.add(SNIP)
+        with patch.object(db, "get_confident_voice_practice", return_value=dict(self.PRACTICE_ROW)), \
+                patch.object(db, "list_confident_voice_practice_attempts", return_value=[]), \
+                patch("services.practice_transcription.transcribe_practice_attempt") as transcribe:
+            status, body = self._post()
+            self.assertEqual((status, body["code"]), (404, "NOT_FOUND"))
+            transcribe.assert_not_called()
 
     def test_an_attempt_is_recorded(self):
         rec = MagicMock()

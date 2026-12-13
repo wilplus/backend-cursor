@@ -349,7 +349,7 @@ def _spread_of(slot: dict, key: str) -> float:
     return max(spread, SCALES.get(key, 1.0) * 0.5)
 
 
-def _own_clip_values(database: Any, take_id: str, key: str) -> list[float]:
+def _own_clip_values(database: Any, take_id: str, key: str, excluded=None) -> list[float]:
     from services.speaker_normal import contribution_row
 
     row = contribution_row(database, take_id)
@@ -359,6 +359,8 @@ def _own_clip_values(database: Any, take_id: str, key: str) -> list[float]:
         return []
     values = []
     for sample in samples:
+        if excluded and isinstance(sample, dict) and str(sample.get("snippet_id")) in excluded:
+            continue
         cues = sample.get("cues") if isinstance(sample, dict) else None
         if isinstance(cues, dict) and key in cues:
             values.append(cues[key])
@@ -575,18 +577,32 @@ def _scale_from_baseline(record: dict | None) -> tuple[dict, dict]:
     return means, spread
 
 
-def _scale_from_clips(database: Any, take_id: str) -> tuple[dict, dict]:
+def _scale_from_clips(database: Any, take_id: str, excluded=None) -> tuple[dict, dict]:
     from services.moment_picker_vv import SCALES
 
     means: dict[str, float] = {}
     spread: dict[str, float] = {}
     for key in TREMBLE_CUES:
-        summary = _summarise(_own_clip_values(database, take_id, key), SCALES.get(key, 1.0))
+        summary = _summarise(_own_clip_values(database, take_id, key, excluded), SCALES.get(key, 1.0))
         if summary is None:
             continue
         means[key] = summary["middle"]
         spread[key] = summary["spread"]
     return means, spread
+
+
+def _without_skipped_samples(database, user_id, take_id, record):
+    if not record or getattr(database, "client", None) is None:
+        return record
+    offset = 0
+    while True:
+        rows = (database.client.table("ai_page_excluded_samples").select("take_id,sample,ord")
+                .eq("user_id", user_id).neq("take_id", take_id).order("take_id").order("ord")
+                .range(offset, offset + 499).execute().data or [])
+        record = fold_contribution(record, {"samples": [r["sample"] for r in rows]}, -1)
+        if len(rows) < 500:
+            return record
+        offset += len(rows)
 
 
 def tremble_reference(database: Any, user_id: str, take_id: str) -> dict | None:
@@ -596,9 +612,12 @@ def tremble_reference(database: Any, user_id: str, take_id: str) -> dict | None:
     uses the voice reference. Private (AC-9).
     """
     record = baseline_before(database, user_id, str(take_id))
+    record = _without_skipped_samples(database, user_id, str(take_id), record)
     means, spread = _scale_from_baseline(record)
     if not spread:
-        means, spread = _scale_from_clips(database, str(take_id))
+        from services.ai_page import skipped_ids
+        excluded = skipped_ids(database, str(take_id)) if getattr(database, "client", None) is not None else set()
+        means, spread = _scale_from_clips(database, str(take_id), excluded)
     if not spread:
         return None
     from services.speaker_normal import steady_row

@@ -383,6 +383,9 @@ def v2_chat_voice():
             owner = db.get_owner_principal_for_user(user_id) if _is_valid_uuid(project) else None
             if not owner or not db.get_project_for_owner(project, str(owner["id"])):
                 return jsonify({"code": "NOT_FOUND", "error": "Project not found."}), 404
+        from services.chat_practice import blocked_reply
+        if blocked_reply(db, user_id, request.form.get("chat_practice_reply_id")):
+            return jsonify({"code": "NOT_FOUND"}), 404
         response = hear(
             _adapter(user_id), upload.read(), user=user_id,
             filename=upload.filename or "answer.webm", duration=duration,

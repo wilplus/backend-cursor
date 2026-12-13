@@ -96,6 +96,23 @@ def snapshot(db, take, facts, words, *, original_source=None):
             "before": {**measured["search"], **measured["hard_word"]}}
 
 
+def refresh_reference(db, take, row):
+    """Refresh the private comparison, never the received instruction or original audio."""
+    saved = row["payload"]
+    parts = saved.get("parts") or [row]
+    if not any((part["payload"].get("reference") or {}).get("source") for part in parts):
+        return row
+    try:
+        current = vv_baseline.tremble_reference(db, str(take["user_id"]), str(take["id"]))
+    except Exception:
+        log.warning("Practice comparison unavailable", exc_info=True)
+        current = None
+    if "parts" in saved:
+        updated = [{**p, "payload": {**p["payload"], "reference": current}} for p in parts]
+        return {**row, "payload": {**saved, "parts": updated}}
+    return {**row, "payload": {**saved, "reference": current}}
+
+
 def tokens(text):
     return re.findall(r"\w+(?:['’]\w+)*", text.casefold())
 

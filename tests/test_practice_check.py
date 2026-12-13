@@ -139,7 +139,8 @@ def test_the_route_answers_in_a_key_never_a_measure():
 
     from routes.v2 import user_sessions
     pid, aid = "11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"
-    db = _PracticeDb({"id": pid, "kind": "exercise", "status": "open"})
+    db = _PracticeDb({"id": pid, "kind": "exercise", "status": "open",
+                      "take_session_id": "take", "snippet_id": "clip"})
     db.attempts.append({
         **_try({"mean_pitch": -0.6, "speech_rate": -0.5},
                {"mean_pitch": 0.6, "speech_rate": 0.4}),
@@ -153,6 +154,7 @@ def test_the_route_answers_in_a_key_never_a_measure():
 
     route = inspect.unwrap(user_sessions.v2_check_confident_voice_practice_attempt)
     with Flask(__name__).test_request_context(method="POST"), \
+            patch("services.ai_page.skipped_ids", return_value=set()), \
             patch.object(user_sessions.db, "get_confident_voice_practice",
                          side_effect=lambda *_: db.practice), \
             patch.object(user_sessions.db, "list_confident_voice_practice_attempts",

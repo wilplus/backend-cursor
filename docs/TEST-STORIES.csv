@@ -370,7 +370,8 @@ A labeled moment stays after the speaker's baseline changes.
 Three measured parts open shakiest first, with no score, pattern or cause.
 A finished Take is counted before anyone opens it.
 The list counts every recording in one read.
-A private comparison pairs an eligible blind correction only with an earlier prediction.",": test_confirm_keeps_one_row, test_no_keeps_a_no_row, test_skip_excludes_without_a_training_label,
+A private comparison pairs an eligible blind correction only with an earlier prediction.",": test_review_saves_all_confirmed_causes_together,
+test_confirm_keeps_one_row, test_no_keeps_a_no_row, test_skip_excludes_without_a_training_label,
 test_a_changed_answer_is_a_new_row_and_the_newest_wins,
 test_the_review_payload_carries_no_measure_and_no_suggestion,
 test_labels_and_moments_survive_a_baseline_change,
@@ -2857,6 +2858,9 @@ this speaker appear. Unclear matches earn no credit. The writer combines
 verified actions and the next instruction in a single reply.",": test_moments_come_shakiest_first_and_steady_passages_remain,
 test_steady_comparison_is_local_comparable_and_optional,
 test_skip_blocks_cached_and_new_coaching,
+test_skip_follows_reused_audio_and_identity_across_moments,
+test_withdrawn_shared_clip_does_not_offer_a_generated_replacement,
+test_retry_does_not_use_a_withdrawn_comparison,
 test_skip_during_writing_withholds_the_instruction,
 test_legacy_practice_keeps_the_founders_edit_and_cause_private,
 test_one_recording_checks_each_instruction_and_returns_one_reply,
@@ -3658,6 +3662,7 @@ O4 -> test_a_comma_gap_is_read_against_comma_gaps,
 test_the_same_gap_sits_differently_for_two_speakers,
 test_fewer_than_five_gaps_of_a_kind_cannot_be_told
 O5 -> test_a_steady_pick_is_the_target_and_neither_uses_the_reference,
+test_skips_leave_both_historical_and_same_take_comparisons,
 test_no_measure_reaches_a_speaker
 O6 -> test_an_imported_recording_adds_nothing,
 test_an_unread_session_adds_nothing","N780. The cause picker reads this speaker's own middle. Chat answers still feed the same reference. A training import is someone else's voice, even when it is stored under this account. If the session cannot be read, the Take does not feed the normal."
@@ -4422,7 +4427,7 @@ O2 -> test_polish_discourse_fillers_are_removed_only_at_a_paused_sentence_start
 O3 -> test_polish_meaningful_grammar_and_conjunctions_are_preserved",Founder decision N652: Polish filler handling is meaning-preserving.
 tests/test_tremble_detector.py,Story,: A speaker practises one moment even if several fragments tremble.,": Only explicit labels train the detector. A second shaky fragment
 can move the moment up once, with no machine guess in the payload.
-Unvalidated models and models for other versions leave the order alone.",": test_fragment_labels, test_rank_one_parent, test_reject_leakage.",
+Unvalidated models and models for other versions leave the order alone.",": test_dataset_uses_each_eligible_fragment_once, test_fragment_labels, test_rank_one_parent, test_reject_leakage.",
 tests/test_user_content_not_public.py,Story,"As a speaker, I want my recordings served only through short-lived signed links, so that a leaked link does not expose my voice forever.","O1  Each of the four stored snippet row shapes resolves to a signed link
 against its own bucket, never a URL under a public base; stored public
 URLs are re-signed on read.
@@ -4452,6 +4457,7 @@ O2 -> PracticeStartContract.test_a_moment_practice_is_created
 -> PracticeStartContract.test_refusals_and_the_resume
 -> PracticeStartContract.test_the_other_sentence_moves_an_untried_practice
 O3 -> PracticeAttemptContract.test_an_attempt_is_recorded
+O3 -> PracticeAttemptContract.test_withdrawn_attempt_stops_before_transcription
 -> PracticeAttemptContract.test_refusals
 O4 -> PracticeCompleteContract.test_a_kept_attempt_completes_the_practice
 -> PracticeCompleteContract.test_refusals_and_the_dismissal

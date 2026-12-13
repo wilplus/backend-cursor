@@ -642,6 +642,10 @@ def test_a_practice_follow_up_keeps_the_saved_moment_in_its_take(question, inter
     assert "review_focus" not in metadata
     assert "chat_artifact" not in metadata
     assert database.takes.saved == []
+    with patch("services.ai_page.blocked_clip", return_value=True):
+        reply, _ = project_chat.answer(database, USER, ARC, question)
+    assert reply["row_metadata"]["coach_moment"] == {**previous, "playback": True}
+    assert "chat_practice" not in reply["row_metadata"]
 
 
 def test_a_rephrase_returns_the_words_and_exact_original_moment_together():

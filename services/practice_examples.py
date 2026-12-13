@@ -54,20 +54,20 @@ def _cost(source, other):
 
 def attach(database, take_id, rows, labels, snippets, suggestions):
     """Same Take only. A missing suggestion never constitutes steady evidence."""
-    skipped = {key for key, label in labels.items() if label.get("trembling") == "skip"}
+    from services.ai_page import Exclusions
+    excluded_clips = Exclusions(labels, rows)
+    skipped = {r["id"] for r in rows if excluded_clips.whole(r)}
     picked = _pick(database, take_id, skipped)
     suites = _suites(snippets)
     sources, pool, excluded = [], [], []
     for row in rows:
         key = row["id"]
         answer = (labels.get(key) or {}).get("trembling")
-        if answer in ("no", "skip"):
+        if key in skipped or row.get("fragmentOnly"):
+            excluded.append(row)
+        elif answer == "no":
             row["listenOnly"] = True
-            # A skip beats a stored steady pick and an automatic suggestion.
-            if answer == "no":
-                pool.append(row)
-            else:
-                excluded.append(row)
+            pool.append(row)
         elif answer == "yes" or key in suggestions:
             sources.append(row)
         elif key == picked:

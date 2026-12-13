@@ -8,7 +8,8 @@ OUTCOME: Confirm keeps one row and the next read is that answer. No keeps a no.
     A finished Take is counted before anyone opens it.
     The list counts every recording in one read.
     A private comparison pairs an eligible blind correction only with an earlier prediction.
-PROVES: test_confirm_keeps_one_row, test_no_keeps_a_no_row, test_skip_excludes_without_a_training_label,
+PROVES: test_review_saves_all_confirmed_causes_together,
+    test_confirm_keeps_one_row, test_no_keeps_a_no_row, test_skip_excludes_without_a_training_label,
     test_a_changed_answer_is_a_new_row_and_the_newest_wins,
     test_the_review_payload_carries_no_measure_and_no_suggestion,
     test_labels_and_moments_survive_a_baseline_change,
@@ -138,6 +139,25 @@ def test_cant_tell_is_kept_as_that_cause(monkeypatch):
     store = _page(monkeypatch)
     assert ai_page.save_label(store, "founder", SESSION["id"], _yes("can't tell")) == {"saved": True}
     assert store.rows[0]["cause"] == "can't tell"
+
+
+def test_review_saves_all_confirmed_causes_together(monkeypatch):
+    store = _page(monkeypatch)
+    first = {"id": "early", "start_ms": 42000, "end_ms": 44000, "cause": "searching"}
+    last = {"id": "late", "start_ms": 43000, "end_ms": 47000, "cause": "hard_word"}
+    def save(parts):
+        return ai_page.save_label(store, "founder", SESSION["id"], {
+            "moment_id": "m1", "trembling": "yes", "fragments": parts})
+    for invalid in [[], [first, first], [first, {**last, "end_ms": 56000}], [first, {**last, "cause": "other"}]]:
+        with pytest.raises(Refusal):
+            save(invalid)
+    assert not store.rows
+    assert save([{**last, "draft": "private"}, first]) == {"saved": True}
+    assert len(store.rows) == 1
+    current = ai_page._latest(store, SESSION["id"])["m1"]
+    assert ai_page._public_moment(MOMENT, current)["fragments"] == [first, last]
+    excluded = ai_page.Exclusions({"other": {"trembling": "skip", "start_ms": 44000, "end_ms": 46000}})
+    assert list(ai_page.training_parts(current, excluded)) == [first]
 
 
 def test_confirm_keeps_one_row(monkeypatch):

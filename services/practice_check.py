@@ -150,6 +150,9 @@ def check_attempt(database: Any, practice: Mapping, attempt_id: str,
     praise stands, so the helper words tapped from it stay."""
     from services.practice_adoption import practice_words
 
+    from services.ai_page import blocked_clip
+    if blocked_clip(database, practice.get("take_session_id"), practice.get("snippet_id")):
+        return 404, {"code": "NOT_FOUND"}
     attempts = database.list_confident_voice_practice_attempts(
         str(practice.get("id")))
     if not takes_more_tries(practice, len(attempts) - 1):

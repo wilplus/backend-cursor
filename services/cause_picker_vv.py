@@ -310,6 +310,7 @@ def reviewed_examples(database: Any, take_id: str, *, version: str = RULES_VERSI
     if not session or session.get("source") != "audit_upload":
         return []
     current = ai_page._latest(database, take_id)
+    excluded = ai_page.Exclusions(current)
     history: dict[str, list[dict]] = {}
     for label in ai_page._label_history(database, take_id):
         history.setdefault(str(label["moment_id"]), []).append(label)
@@ -326,13 +327,16 @@ def reviewed_examples(database: Any, take_id: str, *, version: str = RULES_VERSI
         if not predicted or not first or predicted >= first:
             continue
         latest = current.get(moment_id) or {}
-        if latest.get("trembling") != "yes" or latest.get("cause") not in CAUSES:
+        if excluded.blocks(moment_id, latest.get("start_ms"), latest.get("end_ms")):
             continue
-        examples.append({
-            "take_id": take_id, "moment_id": moment_id, "rules_version": version,
-            "suggestion": pick.get("suggestion"), "cause": latest["cause"],
-            "fragment_start_ms": latest["fragment_start_ms"], "fragment_end_ms": latest["fragment_end_ms"],
-        })
+        for part in ai_page.training_parts(latest, excluded):
+            if part.get("cause") in CAUSES:
+                examples.append({
+                    "take_id": take_id, "moment_id": moment_id, "rules_version": version,
+                    "suggestion": pick.get("suggestion"), "cause": part["cause"],
+                    "fragment_start_ms": part["start_ms"], "fragment_end_ms": part["end_ms"],
+                    **({"fragment_id": part["id"]} if part.get("id") else {}),
+                })
     return examples
 
 
