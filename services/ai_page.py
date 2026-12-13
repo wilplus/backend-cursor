@@ -682,6 +682,22 @@ def blocked_clip(database: Any, take_id: str | None, snippet_id: str | None) -> 
         return True
 
 
+def eligible_evidence(database: Any, evidence: tuple) -> tuple:
+    """Do not feed a cached passage back into automatic chat coaching after Skip."""
+    if getattr(database, "client", None) is None:
+        return evidence
+    takes = {s.take_id for item in evidence for s in item.sources if s.take_id and s.snippet_id}
+    if not takes:
+        return evidence
+    try:
+        skipped = skipped_pairs(database, takes)
+    except Exception:
+        logger.warning("Cannot verify passage eligibility", exc_info=True)
+        return tuple(item for item in evidence if not any(s.snippet_id for s in item.sources))
+    return tuple(item for item in evidence if not any(
+        (s.take_id, s.snippet_id) in skipped for s in item.sources))
+
+
 def skipped_ids(database: Any, take_id: str) -> set[str]:
     return {mid for _, mid in skipped_pairs(database, {str(take_id)})}
 

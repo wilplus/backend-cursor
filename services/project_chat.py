@@ -1153,6 +1153,19 @@ def _fragment_referent(context: ProjectChatContext, question: str, review: Optio
     return None
 
 
+def _listening_reply(database, context, state, language, moment):
+    """Only original playback survives a withdrawal, even for an explicit request."""
+    from services.ai_page import blocked_clip
+    take, clip = moment.get("take_session_id"), moment.get("snippet_id")
+    if not take or not clip or not blocked_clip(database, take, clip):
+        return None
+    reference = chat_moment_reference(context.arc_id, take, clip, playback=True)
+    words = next((p.spoken_text for p in context.recorded_passages
+                  if p.sources and p.sources[0].take_id == take and p.sources[0].snippet_id == clip), "")
+    line = "Zacznijmy od tego fragmentu. Posłuchaj." if language == "pl" else "Let’s start with this moment. Have a listen."
+    return _reply(context, state, words or line, fast_path=True, extra_metadata={"coach_moment": reference})
+
+
 def _answer_named_intervention(database: Any, context: ProjectChatContext, state: ProjectChatState, question: str,
                                language: str, review: Optional[dict]) -> tuple[dict, str] | None:
     intervention = requested_chat_intervention(question)
@@ -1173,6 +1186,9 @@ def _answer_named_intervention(database: Any, context: ProjectChatContext, state
         prompt = ("Który fragment masz na myśli? Podaj kilka słów z nagrania."
                   if language == "pl" else "Which fragment do you mean? Give me a few words from the recording.")
         return _reply(context, state, prompt, fast_path=True)
+    reference = chat_moment_reference(context.arc_id, source.take_id, source.snippet_id)
+    if listening := _listening_reply(database, context, state, language, reference):
+        return listening
     if intervention == "sniper":
         from services import chat_practice
         offer = chat_practice.published_pace(
@@ -1191,7 +1207,7 @@ def _answer_named_intervention(database: Any, context: ProjectChatContext, state
     return _reply(context, state, answer, fast_path=True, extra_metadata=metadata)
 
 
-def _answer_fragment_request(context: ProjectChatContext, state: ProjectChatState, question: str,
+def _answer_fragment_request(database, context: ProjectChatContext, state: ProjectChatState, question: str,
                              language: str, review: Optional[dict]) -> tuple[dict, str] | None:
     record = bool(_TEXT_AND_RECORD.search(question))
     show = bool(_FRAGMENT_TO_SHOW.search(question) and _SHOW_FRAGMENT_VERB.search(question)
@@ -1216,6 +1232,8 @@ def _answer_fragment_request(context: ProjectChatContext, state: ProjectChatStat
     metadata["coach_moment"] = chat_moment_reference(
         context.arc_id, source.take_id, snippet, practise=record or wants_practice(question), playback=show,
     )
+    if listening := _listening_reply(database, context, state, language, metadata["coach_moment"]):
+        return listening
     text = f"„{passage.spoken_text}”" if language == "pl" else f"“{passage.spoken_text}”"
     if record:
         text += (" Możesz nagrać swoją wersję mikrofonem poniżej."
@@ -1979,6 +1997,12 @@ def _make_correction_practisable(context: ProjectChatContext, question: str, lan
 
 
 
+def _slot_to_capture(context, question, review, later):
+    if review or later is not None or not _meaningful_slot_answer(question):
+        return None
+    return _pending_conversation_slot(context)
+
+
 def _answer_general(
     database: Any,
     user_id: str,
@@ -1989,10 +2013,11 @@ def _answer_general(
     state: ProjectChatState,
     review: Optional[dict] = None,
 ) -> tuple[dict, str]:
+    from services.ai_page import eligible_evidence
+    context = replace(context, recorded_passages=eligible_evidence(database, context.recorded_passages))
     captured_slots: dict[str, str] = {}
     later = _later_passages(context, question, review)
-    slot = (_pending_conversation_slot(context)
-            if not review and later is None and _meaningful_slot_answer(question) else None)
+    slot = _slot_to_capture(context, question, review, later)
     if later == {}:
         no_later = (
             "Nie mam dalszych fragmentów tego nagrania do sprawdzenia."
@@ -2004,6 +2029,12 @@ def _answer_general(
         )
     practice_referent = _practice_referent(context, question, review) if later is None else None
     passages = later if later is not None else _passage_references(context, question, in_review=review is not None)
+    if practice_referent:
+        ref = practice_referent[0]
+        if listening := _listening_reply(database, context, state, target_language, {
+            "take_session_id": ref.take_id, "snippet_id": ref.snippet_id,
+        }):
+            return listening
     parsed, result, model_ms = _model_turn(
         context,
         state,
@@ -2034,6 +2065,8 @@ def _answer_general(
         context, question, passages, parsed if model_answer else None, review, practice_referent,
         later_only=later is not None,
     )
+    if listening := _listening_reply(database, context, state, target_language, metadata.get("coach_moment") or {}):
+        return listening
     answer = _make_correction_practisable(
         context, question, target_language, model_answer or _project_fallback(context, state, target_language), metadata,
     )
@@ -2403,7 +2436,7 @@ def _project_practice_transition(database, context, state, question, target_lang
         return _project_recording_action(context, state, speaking_coach.no_scoped_recording(target_language))
     if intervention := _answer_named_intervention(database, context, state, question, target_language, review):
         return intervention
-    if fragment := _answer_fragment_request(context, state, question, target_language, review):
+    if fragment := _answer_fragment_request(database, context, state, question, target_language, review):
         return fragment
     if pace := _pace_offer(database, context, state, question, target_language, review):
         return pace

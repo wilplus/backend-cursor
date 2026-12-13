@@ -67,6 +67,10 @@ def test_chat_quotes_and_scores_against_the_kept_clips_of_the_winning_pair(monke
     monkeypatch.setattr(intervention_review, "evidence", lambda *_: [])
     monkeypatch.setattr(vv_baseline, "load", lambda *_: usual)
     monkeypatch.setattr(vv_baseline, "mark_appraisal", lambda *_: None)
+    monkeypatch.setattr("services.ai_page.skipped_ids", lambda *_: {"m"})
+    assert not take_error_match.announce(db, "user", "take", "arc")
+    db.insert_lounge_messages.assert_not_called()
+    monkeypatch.setattr("services.ai_page.skipped_ids", lambda *_: set())
     assert take_error_match.announce(db, "user", "take", "arc")
     message = db.insert_lounge_messages.call_args.args[1][0]
     plan = message["metadata"][META]

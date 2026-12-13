@@ -143,7 +143,7 @@ def _pair_suites(right: dict, recordings: list[dict]) -> tuple[dict, dict] | Non
 
 def _announce(database: Any, user_id: str, session_id: str, arc_id: str) -> bool:
     """Steps 2 and 3. Build the chat row. False when no pair fits."""
-    from services import acted_examples, intervention_review
+    from services import acted_examples, ai_page, intervention_review
     from services.chat_practice import META, sign_bot_metadata
 
     from services.vv_baseline import baseline_before, mark_appraisal
@@ -161,7 +161,7 @@ def _announce(database: Any, user_id: str, session_id: str, arc_id: str) -> bool
     source = chosen["source_pair"]
     right = next((row for row in pairs if row.get("session_id") == source["right_session_id"]
                   and row.get("pair_of") == source["error_session_id"]), None)
-    if snippet is None or right is None:
+    if snippet is None or right is None or ai_page.blocked_clip(database, session_id, chosen["snippet_id"]):
         return False
     right_words = str(kept_clip(right).get("words") or "").strip()
     suites_of = _pair_suites(right, pairs)

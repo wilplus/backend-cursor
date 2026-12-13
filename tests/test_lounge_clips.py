@@ -95,6 +95,11 @@ def test_requested_audio_looks_up_a_practice_for_only_the_authorized_moment(monk
     database.get_confident_voice_practice_by_moment.assert_not_called()
     own = read_chat_moment(database, "me", "t1", "s1", include_practice=True)
     assert own["practice_id"] == "practice"
+    with monkeypatch.context() as change:
+        change.setattr("services.ai_page.blocked_clip", lambda *_: True)
+        audio = read_chat_moment(database, "me", "t1", "s1", include_practice=True)
+        assert audio["listenOnly"] and audio["audio_url"] == own["audio_url"]
+        assert "practice_id" not in audio
     database.get_confident_voice_practice_by_moment.assert_called_once_with("t1", "s1", "me")
     allowed.return_value = False
     assert "practice_id" not in read_chat_moment(database, "me", "t1", "s1", include_practice=True)

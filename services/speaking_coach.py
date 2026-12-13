@@ -1409,6 +1409,8 @@ def _answer_body(
 
     target_language = resolve_content_language(typed_message=question)
     packet, search_question = _answer_context(database, user_id, question, history, app_config, route, evidence_scope)
+    from services.ai_page import eligible_evidence
+    packet = replace(packet, evidence=eligible_evidence(database, packet.evidence))
     if blocked := _answer_evidence_gate(packet, question, target_language, route, user_id):
         return blocked
 

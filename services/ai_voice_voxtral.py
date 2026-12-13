@@ -42,7 +42,9 @@ def _scope(database, user: str, arc: str, take_id: str, snippet_id: str):
     owned = owned_chat_moment(database, user, take_id, snippet_id)
     if not owned or str(owned[0]["arc_id"]) != arc or not available_to(user, voxtral=True):
         raise _unavailable()
-    if not _practice_allowed(user, database) or not practice_allowed(database, take_id):
+    from services.ai_page import blocked_clip
+    if (not _practice_allowed(user, database) or not practice_allowed(database, take_id)
+            or blocked_clip(database, take_id, snippet_id)):
         raise _unavailable()
     take, snippet = owned
     principal = ProcessingAuthorizationService(database).resolve_acquisition_principal(
