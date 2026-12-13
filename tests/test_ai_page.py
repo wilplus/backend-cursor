@@ -1,14 +1,14 @@
 """
 STORY: The founder labels a real trembling moment, and the answer stays with the Take.
 OUTCOME: Confirm keeps one row and the next read is that answer. No keeps a no.
-    Skip keeps nothing. The page never receives a measure or a suggestion.
+    Skip excludes the moment without a Yes or No label. The page never receives a measure or a suggestion.
     Erasing a Take reaches the labels. A changed answer is a new row.
     A labeled moment stays after the speaker's baseline changes.
     Three measured parts open shakiest first, with no score, pattern or cause.
     A finished Take is counted before anyone opens it.
     The list counts every recording in one read.
     A private comparison pairs an eligible blind correction only with an earlier prediction.
-PROVES: test_confirm_keeps_one_row, test_no_keeps_a_no_row, test_skip_keeps_nothing,
+PROVES: test_confirm_keeps_one_row, test_no_keeps_a_no_row, test_skip_excludes_without_a_training_label,
     test_a_changed_answer_is_a_new_row_and_the_newest_wins,
     test_the_review_payload_carries_no_measure_and_no_suggestion,
     test_labels_and_moments_survive_a_baseline_change,
@@ -60,6 +60,8 @@ class _Store:
     def table(self, name):
         if name == ai_page.TABLE:
             return _Query(self, self.rows, "label")
+        if name == ai_page.REVIEWS:
+            return _Query(self, self.rows, "current")
         if name == ai_page.MOMENTS:
             return _Query(self, self.moments, "moment")
         raise AssertionError(name)
@@ -80,6 +82,13 @@ class _Query:
         assert on_conflict == "take_id,moment_id,rules_version"
         assert ignore_duplicates is True
         self.pending = payload
+        return self
+
+    def order(self, _key):
+        return self
+
+    def range(self, start, end):
+        self.rows = self.rows[start:end + 1]
         return self
 
     def select(self, *_fields):
@@ -174,6 +183,9 @@ def test_private_evaluation_uses_the_latest_blind_label_and_original_guess(monke
             for key, value in edit.items():
                 change.setitem(store.rows[-1], key, value)
             assert picker.reviewed_examples(store, take_id) == []
+    with monkeypatch.context() as change:
+        change.setattr(ai_page, "_latest", lambda *_: {"m1": {"trembling": "skip"}})
+        assert picker.reviewed_examples(store, take_id) == []
     original["suggestion_shown"] = True
     assert picker.reviewed_examples(store, take_id) == []
     original.update(suggestion_shown=False, computed_at="2026-12-10T12:05:00Z")
@@ -193,11 +205,21 @@ def test_no_keeps_a_no_row(monkeypatch):
     assert store.rows[0]["fragment_start_ms"] is None
 
 
-def test_skip_keeps_nothing(monkeypatch):
-    store = _page(monkeypatch)
+def test_skip_excludes_without_a_training_label(monkeypatch):
+    row = {"moment_id": "m1", "start_ms": 41000, "end_ms": 55000, "rules_version": "vv-picker-1"}
+    client = FakeSupabaseClient({ai_page.MOMENTS: [row], ai_page.REVIEWS: [{"moment_id": "m1", "trembling": "skip"}]})
+    db = SimpleNamespace(client=client)
+    monkeypatch.setattr(ai_page, "_visible", lambda *_args: dict(SESSION))
+    monkeypatch.setattr(ai_page, "_playback", lambda *_args: (None, 134000))
+    monkeypatch.setattr(ai_page.cause_picker_vv, "stored_moment_ids", lambda *_args: {"m1"})
+    skip = {"moment_id": "m1", "trembling": "skip"}
+    assert ai_page.save_label(db, "founder", SESSION["id"], skip) == {"saved": True}
+    assert client.tables[ai_page.MOMENTS].payload == {"skipped_at": "now"}
+    assert ai_page.TABLE not in client.tables
+    [moment] = ai_page.open_recording(db, SESSION["id"])["moments"]
+    assert moment["trembling"] == "skip" and moment["cause"] is None
     with pytest.raises(Refusal):
-        ai_page.save_label(store, "founder", SESSION["id"], {"moment_id": "m1", "trembling": "skip"})
-    assert store.rows == []
+        ai_page.save_label(db, "founder", SESSION["id"], {**skip, "cause": "searching"})
 
 
 def test_a_changed_answer_is_a_new_row_and_the_newest_wins(monkeypatch):
@@ -361,7 +383,7 @@ def test_the_list_counts_every_recording_in_one_read(monkeypatch):
     monkeypatch.setattr(ai_page, "take_holds_training_yes", check)
     monkeypatch.setattr(ai_page, "_ready_uploads", lambda _database: [])
     page = ai_page.recordings(Database())
-    assert calls == [ai_page.MOMENTS, ai_page.TABLE]
+    assert calls == [ai_page.MOMENTS, ai_page.REVIEWS]
     assert yes["n"] == 1
     assert [(row["id"], row["moments"], row["labeled"], row["length_ms"]) for row in page["recordings"]] == [
         ("id-2", 2, 1, 4000),
@@ -549,8 +571,7 @@ def test_open_reuses_playback_metadata_and_preserves_blind_labels(duration, expe
     picker = ai_page.cause_picker_vv
     client = FakeSupabaseClient({
         ai_page.MOMENTS: [{"moment_id": "m", "start_ms": 2000, "end_ms": 4500}],
-        ai_page.TABLE: [{"moment_id": "m", "trembling": "no", "labeled_at": "2"},
-                        {"moment_id": "m", "trembling": "yes", "cause": "searching", "labeled_at": "1"}],
+        ai_page.REVIEWS: [{"moment_id": "m", "trembling": "no", "labeled_at": "2"}],
         picker.TABLE: [{"moment_id": "m", "spot": "tremble", "rules_version": picker.RULES_VERSION,
                         "suggestion": "searching"}],
     })

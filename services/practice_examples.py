@@ -9,9 +9,9 @@ from services.take_error_match import _suites
 log = logging.getLogger(__name__)
 
 
-def _pick(database, take_id):
+def _pick(database, take_id, excluded):
     try:
-        pick = speaker_normal.steady_row(database, take_id) or {}
+        pick = speaker_normal.steady_row(database, take_id, excluded=excluded) or {}
         answer = pick.get("answer")
         if not answer and speaker_normal.automatic_steady() and speaker_normal.agreement_holds(database):
             answer = pick.get("steadier")
@@ -54,15 +54,20 @@ def _cost(source, other):
 
 def attach(database, take_id, rows, labels, snippets, suggestions):
     """Same Take only. A missing suggestion never constitutes steady evidence."""
-    picked = _pick(database, take_id)
+    skipped = {key for key, label in labels.items() if label.get("trembling") == "skip"}
+    picked = _pick(database, take_id, skipped)
     suites = _suites(snippets)
-    sources, pool = [], []
+    sources, pool, excluded = [], [], []
     for row in rows:
         key = row["id"]
         answer = (labels.get(key) or {}).get("trembling")
-        if answer == "no":
+        if answer in ("no", "skip"):
             row["listenOnly"] = True
-            pool.append(row)
+            # A skip beats a stored steady pick and an automatic suggestion.
+            if answer == "no":
+                pool.append(row)
+            else:
+                excluded.append(row)
         elif answer == "yes" or key in suggestions:
             sources.append(row)
         elif key == picked:
@@ -70,7 +75,8 @@ def attach(database, take_id, rows, labels, snippets, suggestions):
     if not sources or not pool:
         return
     profiles = {r["id"]: _profile(r, suites.get(r["id"], {}).get("vocal") or {}) for r in rows}
-    free = [r for r in pool if profiles[r["id"]] and not any(_overlap(r, s) for s in sources)]
+    blocked = sources + excluded
+    free = [r for r in pool if profiles[r["id"]] and not any(_overlap(r, s) for s in blocked)]
     for row in sources:
         profile = profiles[row["id"]]
         if not profile:

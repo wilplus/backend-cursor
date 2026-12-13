@@ -4,9 +4,9 @@ A Take is listed when the Waiting Room would accept it and its speaker holds
 the training yes. An upload is listed once its analysis is ready. The moments
 are kept when the recording becomes ready, and a recording that has none yet
 is filled the first time it is opened. Every later read uses those rows.
-The page never receives a score, a pattern, or a suggested cause. Skip writes
-nothing. No ends the moment. Yes keeps the fragment and the cause. A changed
-answer is a new row; the newest wins.
+The page never receives a score, a pattern, or a suggested cause. Skip excludes
+a moment without adding a training label. Yes and No stay append-only.
+The latest review wins.
 """
 from __future__ import annotations
 
@@ -27,6 +27,7 @@ from services.training_import_request import start_training_import
 logger = logging.getLogger(__name__)
 
 TABLE = "ai_page_labels"
+REVIEWS = "ai_page_current_reviews"
 MOMENTS = "ai_page_moments"
 RULES = "vv-picker-2"
 _CAUSE = {
@@ -85,16 +86,20 @@ def open_recording(database: Any, recording_id: str) -> dict:
 
 
 def save_label(database: Any, founder_id: str, recording_id: str, body: Any) -> dict:
-    """Insert one answer. Skip is not an answer. No keeps no cause."""
+    """Record the founder's decision. Skip never fabricates a yes/no label."""
     session = _visible(database, recording_id)
     if not session or not isinstance(body, dict):
         raise Refusal("INVALID_LABEL", None, 400)
     moment = _moment(database, session, body.get("moment_id"))
     trembling = body.get("trembling")
-    if trembling == "no":
-        if body.get("cause") not in (None, "") or body.get("fragment_start_ms") is not None:
+    if trembling in ("no", "skip"):
+        if (body.get("cause") not in (None, "") or body.get("fragment_start_ms") is not None
+                or body.get("fragment_end_ms") is not None or body.get("fragments") is not None):
             raise Refusal("INVALID_LABEL", None, 400)
-        _insert(database, session, moment, founder_id, "no", None, None)
+        if trembling == "skip":
+            _skip(database, session, moment)
+        else:
+            _insert(database, session, moment, founder_id, "no", None, None)
         return {"saved": True}
     if trembling != "yes":
         raise Refusal("INVALID_LABEL", None, 400)
@@ -104,6 +109,15 @@ def save_label(database: Any, founder_id: str, recording_id: str, body: Any) -> 
         raise Refusal("INVALID_LABEL", None, 400)
     _insert(database, session, moment, founder_id, "yes", fragment, cause)
     return {"saved": True}
+
+
+def _skip(database: Any, session: dict, moment: dict) -> None:
+    # PostgreSQL casts 'now' to the same clock used for labeled_at (N804).
+    saved = _rows(_table(database, MOMENTS).update({"skipped_at": "now"})
+                  .eq("take_id", str(session["id"])).eq("moment_id", moment["id"])
+                  .eq("rules_version", moment["rules"]))
+    if not saved:
+        raise Refusal("NOT_KEPT", None, 409)
 
 
 def writer_cards(database: Any, recording_id: str, moment_id: Any, cause: Any) -> dict:
@@ -229,7 +243,7 @@ def _tallies(database: Any, takes: list[dict]) -> dict[str, tuple[int, int, int]
             chunk = ids[start:start + 100]
             moment_rows.extend(_rows(_table(database, MOMENTS).select(
                 "take_id,moment_id,end_ms").in_("take_id", chunk)))
-            for row in _rows(_table(database, TABLE).select(
+            for row in _rows(_table(database, REVIEWS).select(
                     "take_id,moment_id").in_("take_id", chunk)):
                 labeled.setdefault(str(row.get("take_id") or ""), set()).add(
                     str(row.get("moment_id") or ""))
@@ -546,8 +560,8 @@ def _public_moment(moment: dict, label: dict | None) -> dict:
     }
     if not label:
         return body
-    if label.get("trembling") == "no":
-        body["trembling"] = "no"
+    if label.get("trembling") in ("no", "skip"):
+        body["trembling"] = label["trembling"]
     elif label.get("trembling") == "yes":
         body["trembling"] = "yes"
         body["cause"] = label.get("cause")
@@ -562,7 +576,44 @@ def _label_history(database: Any, take_id: str) -> list[dict]:
 
 
 def _latest(database: Any, take_id: str) -> dict[str, dict]:
-    return {str(row.get("moment_id")): row for row in _label_history(database, take_id)}
+    """The database resolves corrections and exclusions together, including on long Takes."""
+    found: dict[str, dict] = {}
+    offset = 0
+    while True:
+        query = (_table(database, REVIEWS).select(
+            "moment_id,trembling,cause,labeled_at,fragment_start_ms,fragment_end_ms")
+            .eq("take_id", take_id).order("moment_id"))
+        page = _rows(query.range(offset, offset + 499))
+        offset += len(page)
+        found.update((str(row["moment_id"]), row) for row in page)
+        if len(page) < 500:
+            return found
+
+
+def listen_only(review: dict | None) -> bool:
+    return (review or {}).get("trembling") in ("no", "skip")
+
+
+def skipped_ids(database: Any, take_id: str) -> set[str]:
+    return {mid for mid, review in _latest(database, take_id).items() if review.get("trembling") == "skip"}
+
+
+def skipped_pairs(database: Any, take_ids: set[str]) -> set[tuple[str, str]]:
+    """Check current and previous supports together. A moment ID is local to its Take."""
+    found: set[tuple[str, str]] = set()
+    ids = sorted(take_ids)
+    for start in range(0, len(ids), 50):
+        offset = 0
+        while True:
+            query = (_table(database, REVIEWS).select("take_id,moment_id")
+                     .in_("take_id", ids[start:start + 50]).eq("trembling", "skip")
+                     .order("take_id").order("moment_id"))
+            page = _rows(query.range(offset, offset + 499))
+            found.update((str(row["take_id"]), str(row["moment_id"])) for row in page)
+            if len(page) < 500:
+                break
+            offset += len(page)
+    return found
 
 
 def _moment(database: Any, session: dict, moment_id: Any) -> dict:

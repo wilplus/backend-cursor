@@ -247,7 +247,7 @@ def test_fewer_than_five_gaps_of_a_kind_cannot_be_told():
     assert percentile(store, "speaker", "comma_gap", 0.4, take_id="take") is None
 
 
-def test_a_steady_pick_is_the_target_and_neither_uses_the_reference():
+def test_a_steady_pick_is_the_target_and_neither_uses_the_reference(monkeypatch):
     clips = [
         {"id": "tremble", "start_ms": 0, "end_ms": 1000, "cues": {}},
         {"id": "overlap", "start_ms": 500, "end_ms": 1500, "cues": {}},
@@ -283,6 +283,15 @@ def test_a_steady_pick_is_the_target_and_neither_uses_the_reference():
     assert chosen["source"] == "steady"
     assert chosen["target"]["pitch_mean_st"] == 4.0
     assert chosen["spread"]["pitch_mean_st"] == 1.0
+
+    from services import ai_page, speaker_normal
+    with monkeypatch.context() as patch:
+        patch.setattr(speaker_normal, "_client", lambda db: object())
+        patch.setattr(ai_page, "skipped_ids", lambda db, take: {"steady-1"})
+        patch.setattr(speaker_normal, "automatic_steady", lambda: True)
+        patch.setattr(speaker_normal, "agreement_holds", lambda db: True)
+        assert tremble_reference(store, "speaker", "picked")["source"] == "baseline"
+        assert len(store.picks["picked"]["candidates"]) == 2
 
     store.picks["open"] = {
         "take_id": "open", "user_id": "speaker", "steadier": "a",

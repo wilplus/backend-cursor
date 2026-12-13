@@ -309,6 +309,7 @@ def reviewed_examples(database: Any, take_id: str, *, version: str = RULES_VERSI
     session = ai_page._visible(database, take_id)
     if not session or session.get("source") != "audit_upload":
         return []
+    current = ai_page._latest(database, take_id)
     history: dict[str, list[dict]] = {}
     for label in ai_page._label_history(database, take_id):
         history.setdefault(str(label["moment_id"]), []).append(label)
@@ -324,7 +325,7 @@ def reviewed_examples(database: Any, take_id: str, *, version: str = RULES_VERSI
         predicted, first = _take_time(pick.get("computed_at")), _take_time(labels[0].get("labeled_at"))
         if not predicted or not first or predicted >= first:
             continue
-        latest = labels[-1]
+        latest = current.get(moment_id) or {}
         if latest.get("trembling") != "yes" or latest.get("cause") not in CAUSES:
             continue
         examples.append({

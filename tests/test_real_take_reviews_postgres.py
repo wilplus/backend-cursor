@@ -3,6 +3,7 @@ STORY: The founder reviews the exact part of a real Take, independently of the P
 OUTCOME: Store one blind observation, version the coaching, and revoke both when the Take is ineligible.
     Erasing a Take still finishes when its voice reference is already gone.
 PROVES: test_one_exact_observation_and_immutable_approved_versions,
+    test_skip_overrides_old_labels_until_an_explicit_correction,
     test_wrong_owner_and_a_project_pending_erasure_cannot_be_reviewed,
     test_a_transaction_started_before_withdrawal_cannot_recreate_a_review,
     test_deleting_a_take_whose_baseline_is_gone_succeeds,
@@ -98,6 +99,27 @@ def _save(db, source, **changes):
         SELECT public.save_real_take_review(
             %s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s::jsonb,%s::jsonb,%s,%s)
     """, args)
+
+
+def test_skip_overrides_old_labels_until_an_explicit_correction(db, source):
+    take = source["take"]
+    def decision():
+        return _one(db, "SELECT trembling FROM public.ai_page_current_reviews WHERE take_id = %s", (take,))
+
+    _one(db, """INSERT INTO public.ai_page_moments (take_id, moment_id, start_ms, end_ms, rules_version)
+                VALUES (%s, 'm', 10, 3010, 'r1') RETURNING id""", (take,))
+    label = """INSERT INTO public.ai_page_labels
+               (take_id, moment_id, start_ms, end_ms, rules_version, labeled_by, trembling, labeled_at)
+               VALUES (%s, 'm', 10, 3010, 'r1', %s, 'no', now() + %s::interval) RETURNING id"""
+    _one(db, label, (take, source["curator"], "-1 hour"))
+    assert decision() == "no"
+    _one(db, """UPDATE public.ai_page_moments SET skipped_at = 'now'
+                WHERE take_id = %s AND moment_id = 'm' RETURNING id""", (take,))
+    assert decision() == "skip"
+    assert _one(db, "SELECT count(*) FROM public.ai_page_labels WHERE take_id = %s", (take,)) == 1
+    _one(db, label, (take, source["curator"], "1 hour"))
+    assert decision() == "no"
+    assert _one(db, "SELECT count(*) FROM public.ai_page_current_reviews WHERE take_id = %s", (take,)) == 1
 
 
 def test_one_exact_observation_and_immutable_approved_versions(db, source):

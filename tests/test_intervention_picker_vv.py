@@ -21,7 +21,8 @@ PROVES   O1 -> test_each_pair_in_the_what_next_table
                test_a_name_as_the_hard_word_starts_with_coaching,
                test_no_cause_is_the_plain_retry,
                test_without_a_review_a_support_needs_the_suitability_check
-         O4 -> test_three_failures_leave_the_spot_and_a_skip_is_not_a_failure
+         O4 -> test_three_failures_leave_the_spot_and_a_skip_is_not_a_failure,
+               test_admin_skip_blocks_a_new_support_an_open_spot_and_a_fallback
          O5 -> test_an_edit_keeps_one_pair_and_next_without_an_edit_keeps_none
          O6 -> test_no_measure_cause_or_decision_reaches_a_speaker
          O7 -> test_a_pair_without_the_yes_is_never_a_writer_example
@@ -282,6 +283,32 @@ def test_an_open_spot_comes_before_a_stronger_tremble():
     ], history, take_id=_take(False))
     assert choice["action"] == "check"
     assert choice["spot_id"] == "1:2"
+
+
+def test_admin_skip_blocks_a_new_support_an_open_spot_and_a_fallback(monkeypatch):
+    from types import SimpleNamespace
+    from services import ai_page, intervention_picker_vv as picker
+
+    store = SimpleNamespace(client=object())
+    skipped = {("earlier", "m1"), ("current", "m2")}
+    def reviews(db, takes):
+        assert takes == {"earlier", "current"}
+        return skipped
+    monkeypatch.setattr(ai_page, "skipped_pairs", reviews)
+    monkeypatch.setattr(ai_page, "skipped_ids", lambda db, take: {"m2"})
+    history = [
+        {"spot_id": "1:2", "kind": "support", "support": "coaching", "sent": True,
+         "cause": "breath_and_pause", "facts": _facts(), "take_id": "earlier", "moment_id": "m1"},
+        {"spot_id": "1:2", "kind": "check", "decision": "next", "take_id": "current", "moment_id": "m1"},
+    ]
+    flagged = {**_tremble(slide=3, sentence=1), "id": "m2", "moment_id": "m2"}
+    result = picker.settle(store, user_id="u", take_id="current", recording_id=None,
+                           trembles=[flagged], history=history)
+    assert result["action"] == "none"
+    assert replaces_exercise(store, "current", "m2")
+    # Identical local ID on another Take remains an independent candidate.
+    fresh = _tremble(slide=4)
+    assert picker._eligible_spots(store, "current", [flagged, fresh], history) == ([fresh], [])
 
 
 def test_an_edit_keeps_one_pair_and_next_without_an_edit_keeps_none():

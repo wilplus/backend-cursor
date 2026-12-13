@@ -592,3 +592,4 @@
 0554	recordings_are_found_by_their_take.sql
 0555	a_tremble_support_is_one_per_take.sql
 0556	an_ai_page_moment_keeps_its_place.sql
+0557	a_skipped_moment_is_listen_only.sql

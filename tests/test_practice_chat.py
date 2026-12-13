@@ -13,6 +13,8 @@ OUTCOME: The rows come shakiest first, with their words, and a moment the
     verified actions and the next instruction in a single reply.
 PROVES: test_moments_come_shakiest_first_and_steady_passages_remain,
     test_steady_comparison_is_local_comparable_and_optional,
+    test_skip_blocks_cached_and_new_coaching,
+    test_skip_during_writing_withholds_the_instruction,
     test_legacy_practice_keeps_the_founders_edit_and_cause_private,
     test_one_recording_checks_each_instruction_and_returns_one_reply,
     test_phrase_only_scope_and_missing_evidence_are_private,
@@ -168,6 +170,44 @@ def test_correction_overrides_a_guess_and_uncertainty_never_falls_through(chat, 
     state["labels"]["m2"] = {"trembling": "no"}
     with pytest.raises(Refusal):
         practice_chat.practice(database, "u1", TAKE["id"], "m2")
+
+
+def test_skip_blocks_cached_and_new_coaching(chat):
+    db, state = chat
+    take = TAKE["id"]
+    turn = practice_chat.practice(db, "u1", take, "m1", whole=True)["turn"]
+    prepared = practice_chat.prepare_try(db, "u1", take, "m1", turn, "pending")
+    issued = len(db.ladder)
+    state["labels"]["m1"] = {"trembling": "skip"}
+    row = next(m for m in practice_chat.moments(db, "u1", take)["moments"] if m["id"] == "m1")
+    assert row["listenOnly"] and not row["fragments"] and "example" not in row
+    assert "skip" not in json.dumps(row)
+    for mid, whole in (("m1", True), ("m1", False), ("m1~1000-3000", False)):
+        with pytest.raises(Refusal):
+            practice_chat.practice(db, "u1", take, mid, whole=whole)
+    with pytest.raises(Refusal):
+        practice_chat.prepare_try(db, "u1", take, "m1", turn, "fresh")
+    with pytest.raises(Refusal):
+        practice_chat.try_line(db, "u1", take, "m1", heard="", words=[], pcm=None,
+                               duration_ms=900, turn=turn, retry="pending", prepared=prepared)
+    assert len(db.ladder) == issued
+    state["labels"]["m1"] = {"trembling": "yes", "cause": "searching"}
+    assert practice_chat.practice(db, "u1", take, "m1", whole=True)["turn"] != turn
+
+
+def test_skip_during_writing_withholds_the_instruction(chat, monkeypatch):
+    db, state = chat
+    from services import practice_moment
+    original = practice_moment._prompt
+    def during_write(*args, **kwargs):
+        part = original(*args, **kwargs)
+        state["labels"]["m1"] = {"trembling": "skip"}
+        return part
+    monkeypatch.setattr(practice_moment, "_prompt", during_write)
+    with pytest.raises(Refusal):
+        practice_chat.practice(db, "u1", TAKE["id"], "m1", whole=True)
+    assert state["labels"]["m1"]["trembling"] == "skip"
+    assert not db.ladder and not db.drafts
 
 
 def _ready(chat, monkeypatch, mid="m2"):
@@ -378,6 +418,15 @@ def test_steady_comparison_is_local_comparable_and_optional(chat, monkeypatch):
     assert "example" not in rows()[0]
     db.get_take_steady_pick = lambda _: {"answer": "a", "candidates": [{"label": "a", "snippet_id": "m2"}]}
     assert rows()[0]["example"]["startMs"] == 4000
+    # Even a prior steady pick or a new automatic suggestion cannot reverse a Skip.
+    state["labels"]["m2"] = {"trembling": "skip"}
+    skipped = rows()
+    assert "example" not in skipped[0]
+    assert next(m for m in skipped if m["id"] == "m2")["listenOnly"]
+    monkeypatch.setattr(ai_page, "picker_report", lambda *_: (clips, {"suggestions": {"m2": {"score": 2}}}))
+    assert all("example" not in m for m in rows())
+    monkeypatch.setattr(ai_page, "picker_report", lambda *_: (clips, {}))
+    state["labels"].pop("m2")
     monkeypatch.setitem(MOMENTS[1], "start_ms", 2800)
     assert "example" not in rows()[0]
 

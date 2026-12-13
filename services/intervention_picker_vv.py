@@ -735,8 +735,18 @@ def example_lines(pairs: list[dict], *, limit: int = 10) -> list[str]:
 def replaces_exercise(database: Any, take_id: str, snippet_id: str) -> bool:
     """A sent support for this moment replaces today's exercise and its hold-back.
 
-    Any other moment keeps today's selection. A lookup failure keeps it too.
+    An admin Skip also rules out a fallback exercise. If exclusions cannot
+    be verified, withhold this optional exercise.
     """
+    if take_id and snippet_id and getattr(database, "client", None) is not None:
+        from services.ai_page import skipped_ids
+
+        try:
+            if snippet_id in skipped_ids(database, take_id):
+                return True
+        except Exception:
+            logger.warning("review unreadable take=%s", take_id, exc_info=True)
+            return True
     try:
         rows = _rows(database, _LADDER_TABLE, take_id=str(take_id))
     except Exception:
@@ -806,6 +816,30 @@ def accepted_counts(database: Any) -> dict[str, int]:
     return counts
 
 
+def _eligible_spots(database: Any, take_id: str, trembles: list[dict],
+                    history: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Exclude a skipped source and its follow-ups before replaying the ladder."""
+    if getattr(database, "client", None) is None:
+        return trembles, history
+    from services.ai_page import skipped_pairs
+
+    rows = [r for r in history if r.get("ladder_version") != PRACTICE_VERSION]
+    ids = {str(r["take_id"]) for r in rows if r.get("take_id")}
+    skipped = skipped_pairs(database, ids | {take_id})
+    if not skipped:
+        return trembles, rows
+    # Checks on a later Take still carry the original spot ID.
+    blocked = {r["spot_id"] for r in rows if r.get("spot_id") and
+               (str(r.get("take_id")), str(r.get("moment_id"))) in skipped}
+    eligible = []
+    for item in trembles:
+        if (take_id, str(item.get("moment_id") or item.get("id"))) in skipped:
+            blocked.add(_spot_id(item, item.get("facts") or {}))
+        else:
+            eligible.append(item)
+    return eligible, [r for r in rows if r.get("spot_id") not in blocked]
+
+
 def settle(database: Any, *, user_id: str, take_id: str, recording_id: Optional[str],
            trembles: list[dict], words: Optional[list] = None, pauses: Any = None,
            normal: Optional[dict] = None, reference: Optional[dict] = None,
@@ -813,6 +847,7 @@ def settle(database: Any, *, user_id: str, take_id: str, recording_id: Optional[
            phases: frozenset = PHASES_ON) -> dict:
     """Check an open spot, hold a stopped one, then send at most one support."""
     history = [dict(row) for row in (history if history is not None else _load(database, user_id))]
+    trembles, history = _eligible_spots(database, take_id, trembles, history)
     states = replay(history, phases)
     send_next = True
     for spot in list(states.values()):

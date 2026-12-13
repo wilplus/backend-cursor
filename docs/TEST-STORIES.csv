@@ -364,13 +364,13 @@ O7 -> test_the_whatsapp_ask_waits_for_the_next_visit_in_the_bar
 O8 -> test_the_first_takes_goodbye_says_so_on_any_device
 O9 -> test_the_visit_reads_the_keys_it_needs_not_the_words","Founder 2026-10-20: ""one action at a time""; 2026-10-31 (N294): ""No call to action means that there is no push"", ""the next time you come and open the app ask the settings questions""."
 tests/test_ai_page.py,Story,": The founder labels a real trembling moment, and the answer stays with the Take.",": Confirm keeps one row and the next read is that answer. No keeps a no.
-Skip keeps nothing. The page never receives a measure or a suggestion.
+Skip excludes the moment without a Yes or No label. The page never receives a measure or a suggestion.
 Erasing a Take reaches the labels. A changed answer is a new row.
 A labeled moment stays after the speaker's baseline changes.
 Three measured parts open shakiest first, with no score, pattern or cause.
 A finished Take is counted before anyone opens it.
 The list counts every recording in one read.
-A private comparison pairs an eligible blind correction only with an earlier prediction.",": test_confirm_keeps_one_row, test_no_keeps_a_no_row, test_skip_keeps_nothing,
+A private comparison pairs an eligible blind correction only with an earlier prediction.",": test_confirm_keeps_one_row, test_no_keeps_a_no_row, test_skip_excludes_without_a_training_label,
 test_a_changed_answer_is_a_new_row_and_the_newest_wins,
 test_the_review_payload_carries_no_measure_and_no_suggestion,
 test_labels_and_moments_survive_a_baseline_change,
@@ -1780,7 +1780,8 @@ O3 -> test_searching_the_first_time_sends_nothing,
 test_a_name_as_the_hard_word_starts_with_coaching,
 test_no_cause_is_the_plain_retry,
 test_without_a_review_a_support_needs_the_suitability_check
-O4 -> test_three_failures_leave_the_spot_and_a_skip_is_not_a_failure
+O4 -> test_three_failures_leave_the_spot_and_a_skip_is_not_a_failure,
+test_admin_skip_blocks_a_new_support_an_open_spot_and_a_fallback
 O5 -> test_an_edit_keeps_one_pair_and_next_without_an_edit_keeps_none
 O6 -> test_no_measure_cause_or_decision_reaches_a_speaker
 O7 -> test_a_pair_without_the_yes_is_never_a_writer_example","N782, N785. Phase 1 is text. The ladder order is fixed. N782 item 13 and N759: a tremble pair needs the speaker's yes."
@@ -2855,6 +2856,8 @@ Each assigned phrase is checked separately. Only shared answers for
 this speaker appear. Unclear matches earn no credit. The writer combines
 verified actions and the next instruction in a single reply.",": test_moments_come_shakiest_first_and_steady_passages_remain,
 test_steady_comparison_is_local_comparable_and_optional,
+test_skip_blocks_cached_and_new_coaching,
+test_skip_during_writing_withholds_the_instruction,
 test_legacy_practice_keeps_the_founders_edit_and_cause_private,
 test_one_recording_checks_each_instruction_and_returns_one_reply,
 test_phrase_only_scope_and_missing_evidence_are_private,
@@ -3306,6 +3309,7 @@ O2 -> TestAnAccountWithAPermanentTakeRecordCanBeErased::test_the_erasure_reaches
 O3 -> TestAnAccountWithAPermanentTakeRecordCanBeErased::test_the_erasure_reaches_done_and_keeps_only_an_empty_receipt","Founder N12 (2026-09-26), ""keep an empty receipt"": no deletion could finish for anyone who had recorded."
 tests/test_real_take_reviews_postgres.py,Story,": The founder reviews the exact part of a real Take, independently of the Picker.",": Store one blind observation, version the coaching, and revoke both when the Take is ineligible.
 Erasing a Take still finishes when its voice reference is already gone.",": test_one_exact_observation_and_immutable_approved_versions,
+test_skip_overrides_old_labels_until_an_explicit_correction,
 test_wrong_owner_and_a_project_pending_erasure_cannot_be_reviewed,
 test_a_transaction_started_before_withdrawal_cannot_recreate_a_review,
 test_deleting_a_take_whose_baseline_is_gone_succeeds,
