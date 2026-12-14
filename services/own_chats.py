@@ -38,7 +38,8 @@ NEW_CHAT = "New chat"
 _UNTITLED = (NEW_CHAT, "Nowy czat")
 #: The names a carried-on section starts with; the app shows them in the
 #: person's language until they are renamed.
-SECTION_TITLES = {"speaking": NEW_CHAT, "will": "Will"}
+#: Older Principles messages still need an owner ID for the deletion controls.
+SECTION_TITLES = {"speaking": NEW_CHAT, "principles": "Principles", "will": "Will"}
 #: Rows read to see whether a person has written in a section before N700.
 _SCAN_ROWS = 300
 _TAKE_KEYS = ("take_session_id", "session_id")

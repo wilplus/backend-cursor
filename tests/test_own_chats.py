@@ -106,7 +106,15 @@ class OwnChats(unittest.TestCase):
             self.assertIn(hidden["id"], visible())
             chats.clear()
             visible()
-            self.assertEqual([call.args[1]["legacy_place"] for call in insert.call_args_list], ["speaking"])
+            # A pre-N700 record receives a stable owner ID for deletion, never a new active chat.
+            created = [call.args[1] for call in insert.call_args_list]
+            self.assertEqual([row["legacy_place"] for row in created], ["principles", "speaking"])
+            self.assertTrue(own_chats.retired_section(created[0]))
+            self.assertEqual(created[0]["user_id"], "u1")
+            insert.reset_mock()
+            with mock.patch.object(db, "get_lounge_messages_page", return_value=[]):
+                visible()
+                self.assertEqual([call.args[1]["legacy_place"] for call in insert.call_args_list], ["speaking"])
 
         # The next automatic message belongs to the last usable chat.
         with mock.patch.object(own_chats, "_rows", return_value=[PRINCIPLES, COACH]):
