@@ -59,6 +59,8 @@ def test_dataset_uses_each_eligible_fragment_once(monkeypatch):
     assert not list(train_tremble.dataset(None))
     labels["blocked"]["start_ms"] = 6000
     assert len(next(train_tremble.dataset(None))[2][0][1]) == 2
+    labels["clip"] = {"trembling": "no", "blind": True, "fragment_review": {"assisted": True}}
+    assert not list(train_tremble.dataset(None))
 
 
 def test_reject_leakage():

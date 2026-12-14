@@ -15,12 +15,13 @@ import math
 from functools import partial
 from typing import Any
 
-from services import acted_examples, cause_picker_vv, moment_picker_vv, tremble_detector, vv_baseline
+from services import acted_examples, cause_picker_vv, fragment_review, moment_picker_vv, tremble_detector, vv_baseline
 from services import pitch_review
 from services.chats import _rows, _table
 from services.pair_consent import take_holds_training_yes
 from services.parallel import run_in_parallel
-from services.real_take_reviews import _eligible, _snippet_window, _take_query
+from services.real_take_reviews import _eligible, _snippet_window, _take_query, _words
+from services.snippet_tables import SNIPPETS_TABLE
 from services.refusal import Refusal
 from services.take_error_match import _suites
 from services.training_import_request import start_training_import
@@ -80,10 +81,11 @@ def open_recording(database: Any, recording_id: str) -> dict:
         moments = pitch_review.review_order(take_id, moments)
     if not duration and _context_ms(session) is None:
         duration = max((moment["end_ms"] for moment in moments), default=0)
+    excluded = Exclusions(labels, moments)
     payload = {
         "id": str(session["id"]),
         "playback": {"url": url, "duration_ms": duration},
-        "moments": [_public_moment(moment, labels.get(moment["id"])) for moment in moments],
+        "moments": [_public_moment(moment, labels.get(moment["id"]), excluded) for moment in moments],
     }
     _blind(payload)
     return payload
@@ -96,6 +98,29 @@ def save_label(database: Any, founder_id: str, recording_id: str, body: Any) -> 
         raise Refusal("INVALID_LABEL", None, 400)
     moment = _moment(database, session, body.get("moment_id"))
     trembling = body.get("trembling")
+    if body.get("action") == "listen":
+        if not isinstance(trembling, str):
+            raise Refusal("INVALID_LABEL", None, 400)
+        take = str(session["id"])
+        words = [w for w in _timings(database, take)
+                 if w["start_ms"] < moment["end_ms"] and w["end_ms"] > moment["start_ms"]]
+        return fragment_review.begin(database, MOMENTS, take, moment, founder_id, trembling,
+                                     words, _latest(database, take).get(moment["id"]))
+    if body.get("action") == "confirm_cause":
+        return _keep_checkpoint(database, session, moment, founder_id, body)
+    if "action" in body:
+        raise Refusal("INVALID_LABEL", None, 400)
+    return _finish_review(database, session, moment, founder_id, body)
+
+
+def _finish_review(database: Any, session: dict, moment: dict, founder_id: str, body: dict) -> dict:
+    trembling = body.get("trembling")
+    first_review = moment.get("first_review")
+    # An already-open fragment editor cannot silently undo a later moment Skip.
+    if trembling != "skip" and ("review" in body or "fragments" in body) and body.get("replaces_skip") is not True:
+        if (moment.get("skipped_at")
+                and _latest(database, str(session["id"])).get(moment["id"], {}).get("trembling") == "skip"):
+            raise Refusal("NOT_KEPT", None, 409)
     if trembling in ("no", "skip"):
         if (body.get("cause") not in (None, "") or body.get("fragment_start_ms") is not None
                 or body.get("fragment_end_ms") is not None or body.get("fragments") is not None):
@@ -103,16 +128,31 @@ def save_label(database: Any, founder_id: str, recording_id: str, body: Any) -> 
         if trembling == "skip":
             _skip(database, session, moment)
         else:
-            _insert(database, session, moment, founder_id, "no", None, None)
+            review = fragment_review.evidence(first_review, founder_id, body, [])
+            _insert(database, session, moment, founder_id, "no", None, None, review=review)
         return {"saved": True}
     if trembling != "yes":
         raise Refusal("INVALID_LABEL", None, 400)
     if "fragments" in body:
-        parts = _review_parts(body, moment)
-        first = parts[0]
-        _insert(database, session, moment, founder_id, "yes", (first["start_ms"], first["end_ms"]),
-                first["cause"], parts)
-        return {"saved": True}
+        # The released cause-only client still posts plain bounds. Never let it
+        # bypass a first listen or replace an assisted review as a blind label.
+        submitted = body["fragments"]
+        if (not first_review and "review" not in body and isinstance(submitted, list)
+                and all(isinstance(p, dict) and "comment" not in p for p in submitted)):
+            parts = _review_parts(body, moment)
+            first = parts[0]
+            _insert(database, session, moment, founder_id, "yes", (first["start_ms"], first["end_ms"]),
+                    first["cause"], parts)
+            return {"saved": True}
+        fragments = _review_fragments(database, session, moment, body)
+        first = fragments[0]
+        # Single-fragment clients can still read the earliest reviewed slice.
+        review = fragment_review.evidence(first_review, founder_id, body, fragments)
+        _insert(database, session, moment, founder_id, "yes",
+                (first["start_ms"], first["end_ms"]), first["cause"], fragments, review)
+        return {"saved": True, "fragments": fragments}
+    if first_review or "review" in body:
+        raise Refusal("INVALID_LABEL", None, 400)
     cause = _cause(body.get("cause"))
     fragment = _fragment(body, moment)
     if not cause or not fragment:
@@ -140,6 +180,96 @@ def _review_parts(body: dict, moment: dict) -> list[dict]:
         seen.add(key)
         parts.append({"id": key, "start_ms": a, "end_ms": b, "cause": cause})
     return sorted(parts, key=lambda p: (p["start_ms"], p["end_ms"], p["id"]))
+
+
+def _keep_checkpoint(database: Any, session: dict, moment: dict, founder: str, body: dict) -> dict:
+    """Save a confirmed cause before showing text. Unfinished work never counts as a label."""
+    take = str(session["id"])
+    first = moment.get("first_review")
+    if not first or first["reviewer"] != founder:
+        raise Refusal("INVALID_LABEL", None, 400)
+    normalized, pending = fragment_review.prepare_checkpoint(body)
+    parts = _review_fragments(database, session, moment, normalized)
+    fragment_review.evidence(first, founder, normalized, parts)
+    for part in parts:
+        if part["id"] in pending:
+            part.pop("kind")
+            part["cause"] = pending[part["id"]]
+    labels = _latest(database, take)
+    latest = labels.get(moment["id"])
+    state = {"fragments": parts, "current": body["current"], "single": body.get("single") is True,
+             "choices": normalized["review"]["choices"]}
+    stored = {"base": str(latest["id"]) if latest else None, "state": state}
+    rows = _rows(_table(database, MOMENTS).update({"cause_checkpoint": stored})
+                 .eq("take_id", take).eq("moment_id", moment["id"]).eq("rules_version", moment["rules"]))
+    if not rows:
+        raise Refusal("NOT_KEPT", None, 409)
+    return {"saved": True, "checkpoint": _checkpoint_state(moment, state, Exclusions(labels))}
+
+
+def _checkpoint_state(moment: dict, state: dict, excluded: Exclusions | None) -> dict:
+    # A skipped overlap may still be marked by hand. Avoid requesting a
+    # suggestion that the picker must refuse, including on a later reopen.
+    current = next((p for p in state["fragments"] if p["id"] == state["current"]), None)
+    if excluded and current and (excluded.blocks(moment["id"]) or
+                                  excluded.blocks(current["id"], current["start_ms"], current["end_ms"])):
+        return {**state, "can_propose": False}
+    return state
+
+
+def _valid_note(cause: str, note: str, body: dict) -> bool:
+    if len(note.strip()) > 320 or chr(0) in note:
+        return False
+    return "review" in body or (bool(note.strip()) and cause != "can't tell")
+
+
+def _review_fragments(database: Any, session: dict, moment: dict, body: dict) -> list[dict]:
+    """Accept an entire edit atomically. Times are absolute to this Take."""
+    items = body.get("fragments")
+    if (not isinstance(items, list) or not 1 <= len(items) <= 100
+            or any(key in body for key in ("cause", "fragment_start_ms", "fragment_end_ms"))):
+        raise Refusal("INVALID_LABEL", None, 400)
+    fragments: list[dict] = []
+    ids: set[str] = set()
+    bounds: set[tuple[int, int]] = set()
+    for item in items:
+        if not isinstance(item, dict) or not isinstance(item.get("comment"), str):
+            raise Refusal("INVALID_LABEL", None, 400)
+        key, note = item.get("id"), item["comment"]
+        start, end = item.get("start_ms"), item.get("end_ms")
+        cause = _cause(item.get("cause"))
+        if (not isinstance(key, str) or key in ("reject", "skip", "unseen") or not key or key.strip() != key
+                or len(key) > 128 or key in ids
+                or type(start) is not int or type(end) is not int or (start, end) in bounds
+                or not moment["start_ms"] <= start <= end - 200 or end > moment["end_ms"]
+                or not cause or not _valid_note(cause, note, body)):
+            raise Refusal("INVALID_LABEL", None, 400)
+        ids.add(key)
+        bounds.add((start, end))
+        fragments.append({"id": key, "start_ms": start, "end_ms": end,
+                          "cause": cause, "comment": note.strip()})
+        if "review" in body:
+            fragment_review.intervention(fragments[-1], item)
+    _attach_quotes(database, str(session["id"]), fragments)
+    return sorted(fragments, key=lambda x: (x["start_ms"], x["end_ms"], x["id"]))
+
+
+def _timings(database: Any, take_id: str) -> list[dict]:
+    try:
+        return _words(_rows(_table(database, SNIPPETS_TABLE).select("words").eq("session_id", take_id)))
+    except Exception:
+        logger.info("Word timing unavailable for fragment comments", exc_info=True)
+        return []
+
+
+def _attach_quotes(database: Any, take_id: str, fragments: list[dict]) -> None:
+    """Derive optional quotes only from the authorized recording, never from client text."""
+    words = _timings(database, take_id)
+    for part in fragments:
+        text = " ".join(w["text"] for w in words
+                        if w["start_ms"] < part["end_ms"] and w["end_ms"] > part["start_ms"])
+        if text:
+            part["quote"] = text[:500]
 
 
 def _skip(database: Any, session: dict, moment: dict) -> None:
@@ -440,7 +570,7 @@ def remember_moments(database: Any, take: dict) -> None:
 def _moments(database: Any, take: dict) -> list[dict]:
     """Moments already kept for this recording. The list never computes them."""
     rows = _rows(_table(database, MOMENTS).select(
-        "moment_id,start_ms,end_ms,rules_version,rank").eq("take_id", str(take["id"])))
+        "moment_id,start_ms,end_ms,rules_version,rank,first_review,cause_checkpoint,skipped_at").eq("take_id", str(take["id"])))
     found = []
     for row in rows:
         moment_id = str(row.get("moment_id") or "")
@@ -453,6 +583,9 @@ def _moments(database: Any, take: dict) -> list[dict]:
             "end_ms": int(row["end_ms"]),
             "rules": str(row.get("rules_version") or RULES),
             "rank": rank if isinstance(rank, int) else None,
+            "cause_checkpoint": row.get("cause_checkpoint"),
+            "skipped_at": row.get("skipped_at"),
+            **({"first_review": row["first_review"]} if row.get("first_review") else {}),
         })
     found.sort(key=lambda moment: (
         moment["rank"] is None, moment["rank"] or 0, moment["start_ms"], moment["id"]))
@@ -601,7 +734,7 @@ def _snippets(database: Any, take: dict) -> list[dict]:
     return [row for row in rows or [] if isinstance(row, dict) and row.get("id")]
 
 
-def _public_moment(moment: dict, label: dict | None) -> dict:
+def _public_moment(moment: dict, label: dict | None, excluded: Exclusions | None = None) -> dict:
     body: dict[str, Any] = {
         "id": moment["id"],
         "start_ms": moment["start_ms"],
@@ -610,9 +743,22 @@ def _public_moment(moment: dict, label: dict | None) -> dict:
         "trembling": None,
         "cause": None,
     }
+    if label and label.get("trembling") == "skip":
+        return {**body, "trembling": "skip"}
+    checkpoint = moment.get("cause_checkpoint")
+    if checkpoint and checkpoint["base"] == (str(label["id"]) if label else None):
+        body["checkpoint"] = _checkpoint_state(moment, checkpoint["state"], excluded)
     if not label:
+        if moment.get("first_review"):
+            body["first_answer"] = moment["first_review"]["answer"]
         return body
-    if label.get("trembling") in ("no", "skip"):
+    if label.get("fragment_review"):
+        evidence = label["fragment_review"]
+        body["review"] = {"complete": evidence["complete"], "choices": {
+            entry["id"]: entry.get("fragment_id", entry["result"])
+            for entry in evidence["ranges"] if entry["result"] != "unseen"
+        }}
+    if label.get("trembling") == "no":
         body["trembling"] = label["trembling"]
     elif label.get("trembling") == "yes":
         body["trembling"] = "yes"
@@ -627,7 +773,11 @@ def _public_moment(moment: dict, label: dict | None) -> dict:
 
 def _label_history(database: Any, take_id: str) -> list[dict]:
     rows = _rows(_table(database, TABLE).select(
-        "id,moment_id,trembling,cause,labeled_at,fragment_start_ms,fragment_end_ms,blind").eq("take_id", take_id))
+        "id,moment_id,trembling,cause,labeled_at,fragment_start_ms,fragment_end_ms,blind,fragment_review")
+        .eq("take_id", take_id))
+    # Legacy storage forces blind=true. A guided review is a separate
+    # source of evidence and must stay out of the blind comparison.
+    rows = [{**row, "blind": False} if row.get("fragment_review") is not None else row for row in rows]
     rows.sort(key=lambda row: (str(row.get("labeled_at") or ""), str(row.get("id") or "")))
     return rows
 
@@ -639,7 +789,7 @@ def _latest(database: Any, take_id: str) -> dict[str, dict]:
     while True:
         query = (_table(database, REVIEWS).select(
             "moment_id,trembling,cause,labeled_at,fragment_start_ms,fragment_end_ms,"
-            "start_ms,end_ms,fragments,excluded_fragment_ids")
+            "start_ms,end_ms,fragments,excluded_fragment_ids,id,fragment_review")
             .eq("take_id", take_id).order("moment_id"))
         page = _rows(query.range(offset, offset + 499))
         offset += len(page)
@@ -682,7 +832,7 @@ class Exclusions:
 
 def training_parts(label: dict, excluded: Exclusions):
     """Emit the current Yes ranges only. No draft or skipped identity can be a target."""
-    if label.get("trembling") != "yes":
+    if label.get("trembling") != "yes" or label.get("fragment_review") is not None:
         return
     parts = label.get("fragments") or [{
         "start_ms": label.get("fragment_start_ms"), "end_ms": label.get("fragment_end_ms"),
@@ -776,7 +926,7 @@ def _fragment(body: dict, moment: dict) -> tuple[int, int] | None:
 
 def _insert(database: Any, session: dict, moment: dict, founder_id: str,
             trembling: str, fragment: tuple[int, int] | None, cause: str | None,
-            fragments: list[dict] | None = None) -> None:
+            fragments: list[dict] | None = None, review: dict | None = None) -> None:
     payload = {
         "take_id": str(session["id"]),
         "recording_id": str(session["recording_id"]) if session.get("recording_id") else None,
@@ -792,8 +942,10 @@ def _insert(database: Any, session: dict, moment: dict, founder_id: str,
         "blind": True,
         "rules_version": moment["rules"],
     }
-    if fragments:
+    if fragments is not None:
         payload["fragments"] = fragments
+    if review is not None:
+        payload["fragment_review"] = review
     result = _table(database, TABLE).insert(payload).execute()
     if not getattr(result, "data", None):
         raise Refusal("NOT_KEPT", None, 409)

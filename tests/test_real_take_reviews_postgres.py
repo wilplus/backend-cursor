@@ -123,12 +123,23 @@ def test_skip_overrides_old_labels_until_an_explicit_correction(db, source):
                     VALUES (%s, %s, %s, 6100, 'r1') RETURNING id""", (take, key, start))
     _one(db, label, (take, source["curator"], "-1 hour"))
     assert decision() == "no"
+    _one(db, """INSERT INTO public.ai_page_labels
+                (take_id, moment_id, start_ms, end_ms, rules_version, labeled_by, trembling, labeled_at,
+                 fragment_start_ms, fragment_end_ms, cause, fragments)
+                VALUES (%s, 'm', 10, 3010, 'r1', %s, 'yes', now() - interval '1 minute',
+                        100, 1100, 'searching', '[{"id":"a"},{"id":"b"}]'::jsonb) RETURNING id""",
+         (take, source["curator"]))
+    assert decision() == "yes"
+    assert _one(db, "SELECT jsonb_array_length(fragments) FROM public.ai_page_current_reviews WHERE take_id = %s",
+                (take,)) == 2
     _one(db, """UPDATE public.ai_page_moments SET skipped_at = 'now'
                 WHERE take_id = %s AND moment_id = 'm' RETURNING id""", (take,))
     assert decision() == "skip"
-    assert _one(db, "SELECT count(*) FROM public.ai_page_labels WHERE take_id = %s", (take,)) == 2
-    assert _one(db, "SELECT excluded_fragment_ids FROM public.ai_page_current_reviews WHERE take_id = %s",
-                (take,)) == ["f"]
+    assert _one(db, "SELECT count(*) FROM public.ai_page_labels WHERE take_id = %s", (take,)) == 3
+    assert _one(db, """SELECT fragments IS NULL AND fragment_review IS NULL
+                       FROM public.ai_page_current_reviews WHERE take_id = %s""", (take,))
+    assert set(_one(db, "SELECT excluded_fragment_ids FROM public.ai_page_current_reviews WHERE take_id = %s",
+                    (take,))) == {"a", "b", "f"}
     _one(db, """INSERT INTO public.ai_page_moments (take_id, moment_id, start_ms, end_ms, rules_version)
                 VALUES (%s, 'reused', 8000, 10000, 'r1') RETURNING id""", (take,))
     _one(db, """INSERT INTO public.ai_page_labels

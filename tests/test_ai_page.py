@@ -242,6 +242,26 @@ def test_skip_excludes_without_a_training_label(monkeypatch):
         ai_page.save_label(db, "founder", SESSION["id"], {**skip, "cause": "searching"})
 
 
+def test_skipped_moment_beats_unfinished_drafts_and_stale_fragment_edits(monkeypatch):
+    store = _page(monkeypatch)
+    saved = {"m1": {"trembling": "skip", "id": "skipped"}}
+    state = dict(MOMENT, skipped_at="now", cause_checkpoint={"base": "skipped", "state": {"current": "a"}})
+    monkeypatch.setattr(ai_page, "_moments", lambda *_: [state])
+    monkeypatch.setattr(ai_page, "_latest", lambda *_: saved)
+    monkeypatch.setattr(ai_page, "_playback", lambda *_: ("listen", 134000))
+    current = ai_page.open_recording(store, SESSION["id"])
+    assert current["playback"]["url"] == "listen"
+    [moment] = current["moments"]
+    assert moment["trembling"] == "skip"
+    assert not {"checkpoint", "review", "fragments", "first_answer"}.intersection(moment)
+    stale = dict(moment_id="m1", trembling="yes", fragments=[
+        dict(id="a", start_ms=41000, end_ms=42100, comment="Old note", cause="searching")])
+    with pytest.raises(Refusal) as conflict:
+        ai_page.save_label(store, "founder", SESSION["id"], stale)
+    assert conflict.value.status == 409
+    assert not store.rows
+
+
 def test_a_changed_answer_is_a_new_row_and_the_newest_wins(monkeypatch):
     store = _page(monkeypatch)
     monkeypatch.setattr(ai_page, "_playback", lambda *_args: (None, 134000))
@@ -251,6 +271,41 @@ def test_a_changed_answer_is_a_new_row_and_the_newest_wins(monkeypatch):
     opened = ai_page.open_recording(store, SESSION["id"])
     assert opened["moments"][0]["cause"] == "hard_word"
     assert opened["moments"][0]["trembling"] == "yes"
+
+
+def test_fragment_comments_survive_edits_in_playback_order(monkeypatch):
+    store = _page(monkeypatch)
+    first = {"id": "early", "start_ms": 41100, "end_ms": 42000,
+             "cause": "hard_word", "comment": "Slow down."}
+    last = {"id": "late", "start_ms": 45000, "end_ms": 46000,
+            "cause": "searching", "comment": "Finish the phrase."}
+    review = {"moment_id": "m1", "trembling": "yes", "fragments": [last, first]}
+    save = ai_page.save_label(store, "founder", SESSION["id"], review)
+    assert save == {"saved": True, "fragments": [first, last]}
+    assert len(store.rows) == 1
+    assert store.rows[0]["cause"] == "hard_word"
+    assert ai_page.open_recording(store, SESSION["id"])["moments"][0]["fragments"] == [first, last]
+    edit = dict(last, comment="Try it again.")
+    ai_page.save_label(store, "founder", SESSION["id"], dict(review, fragments=[edit]))
+    assert ai_page.open_recording(store, SESSION["id"])["moments"][0]["fragments"] == [edit]
+    assert store.rows[0]["fragments"] == [first, last]
+    ai_page.save_label(store, "founder", SESSION["id"], {"moment_id": "m1", "trembling": "no"})
+    assert "fragments" not in ai_page.open_recording(store, SESSION["id"])["moments"][0]
+
+
+@pytest.mark.parametrize("bad", [{"start_ms": 0}, {"end_ms": 56000}, {"end_ms": 43199},
+                                 {"id": "a"}, {"start_ms": 43000.5}, {"cause": "other"},
+                                 {"comment": "  "}, {"comment": "x" * 321}])
+def test_bad_second_fragment_rejects_the_whole_answer(monkeypatch, bad):
+    store = _page(monkeypatch)
+    first = {"id": "a", "start_ms": 41000, "end_ms": 42000,
+             "cause": "searching", "comment": "Pause."}
+    second = dict(first, id="b", start_ms=43000, end_ms=44000)
+    with pytest.raises(Refusal):
+        ai_page.save_label(store, "founder", SESSION["id"], {
+            "moment_id": "m1", "trembling": "yes", "fragments": [first, {**second, **bad}],
+        })
+    assert not store.rows
 
 
 def test_a_fragment_inside_the_gap_keeps_nothing(monkeypatch):
@@ -677,3 +732,130 @@ def test_a_seal_from_before_the_labels_can_finish():
         "ai_page_cause_picks", *_LADDER_RELATIONS)
     assert legacy_additions("project", _LADDER_SEALS["project"], project) == _LADDER_RELATIONS
     assert legacy_additions("account", "other", current) is None
+
+
+def test_assisted_review_keeps_the_first_answer_and_separate_decisions(monkeypatch):
+    store = _page(monkeypatch)
+    first = {"answer": "no", "prior_label": False, "reviewer": "founder",
+             "version": "phrase-timing-v1", "ranges": [
+                 {"id": f"p{i}", "start_ms": t, "end_ms": t + 800}
+                 for i, t in enumerate([41000, 43000, 45000], 1)]}
+    monkeypatch.setattr(ai_page, "_moments", lambda *_: [dict(MOMENT, first_review=first)])
+    monkeypatch.setattr(ai_page, "_playback", lambda *_: (None, 134000))
+    one = dict(id="a", start_ms=41000, end_ms=42100, comment="Pause.", draft="Pause.",
+               cause="breath/pause", kind="coaching", intervention_id="common")
+    two = dict(one, id="b", start_ms=43000, end_ms=43800)
+    extra = dict(id="c", start_ms=47000, end_ms=48000, comment="", cause="can't tell", kind="skip")
+    body = dict(moment_id="m1", trembling="yes", fragments=[extra, two, one],
+                review={"choices": {"p1": "a", "p2": "b", "p3": "skip"}, "complete": True})
+    result = ai_page.save_label(store, "founder", SESSION["id"], body)
+    assert [x.get("intervention_id") for x in result["fragments"]] == ["common", "common", None]
+    stored = store.rows[0]["fragment_review"]
+    assert stored["initial"] == "no" and stored["added"] == ["c"]
+    assert stored["complete"] is False
+    assert not ai_page._label_history(store, SESSION["id"])[0]["blind"]
+    assert not list(ai_page.training_parts(store.rows[0], ai_page.Exclusions({})))
+    assert [x["result"] for x in stored["ranges"]] == ["adjusted", "accepted", "skip"]
+    assert stored["ranges"][0]["end_ms"] == 41800
+    reopened = ai_page.open_recording(store, SESSION["id"])["moments"][0]
+    assert reopened["fragments"] == result["fragments"]
+    assert reopened["review"]["choices"] == body["review"]["choices"]
+    assert "first_review" not in reopened
+    for bad in [dict(two, comment="Different."), dict(two, cause="searching"),
+                dict(two, kind="rephrase"), dict(two, intervention_id="")]:
+        with pytest.raises(Refusal):
+            ai_page.save_label(store, "founder", SESSION["id"], {**body, "fragments": [one, bad]})
+    with pytest.raises(Refusal):
+        ai_page.save_label(store, "founder", SESSION["id"], dict(body, review={"choices": {"p1": "missing"}}))
+    assert len(store.rows) == 1
+
+
+def test_matching_final_interventions_group_on_save_and_keep_individual_drafts(monkeypatch):
+    store = _page(monkeypatch)
+    first = {"answer": "yes", "prior_label": False, "reviewer": "founder",
+             "version": "phrase-timing-v1", "ranges": []}
+    monkeypatch.setattr(ai_page, "_moments", lambda *_: [dict(MOMENT, first_review=first)])
+    monkeypatch.setattr(ai_page, "_playback", lambda *_: (None, 134000))
+    one = dict(id="a", start_ms=41000, end_ms=42100, comment="Pause.", draft="Draft A",
+               cause="breath/pause", kind="coaching", intervention_id="primary")
+    parts = [one, dict(one, id="b", start_ms=43000, end_ms=43800, intervention_id="other",
+                       comment=" Pause. ", draft="Draft B"),
+             dict(one, id="c", start_ms=44000, end_ms=44800, cause="searching", intervention_id="cause"),
+             dict(one, id="d", start_ms=45000, end_ms=45800, kind="rephrase", intervention_id="type"),
+             dict(one, id="e", start_ms=46000, end_ms=46800, comment="Pause here.", intervention_id="edit")]
+    body = dict(moment_id="m1", trembling="yes", fragments=parts, review={"choices": {}, "complete": True})
+    result = ai_page.save_label(store, "founder", SESSION["id"], body)
+    saved = ai_page.open_recording(store, SESSION["id"])["moments"][0]["fragments"]
+    assert saved == result["fragments"]
+    assert [p["intervention_id"] for p in saved] == ["primary", "primary", "cause", "type", "edit"]
+    assert [(p["id"], p["draft"], p["start_ms"]) for p in saved[:2]] == [
+        ("a", "Draft A", 41000), ("b", "Draft B", 43000)]
+    again = ai_page.save_label(store, "founder", SESSION["id"], dict(body, fragments=saved))
+    assert again["fragments"] == saved
+
+
+def test_timed_windows_are_hidden_until_the_first_listen_and_missing_timings_stay_manual(monkeypatch):
+    store = _page(monkeypatch)
+    monkeypatch.setattr(ai_page, "_playback", lambda *_: (None, 134000))
+    words = [dict(text="again", start_ms=t, end_ms=t+900) for t in (41000, 45000, 53000)]
+    monkeypatch.setattr(ai_page, "_timings", lambda *_: words)
+    assert "ranges" not in json.dumps(ai_page.open_recording(store, SESSION["id"]))
+    monkeypatch.setattr(_Query, "update", _Query.insert, raising=False)
+    monkeypatch.setattr(_Query, "is_", lambda self, *_: self, raising=False)
+    store.moments.append(dict(take_id=SESSION["id"], moment_id="m1", rules_version=MOMENT["rules"]))
+    def save_first(self):
+        existing = self.store.moments[0]
+        if self.pending and not existing.get("first_review"):
+            existing.update(self.pending)
+        return _Result([existing])
+    monkeypatch.setattr(_Query, "execute", save_first)
+    monkeypatch.setattr(ai_page, "_latest", lambda *_: {})
+    def listen(answer):
+        return ai_page.save_label(store, "founder", SESSION["id"],
+                                  dict(moment_id="m1", action="listen", trembling=answer))
+    plan = listen("yes")
+    assert [x["start_ms"] for x in plan["ranges"]] == [41000, 45000, 53000]
+    assert listen("no")["answer"] == "yes"
+    assert not store.rows
+    store.moments[0].pop("first_review")
+    words.clear()
+    assert listen("yes")["ranges"] == []
+
+
+def test_confirming_cause_resumes_before_intervention_without_counting_a_review(monkeypatch):
+    store = _page(monkeypatch)
+    first = {"answer": "yes", "prior_label": False, "reviewer": "founder",
+             "version": "phrase-timing-v1", "ranges": []}
+    state = dict(MOMENT, first_review=first, take_id=SESSION["id"], moment_id="m1", rules_version=MOMENT["rules"])
+    store.moments.append(state)
+    monkeypatch.setattr(ai_page, "_moments", lambda *_: [state])
+    monkeypatch.setattr(ai_page, "_playback", lambda *_: (None, 134000))
+    def update(query, changes):
+        for row in query.rows:
+            row.update(changes)
+        return query
+    monkeypatch.setattr(_Query, "update", update, raising=False)
+    part = dict(id="a", start_ms=41000, end_ms=42100, comment="Unapproved", cause="hard_word")
+    later = dict(id="b", start_ms=44000, end_ms=45000, comment="", cause="")
+    body = dict(moment_id="m1", action="confirm_cause", fragments=[part, later],
+                current="a", review={"choices": {}, "complete": False})
+    with pytest.raises(Refusal):
+        ai_page.save_label(store, "another", SESSION["id"], body)
+    saved = ai_page.save_label(store, "founder", SESSION["id"], body)
+    resumed = ai_page.open_recording(store, SESSION["id"])["moments"][0]
+    assert not store.rows and resumed["trembling"] is None
+    assert resumed["checkpoint"] == saved["checkpoint"]
+    with monkeypatch.context() as skip:
+        prior = {"other": {"trembling": "skip", "start_ms": 42099, "end_ms": 43000}}
+        skip.setattr(ai_page, "_latest", lambda *_: prior)
+        blocked = ai_page.save_label(store, "founder", SESSION["id"], body)
+        assert blocked["checkpoint"]["can_propose"] is False
+        assert ai_page.open_recording(store, SESSION["id"])["moments"][0]["checkpoint"] == blocked["checkpoint"]
+    assert ai_page.open_recording(store, SESSION["id"])["moments"][0]["checkpoint"] == saved["checkpoint"]
+    a, b = resumed["checkpoint"]["fragments"]
+    assert a["cause"] == "hard_word" and a["comment"] == "" and not b["cause"]
+    final = dict(moment_id="m1", trembling="yes", review={"choices": {}, "complete": True},
+                 fragments=[dict(a, comment="Try this.", kind="coaching", intervention_id="i"),
+                            dict(b, cause="can't tell", kind="skip")])
+    ai_page.save_label(store, "founder", SESSION["id"], final)
+    assert "checkpoint" not in ai_page.open_recording(store, SESSION["id"])["moments"][0]
