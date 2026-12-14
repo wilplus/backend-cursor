@@ -135,12 +135,13 @@ def test_waiting_room_compares_legacy_take_times_to_the_current_grant():
     ]
     client = FakeSupabaseClient({
         "v2_sessions": takes,
+        "projects": [{"id": "project", "owner_principal_id": "owner"}],
         "owner_principals": [{"id": "owner", "user_id": "speaker"}],
         "processing_recording_attempts": [{"acquisition_principal_id": "owner"}],
     }, rpc_rows={"get_phase1_processing_authorization_v1": [
         {"authorized": True, "pooled_learning_eligible": False},
     ]})
-    database = SimpleNamespace(client=client, get_project_owner_principal=lambda _: "owner",
+    database = SimpleNamespace(client=client,
                                get_mlc2_training_consent_status=lambda _: grant)
 
     page = real_take_reviews.page(database, "coach", "waiting", 0)

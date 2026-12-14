@@ -228,6 +228,30 @@ class ProjectDeletionService:
         return sorted(rows, key=lambda row: str(row.get("requested_at") or ""),
                       reverse=True)
 
+    def deleting_or_deleted(self, project_ids: Iterable[str]) -> set[str]:
+        """Review excludes open and completed requests. Cancelled requests do not count."""
+        ids = sorted(set(project_ids))
+        if self.client is None:
+            return set(ids)
+        blocked: set[str] = set()
+        states = [*OPEN_STATES, "done"]
+        for start in range(0, len(ids), 100):
+            chunk = ids[start:start + 100]
+            try:
+                result = (self.client.table("project_deletion_requests")
+                          .select("project_id,state", count="exact")
+                          .in_("project_id", chunk).in_("state", states).execute())
+            except Exception as error:
+                if _is_missing(error):
+                    continue
+                raise
+            # A capped read cannot establish that the other projects are clear.
+            if not isinstance(result.data, list) or result.count != len(result.data):
+                blocked.update(chunk)
+                continue
+            blocked.update(str(row["project_id"]) for row in result.data if row["state"] in states)
+        return blocked
+
     def erased_projects(self, project_ids: Iterable[str]) -> set[str]:
         """The given projects an erasure has reached: kept as a tombstone,
         or with a finished deletion request."""

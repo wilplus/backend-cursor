@@ -18,6 +18,7 @@ import logging
 from typing import Any
 
 from services.db import db
+from services.parallel import run_in_parallel
 
 logger = logging.getLogger(__name__)
 
@@ -116,7 +117,13 @@ def list_users(*, limit: int = 50, offset: int = 0, search: str = "") -> dict:
     clean_limit = max(1, min(int(limit), MAX_PAGE_SIZE))
     clean_offset = max(0, int(offset))
     clean_search = str(search or "").strip().lower()[:200]
-    left_out = _being_deleted()
+    # All three reads are scoped to this request. Filter the first page
+    # only after the account deletion check has finished.
+    left_out, admin_emails, page = run_in_parallel(
+        _being_deleted, _admin_emails,
+        lambda: _auth_page(limit=MAX_PAGE_SIZE if clean_search else clean_limit,
+                           offset=0 if clean_search else clean_offset),
+    )
 
     def in_view(user: dict) -> bool:
         if _is_deleted(user):
@@ -125,19 +132,21 @@ def list_users(*, limit: int = 50, offset: int = 0, search: str = "") -> dict:
 
     if clean_search:
         matches: list[dict] = []
-        cursor = 0
-        while cursor < MAX_SEARCH_USERS:
-            page = _auth_page(limit=MAX_PAGE_SIZE, offset=cursor)
+        cursor = MAX_PAGE_SIZE
+        while True:
             matches.extend(user for user in page
                            if _matches(user, clean_search) and in_view(user))
-            if len(page) < MAX_PAGE_SIZE:
+            # One more visible match proves has_more. An exact fill still
+            # needs the next page, which may contain only deleted accounts.
+            if (len(matches) > clean_offset + clean_limit or len(page) < MAX_PAGE_SIZE
+                    or cursor >= MAX_SEARCH_USERS):
                 break
+            page = _auth_page(limit=MAX_PAGE_SIZE, offset=cursor)
             cursor += MAX_PAGE_SIZE
         selected = matches[clean_offset : clean_offset + clean_limit]
         has_more = len(matches) > clean_offset + clean_limit
         next_offset = clean_offset + len(selected)
     else:
-        page = _auth_page(limit=clean_limit, offset=clean_offset)
         selected = [user for user in page if in_view(user)]
         # GoTrue exposes page-based pagination rather than a stable total.
         # A full page may be the final page; one harmless empty follow-up is
@@ -148,7 +157,6 @@ def list_users(*, limit: int = 50, offset: int = 0, search: str = "") -> dict:
         has_more = len(page) == clean_limit
         next_offset = clean_offset + len(page)
 
-    admin_emails = _admin_emails()
     return {
         "users": [_public_user(user, admin_emails) for user in selected],
         "limit": clean_limit,

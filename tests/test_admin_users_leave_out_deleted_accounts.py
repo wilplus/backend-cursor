@@ -59,6 +59,15 @@ class AdminUsersLeaveOutDeletedAccountsTest(unittest.TestCase):
         body = res.get_json()
         return [u["user_id"] for u in body["users"]], body["has_more"]
 
+    def test_search_reads_only_until_the_next_visible_match(self):
+        rows = [{"user_id": str(i), "name": "example"} for i in range(300)]
+        rows[99]["deleted_at"] = "2026-10-27T10:00:00+00:00"
+        with patch.object(db, "v2_list_auth_users", side_effect=lambda limit, offset: rows[offset:offset + limit]) as read:
+            self.assertEqual(self._ids("search=example&limit=2&offset=2"), (["2", "3"], True))
+            self.assertEqual(read.call_count, 1)
+            self.assertEqual(self._ids("search=example&limit=2&offset=97"), (["97", "98"], True))
+            self.assertEqual(self._ids("search=example&limit=2&offset=99"), (["100", "101"], True))
+
     def test_a_deleted_account_is_in_neither_the_page_nor_the_search(self):
         self.assertEqual(self._ids("limit=2&offset=0"), ([STAYS], True))
         self.assertEqual(self._ids("limit=2&offset=2"), ([NEXT_PAGE], False))

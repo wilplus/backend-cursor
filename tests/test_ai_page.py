@@ -356,59 +356,49 @@ def test_the_list_counts_every_recording_in_one_read(monkeypatch):
     calls = []
     yes = {"n": 0}
 
-    class Chain:
-        def __init__(self, name):
-            self.name = name
+    moments = [
+        {"take_id": "id-0", "moment_id": "a", "end_ms": 1000},
+        {"take_id": "id-1", "moment_id": "b", "end_ms": 2000},
+        {"take_id": "id-2", "moment_id": "c", "end_ms": 3000},
+        {"take_id": "id-2", "moment_id": "d", "end_ms": 4000},
+    ]
+    reviews = [{"take_id": "id-2", "moment_id": "c"}]
 
-        def select(self, *_args, **_kwargs):
-            return self
+    def read(name, rows):
+        def page(query):
+            calls.append(name)
+            start, end = next(args for op, args, _ in reversed(query.calls) if op == "range")
+            return rows[start:end + 1]
+        return page
 
-        def in_(self, *_args, **_kwargs):
-            return self
-
-        def execute(self):
-            calls.append(self.name)
-            if self.name == ai_page.MOMENTS:
-                return _Result([
-                    {"take_id": "id-0", "moment_id": "a", "end_ms": 1000},
-                    {"take_id": "id-1", "moment_id": "b", "end_ms": 2000},
-                    {"take_id": "id-2", "moment_id": "c", "end_ms": 3000},
-                    {"take_id": "id-2", "moment_id": "d", "end_ms": 4000},
-                ])
-            return _Result([{"take_id": "id-2", "moment_id": "c"}])
-
-    class Database:
-        def __init__(self):
-            self.client = self
-
-        def table(self, name):
-            return Chain(name)
+    database = SimpleNamespace(client=FakeSupabaseClient({
+        ai_page.MOMENTS: read(ai_page.MOMENTS, moments),
+        ai_page.REVIEWS: read(ai_page.REVIEWS, reviews),
+    }))
 
     def check(*_args):
         yes["n"] += 1
         return True
 
-    class _Chain:
-        def order(self, *_args, **_kwargs):
-            return self
-
-        def limit(self, *_args):
-            return self
-
-        def execute(self):
-            return _Result([])
-
-    monkeypatch.setattr(ai_page, "_take_query", lambda _database: _Chain())
     monkeypatch.setattr(ai_page, "_eligible", lambda _database, _rows: takes)
     monkeypatch.setattr(ai_page, "take_holds_training_yes", check)
     monkeypatch.setattr(ai_page, "_ready_uploads", lambda _database: [])
-    page = ai_page.recordings(Database())
-    assert calls == [ai_page.MOMENTS, ai_page.REVIEWS]
+    page = ai_page.recordings(database)
+    assert sorted(calls) == sorted([ai_page.MOMENTS, ai_page.REVIEWS])
     assert yes["n"] == 1
     assert [(row["id"], row["moments"], row["labeled"], row["length_ms"]) for row in page["recordings"]] == [
         ("id-2", 2, 1, 4000),
         ("id-1", 1, 0, 4000),
         ("id-0", 1, 0, 4000),
+    ]
+
+    # More than one PostgREST page of answers must not hide another recording.
+    extra = [{"take_id": "id-0", "moment_id": f"m{i}", "end_ms": 1000} for i in range(1001)]
+    moments[:0] = extra
+    reviews[:0] = extra
+    rows = ai_page.recordings(database)["recordings"]
+    assert [(row["id"], row["moments"], row["labeled"]) for row in rows] == [
+        ("id-2", 2, 1), ("id-1", 1, 0), ("id-0", 1002, 1001),
     ]
 
 
@@ -432,7 +422,12 @@ def test_queue_batches_projects_but_rechecks_each_speakers_authority():
         "v2_sessions": sessions,
         "projects": [{"id": arc, "owner_principal_id": "wrong" if i == 3 else owners[i],
                       "archived_at": i == 4, "tombstoned_at": i == 5} for i, arc in enumerate(arcs)],
-        "project_deletion_requests": [{"project_id": arcs[6], "state": "pending"}],
+        "project_deletion_requests": [
+            {"project_id": arcs[6], "state": "pending"},
+            {"project_id": arcs[8], "state": "confirmed"},
+            {"project_id": arcs[9], "state": "done"},
+            {"project_id": arcs[10], "state": "cancelled"},
+        ],
         "owner_principals": [{"id": p, "user_id": p} for p in set(owners)],
         "ml_consent_events": lambda _: grants,
         "processing_recording_attempts": [
@@ -445,11 +440,18 @@ def test_queue_batches_projects_but_rechecks_each_speakers_authority():
     })
     db = SimpleNamespace(client=client, get_mlc2_training_consent_status=status,
                          v2_get_session_by_id=lambda take_id: sessions[int(take_id)])
-    expected = ["0", *map(str, range(8, 50))]
+    expected = ["0", *map(str, range(10, 50))]
     assert [row["id"] for row in ai_page.recordings(db)["recordings"]] == expected
     assert "never" not in checked and "revoked" in checked
-    assert len([c for c in client.tables["projects"].calls if c[0] == "select"]) <= 3
+    for table in ("projects", "project_deletion_requests"):
+        assert len([c for c in client.tables[table].calls if c[0] == "select"]) == 1
     assert len(client.rpcs["resolve_phase1_acquisition_principal_v1"].calls) == 1
+
+    # Missing deletion information must never be treated as permission.
+    with pytest.MonkeyPatch.context() as change:
+        change.setattr(client.tables["project_deletion_requests"], "execute",
+                       lambda: FakeResult([], count=1))
+        assert ai_page.recordings(db)["recordings"] == []
 
     # A truncated grant read must never hide an eligible speaker.
     grants.data = grants.data[:1]

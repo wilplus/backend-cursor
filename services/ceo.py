@@ -12,6 +12,7 @@ from typing import Any, Iterable
 from uuid import UUID, uuid4
 
 from services.db import db
+from services.parallel import run_in_parallel
 
 
 PROJECT_KEYS = ("product", "research")
@@ -137,22 +138,51 @@ def assemble_bootstrap(
     }
 
 
-def get_bootstrap(admin_user_id: str) -> dict:
-    """Read the CEO tree and this admin's remembered position."""
-    projects = (
+def _projects():
+    return (
         db.client.table("ceo_projects")
         .select("project_key,name,position")
         .order("position")
         .execute()
         .data
     )
-    features = (
+
+
+def _features():
+    return (
         db.client.table("ceo_features")
         .select("id,project_key,slug,name,description,position,status")
         .order("position")
         .execute()
         .data
     )
+
+
+def _view_states(admin_user_id: str):
+    return (
+        db.client.table("ceo_admin_view_state")
+        .select("project_key,surface,active_feature_id,active_lens")
+        .eq("admin_user_id", admin_user_id)
+        .execute()
+        .data
+    )
+
+
+def get_workspace(admin_user_id: str) -> dict:
+    """Bugs and Tasks use the feature list and this admin's saved navigation only."""
+    projects, features, states = run_in_parallel(
+        _projects, _features, lambda: _view_states(admin_user_id),
+    )
+    data = assemble_bootstrap(
+        projects=projects, features=features, view_states=states, artifacts=[], revisions=[],
+    )
+    return {"features": data["features"], "view_state": data["view_state"]}
+
+
+def get_bootstrap(admin_user_id: str) -> dict:
+    """Read the CEO tree and this admin's remembered position."""
+    projects = _projects()
+    features = _features()
     artifacts = (
         db.client.table("ceo_artifacts")
         .select(
@@ -163,13 +193,7 @@ def get_bootstrap(admin_user_id: str) -> dict:
         .data
     )
     revisions = db.client.rpc("ceo_latest_artifact_revisions").execute().data
-    view_states = (
-        db.client.table("ceo_admin_view_state")
-        .select("project_key,surface,active_feature_id,active_lens")
-        .eq("admin_user_id", admin_user_id)
-        .execute()
-        .data
-    )
+    view_states = _view_states(admin_user_id)
     timeline_events = (
         db.client.table("ceo_timeline_events")
         .select(
