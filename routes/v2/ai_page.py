@@ -18,9 +18,11 @@ def ai_page_recordings():
     return _json(ai_page.recordings(db))
 
 
-@v2_bp.route(_ROOT + "/upload", methods=["POST"])
+@v2_bp.route(_ROOT + "/upload", methods=["GET", "POST"])
 @require_founder
 def ai_page_upload():
+    if request.method == "GET":
+        return _json({"speakers": ai_page.upload_speakers(db, str(request.user_id))})
     try:
         payload, status = ai_page.begin_upload(
             db, str(request.user_id), request.files.get("audio_file"), request.form,

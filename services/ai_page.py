@@ -14,6 +14,7 @@ import logging
 import math
 from functools import partial
 from typing import Any
+from uuid import NAMESPACE_URL, UUID, uuid5
 
 from services import acted_examples, cause_picker_vv, fragment_review, moment_picker_vv, tremble_detector, vv_baseline
 from services import pitch_review
@@ -315,6 +316,49 @@ def save_writer_card(database: Any, founder_id: str, recording_id: str, body: An
     return payload
 
 
+def upload_speakers(database: Any, founder_id: str) -> list[dict]:
+    """Only explicit identities from this founder's retained imports. Never infer from names."""
+    found: dict[str, str] = {}
+    offset = 0
+    while True:
+        rows = _rows(_table(database, "v2_sessions").select(
+            "id,intake_context->admin_speaker,intake_context->>archived_at,recording_id,analysis_state")
+            .eq("source", "training_import").eq("user_id", founder_id)
+            .order("id").range(offset, offset + 199))
+        for row in rows:
+            person = row.get("admin_speaker")
+            if (not row.get("archived_at") and row.get("recording_id") and row.get("analysis_state") != "failed"
+                    and isinstance(person, dict) and isinstance(person.get("name"), str)
+                    and isinstance(person.get("id"), str)):
+                found[person["id"]] = person["name"]
+        if len(rows) < 200:
+            break
+        offset += len(rows)
+    people = [{"id": key, "name": name} for key, name in found.items()]
+    return sorted(people, key=lambda p: (p["name"].casefold(), p["id"]))
+
+
+def _upload_identity(database: Any, founder_id: str, form: Any) -> tuple[dict, str]:
+    try:
+        request_id = str(UUID(form.get("idempotency_key") or ""))
+    except (ValueError, AttributeError, TypeError):
+        raise Refusal("INVALID_UPLOAD_KEY", None, 400)
+    name = " ".join((form.get("speaker_name") or "").split())
+    key = form.get("speaker_id")
+    if bool(key) == bool(name) or len(name) > 80 or chr(0) in name:
+        raise Refusal("SPEAKER_REQUIRED", None, 400)
+    # A new request gets a new identity even when another person has this name.
+    # Retrying the same multipart request keeps both IDs stable.
+    token = f"willab/admin-upload/{founder_id}/{request_id}"
+    session = str(uuid5(NAMESPACE_URL, token))
+    if name:
+        return {"id": str(uuid5(NAMESPACE_URL, token + "/speaker")), "name": name}, session
+    for person in upload_speakers(database, founder_id):
+        if person["id"] == key:
+            return person, session
+    raise Refusal("UNKNOWN_SPEAKER", None, 400)
+
+
 def begin_upload(database: Any, founder_id: str, audio_file: Any, form: Any) -> tuple[dict, int]:
     """One file through the existing training import. The language is the
     founder's own, already on the profile. The file name is the topic."""
@@ -323,8 +367,9 @@ def begin_upload(database: Any, founder_id: str, audio_file: Any, form: Any) -> 
     language = _profile_language(database, founder_id)
     if not language:
         raise Refusal("LANGUAGE_REQUIRED", None, 400)
+    speaker, session = _upload_identity(database, founder_id, form)
     return start_training_import(
-        database, audio_file, form, uploader_id=founder_id,
+        database, audio_file, {}, uploader_id=founder_id, admin_speaker=speaker, admin_session=session,
         topic=str(audio_file.filename), language=language,
     )
 

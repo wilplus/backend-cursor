@@ -9,6 +9,7 @@ the processing-authorization path requires before any provider call (N58,
 """
 from __future__ import annotations
 
+import hashlib
 import logging
 from typing import Any, Optional
 
@@ -113,7 +114,8 @@ def _mark_stopped(session_id: Any) -> None:
 
 def start_training_import(database, audio_file: Any, form: Any, *,
                           uploader_id: Any, topic: str,
-                          language: str, acted: Optional[dict] = None) -> tuple[dict, int]:
+                          language: str, acted: Optional[dict] = None,
+                          admin_speaker: Optional[dict] = None, admin_session: Optional[str] = None) -> tuple[dict, int]:
     """(payload, status) for one validated upload: 202 with the receipt, 200
     for a duplicate, 422 for audio the content gate refused, the
     registration's refusal, or 500."""
@@ -124,13 +126,26 @@ def start_training_import(database, audio_file: Any, form: Any, *,
     # Only an acted recording (N708) carries its marker: a coach's import
     # calls the lane exactly as before.
     extra: dict[str, Any] = {"acted": acted} if acted else {}
+    if admin_speaker and admin_session:
+        fingerprint = hashlib.sha256(audio_bytes).hexdigest()
+        existing = database.v2_get_session_by_id(admin_session)
+        if existing:
+            ctx = existing.get("intake_context") or {}
+            if (existing.get("source") != "training_import" or str(existing.get("user_id")) != str(uploader_id)
+                    or not existing.get("recording_id") or ctx.get("archived_at")
+                    or ctx.get("admin_speaker") != admin_speaker or ctx.get("upload_sha256") != fingerprint
+                    or existing.get("analysis_state") == "failed"):
+                return {"code": "UPLOAD_CONFLICT"}, 409
+            return {"session_id": admin_session, "status": "duplicate"}, 200
+        extra.update(database=database, admin_session=admin_session,
+                     admin_speaker=admin_speaker, upload_sha256=fingerprint)
     prepared = prepare_training_import(
         audio_bytes=audio_bytes,
         filename=filename,
         content_type=audio_file.mimetype,
         user_id=(form.get("user_id") or uploader_id),
         topic=topic,
-        speaker_label=_stripped(form, "speaker_label"),
+        speaker_label=admin_speaker["id"] if admin_speaker else _stripped(form, "speaker_label"),
         source_note=_stripped(form, "note"),
         stages=(form.get("stages") or None),
         # BOTH spellings (fix 2026-07-29): the FE ships `idempotency_key`,

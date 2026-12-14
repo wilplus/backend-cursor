@@ -553,7 +553,7 @@ def test_a_processing_upload_stays_off_the_page(monkeypatch):
 def test_upload_uses_the_profile_language_and_stops_without_one(monkeypatch):
     seen = {}
 
-    def start(_database, _audio, _form, *, uploader_id, topic, language):
+    def start(_database, _audio, _form, *, uploader_id, topic, language, admin_speaker, admin_session):
         seen.update(uploader=uploader_id, topic=topic, language=language)
         return {"session_id": "s"}, 202
 
@@ -564,7 +564,11 @@ def test_upload_uses_the_profile_language_and_stops_without_one(monkeypatch):
         def get_user_proficient_languages(self, _founder):
             return ["pl", "en"]
 
-    payload, status = ai_page.begin_upload(Database(), "founder", audio, {})
+    with pytest.raises(Refusal):
+        ai_page.begin_upload(Database(), "founder", audio, {})
+    assert not seen
+    payload, status = ai_page.begin_upload(Database(), "founder", audio, {
+        "speaker_name": "Sam", "idempotency_key": SESSION["id"]})
     assert (status, payload["session_id"], seen["language"], seen["topic"]) == (202, "s", "pl", "board.m4a")
 
     class Empty:
