@@ -656,6 +656,8 @@ def run_training_import_analysis(
     try:
         database.takes.set_session_analysis_state(session_id, "ready")
         stage = _timed("ready", stage)
+        from services import pitch_review
+        pitch_review.schedule([session_id])
     except Exception:
         pass
 
