@@ -51,6 +51,8 @@ import time
 from typing import Any, Mapping, Optional
 from uuid import UUID
 
+from services.parallel import run_in_parallel
+
 logger = logging.getLogger(__name__)
 
 # The rows the code reads. A name not listed here is still a valid row (the
@@ -471,21 +473,26 @@ def set_default_ring(ring: Any, *, changed_by: str, database: Any = None) -> dic
 def list_features(*, database: Any = None) -> dict:
     """Every feature row with its counts and announcement, for the panel."""
     db = _database(database)
-    rows = _rows(db.client.table("feature_rings").select("*")
-                 .order("min_ring").order("feature").execute().data)
-    announcements = {
-        row.get("feature"): row for row in _rows(
-            db.client.table("ring_announcements").select("*").execute().data)
-    }
-    try:
-        counts = _scalar(_rpc("feature_ring_counts_v1", {}, database=db)) or {}
-    except RingsError:
-        counts = {}
+
+    def read_counts():
+        try:
+            return _scalar(_rpc("feature_ring_counts_v1", {}, database=db)) or {}
+        except RingsError:
+            return {}
+
+    rows, notices, counts, default_ring = run_in_parallel(
+        lambda: _rows(db.client.table("feature_rings").select("*")
+                      .order("min_ring").order("feature").execute().data),
+        lambda: _rows(db.client.table("ring_announcements").select("*").execute().data),
+        read_counts,
+        lambda: get_default_ring(database=db),
+    )
+    announcements = {row.get("feature"): row for row in notices}
     rows = [row for row in rows if row.get("feature") not in RETIRED_FEATURES]
     for row in rows:
         row["counts"] = counts.get(row.get("feature")) if isinstance(counts, dict) else None
         row["announcement"] = announcements.get(row.get("feature"))
-    return {"features": rows, "default_ring": get_default_ring(database=db)}
+    return {"features": rows, "default_ring": default_ring}
 
 
 def set_feature_ring(

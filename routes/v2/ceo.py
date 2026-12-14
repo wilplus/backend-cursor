@@ -22,6 +22,8 @@ def _no_store(payload: dict, status: int = 200):
 def ceo_bootstrap():
     admin_user_id = str(getattr(request, "user_id", "") or "")
     try:
+        if request.args.get("view") == "workspace":
+            return _no_store(ceo.get_workspace(admin_user_id))
         return _no_store(ceo.get_bootstrap(admin_user_id))
     except Exception as exc:
         return safe_error(

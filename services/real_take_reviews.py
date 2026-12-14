@@ -143,16 +143,15 @@ def _attempt_principals(database, recording_ids):
 
 
 def _review_owners(database, arcs):
-    """Read the authoritative project owners in batches, never from a Take's copy."""
+    """Read the authoritative owner, archive and tombstone in one project snapshot."""
     ids = sorted(arcs)
-    if len(ids) == 1:
-        return {ids[0]: str(database.get_project_owner_principal(ids[0]) or "")}
     owners = {}
     for start in range(0, len(ids), 100):
-        rows = _rows(_table(database, "projects").select("id,owner_principal_id")
+        rows = _rows(_table(database, "projects")
+                     .select("id,owner_principal_id,archived_at,tombstoned_at")
                      .in_("id", ids[start:start + 100]))
         for row in rows:
-            if row.get("owner_principal_id"):
+            if row.get("owner_principal_id") and not row.get("archived_at") and not row.get("tombstoned_at"):
                 owners[str(row["id"])] = str(row["owner_principal_id"])
     return owners
 
@@ -211,16 +210,13 @@ def _eligible(database, rows):
         return []
     users = sorted({str(t["user_id"]) for t in rows if t.get("user_id")})
     projects = ProjectDeletionService(database)
-    principals, owners, erased, archived, pending, attempts = run_in_parallel(
+    principals, owners, excluded, attempts = run_in_parallel(
         lambda: _review_principals(database, users),
         lambda: _review_owners(database, arcs),
-        lambda: projects.erased_projects(arcs),
-        lambda: projects.archived_projects(arcs),
-        lambda: projects.open_for_projects(arcs),
+        lambda: projects.deleting_or_deleted(arcs),
         lambda: _attempt_principals(database, [take.get("recording_id") for take in rows]),
         max_workers=3,
     )
-    excluded = erased | archived | set(pending)
     grouped: dict[str, list] = {}
     for index, take in enumerate(rows):
         arc = str(take.get("arc_id") or "")

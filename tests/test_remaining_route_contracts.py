@@ -285,6 +285,32 @@ def test_feedback_answer_refusals():
             "code": "RESPONSE_ALREADY_FINAL", "error": "This response is already final."})
 
 
+def test_ceo_workspace_keeps_the_admins_view_without_the_full_dossier():
+    from routes.v2.ceo import ceo_bootstrap
+    from tests.fakes import FakeSupabaseClient
+
+    def states(query):
+        assert ("eq", ("admin_user_id", USER), {}) in query.calls
+        return [{"project_key": "product", "surface": "tasks", "active_feature_id": "f"}]
+
+    client = FakeSupabaseClient({
+        "ceo_projects": [{"project_key": "product"}],
+        "ceo_features": [{"id": "f", "project_key": "product"}],
+        "ceo_admin_view_state": states,
+    })
+    app = Flask(__name__)
+    with app.test_request_context("/v2/admin/ceo/bootstrap?view=workspace"), patch.object(db, "client", client):
+        request.user_id = USER
+        response, status = inspect.unwrap(ceo_bootstrap)()
+    assert status == 200 and response.cache_control.no_store
+    assert response.get_json() == {
+        "features": [{"id": "f", "project_key": "product"}],
+        "view_state": [{"project_key": "product", "surface": "tasks",
+                        "active_feature_id": "f", "active_lens": "architecture"}],
+    }
+    assert set(client.tables) == {"ceo_projects", "ceo_features", "ceo_admin_view_state"}
+
+
 # ── GET /v2/admin/sessions/<sid> ────────────────────────────────────────────
 
 def test_the_admin_session_read_flattens_turns_and_highlights():

@@ -239,9 +239,16 @@ def _ready_uploads(database: Any) -> list[dict]:
 
 
 def _with_counts(database: Any, takes: list[dict], source: str, title_of: Any) -> list[dict]:
-    """Counts and lengths for the whole list. Two reads, not one per recording."""
-    tallies = _tallies(database, takes)
-    stored = _recording_rows(database, takes)
+    """Fetch counts and any missing durations together, only for eligible recordings."""
+    if not takes:
+        return []
+    ids = [str(take["id"]) for take in takes]
+    moments_read, reviews_read, stored = run_in_parallel(
+        lambda: _count_rows(database, MOMENTS, ids),
+        lambda: _count_rows(database, REVIEWS, ids),
+        lambda: _recording_rows(database, takes),
+    )
+    tallies = _tallies(ids, moments_read, reviews_read)
     rows = []
     for take in takes:
         moments, labeled, end = tallies.get(str(take["id"]), (0, 0, 0))
@@ -257,26 +264,39 @@ def _with_counts(database: Any, takes: list[dict], source: str, title_of: Any) -
     return rows
 
 
-def _tallies(database: Any, takes: list[dict]) -> dict[str, tuple[int, int, int]]:
-    """{take id: (moments, labeled, latest end)}. Empty when the read fails."""
-    ids = [str(take["id"]) for take in takes if take.get("id")]
-    empty = {take_id: (0, 0, 0) for take_id in ids}
-    if not ids or getattr(database, "client", None) is None:
-        return empty
-    moment_rows: list[dict] = []
-    labeled: dict[str, set[str]] = {}
+def _count_rows(database: Any, table: str, ids: list[str]) -> list[dict] | None:
+    """Page by a stable key so a long recording cannot crowd the next one out."""
+    if getattr(database, "client", None) is None:
+        return None
+    columns = "take_id,moment_id,end_ms" if table == MOMENTS else "take_id,moment_id"
+    rows: list[dict] = []
     try:
         for start in range(0, len(ids), 100):
-            chunk = ids[start:start + 100]
-            moment_rows.extend(_rows(_table(database, MOMENTS).select(
-                "take_id,moment_id,end_ms").in_("take_id", chunk)))
-            for row in _rows(_table(database, REVIEWS).select(
-                    "take_id,moment_id").in_("take_id", chunk)):
-                labeled.setdefault(str(row.get("take_id") or ""), set()).add(
-                    str(row.get("moment_id") or ""))
+            offset = 0
+            while True:
+                query = (_table(database, table).select(columns).in_("take_id", ids[start:start + 100])
+                         .order("take_id").order("moment_id"))
+                if table == MOMENTS:
+                    query = query.order("rules_version")
+                page = _rows(query.range(offset, offset + 499))
+                rows.extend(page)
+                if len(page) < 500:
+                    break
+                offset += len(page)
     except Exception as error:
         logger.warning("ai page counts unreadable: %s", error, exc_info=True)
-        return empty
+        return None
+    return rows
+
+
+def _tallies(ids: list[str], moment_rows: list[dict] | None,
+             reviews: list[dict] | None) -> dict[str, tuple[int, int, int]]:
+    """{take id: (moments, labeled, latest end)}. Empty if either read failed."""
+    if moment_rows is None or reviews is None:
+        return {}
+    labeled: dict[str, set[str]] = {}
+    for row in reviews:
+        labeled.setdefault(str(row.get("take_id") or ""), set()).add(str(row.get("moment_id") or ""))
     grouped: dict[str, list[str]] = {}
     ends: dict[str, int] = {}
     for row in moment_rows:
@@ -310,8 +330,9 @@ def _recording_rows(database: Any, takes: list[dict]) -> dict[str, dict]:
         return {}
     found: dict[str, dict] = {}
     try:
-        for start in range(0, len(set(needed)), 100):
-            chunk = sorted(set(needed))[start:start + 100]
+        ids = sorted(set(needed))
+        for start in range(0, len(ids), 100):
+            chunk = ids[start:start + 100]
             for row in _rows(_table(database, "recordings").select(
                     "id,duration,user_id").in_("id", chunk)):
                 if isinstance(row, dict) and row.get("id"):
