@@ -106,7 +106,7 @@ def save_label(database: Any, founder_id: str, recording_id: str, body: Any) -> 
         words = [w for w in _timings(database, take)
                  if w["start_ms"] < moment["end_ms"] and w["end_ms"] > moment["start_ms"]]
         return fragment_review.begin(database, MOMENTS, take, moment, founder_id, trembling,
-                                     words, _latest(database, take).get(moment["id"]))
+                                     words, _latest(database, take).get(moment["id"]), body.get("mark"))
     if body.get("action") == "confirm_cause":
         return _keep_checkpoint(database, session, moment, founder_id, body)
     if "action" in body:

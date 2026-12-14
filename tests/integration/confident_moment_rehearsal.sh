@@ -1003,6 +1003,9 @@ if [ "$LANE" = "released" ]; then
   # in tests/test_real_take_reviews_postgres.py.
   hard migrations/a_tremble_support_is_one_per_take.sql
   hard migrations/a_tremble_support_is_one_per_take.sql
+  # 0556: keep the original position when a reviewed moment reopens.
+  hard migrations/an_ai_page_moment_keeps_its_place.sql
+  hard migrations/an_ai_page_moment_keeps_its_place.sql
   # 0557: the latest decision covers both a private skip and a later correction.
   hard migrations/a_skipped_moment_is_listen_only.sql
   hard migrations/a_skipped_moment_is_listen_only.sql

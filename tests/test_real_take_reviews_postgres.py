@@ -2,7 +2,7 @@
 STORY: The founder reviews the exact part of a real Take, independently of the Picker.
 OUTCOME: Store one blind observation, version the coaching, and revoke both when the Take is ineligible.
     Erasing a Take still finishes when its voice reference is already gone.
-PROVES: test_one_exact_observation_and_immutable_approved_versions,
+PROVES: test_manual_tremble, test_one_exact_observation_and_immutable_approved_versions,
     test_skip_overrides_old_labels_until_an_explicit_correction,
     test_wrong_owner_and_a_project_pending_erasure_cannot_be_reviewed,
     test_a_transaction_started_before_withdrawal_cannot_recreate_a_review,
@@ -59,8 +59,11 @@ def _take(db, principal, project, user, index):
 
 
 @pytest.fixture
-def source(db, policy, training_policy):
+def source(db, policy, training_policy, request):
+    from services.corpus_split import corpus_split
     principal = _principal(db)
+    while hasattr(request, "param") and corpus_split(str(principal)) != request.param:
+        principal = _principal(db)
     user = _one(db, "SELECT user_id FROM public.owner_principals WHERE id = %s", (principal,))
     _receipt(db, principal, policy["version"])
     grant = _grant(db, principal)["id"]
@@ -495,3 +498,155 @@ def test_old_freeze_holding_a_manifest_can_finish_during_migration(db, source):
         with db.cursor() as cursor:
             cursor.execute("ALTER TABLE public.data_purge_inventory_manifests "
                            "ENABLE TRIGGER guard_pre_real_take_purge_manifest")
+
+
+@pytest.mark.parametrize("source", ["train", "test"], indirect=True)
+def test_manual_tremble(db, source, monkeypatch, request):
+    """Actual founder HTTP, first-write trigger, N806 view and windows. No audio or fit."""
+    from types import SimpleNamespace
+    import numpy as np
+    from flask import Flask
+    import auth
+    from config import Config
+    from routes import admin
+    from routes.v2 import ai_page as route
+    from scripts import train_tremble
+    from services import ai_page, corpus_split, db_postgres
+    from tests.test_tremble_detector import _track
+
+    monkeypatch.setenv("DB_TRANSPORT", "postgres")
+    monkeypatch.setenv("DATABASE_POOLER_URL", DSN)
+    monkeypatch.setattr(db_postgres, "_pools", {})
+    client = db_postgres.PgClient(None)
+    take, founder = str(source["take"]), str(source["curator"])
+    clips = [{"id": "m", "start_offset_ms": 3000, "duration_ms": 2500}]
+    def session(tid):
+        return client.table("v2_sessions").select("*").eq("id", tid).execute().data[0]
+    api = SimpleNamespace(client=client, v2_get_session_by_id=session,
+                          get_mlc2_training_consent_status=lambda pid: consent._status(db, pid),
+                          get_recording=lambda *a, **k: {"audio_url": "fixture"},
+                          get_snippets_by_session=lambda *a, **k: clips)
+    def moment(ident, a, b):
+        _one(db, """INSERT INTO public.ai_page_moments (take_id,moment_id,start_ms,end_ms,rules_version)
+                    VALUES (%s,%s,%s,%s,'r1') RETURNING id""", (take, ident, a, b))
+    moment("m", 3000, 5500)
+    # The released fixture omits service-role access to owner_principals.
+    # Supply this test Take's ownership only. Keep the real grant/withdrawal RPC.
+    def owned(_, rows):
+        return [dict(row, principal=str(source["principal"])) for row in rows
+                if row["id"] == take and str(row["owner_principal_id"]) == str(source["principal"])]
+    monkeypatch.setattr(ai_page, "_eligible", owned)
+    monkeypatch.setattr(ai_page, "_recording_rows", lambda *_: {})
+    monkeypatch.setattr(route, "db", api)
+    monkeypatch.setattr(Config, "ADMIN_EMAIL", "founder@example.invalid")
+    monkeypatch.setattr(auth, "verify_supabase_token", lambda token: {"sub": founder, "email": Config.ADMIN_EMAIL})
+    monkeypatch.setattr(admin, "is_admin", lambda uid: uid == founder)
+    monkeypatch.setattr(ai_page, "_timings", lambda *_: [dict(text="again", start_ms=4100, end_ms=5100)])
+    monkeypatch.setattr(ai_page, "_playback", lambda *_: (None, 6000))
+    monkeypatch.setattr(ai_page, "_keep_causes", lambda *_: None)
+    monkeypatch.setattr(ai_page.cause_picker_vv, "stored_moment_ids", lambda *_: set())
+    monkeypatch.setattr(ai_page.pitch_review, "review_order", lambda _, moments: moments)
+    monkeypatch.setattr(train_tremble.vv_suite, "_recording_pcm", lambda _: np.zeros(1))
+    monkeypatch.setattr(train_tremble.detector, "contour", lambda _: _track())
+    app = Flask(__name__)
+    endpoint = "/api/v2/admin/ai-page/"
+    app.add_url_rule(endpoint + "<recording_id>", view_func=route.ai_page_recording, methods=["GET", "POST"])
+    http = app.test_client()
+    url = endpoint + take
+    headers = {"Authorization": "Bearer synthetic"}
+    def post(**fields):
+        res = http.post(url, headers=headers, json={"moment_id": "m", **fields})
+        assert res.status_code == 200, res.data
+        return res.get_json()
+    def read():
+        res = http.get(url, headers=headers)
+        assert res.status_code == 200, res.data
+        return {m["id"]: m for m in res.get_json()["moments"]}
+    def data():
+        return [row for row in train_tremble.dataset(api) if row[1] == str(source["principal"])]
+    assert http.get(url).status_code == 401
+    assert "ranges" not in read()["m"]
+    mark = {"start_ms": 3200, "end_ms": 4000}
+    plan = post(action="listen", trembling="yes", mark=mark)
+    part = dict(id=plan.get("mark", {}).get("id", "old"), **mark, cause="hard_word", kind="skip", comment="")
+    final = dict(trembling="yes", fragments=[part], review=dict(choices={}, complete=True))
+    post(action="confirm_cause", current=part["id"], fragments=[part], review=dict(choices={}, complete=False))
+    post(**final)
+    assert read()["m"]["fragments"][0]["id"] == part["id"]
+    result = data()
+    split = request.node.callspec.params["source"]
+    assert split == corpus_split.corpus_split(str(source["principal"]))
+    assert len(result) == 1 and result[0][0] == split
+    assert len(result[0][2]) == 1 and result[0][2][0][0] == 1
+    expected = train_tremble.detector.fragments(_track(), 3200, 4000, {})
+    assert len(expected) == 11 and all(3200 <= a < b <= 4000 for a, b, _ in expected)
+    np.testing.assert_array_equal(result[0][2][0][1], [x for _, _, x in expected])
+    assert not plan["ranges"] and plan["mark"]["id"] == part["id"]
+    def status(ident="m"):
+        result = train_tremble.eligibility.check(api, take)
+        return result[ident]["status"] if ident in result else result["status"]
+    assert status() == split + "_pending_audio"
+    assert post(action="listen", trembling="yes", mark=dict(mark, start_ms=3300)) == plan
+    post(**final)
+    assert read()["m"]["fragments"][0]["id"] == part["id"]
+    assert len(data()[0][2]) == 1 and len(data()[0][2][0][1]) == 11
+    labels = ai_page._latest(api, take)
+    assert not list(ai_page.training_parts(labels["m"], ai_page.Exclusions(labels)))
+    with monkeypatch.context() as m:
+        m.setattr(train_tremble.detector, "contour", lambda _: (np.ones(600), np.zeros(600)))
+        assert status() == split + "_pending_audio" and not data()
+    with monkeypatch.context() as m:
+        m.setattr(api, "v2_get_session_by_id", lambda tid: dict(session(tid), source="training_import"))
+        assert status() == "check_permissions_identity_registration_or_split" and not data()
+    print("proof", split, "11 positive windows, repeat 11, unvoiced 0, external 0")
+    if split == "test":
+        return
+
+    # Edited intervals, uncertainty, additional fragments and restoration cannot
+    # launder a correction. The original first listen remains immutable.
+    for reason, changes in [
+        ("changed", [dict(part, end_ms=4010)]),
+        ("uncertain", [dict(part, cause="can't tell")]),
+        ("mixed", [dict(part, id="added", start_ms=4200, end_ms=5000)]),
+        ("changed", [part]),
+    ]:
+        post(**dict(final, fragments=changes))
+        assert status() == reason and not data()
+    post(trembling="skip")
+    assert status() == "skipped" and read()["m"]["trembling"] == "skip" and not data()
+    post(**final, replaces_skip=True)
+    assert status() == "changed" and not data()
+
+    # Guided exposure survives a reopened, allegedly unassisted manual edit.
+    moment("guided", 3000, 5500)
+    clips.append(dict(clips[0], id="guided"))
+    guided = post(action="listen", moment_id="guided", trembling="yes")
+    assert guided["ranges"] and "mark" not in guided
+    assert post(action="listen", moment_id="guided", trembling="yes", mark=mark) == guided
+    forged = dict(choices={}, complete=True, assisted=False, first_mark=plan["mark"],
+                  version="independent-v1", first_at="now")
+    post(**dict(final, moment_id="guided", review=forged))
+    assert status("guided") == "guided_or_unverified" and not data()
+    accepted = dict(guided["ranges"][0], id="guided1", cause="hard_word", kind="skip", comment="")
+    post(moment_id="guided", trembling="yes", fragments=[accepted], review=dict(choices={"p1":"guided1"}, complete=True))
+    assert status("guided") == "train_pending_audio" and len(data()[0][2]) == 1
+    post(moment_id="guided", trembling="no", review=dict(choices={"p1": "reject"}, complete=True))
+    assert status("guided") == "guided_or_unverified" and not data()
+
+    moment("steady", 0, 3000)
+    clips.append(dict(id="steady", start_offset_ms=0, duration_ms=3000))
+    assert not post(action="listen", moment_id="steady", trembling="no")["ranges"]
+    post(moment_id="steady", trembling="no", review=dict(choices={}, complete=False))
+    assert read()["steady"]["trembling"] == "no" and status("steady") == "train_pending_audio"
+    steady = data()[0][2]
+    assert len(steady) == 1 and steady[0][0] == 0 and steady[0][1]
+    moment("overlap", 2999, 4300)
+    post(moment_id="overlap", trembling="skip")
+    assert status("steady") == "skip_overlap" and not data()
+    assert post(action="listen", moment_id="overlap", trembling="no")["answer"] == "no"
+    post(moment_id="overlap", trembling="no", replaces_skip=True, review=dict(choices={}, complete=False))
+    assert len(data()[0][2]) == 1
+    _withdraw(db, source["principal"], source["grant"])
+    assert not data()
+    assert status("steady") == "ineligible_or_withdrawn"
+    print("proof steady windows", len(steady[0][1]), "changed/mixed/guided/rejected/skip/withdrawn 0")
