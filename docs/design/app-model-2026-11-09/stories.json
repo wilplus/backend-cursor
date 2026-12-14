@@ -4444,11 +4444,12 @@
   ],
   "code": [
    "fe:src/components/willab/useWillabFlow.ts",
-   "fe:src/components/willab/loungeOpenAsks.ts"
+   "fe:src/lib/chatBoot.ts"
   ],
   "tests": [
    "src/components/willab/useWillabFlow.test.ts",
-   "src/components/willab/loungeOpenAsks.test.ts",
+   "src/components/willab/useWillabFlow.chatBoot.test.tsx",
+   "src/components/willab/chats/principlesOpening.test.tsx",
    "src/lib/willab/f1LoopContract.test.ts"
   ],
   "evals": []
