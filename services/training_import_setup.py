@@ -123,6 +123,8 @@ def apply_setup(database: Any, session_id: str, body: Any) -> tuple[int, dict]:
     existing = session.get("intake_context")
     ctx = existing if isinstance(existing, dict) else {}
     old_label = ctx.get("speaker_label")
+    if ctx.get("admin_speaker") and fields["speaker_label"] != old_label:
+        return 409, {"code": "SPEAKER_BOUND"}
     updated = _with_setup(ctx, fields)
     if not database.takes.set_session_intake_context(session_id, updated):
         return 500, {"code": "SERVER_ERROR"}

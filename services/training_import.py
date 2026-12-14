@@ -276,6 +276,78 @@ def _duplicate_import(database, idem: str, picked_stages: set,
     return None
 
 
+def _create_import_session(database, session_id, arc_id, user_id, topic, speaker_label,
+                           language, acted, duration_sec, idem, admin_speaker, upload_sha256):
+    """Write the session and its provenance before linking any recording."""
+    session_context: dict = {"topic": topic}
+    if admin_speaker:
+        session_context.update(admin_speaker=admin_speaker, upload_sha256=upload_sha256)
+    if speaker_label:
+        session_context["speaker_label"] = str(speaker_label).strip()
+    if idem:
+        session_context["import_key"] = idem
+    if language and str(language).strip():
+        stamp_spoken_language(session_context, language)
+    session_context.update(_acted_fields(acted))
+    # Parked so the STATUS poll can report it without re-reading the audio —
+    # duration is what separates "never decoded" from "decoded but nothing
+    # transcribed" on a zero-piece import (FE §6).
+    if duration_sec:
+        session_context["duration_sec"] = round(duration_sec, 1)
+    try:
+        database.takes.v2_create_internal_session(session_id)
+        kept = database.takes.set_session_intake_context(session_id, session_context)
+        if admin_speaker and not kept:
+            raise RuntimeError("Could not save speaker")
+        # THE MARKER IS NOT OPTIONAL — fail loudly if it doesn't land.
+        #
+        # This silently returned False for every import until 2026-07-29:
+        # v2_sessions.source carries an enum CHECK that didn't list
+        # 'training_import', so the UPDATE 23514'd, the best-effort setter
+        # swallowed it, and nobody checked. The import then "succeeded" —
+        # pieces cut, queue built — while the session kept source='interview'
+        # and was invisible to the corpus index forever. The coach could not
+        # reach their own import after a reload.
+        #
+        # An unmarked import is not a lesser import, it is a LOST one: the
+        # marker is simultaneously the index key and the isolation that keeps
+        # a many-voice corpus out of one speaker's baseline. Better to refuse
+        # the import and name the migration than to write an orphan.
+        if not database.takes.set_session_source(session_id, IMPORT_SOURCE):
+            logger.error(
+                "training_import: could not mark session %s as %s — "
+                "refusing the import rather than orphaning it",
+                session_id, IMPORT_SOURCE,
+            )
+            return None, {
+                "ok": False, "reason": "source_marker_failed",
+                "detail": "could not mark the session as a training import "
+                          "(run migrations/add_training_import_source.sql)",
+                "session_id": session_id,
+            }
+        if user_id:
+            attributed = database.takes.set_session_user_id(session_id, str(user_id))
+            if admin_speaker and not attributed:
+                raise RuntimeError("Could not save uploader")
+        database.takes.set_session_arc(session_id, arc_id, 1)
+        # The job state the FE polls (reuses the async-analysis lane the live
+        # path already has: processing → ready | failed).
+        try:
+            database.takes.set_session_analysis_state(session_id, "processing")
+        except Exception:
+            pass
+        try:
+            database.takes.set_session_presentation_duration(session_id, duration_sec)
+        except Exception:
+            pass   # duration is metadata, never a reason to lose the import
+    except Exception as e:
+        logger.error("training_import: session setup failed for %s: %s",
+                     session_id, e)
+        return None, {"ok": False, "reason": "session_failed", "detail": str(e)}
+
+    return session_context, None
+
+
 def prepare_training_import(
     *,
     audio_bytes: bytes,
@@ -291,6 +363,9 @@ def prepare_training_import(
     idempotency_key: Optional[str] = None,
     language: Optional[str] = None,
     acted: Optional[dict] = None,
+    admin_session: Optional[str] = None,
+    admin_speaker: Optional[dict] = None,
+    upload_sha256: Optional[str] = None,
 ) -> dict:
     """Everything BEFORE the expensive analysis: gate, store the audio, write
     the session + recording rows, mark the session 'processing'.
@@ -357,7 +432,7 @@ def prepare_training_import(
                            filename, e)
             return {"ok": False, "reason": "gate_error", "detail": str(e)}
 
-    session_id = str(uuid.uuid4())
+    session_id = admin_session or str(uuid.uuid4())
     recording_id = str(uuid.uuid4())
     # Its own single-take arc — see the module docstring on why imports get an
     # arc at all (every coach surface is arc-scoped).
@@ -384,65 +459,11 @@ def prepare_training_import(
 
     # 3. Session — marked training_import so it never reaches the speaker's
     #    project list OR their acoustic baseline (the load-bearing line).
-    session_context = {"topic": topic}
-    if speaker_label:
-        session_context["speaker_label"] = str(speaker_label).strip()
-    if idem:
-        session_context["import_key"] = idem
-    if language and str(language).strip():
-        stamp_spoken_language(session_context, language)
-    session_context.update(_acted_fields(acted))
-    # Parked so the STATUS poll can report it without re-reading the audio —
-    # duration is what separates "never decoded" from "decoded but nothing
-    # transcribed" on a zero-piece import (FE §6).
-    if duration_sec:
-        session_context["duration_sec"] = round(duration_sec, 1)
-    try:
-        database.takes.v2_create_internal_session(session_id)
-        database.takes.set_session_intake_context(session_id, session_context)
-        # THE MARKER IS NOT OPTIONAL — fail loudly if it doesn't land.
-        #
-        # This silently returned False for every import until 2026-07-29:
-        # v2_sessions.source carries an enum CHECK that didn't list
-        # 'training_import', so the UPDATE 23514'd, the best-effort setter
-        # swallowed it, and nobody checked. The import then "succeeded" —
-        # pieces cut, queue built — while the session kept source='interview'
-        # and was invisible to the corpus index forever. The coach could not
-        # reach their own import after a reload.
-        #
-        # An unmarked import is not a lesser import, it is a LOST one: the
-        # marker is simultaneously the index key and the isolation that keeps
-        # a many-voice corpus out of one speaker's baseline. Better to refuse
-        # the import and name the migration than to write an orphan.
-        if not database.takes.set_session_source(session_id, IMPORT_SOURCE):
-            logger.error(
-                "training_import: could not mark session %s as %s — "
-                "refusing the import rather than orphaning it",
-                session_id, IMPORT_SOURCE,
-            )
-            return {
-                "ok": False, "reason": "source_marker_failed",
-                "detail": "could not mark the session as a training import "
-                          "(run migrations/add_training_import_source.sql)",
-                "session_id": session_id,
-            }
-        if user_id:
-            database.takes.set_session_user_id(session_id, str(user_id))
-        database.takes.set_session_arc(session_id, arc_id, 1)
-        # The job state the FE polls (reuses the async-analysis lane the live
-        # path already has: processing → ready | failed).
-        try:
-            database.takes.set_session_analysis_state(session_id, "processing")
-        except Exception:
-            pass
-        try:
-            database.takes.set_session_presentation_duration(session_id, duration_sec)
-        except Exception:
-            pass   # duration is metadata, never a reason to lose the import
-    except Exception as e:
-        logger.error("training_import: session setup failed for %s: %s",
-                     filename, e)
-        return {"ok": False, "reason": "session_failed", "detail": str(e)}
+    session_context, error = _create_import_session(
+        database, session_id, arc_id, user_id, topic, speaker_label,
+        language, acted, duration_sec, idem, admin_speaker, upload_sha256)
+    if error:
+        return error
 
     # 4. Recording row with the provenance the schema always anticipated.
     from datetime import datetime, timezone
@@ -485,8 +506,12 @@ def prepare_training_import(
             logger.error("training_import: create_recording failed: %s", ce)
             return {"ok": False, "reason": "recording_failed", "detail": str(ce)}
     try:
-        database.takes.v2_set_session_recording(session_id, recording_id)
+        linked = database.takes.v2_set_session_recording(session_id, recording_id)
+        if admin_speaker and not linked:
+            raise RuntimeError("Could not link speaker to recording")
     except Exception as le:
+        if admin_speaker:
+            return {"ok": False, "reason": "recording_failed", "detail": str(le)}
         logger.warning("training_import: link recording failed: %s", le)
 
     return {

@@ -382,6 +382,8 @@ test_a_miss_while_keeping_moments_does_not_stop_the_take,
 test_the_list_counts_every_recording_in_one_read,
 test_private_evaluation_uses_the_latest_blind_label_and_original_guess,
 test_erasing_a_take_reaches_its_labels.",
+tests/test_ai_upload_speakers_postgres.py,Story,Assign a speaker before uploading a recording (N808).,"O1  A returning speaker keeps the same split after a reload and namesakes remain separate.
+O2  Invalid choices create nothing and retry is idempotent.","O1, O2 -> test_upload_speakers",Admin uploads must preserve the identity of the actual speaker.
 tests/test_an_attempt_after_the_third_saves_postgres.py,Story,"As a speaker practising, I want my 4th and 10th tries saved like my 1st, so that practice never silently stops recording.","O1  Through the app's writer (DatabaseService.
 insert_confident_voice_practice_attempt), attempts 1, 2, 3, 4 and 10
 of one practice all save.
