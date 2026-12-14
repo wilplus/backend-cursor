@@ -738,6 +738,11 @@ def test_archived_scope_retrieves_an_exactly_named_recording_or_waits_for_permis
     database = FakeDB()
     chats = [{"id": "archived-chat", "arc_id": "project-a", "title": "Board Update", "archived_at": "yesterday"},
              {"id": "other-chat", "arc_id": "project-b", "title": "Quarterly Results"}]
+    retired = {"id": "private", "legacy_place": "principles", "title": "Principles", "archived_at": "yesterday"}
+    with patch("services.own_chats.read_chats", return_value=[retired]), \
+            patch("services.speaker_insights.scoped_answer", return_value=None) as insight:
+        speaking_coach.personal_recording_scope(database, USER, "What patterns do you notice in my speaking?", [], "en")
+        assert insight.call_args.args[-1] == []
     with patch("services.own_chats.read_chats", return_value=chats):
         offer, _, scope = speaking_coach.personal_recording_scope(database, USER, "What patterns do you notice in my speaking?", [], "en")
         rows = [{"kind": "text", "role": "bot", "metadata": offer["row_metadata"]}]

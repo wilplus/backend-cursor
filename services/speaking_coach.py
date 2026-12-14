@@ -1137,7 +1137,7 @@ def _recording_choices(database, user: str, question: str, language: str, chats,
 
 def personal_recording_scope(database, user: str, question: str, rows, language: str, *, own_chat_id=None):
     """Resolve archive consent and named sources using the owned index alone."""
-    from services.own_chats import read_chats
+    from services.own_chats import read_chats, retired_section
     from services.speaker_insights import asks_for_insights
 
     text = normalize(question)
@@ -1150,7 +1150,8 @@ def personal_recording_scope(database, user: str, question: str, rows, language:
         r"\b(?:take|recording|presentation|nagranie|proba|prezentacja)\b", text,
     )):
         return None, question, frozenset()
-    chats = [chat for chat in read_chats(database, user) if not chat.get("deletion_requested_at")]
+    chats = [chat for chat in read_chats(database, user)
+             if not chat.get("deletion_requested_at") and not retired_section(chat)]
     if isinstance(pending, str) and text in _LOCAL_SCOPE:
         current = [chat for chat in chats if chat.get("id") == own_chat_id]
         return _scoped_insight(database, user, pending, language, current)

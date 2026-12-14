@@ -499,30 +499,6 @@ SPEC_CEO_INTELLIGENCE = LLMSpec(
 the model has no route to code, runtime data, deployment, or official status."""
 
 
-SPEC_SUNDAY_NOTE = LLMSpec(
-    model=STRONG_MODEL,
-    # Close to what the week shows; a little room for the reflection.
-    temperature=0.3,
-    max_tokens=900,
-    response_format={"type": "json_object"},
-)
-"""The Sunday note (Will learning plan step 2, founder 2026-10-20): one case
-in the founder's form from the week's notes, Takes and chat. Founder only;
-read in the Lounge (services.sunday_note)."""
-
-
-SPEC_LIFE_GOAL_DRAFT = LLMSpec(
-    model=STRONG_MODEL,
-    # Their own words in one sentence; no room to invent.
-    temperature=0.2,
-    max_tokens=300,
-    response_format={"type": "json_object"},
-)
-"""Life goals (Will learning plan step 3, N172): one goal drafted from the
-founder's own answers in the lens, with the words it came from. Founder only
-(services.life_goals)."""
-
-
 SPEC_IN_CONTROL = LLMSpec(
     model=STRONG_MODEL,
     # Will's answer to a worry: two or three short lines from its guide.
@@ -679,18 +655,6 @@ SPEC_VERBAL_READ = LLMSpec(
 the Take's set-up and the speaker's own notes, a weight per flagged moment,
 and one short line for the Clearer version (services.verbal_read). Never
 shown; it only weighs the walk's pick."""
-
-SPEC_LIFE_GOAL_ASK = LLMSpec(
-    model=CHEAP_MODEL,
-    # Detection only: a life goal asked for, or not.
-    temperature=0.0,
-    max_tokens=120,
-    response_format={"type": "json_object"},
-)
-"""Life goals (N172 M2): does a chat message ask to add or see a life goal
-(never the talk's goal)? Runs only after a keyword pre-gate, founder only
-(services.life_goals)."""
-
 
 SPEC_QUESTION_KIND = LLMSpec(
     model=CHEAP_MODEL,

@@ -83,15 +83,10 @@ WRITERS: dict[str, list[tuple[dict, str]]] = {
     "services/goal_history.py": [
         ({"role": "bot", "kind": "text", "metadata": {"card": "goal_change", "speaker": "S1"}}, SPEAKING)],
     "services/in_control.py": [({"role": "bot", "kind": "text", "metadata": {"in_control": "x"}},PRINCIPLES)],
-    "services/life_goals.py": [
-        ({"role": "bot", "kind": "text", "metadata": {"offer": "life_goals"}},PRINCIPLES),
-        ({"role": "bot", "kind": "text", "metadata": {"life_goal_quarter": "g"}},PRINCIPLES)],
     "services/sales_framing.py": [
         ({"role": "bot", "kind": "text", "metadata": {"offer": "sales_step", "sales_note": "n"}},PRINCIPLES)],
     "services/strengths.py": [
         ({"role": "bot", "kind": "text", "metadata": {"offer": "strengths", "strength_id": "s"}}, SPEAKING)],
-    "services/sunday_note.py": [
-        ({"role": "bot", "kind": "text", "metadata": {"offer": "sunday_note", "sunday_note_id": "n"}}, SPEAKING)],
     "services/voice_notebook.py": [({"role": "bot", "kind": "text", "metadata": {"offer": "voice_notebook"}},PRINCIPLES)],
     "services/your_why.py": [({"role": "bot", "kind": "text", "metadata": {"offer": "your_why"}},PRINCIPLES)],
     "services/take_error_match.py": [  # the moment that fits a named error

@@ -122,10 +122,10 @@ def _day_label(on: date) -> str:
 
 def _today(database: Any, user_id: str, now: Optional[datetime] = None) -> date:
     """Today in the person's time zone (the notebook keeps it), else UTC."""
-    from services.sunday_note import _zone
+    from services.utils import zone
     now = now or datetime.now(timezone.utc)
     zone_name = (database.get_voice_notebook_consent(str(user_id)) or {}).get("time_zone")
-    return now.astimezone(_zone(zone_name)).date()
+    return now.astimezone(zone(zone_name)).date()
 
 
 def _lines(row: dict) -> dict:
@@ -160,7 +160,7 @@ def today(database: Any, user_id: str, now: Optional[datetime] = None) -> list[d
     row = life_store.get_why(str(user_id))
     at = thread_stamp(database, user_id)
     if not _is_set(row):
-        if not life_store.list_goals(str(user_id)):
+        if not life_store.has_active_goal(str(user_id)):
             return []
         asked, answer, open_ = _asks_so_far(database, user_id)
         if asked >= _MAX_ASKS or answer == "start" or open_ or (asked and answer != "not_now"):

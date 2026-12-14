@@ -294,7 +294,7 @@ class ChatTurnPersistsTests(ChatRouteHarness):
     def test_a_post_persist_follow_on_failure_replays_the_same_success(self):
         turn_id = str(uuid.uuid4())
 
-        def finalizing_sunday_note(*_args, finalize=None, **_kwargs):
+        def finalizing_voice_note(*_args, finalize=None, **_kwargs):
             return finalize({
                 "answer": self.model_answer,
                 "bubbles": [self.model_answer],
@@ -302,13 +302,13 @@ class ChatTurnPersistsTests(ChatRouteHarness):
                 "suggested_action": None,
                 "suggested_actions": None,
                 "app_action": None,
-                "sunday_case": {"id": "case-1"},
-            }, "sunday_note")
+                "row_metadata": {"voice_note": "note-1"},
+            }, "voice_notebook")
 
         with (
-            patch("routes.v2.coaching.answer_chat", finalizing_sunday_note),
-            patch("services.sunday_note.after_head",
-                  side_effect=RuntimeError("post-save action failed")) as after_head,
+            patch("routes.v2.coaching.answer_chat", finalizing_voice_note),
+            patch("services.voice_notebook.follow_ups",
+                  side_effect=RuntimeError("post-save action failed")) as after_note,
         ):
             first = self.post({
                 "question": "What should I change?", "persist": True,
@@ -328,7 +328,7 @@ class ChatTurnPersistsTests(ChatRouteHarness):
         self.assertEqual(retry["failure"], first["failure"])
         self.assertEqual(len(self.rows), 1)
         self.assertEqual(len(self.charges), 1)
-        after_head.assert_called_once()
+        after_note.assert_called_once()
 
     def test_an_optimistic_row_keeps_its_words_and_metadata_until_its_owner_claims_it(self):
         turn_id = str(uuid.uuid4())

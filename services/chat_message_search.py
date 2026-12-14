@@ -58,7 +58,8 @@ class _Reader:
         from services import chat_structure
         from services.project_deletion import ProjectDeletionService
 
-        own = [c for c in self.own if not c.get("archived_at") and not c.get("deletion_requested_at")]
+        own = [c for c in self.own if not c.get("archived_at")
+               and not c.get("deletion_requested_at") and not own_chats.retired_section(c)]
         arcs = {str(c["arc_id"]) for c in own if c.get("arc_id")}
         unavailable = set()
         if arcs:

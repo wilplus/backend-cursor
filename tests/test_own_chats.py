@@ -13,7 +13,12 @@ OUTCOME
       makes it the chat used last; a chat that is not theirs names none.
   O4  A page of messages says, row by row, the chat each belongs to; with no
       own chats yet it is left as it was.
-PROVES   O1 -> test_a_message_belongs_to_its_chat_and_older_ones_find_theirs
+  O5  The retired section neither opens nor receives automatic replies.
+      Other conversations, including renamed and project chats, remain.
+      Existing records retain their original private chat IDs.
+PROVES   O5 -> test_retired_section_keeps_history_without_opening_a_new_chat
+               test_retired_cards_stay_in_records_and_out_of_model_history
+         O1 -> test_a_message_belongs_to_its_chat_and_older_ones_find_theirs
          O2 -> test_will_s_unprompted_message_goes_to_the_chat_used_last
          O3 -> test_a_turn_names_only_the_speaker_s_own_chat
          O4 -> test_a_page_says_each_row_s_chat
@@ -37,6 +42,105 @@ def _row(role="user", kind="text", **meta):
 
 
 class OwnChats(unittest.TestCase):
+    def test_retired_section_keeps_history_without_opening_a_new_chat(self):
+        from flask import Flask
+
+        import auth
+        from routes.v2 import register_domains
+        from routes.v2.blueprint import v2_bp
+        from services.db import db
+
+        register_domains()
+        app = Flask(__name__)
+        app.register_blueprint(v2_bp, url_prefix="/v2")
+        client = app.test_client()
+        hidden = {**PRINCIPLES, "title": "Principles"}
+        other = {**NEW, "title": "Principles"}
+        headers = {"Authorization": "Bearer t"}
+        chats = [hidden, other, COACH]
+        with mock.patch.object(auth, "verify_supabase_token", lambda _t: {"sub": "u1"}), \
+                mock.patch.object(own_chats, "_projects", return_value=[]), \
+                mock.patch.object(own_chats, "_read", return_value=chats), \
+                mock.patch.object(own_chats, "_insert", return_value=None) as insert, \
+                mock.patch.object(db, "get_lounge_messages_page", return_value=[_row(offer="life_goals")]):
+            def owner_list():
+                result = client.get("/v2/user/own-chats", headers=headers)
+                self.assertEqual(result.status_code, 200)
+                return result.get_json()
+
+            def visible():
+                return [row["id"] for row in owner_list()["chats"]]
+
+            self.assertEqual(client.get("/v2/user/own-chats").status_code, 401)
+            self.assertEqual(visible(), ["chat-new", "chat-coach"])
+            old_send = {"place": "principles", "question": "Can I write here?", "persist": True}
+            with mock.patch("routes.v2.coaching.claim_chat_turn") as claim, \
+                    mock.patch("routes.v2.coaching.answer_chat") as answer:
+                self.assertEqual(client.post("/v2/chat/query", headers=headers, json=old_send).status_code, 404)
+                self.assertEqual(client.post("/v2/chat/query", headers=headers, data=old_send,
+                                             content_type="multipart/form-data").status_code, 404)
+                chats.remove(hidden)
+                self.assertEqual(client.post("/v2/chat/query", headers=headers, json=old_send).status_code, 404)
+                chats.insert(0, hidden)
+                claim.assert_not_called()
+                answer.assert_not_called()
+            original = owner_list()["retired"]
+            self.assertEqual([r["id"] for r in original], [hidden["id"]])
+            self.assertFalse(original[0]["archived"])
+            self.assertFalse(original[0]["deletion_requested"])
+            hidden.update(archived_at="then", deletion_requested_at="now")
+            self.assertIn(hidden["id"], visible())  # older clients' archive
+            self.assertTrue(owner_list()["retired"][0]["deletion_requested"])
+            hidden.update(deletion_requested_at=None, archived_at=None)
+            self.assertEqual(owner_list()["retired"], original)
+            self.assertNotIn(hidden["id"], visible())
+            self.assertEqual(own_chats.chat_of_row(_row(offer="life_goals"), chats), hidden["id"])
+            from routes.v2.coaching import _own_chat_scope
+
+            hidden["title"] = "My book"
+            self.assertEqual(_own_chat_scope(old_send, "u1", touch=False), {"chat_id": hidden["id"]})
+            self.assertIn(hidden["id"], visible())
+            self.assertEqual(owner_list()["retired"], [])
+            hidden.update(title="Principles", arc_id="project")
+            self.assertEqual(_own_chat_scope(old_send, "u1", touch=False), {"chat_id": hidden["id"]})
+            self.assertIn(hidden["id"], visible())
+            chats.clear()
+            visible()
+            self.assertEqual([call.args[1]["legacy_place"] for call in insert.call_args_list], ["speaking"])
+
+        # The next automatic message belongs to the last usable chat.
+        with mock.patch.object(own_chats, "_rows", return_value=[PRINCIPLES, COACH]):
+            self.assertEqual(own_chats.last_used(mock.MagicMock(), "u1"), "chat-coach")
+
+    def test_retired_cards_stay_in_records_and_out_of_model_history(self):
+        from services import chat_practice, chat_query, project_chat
+
+        marks = [{"life_goal": {"id": "p"}}, {"sunday_note_id": "s"},
+                 {"intent": "life_panel"}, {"offer": "life_goals_quarter"}]
+        private = [{**_row(role="bot", **meta), "body": "private"} for meta in marks]
+        regular = {**_row(role="bot", place="speaking"), "body": "ordinary"}
+        database = mock.MagicMock()
+        database.get_lounge_messages_page.return_value = [
+            regular, _row(chat_id="chat-principles"), _row(place="principles"), *private]
+        expected = [{"role": "assistant", "content": "ordinary"}]
+        self.assertEqual(chat_query.thread_history(database, "u1", "next?"), expected)
+        screen = [{"role": "assistant", "content": "private", "meta": meta} for meta in marks]
+        self.assertEqual(chat_query.screen_history([*screen, *expected]), expected)
+        database.get_lounge_messages_page.return_value = private
+        self.assertEqual(chat_query._conversation_history(
+            database, "u1", "next?", [*screen, *expected], None, None, False), expected)
+        project = [{**row, "metadata": {**row["metadata"], "project_chat": True}}
+                   for row in [regular, *private]]
+        self.assertEqual(project_chat._project_history(project), expected)
+
+        for row in [regular, *private]:
+            row["metadata"].update(chat_id="chat-new", place="speaking")
+        database.get_lounge_messages_page.return_value = [regular, *private]
+        with mock.patch.object(own_chats, "read_chats", return_value=CHATS):
+            self.assertEqual(chat_query.thread_history(database, "u1", "next?", own_chat_id="chat-new"), expected)
+            self.assertEqual(chat_practice.speaking_rows(database, "u1", own_chat_id="chat-new"), [regular])
+        self.assertTrue(all(row["body"] == "private" for row in private))
+
     def test_a_message_belongs_to_its_chat_and_older_ones_find_theirs(self):
         of = lambda row, takes=None: own_chats.chat_of_row(row, CHATS, takes)  # noqa: E731
         self.assertEqual(of(_row(chat_id="chat-new")), "chat-new")
@@ -68,11 +172,13 @@ class OwnChats(unittest.TestCase):
 
         touched = []
         owned = {("user-1", "chat-new"): NEW, ("user-1", "archived"): {"id": "archived", "archived_at": "now"}}
+        owned["user-1", "retired"] = PRINCIPLES
         with mock.patch.object(own_chats, "owned", lambda _db, user, chat: owned.get((user, chat))), \
                 mock.patch.object(own_chats, "touch", lambda _db, user, chat: touched.append(chat)):
             self.assertEqual(coaching._own_chat_scope({"own_chat": "chat-new"}, "user-1"), {"chat_id": "chat-new"})
             self.assertEqual(coaching._own_chat_scope({"own_chat": "chat-other"}, "user-1"), {})
             self.assertEqual(coaching._own_chat_scope({"own_chat": "archived"}, "user-1"), {})
+            self.assertEqual(coaching._own_chat_scope({"own_chat": "retired"}, "user-1"), {})
             self.assertEqual(coaching._own_chat_scope({"own_chat": None}, "user-1"), {})
         self.assertEqual(touched, ["chat-new"])
         self.assertEqual(coaching._with_own_chat({"arc_id": "arc-1"}, {"chat_id": "c"}),

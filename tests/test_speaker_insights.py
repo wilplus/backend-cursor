@@ -25,6 +25,8 @@ class _Db:
     def __init__(self):
         self.rows = [  # newest first, as the page returns them
             {"role": "user", "kind": "text", "body": "I always rush the ending."},
+            {"role": "user", "kind": "text", "body": "Private Sunday reply.", "metadata": {"sunday_step": "case"}},
+            {"role": "user", "kind": "text", "body": "Private goal.", "metadata": {"life_goal": {"id": "g"}}},
             {"role": "bot", "kind": "walk_step", "body": "Hidden Take praise.",
              "metadata": {"step": "praise", "take_session_id": "take-out"}},
             {"role": "bot", "kind": "walk_step", "body": "Your opening question pulled people in.",
@@ -63,6 +65,8 @@ class SpeakerInsights(unittest.TestCase):
         self.assertIn("Your opening question pulled people in.", system)
         self.assertIn("I always rush the ending.", system)
         self.assertNotIn("Hidden Take praise.", system)
+        self.assertNotIn("Private Sunday reply.", system)
+        self.assertNotIn("Private goal.", system)
         self.assertEqual(self.calls[0]["surface"], "speaker_insights")
 
     def test_other_questions_are_not_claimed(self):

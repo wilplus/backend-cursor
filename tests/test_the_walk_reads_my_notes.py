@@ -149,10 +149,9 @@ def _fresh_process(monkeypatch):
 @pytest.fixture
 def mine(monkeypatch):
     """The walk's ring row and my notebook reach me; nothing else does."""
-    from services import life_chat, rings
+    from services import rings
     monkeypatch.setattr(rings, "feature_is_on_for_user", lambda feature, user, database=None:
                         feature in (rings.WALK_INNER_CONTEXT, "voice_notebook"))
-    monkeypatch.setattr(life_chat, "is_enabled", lambda: False)
 
 
 def _model(monkeypatch, read_answer, rewrite=_CLEARER):

@@ -5,9 +5,8 @@ prototype https://claude.ai/artifact/1hfLf8mCif8pgC1X1Z6caJ, scenes 1 to 5).
   * Under a # note's "Noted.", one read of the note (``after_note``):
       - a kept strength at work in it: "That's your 💪 {strength} again." once,
         and the note is kept under that strength (N3);
-      - else, a positive trait that shows in this note and on another day (a
-        note, or the life goals answer "What fits your nature and
-        strengths?"): "We spotted a strength!" and what the notes show, once,
+      - else, a positive trait that shows in notes on two different days:
+        "We spotted a strength!" and what the notes show, once,
         with Not now | Look (the offer ``strengths``, N2). Look opens the
         lens (the frontend's): the notes quoted with their dates, "Will
         suggests a strength:", Accept, Edit or Not now (``decide``). Never
@@ -61,8 +60,7 @@ _MONTHS = ("January", "February", "March", "April", "May", "June", "July",
            "August", "September", "October", "November", "December")
 
 _READ = """One person keeps short private notes (# notes). You get their
-newest note, their other notes with their dates, numbered, possibly their own
-answer to "What fits your nature and strengths?" as number 0, the strengths
+newest note, their other notes with their dates, numbered, the strengths
 they already keep, numbered as K1, K2, ..., and strengths they already said
 "not now" to. Today's date is given.
 
@@ -70,11 +68,11 @@ Answer three things about the NEWEST note only:
 1. kept: the K number of a kept strength clearly at work in the newest note,
    or null.
 2. suggest: only when kept is null. A positive trait of theirs that shows in
-   the newest note AND in at least one other numbered note on a different day
-   (or answer 0). Not one they keep or said not now to. Never invent: when it
-   does not clearly show twice, null. Else {"title": "<two to five words,
+   the newest note AND in at least one other numbered note on a different day.
+   Not one they keep or said not now to. Never invent: when it does not
+   clearly show twice, null. Else {"title": "<two to five words,
    plain, no emoji>", "sentence": "<one short sentence to them as you, what
-   the notes show, no numbers>", "others": [<the other note numbers or 0>]}.
+   the notes show, no numbers>", "others": [<the other note numbers>]}.
 3. talk_on: the date (YYYY-MM-DD) of a talk, pitch or presentation the newest
    note names, worked out from today's date, or null.
 
@@ -131,9 +129,9 @@ def _today(database: Any, user_id: str, now: Optional[datetime] = None) -> date:
 
 
 def _local_day(zone_name: Any, now: Optional[datetime] = None) -> date:
-    from services.sunday_note import _zone
+    from services.utils import zone
     now = now or datetime.now(timezone.utc)
-    return now.astimezone(_zone(zone_name)).date()
+    return now.astimezone(zone(zone_name)).date()
 
 
 def _model(user: str, user_id: str) -> dict:
@@ -143,17 +141,6 @@ def _model(user: str, user_id: str) -> dict:
                            surface=_SURFACE, user_id=str(user_id))
     parsed = getattr(result, "parsed", None) if result else None
     return parsed if isinstance(parsed, dict) else {}
-
-
-def _goals_answer(user_id: str) -> Optional[dict]:
-    """Their own answer to "What fits your nature and strengths?" (M4), with
-    the day the goal was set: it counts as one note (N2)."""
-    from services import life_store
-    for goal in life_store.list_goals(str(user_id)):
-        said = _clip(((goal.get("ladder") or {}).get("answers") or {}).get("nature"))
-        if said:
-            return {"body": said, "on": _day(goal.get("created_at"))}
-    return None
 
 
 def after_note(database: Any, user_id: str) -> list[dict]:
@@ -174,12 +161,9 @@ def after_note(database: Any, user_id: str) -> list[dict]:
     strengths = life_store.list_strengths(str(user_id))
     kept = [s for s in strengths if s.get("status") == "kept"]
     declined = [s["title"] for s in strengths if s.get("status") in ("not_now", "suggested")]
-    answer = _goals_answer(user_id)
     lines = [f"TODAY: {_today(database, user_id).isoformat()}",
              f"NEWEST NOTE ({_day(newest.get('created_at'))}): {text}"]
     lines += [f"{i + 1}. ({_day(n.get('created_at'))}) {_text(n)}" for i, n in enumerate(others)]
-    if answer:
-        lines.append(f"0. ({answer['on']}) {answer['body']}")
     lines += [f"K{i + 1}. {s['title']}" for i, s in enumerate(kept)]
     if declined:
         lines.append("NOT NOW: " + "; ".join(declined))
@@ -190,7 +174,7 @@ def after_note(database: Any, user_id: str) -> list[dict]:
         return again
     if any(s.get("status") == "suggested" for s in strengths):
         return []  # one suggestion open at a time
-    return _suggest(database, user_id, parsed.get("suggest"), newest, text, others, answer, kept)
+    return _suggest(database, user_id, parsed.get("suggest"), newest, text, others, kept)
 
 
 def _keep_talk(user_id: str, raw: Any, note: dict) -> None:
@@ -226,7 +210,7 @@ def _again(database: Any, user_id: str, k: Any, kept: list[dict], note: dict,
 
 
 def _suggest(database: Any, user_id: str, raw: Any, newest: dict, text: str,
-             others: list[dict], answer: Optional[dict], kept: list[dict]) -> list[dict]:
+             others: list[dict], kept: list[dict]) -> list[dict]:
     """N2: a trait on two different days, never one note alone, never one
     already kept."""
     from services import life_store
@@ -240,10 +224,7 @@ def _suggest(database: Any, user_id: str, raw: Any, newest: dict, text: str,
     picked = [i for i in raw.get("others") or [] if isinstance(i, int) and not isinstance(i, bool)]
     sources: list[dict] = []
     for i in dict.fromkeys(picked):
-        if i == 0 and answer:
-            sources.append({"note_id": None, "source": "goals_answer", "body": answer["body"],
-                            "noted_on": answer["on"]})
-        elif 1 <= i <= len(others):
+        if 1 <= i <= len(others):
             n = others[i - 1]
             sources.append({"note_id": str(n["id"]), "source": "note", "body": _text(n),
                             "noted_on": _day(n.get("created_at"))})

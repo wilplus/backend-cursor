@@ -13,7 +13,7 @@ from typing import Any, Optional
 
 PRODUCT_ACTION_METADATA_KEY = "product_action"
 PRODUCT_ACTION_SCHEMA_VERSION = 1
-SUPPORTED_PRODUCT_IDS = frozenset(("voice_album", "life_panel"))
+SUPPORTED_PRODUCT_IDS = frozenset({"voice_album"})
 
 
 def build_open_product_action(

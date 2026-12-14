@@ -43,7 +43,13 @@ def _shape(chat: dict) -> dict:
 def v2_own_chats_list():
     from services import own_chats
     try:
-        return jsonify({"chats": [_shape(c) for c in own_chats.list_chats(db, request.user_id)]}), 200
+        chats = own_chats.list_chats(db, request.user_id)
+        # Settings manages every saved record. Older clients also need
+        # their archived rows in the original list for deletion requests.
+        return jsonify({
+            "chats": [_shape(c) for c in chats if c.get("archived_at") or not own_chats.retired_section(c)],
+            "retired": [_shape(c) for c in chats if own_chats.retired_section(c)],
+        }), 200
     except Exception as error:  # noqa: BLE001
         logger.error("own-chats list failed: %s", error, exc_info=True)
         sentry_sdk.capture_exception(error)

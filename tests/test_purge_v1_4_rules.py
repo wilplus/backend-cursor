@@ -15,11 +15,14 @@ OUTCOME
       (only my rows; in a project purge only that project's) and the job is
       kept under the job-evidence rule.
   O4  A rule withdrawn after the freeze deletes nothing.
+  O5  Retired panel records remain private. Export returns only my records.
+      Deleting a project leaves them alone. Account erasure removes only mine.
 PROVES   O1 -> test_every_ruled_dependency_names_a_signed_rule_and_the_schedule
          O2 -> test_until_the_rule_is_active_nothing_changes
          O3 -> test_with_the_rules_active_records_go_and_jobs_stay
                test_with_its_rule_a_project_record_goes_with_the_project
          O4 -> test_a_rule_withdrawn_after_the_freeze_deletes_nothing
+         O5 -> test_retired_panel_history_stays_owner_scoped
 WHY      Founder 2026-10-05, decisions log N48.4 Q15 A.
 
 Python orchestrator only, over the in-memory `PurgeDb` of
@@ -136,3 +139,31 @@ def test_a_rule_withdrawn_after_the_freeze_deletes_nothing():
     target = database.target("moment_unlocks_review")
     assert (target["state"], target["last_error_code"]) == (
         "failed", "RETENTION_RULE_INACTIVE")
+
+
+def test_retired_panel_history_stays_owner_scoped(monkeypatch):
+    from services import life_engine, life_import, life_store
+
+    history = ("life_items", "life_goals", "life_goal_versions", "life_consent")
+    tables = (*history, "life_setup_documents", "life_user_copy", "sunday_notes")
+    mine = {"id": "mine", "user_id": "user-1"}
+    theirs = {"id": "theirs", "user_id": "user-2"}
+    rows = {name: [mine, theirs] for name in tables}
+    records = {**rows, "data_retention_rules": [RULE_P]}
+    database = PurgeDb(records)
+    monkeypatch.setattr(life_store, "db", database)
+    monkeypatch.setattr("services.db.db", database)
+
+    archive = life_store.export_all("user-1")
+    for name in history:
+        assert archive["tables"][name] == [mine]
+    assert life_import.export_setup_documents("user-1") == [mine]
+    assert life_engine.export_user_copy("user-1") == [mine]
+    assert all(database.tables[name] == [mine, theirs] for name in tables)
+
+    project = PurgeDb(records, kind="project_deletion")
+    erase(project, ProjectPurgeOrchestrator)
+    assert all(project.tables[name] == [mine, theirs] for name in tables)
+    erase(database)
+    for name in tables:
+        assert database.tables[name] == [theirs], name

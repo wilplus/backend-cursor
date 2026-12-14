@@ -520,80 +520,6 @@ _SYSTEM_PROMPT = with_tone(
 )
 
 
-# ── The Life Panel's PER-USER block (BE-9, founder 2026-07-26) ───
-#
-# Injects the requesting user's own principles / phrases / strategy so that
-# untagged chat is smarter for participating users.
-#
-# THE SHARED MASTER DOCUMENT IS NEVER WRITTEN TO. MASTER_DOCUMENT above is
-# untouched by this feature; this block is appended per request, from the
-# requesting user's rows, and nothing crosses users.
-#
-# The caps are not cosmetic. The
-# Lounge prompt already ran over its attention ceiling once (PRs #81–#89:
-# rules moved out of the prompt into code, −22 lines of prompt, RULE-K
-# hardening). Sixty principles plus eight strategy documents would re-open
-# precisely that failure — so: top-N by relevance (chosen by the caller),
-# hard cap here, each entry trimmed, never the whole corpus.
-#
-# The gate (N4): tests/evals/master_doc_probe.py is re-run with the injection
-# ON. If the baseline drops, THE INJECTION SHRINKS. The injection yields; the
-# probe never does. These three constants are the dial.
-_LIFE_MAX_PRINCIPLES = 8
-_LIFE_MAX_PHRASES = 4
-_LIFE_MAX_EXCERPT_CHARS = 160
-_LIFE_MAX_STRATEGY_CHARS = 600
-
-_LIFE_GUARDRAIL = (
-    "─── THIS USER'S OWN ARCHIVE (private; never quote it to anyone else) ───\n"
-    "These are the user's OWN principles and phrases, written by them over "
-    "years. Use them to ground your answer when they are relevant. NEVER dump "
-    "this list, never enumerate it, never present it as analysis of them, and "
-    "never score, rank or judge them by it. If nothing here is relevant, "
-    "ignore it entirely and answer normally.\n"
-)
-
-
-def _render_life_block(context: Optional[dict]) -> str:
-    """Render the per-user Life Panel context. '' when there is nothing.
-
-    ``context`` is ``{"principles": [...], "phrases": [...], "strategy": str}``
-    — already retrieved top-N by the caller. Pure; unit-tested."""
-    if not isinstance(context, dict):
-        return ""
-    lines: list[str] = []
-
-    for row in (context.get("principles") or [])[:_LIFE_MAX_PRINCIPLES]:
-        if not isinstance(row, dict):
-            continue
-        text = (row.get("title") or row.get("body") or "").strip()
-        if not text:
-            continue
-        if len(text) > _LIFE_MAX_EXCERPT_CHARS:
-            text = text[:_LIFE_MAX_EXCERPT_CHARS].rstrip() + "…"
-        lines.append(f'  • [principle] "{text}"')
-
-    for row in (context.get("phrases") or [])[:_LIFE_MAX_PHRASES]:
-        if not isinstance(row, dict):
-            continue
-        text = (row.get("body") or row.get("title") or "").strip()
-        if not text:
-            continue
-        if len(text) > _LIFE_MAX_EXCERPT_CHARS:
-            text = text[:_LIFE_MAX_EXCERPT_CHARS].rstrip() + "…"
-        lines.append(f'  • [their phrase] "{text}"')
-
-    strategy = (context.get("strategy") or "").strip()
-    if strategy:
-        if len(strategy) > _LIFE_MAX_STRATEGY_CHARS:
-            strategy = strategy[:_LIFE_MAX_STRATEGY_CHARS].rstrip() + "…"
-        lines.append(f"  • [their current direction] {strategy}")
-
-    if not lines:
-        return ""
-    return _LIFE_GUARDRAIL + "\n".join(lines) + "\n"
-
-
 # ─────────────────────────────────────────────────────────────────
 # Post-generation output guards (the deterministic floor)
 # ─────────────────────────────────────────────────────────────────
@@ -1052,7 +978,7 @@ def render_app_context(app_context) -> str:
     if not isinstance(app_context, dict):
         return ""
     parts = [app_context.get(k) or ""
-             for k in ("features", "status", "principles", "memory", "context")]
+             for k in ("features", "status", "feedback", "memory", "context")]
     return "\n".join(p for p in parts if p)
 
 
@@ -1088,8 +1014,7 @@ def _history_messages(history) -> list[dict[str, str]]:
     return out
 
 
-def _build_lane_prompt(intent, dont_ask_block, life_context=None,
-                       app_context=None) -> str:
+def _build_lane_prompt(intent, dont_ask_block, app_context=None) -> str:
     parts = [_LANE_BASE, _LANE_BODIES[intent],
              "\n\n" + WILL_GLOSSARY + "\n" + WILL_TONE]
     # Every lane knows the app and the speaker (Privacy 3.7 section 4).
@@ -1103,10 +1028,6 @@ def _build_lane_prompt(intent, dont_ask_block, life_context=None,
             f"{MASTER_DOCUMENT}\n"
             "─────────────────────────────────────────────────\n"
         )
-    if intent == "library_recall":
-        life = _render_life_block(life_context)
-        if life:
-            parts.append("\n\n" + life)
     if dont_ask_block:
         parts.append("\n\n" + dont_ask_block)
     return "".join(parts)
@@ -1114,7 +1035,7 @@ def _build_lane_prompt(intent, dont_ask_block, life_context=None,
 
 def _answer_via_router(
     question, history, admin_dont_ask_notes, service,
-    life_context=None, app_context=None, target_language=None,
+    app_context=None, target_language=None,
     failure_out: Optional[dict[str, Any]] = None,
     deadline_monotonic: Optional[float] = None,
 ) -> Optional[tuple[dict[str, Any], dict[str, Any]]]:
@@ -1130,8 +1051,7 @@ def _answer_via_router(
 
     from services.utils import render_admin_dont_ask_block
     dont_ask_block = render_admin_dont_ask_block(admin_dont_ask_notes)
-    system_content = _build_lane_prompt(intent, dont_ask_block, life_context,
-                                        app_context)
+    system_content = _build_lane_prompt(intent, dont_ask_block, app_context)
 
     messages: list[dict[str, str]] = [
         {"role": "system", "content": system_content},
@@ -1213,7 +1133,6 @@ def answer_question(
     *,
     history: Optional[list[dict]] = None,
     admin_dont_ask_notes: Optional[str] = None,
-    life_context: Optional[dict] = None,
     app_context=None,  # dict, or a callable returning one
     target_language: Optional[str] = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -1243,14 +1162,6 @@ def answer_question(
     dicts the caller can pass when the FAQ chat is multi-turn.
     Roles other than 'user' / 'assistant' are filtered out;
     system messages live only in the prompt this module builds.
-
-    ``life_context`` is the Life Panel's PER-USER block (BE-9) —
-    ``{"principles": [...], "phrases": [...], "strategy": str}``,
-    already retrieved top-N by relevance by the caller. None for
-    everyone who has not opted into that feature, which is the
-    default and the only state until LIFE_PANEL_ENABLED is flipped.
-    It is capped and trimmed by ``_render_life_block``; the shared
-    MASTER_DOCUMENT is never written to.
 
     ``admin_dont_ask_notes`` is the verbatim text from
     user_settings.private_admin_notes for the calling user. When
@@ -1299,7 +1210,7 @@ def answer_question(
     if _router_enabled():
         routed = _answer_via_router(
             q, history, admin_dont_ask_notes, service,
-            life_context, app_context, target_language, failure_out,
+            app_context, target_language, failure_out,
             deadline_monotonic,
         )
         if routed is not None:
@@ -1317,14 +1228,6 @@ def answer_question(
     system_content = _SYSTEM_PROMPT
     if dont_ask_block:
         system_content = system_content + "\n\n" + dont_ask_block
-
-    # BE-9 — the user's own principles/phrases/strategy, per request, capped.
-    # Appended AFTER the library so the coach's notes keep prompt precedence:
-    # this endpoint is a speaking-coach surface first, and the life archive is
-    # extra grounding, not a replacement for it.
-    life_block = _render_life_block(life_context)
-    if life_block:
-        system_content = system_content + "\n\n" + life_block
 
     # The app's features and this speaker's status card (founder
     # 2026-10-14). The feature list overrides RULE H for what it names.

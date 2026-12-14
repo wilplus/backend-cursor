@@ -40,7 +40,6 @@ CHAT_CALLS_ALLOWED = {
     "services/llm.py": 1,
     "services/ceo_work_items.py": 1,
     "services/dev_tasks.py": 2,
-    "services/life_engine.py": 1,
 }
 
 

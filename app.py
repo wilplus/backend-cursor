@@ -141,11 +141,6 @@ app.register_blueprint(journal_bp)
 # 404, so the FE has one probe that tells "pricing is off" apart from "the
 # backend is broken". Read-only — nothing here charges. Full paths baked in.
 app.register_blueprint(tokens_bp)
-# The Life Panel: /v2/life/* behind LIFE_PANEL_ENABLED (default 0). With the
-# flag off every route 404s, so registering the blueprint changes nothing
-# observable until the flag is flipped. Full paths baked in — v2_routes.py is
-# untouched by this feature apart from the guarded chat-router hook.
-# Opt-in life reminders cron webhook (X-Internal-Secret: LIFE_REMINDER_SECRET).
 # Deletions that complete by themselves after seven days (0422, N48.4 Q14 A,
 # Q17 A): X-Internal-Secret DELETION_COMPLETION_SECRET; dead without it.
 app.register_blueprint(deletion_completion_webhook_bp)

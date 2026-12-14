@@ -6,10 +6,7 @@ docs/flows/feedback-walk-and-chat.md H1 and docs/flows/principles.md).
 ``gather`` reads, for one person, only what they noted themselves, each only
 where its own ring row and consent already reach them:
 
-  * their principles, with the Life Panel's yes (``LIFE_PANEL_ENABLED`` and
-    its consent, services/life_chat.py);
   * their kept strengths (ring ``strengths``, status ``kept``);
-  * their life goals (ring ``life_goals``);
   * Your why (ring ``your_why``);
   * their # notes from the last 60 days, read as the walk's quotes read
     them (``voice_notebook.recent_notes``, N268), with the notebook's yes
@@ -36,9 +33,7 @@ from typing import Any, Optional
 logger = logging.getLogger(__name__)
 
 _MAX_NOTES = 12
-_MAX_PRINCIPLES = 8
 _MAX_STRENGTHS = 8
-_MAX_GOALS = 4
 _MAX_LINE = 240
 #: The whole block, so one Take's read stays one bounded call.
 MAX_BLOCK = 3000
@@ -74,40 +69,12 @@ def _clip(value: Any, limit: int = _MAX_LINE) -> str:
     return " ".join(value.split())[:limit] if isinstance(value, str) else ""
 
 
-def _principles(user_id: str) -> list[str]:
-    from services import life_chat, life_store
-    if not (life_chat.is_enabled() and life_chat.has_consented(user_id)):
-        return []
-    out = []
-    for row in life_store.principles(user_id, limit=40):
-        text = _clip(row.get("title") or row.get("body"))
-        if text:
-            out.append(text)
-    return out[:_MAX_PRINCIPLES]
-
-
 def _strengths(database: Any, user_id: str) -> list[str]:
     from services import life_store, strengths
     if not strengths.enabled(database, user_id):
         return []
     return [title for title in (_clip(s.get("title"), 80) for s in life_store.list_strengths(user_id)
                                 if s.get("status") == "kept") if title][:_MAX_STRENGTHS]
-
-
-def _goals(database: Any, user_id: str) -> list[str]:
-    from services import life_goals, life_store
-    if not life_goals.enabled(database, user_id):
-        return []
-    out = []
-    for goal in life_store.list_goals(user_id)[:_MAX_GOALS]:
-        ladder = goal.get("ladder")
-        steps = [ladder.get(key) for key in ("goal", "want", "give")] \
-            if isinstance(ladder, dict) else []
-        text = _clip(". ".join(step.strip() for step in steps
-                               if isinstance(step, str) and step.strip()))
-        if text:
-            out.append(text)
-    return out
 
 
 def _why(database: Any, user_id: str) -> list[str]:
@@ -141,9 +108,7 @@ def gather(database: Any, user_id: Any, *, now: Optional[datetime] = None) -> In
     now = now or datetime.now(timezone.utc)
     parts: list[tuple[str, list[str]]] = []
     for label, read in (
-        ("Their principles:", lambda: _principles(user)),
         ("Their kept strengths:", lambda: _strengths(database, user)),
-        ("Their life goals:", lambda: _goals(database, user)),
         ("Their why:", lambda: _why(database, user)),
         ("Their own notes, newest last:", lambda: _notes(database, user, now)),
     ):

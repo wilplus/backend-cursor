@@ -5,10 +5,10 @@ import logging
 import uuid
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Optional
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from services import plan as P
 from services import plan_consent as C
+from services.utils import valid_zone, zone
 
 logger = logging.getLogger(__name__)
 
@@ -51,23 +51,6 @@ def first_take_on(database: Any, user_id: Any) -> bool:
 
 
 # ── time ───────────────────────────────────────────────────────────────────
-
-def zone(name: Any) -> ZoneInfo:
-    try:
-        return ZoneInfo(str(name)) if name else ZoneInfo("UTC")
-    except (ZoneInfoNotFoundError, ValueError):
-        return ZoneInfo("UTC")
-
-
-def valid_zone(name: Any) -> Optional[str]:
-    if not isinstance(name, str) or not name or len(name) > 64:
-        return None
-    try:
-        ZoneInfo(name)
-    except (ZoneInfoNotFoundError, ValueError):
-        return None
-    return name
-
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
@@ -316,7 +299,7 @@ def _walk_due(plan: dict, takes: list[datetime]) -> bool:
     return len(takes) > _takes_seen(plan) and _now() - takes[-1] < WALK_WAIT
 
 
-# ── onboarding, which the principles wait for (N243) ───────────────────────
+# ── onboarding, which the notebook waits for (N243) ──────────────────────
 
 def _onboarding(plan: dict, done: int) -> bool:
     """Any plan while its questions are asked (A2, A3), but not one waiting
@@ -344,10 +327,7 @@ def onboarding_from_open_plan(database: Any, user_id: Any, plan: Any) -> bool:
 
 
 def onboarding(database: Any, user_id: Any) -> bool:
-    """Is the person being onboarded (N243)? While they are, the principles
-    (the voice notebook, the Sunday note, life goals) show nothing. False
-    where the plan doesn't reach, and when the plan can't be read: the
-    principles are then as before."""
+    """The notebook waits during onboarding (N243). An unread plan holds nothing back."""
     try:
         if not enabled(database, user_id):
             return False

@@ -84,6 +84,9 @@ def _padding(n=24):
 def test_only_this_speakers_own_words_reach_will():
     thread = {ME: [
         _row("user", "My closing always fizzles out", "2026-10-19T09:00"),
+        _row("user", "My private closing", "2026-10-19T09:00", {"life_goal": {"id": "g"}}),
+        _row("user", "My other closing", "2026-10-19T09:00", {"chat_id": "named"}),
+        _row("user", "A Sunday closing", "2026-10-19T09:00", {"sunday_note_id": "n"}),
         _row("bot", "Your closing could land with one clear ask", "2026-10-19T09:01"),
         _row("bot", "What would help?", "2026-10-19T10:00", {"feedback_check": "missing"}),
         _row("user", "A better closing example", "2026-10-19T10:01"),
