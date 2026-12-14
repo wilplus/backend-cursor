@@ -7,16 +7,11 @@ The rows live in ``own_chats`` (migration 0535). Messages stay in
 ``lounge_messages``; a message written in a chat names it in its metadata
 (``chat_id``).
 
-Rows written before N700 have no ``chat_id``. They are placed at read time:
-a row of a project goes to that project's chat, any other row to the chat
-that carries on its old section (``legacy_place``: speaking, principles or
-will; ``services.lounge_messages.place_of``). The first list makes those
-chats: "Speaking coach" always, one per project, and Principles or Will only
-for a person who has rows there.
+Earlier rows stay in their original chat or project. The historical
+Principles section keeps its ID for owner reads. It is never created again.
+A renamed chat or one used for a project stays in the list.
 
-A bot row written with no chat and no Take (Will's unprompted messages: the
-Sunday note, strengths, plan reminders) goes to the chat used last
-(``stamp_unplaced``, called where Lounge rows are inserted).
+Bot messages without a chat or Take go to the last active chat.
 
 Public API:
   list_chats(database, user_id) -> list[dict]
@@ -43,6 +38,7 @@ NEW_CHAT = "New chat"
 _UNTITLED = (NEW_CHAT, "Nowy czat")
 #: The names a carried-on section starts with; the app shows them in the
 #: person's language until they are renamed.
+#: Older Principles messages still need an owner ID for the deletion controls.
 SECTION_TITLES = {"speaking": NEW_CHAT, "principles": "Principles", "will": "Will"}
 #: Rows read to see whether a person has written in a section before N700.
 _SCAN_ROWS = 300
@@ -64,6 +60,12 @@ def _rows(query: Any) -> list[dict]:
 def clean_title(title: Any) -> Optional[str]:
     text = " ".join(str(title or "").split())[:MAX_TITLE]
     return text or None
+
+
+def retired_section(chat: dict) -> bool:
+    """Only the untouched former section. A title alone never hides a chat."""
+    return (chat.get("legacy_place") == "principles" and not chat.get("arc_id")
+            and chat.get("title") in (None, "", "Principles"))
 
 
 def _read(database: Any, user_id: str) -> list[dict]:
@@ -122,7 +124,7 @@ def _ensure(database: Any, user_id: str, chats: list[dict]) -> bool:
     have_arcs = {str(c.get("arc_id")) for c in chats if c.get("arc_id")}
     made = False
     places = _sections_written(database, user_id) if not have_places else set()
-    if not chats:
+    if all(retired_section(chat) for chat in chats):
         places.add("speaking")
     for place in sorted(places - have_places):
         if place in SECTION_TITLES:
@@ -138,7 +140,7 @@ def _ensure(database: Any, user_id: str, chats: list[dict]) -> bool:
 
 
 def list_chats(database: Any, user_id: Any) -> list[dict]:
-    """The person's own chats, the newest used first."""
+    """Include saved records for owner-scoped reads. The list route hides retired sections."""
     user = str(user_id)
     chats = _read(database, user)
     try:
@@ -265,9 +267,12 @@ def attach_project(database: Any, user_id: Any, chat_id: Any, arc_id: Any) -> Op
 
 
 def last_used(database: Any, user_id: Any) -> Optional[str]:
-    rows = _rows(_table(database).select("id").eq("user_id", str(user_id)).is_("archived_at", "null")
-                 .order("last_used_at", desc=True).limit(1))
-    return str(rows[0]["id"]) if rows else None
+    # The unique (user_id, legacy_place) index permits at most one retired
+    # section. Two rows suffice even when that section was the last used.
+    rows = _rows(_table(database).select("id,title,arc_id,legacy_place")
+                 .eq("user_id", str(user_id)).is_("archived_at", "null")
+                 .order("last_used_at", desc=True).limit(2))
+    return next((str(chat["id"]) for chat in rows if not retired_section(chat)), None)
 
 
 def _meta(row: dict) -> dict:

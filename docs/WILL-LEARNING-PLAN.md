@@ -2,6 +2,8 @@
 
 > **Label: Reference** · how something works today; where it differs from the In force docs, they win. Every doc and its label: [`README.md`](../README.md) (N106).
 
+**14 December 2026 · N810.** Chat no longer starts Principles, Sunday notes or life goals. Older saved records retain their access, export and deletion rules. Historical Sunday notes are closed. The earlier plans for those three features below have been retired. The remaining notebook, Strengths and Your Why behavior continues.
+
 Will learns about each person from what they say and do, without retraining a
 model: plain-text notes and kept events that any model can read. This page
 holds the founder's decisions from the two question pages (the learning plan

@@ -57,13 +57,16 @@ def test_old_take_routes_to_its_project_and_archived_chats_are_excluded(monkeypa
     monkeypatch.setattr(ProjectDeletionService, "erased_projects", lambda *_: set())
     monkeypatch.setattr(search.own_chats, "read_chats", lambda *_: [
         {"id": "home", "legacy_place": "speaking"}, {"id": "project", "arc_id": "arc"},
+        {"id": "retired", "legacy_place": "principles", "title": "Principles"},
         {"id": "old", "arc_id": "gone"}, {"id": "hidden", "archived_at": "yesterday"},
     ])
     monkeypatch.setattr(search.own_chats, "take_projects", lambda *_: {"take": "arc"})
     rows = [{**member(i), "source": 0, "meta": meta} for i, meta in enumerate([
-        {"take_session_id": "take"}, {"chat_id": "old"}, {"chat_id": "hidden"}, {"chat_id": "foreign"}], 1)]
+        {"take_session_id": "take"}, {"chat_id": "old"}, {"chat_id": "hidden"}, {"chat_id": "foreign"},
+        {"chat_id": "retired"}, {"offer": "sunday_note"}, {"chat_id": "project", "intent": "life_goals"},
+        {"chat_id": "project", "intent": "life_panel"}, {"chat_id": "project"}], 1)]
     result = search.search(Candidates(rows), "user", "message")
-    assert [(r["chat"], r["id"]) for r in result["hits"]] == [("project", identifier(1))]
+    assert [(r["chat"], r["id"]) for r in result["hits"]] == [("project", identifier(1)), ("project", identifier(9))]
 
 
 def test_a_long_recording_returns_the_passage_containing_the_query():

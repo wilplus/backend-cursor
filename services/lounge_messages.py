@@ -282,17 +282,8 @@ def shape_lounge_page(rows_desc: list[dict], limit: int) -> dict:
 
 # ── Which chat a Lounge row shows in (N635) ─────────────────────────────
 #
-# For whoever has the ring row ``chat_builder``, the Lounge's rows are shown
-# in three chats: what belongs to speaking only in the speaking chat (N590:
-# the Take's rows, "Your feedback is ready.", the way into the Feedback
-# walk, the plan's questions and its card, the feelings check, the line
-# after the walk); the principles coaching in its own chat, "Principles"
-# (the # notebook, what is in your control, the sales step, your why, life goals; frontend
-# docs/flows/principles.md); and the rest in Will's chat (the model, the
-# chat's setup, what needs you). Nothing is stored differently: a row is placed by
-# what it already carries. THIS IS THE ONE LIST; tests/test_lounge_place.py
-# names every writer of the Lounge and fails on one this list does not place.
-# N683 places the weekly note and Strengths in the person's Speaking Coach.
+# Earlier clients placed each row in a section. Preserve the mapping
+# for owner reads. Historical rows must never drift into another chat.
 
 SPEAKING, PRINCIPLES, WILL = "speaking", "principles", "will"
 PLACES = (SPEAKING, PRINCIPLES, WILL)
@@ -318,9 +309,7 @@ SPEAKING_NOTES = frozenset({"feedback_digest"})
 #: Cards for the coach about a speaker: their speaking goal changed
 #: (services/goal_history.py, ``metadata.card``).
 SPEAKING_CARDS = frozenset({"goal_change"})
-#: The principles coaching (frontend docs/flows/principles.md): the offers
-#: of the voice notebook, life goals, the sales step, your
-#: why, and the keys their rows carry.
+#: The historical section also held notebook, sales and Your Why rows.
 PRINCIPLES_OFFERS = frozenset({
     "voice_notebook", "life_goals", "life_goals_quarter", "life_goals_change",
     "sales_step", "your_why",
@@ -331,6 +320,17 @@ PRINCIPLES_KEYS = frozenset({
 })
 _SPEAKER_WIDE_OFFERS = ("strengths", "sunday_note")
 _SPEAKER_WIDE_KEYS = ("strength_id", "strength_talk", "sunday_note_id", "sunday_step", "sunday_empty")
+
+
+def outside_chat_history(meta: Any, *, scoped: bool) -> bool:
+    """Named chats need a matching scope. Retired cards are records only."""
+    if not isinstance(meta, dict):
+        return meta is not None
+    if not scoped and (meta.get("chat_id") or meta.get("place") == PRINCIPLES):
+        return True
+    return (meta.get("intent") in ("life_panel", "life_goals", "sunday_note")
+            or meta.get("offer") in ("life_goals", "life_goals_quarter", "life_goals_change", "sunday_note")
+            or any(key.startswith(("life_goal", "sunday_")) for key in meta if isinstance(key, str)))
 
 
 def speaking_coach_feature(meta: Any) -> bool:

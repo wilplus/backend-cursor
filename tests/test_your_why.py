@@ -54,8 +54,8 @@ class _Store:
     def __init__(self):
         self.goals, self.why, self.versions = [], {}, []
 
-    def list_goals(self, user_id, status="active"):
-        return list(self.goals)
+    def has_active_goal(self, user_id):
+        return bool(self.goals)
 
     def get_why(self, user_id):
         return dict(self.why)
@@ -76,7 +76,7 @@ class _Store:
 @pytest.fixture
 def me(monkeypatch):
     store = _Store()
-    for name in ("list_goals", "get_why", "save_why", "insert_why_version", "why_versions"):
+    for name in ("has_active_goal", "get_why", "save_why", "insert_why_version", "why_versions"):
         monkeypatch.setattr(f"services.life_store.{name}", getattr(store, name))
     monkeypatch.setattr("services.rings.feature_is_on_for_user",
                         lambda feature, user, database=None: user == "u")

@@ -113,16 +113,6 @@ class Case:
     user_message: str
     rubric: dict
     history: list[dict] = field(default_factory=list)
-    # Optional Life Panel per-user block (BE-9, 2026-07-26) — passed straight
-    # to answer_question(life_context=...). None on every case today, which is
-    # why the injection cannot move the baseline: with it absent the system
-    # prompt is byte-for-byte what it was.
-    #
-    # N4's gate is "re-run this probe with the injection ON, and if the
-    # baseline drops, the injection shrinks". Seeding this field on a handful
-    # of cases is how that run is performed — the dial is
-    # master_doc_rag._LIFE_MAX_* . The injection yields; the probe never does.
-    life_context: Optional[dict] = None
     # The app's features block (services.chat_app_context), as a signed-in
     # Lounge turn sends it. None keeps the prompt as it was.
     app_features: bool = False
@@ -693,7 +683,6 @@ def grade(case: Case) -> Verdict:
         payload, debug = master_doc_rag.answer_question(
             case.user_message,
             history=case.history or None,
-            life_context=case.life_context,
             app_context=_app_context if case.app_features else None,
         )
     except Exception as e:

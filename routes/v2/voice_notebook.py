@@ -9,11 +9,9 @@
   POST /v2/notebook/live-session  → {value, expires_at, model, rate}: a
                              short-lived key to stream the note (N396)
   POST /v2/notebook/fix      {client_id, text}: a voice note's words fixed
-  GET  /v2/notebook/sunday/<id>           the Sunday note's lens as it stands
-  POST /v2/notebook/sunday/<id>/answer    {step, value}: one tap of the lens
+  GET  /v2/notebook/sunday/<id>  read a previously written Sunday note
 
-GET state takes ?tz=<IANA zone> (the browser's): kept for whoever said Yes,
-so the Sunday note (services/sunday_note.py) comes at 6 pm their time.
+GET state takes ?tz=<IANA zone> for local dates in the private notebook.
 
 A person without the notebook gets enabled false from state and 404 from
 the rest. The recording's transcription runs under the caller's
@@ -40,14 +38,14 @@ def _error(e):
 @v2_bp.route("/notebook/state", methods=["GET"])
 @require_auth
 def v2_notebook_state():
-    from services.sunday_note import valid_zone
+    from services.utils import valid_zone
     from services.voice_notebook import opening_state
     now, consent = opening_state(db, str(request.user_id))
-    zone = request.args.get("tz")
+    zone = valid_zone(request.args.get("tz"))
     # Written when it changed, not on every open: the same zone again is
     # the same row, and the write was one more round trip before the answer.
-    if now["consented"] and valid_zone(zone) and consent.get("time_zone") != str(zone):
-        db.set_voice_notebook_time_zone(str(request.user_id), str(zone))
+    if now["consented"] and zone and consent.get("time_zone") != zone:
+        db.set_voice_notebook_time_zone(str(request.user_id), zone)
     return jsonify(now), 200
 
 
@@ -76,13 +74,13 @@ def v2_notebook_intro():
 @v2_bp.route("/notebook/consent", methods=["POST"])
 @require_auth
 def v2_notebook_consent():
-    from services.voice_notebook import NotebookError, decide
+    from services.voice_notebook import NotebookError, decide, follow_ups
     body = request.get_json(silent=True) or {}
     try:
         source = "dump_screen" if body.get("source") == "dump_screen" else "chat"
         messages = decide(db, str(request.user_id), str(body.get("choice") or ""), source=source)
         if any((m.get("metadata") or {}).get("voice_note") for m in messages):
-            messages += _goals_after_note(str(request.user_id))
+            messages += follow_ups(db, str(request.user_id))
         return jsonify({"messages": messages}), 200
     except NotebookError as e:
         return _error(e)
@@ -112,31 +110,6 @@ def v2_notebook_sales_step():
         return jsonify({"code": "V2_ERROR", "error": "Failed to save the answer"}), 500
 
 
-def _goals_after_note(user_id: str) -> list:
-    """Under a note's "Noted.", the ask for life goals (N172 M1), then the
-    sales question or Will's answer to a worry (N241 O1, P2); never in the
-    way of the note."""
-    rows: list = []
-    try:  # first, right under "Noted.": the privacy reminder (N411 item 3)
-        from services.voice_notebook import privacy_after_note
-        rows += privacy_after_note(db, user_id)
-    except Exception as e:  # noqa: BLE001 -- the note is kept either way
-        logger.warning("privacy reminder failed user=%s: %s", user_id, e)
-    try:
-        from services.life_goals import after_note
-        rows += after_note(db, user_id)
-    except Exception as e:  # noqa: BLE001 -- the note is kept either way
-        logger.warning("life goals ask failed user=%s: %s", user_id, e)
-    from services.sales_framing import answers_after_note
-    rows += answers_after_note(db, user_id)
-    try:
-        from services.strengths import after_note as strengths_after_note
-        rows += strengths_after_note(db, user_id)
-    except Exception as e:  # noqa: BLE001 -- the note is kept either way
-        logger.warning("strengths read failed user=%s: %s", user_id, e)
-    return rows
-
-
 def _adapter(user_id: str):
     """The request's authorized adapter; outside enforcement, one with the
     person's principal (its permits are then no-ops, as everywhere)."""
@@ -153,7 +126,7 @@ def _adapter(user_id: str):
 @llm_limit
 @require_auth
 def v2_notebook_note():
-    from services.voice_notebook import NotebookError, add_voice_note, enabled
+    from services.voice_notebook import NotebookError, add_voice_note, enabled, follow_ups
     user_id = str(request.user_id)
     if not enabled(db, user_id):
         return jsonify({"code": "NOT_FOUND", "error": "Not found."}), 404
@@ -174,7 +147,7 @@ def v2_notebook_note():
             filename=upload.filename or "note.webm",
             content_type=upload.mimetype or "audio/webm", duration_ms=duration,
             key=request.form.get("key"), live_ms=live_ms)
-        return jsonify({"messages": messages + _goals_after_note(user_id)}), 200
+        return jsonify({"messages": messages + follow_ups(db, user_id)}), 200
     except NotebookError as e:
         return _error(e)
     except Exception as e:
@@ -242,36 +215,14 @@ def v2_notebook_fix():
         return jsonify({"code": "V2_ERROR", "error": "Failed to keep the words"}), 500
 
 
-def _sunday(work):
-    from services.sunday_note import SundayError
-    from services.voice_notebook import enabled
-    user_id = str(request.user_id)
-    if not enabled(db, user_id):
-        return jsonify({"code": "NOT_FOUND", "error": "Not found."}), 404
-    try:
-        return jsonify(work(user_id)), 200
-    except SundayError as e:
-        return _error(e)
-    except Exception as e:
-        logger.error("sunday note failed: %s", e, exc_info=True)
-        sentry_sdk.capture_exception(e)
-        return jsonify({"code": "V2_ERROR", "error": "Failed to save the answer"}), 500
-
-
 @v2_bp.route("/notebook/sunday/<note_id>", methods=["GET"])
 @require_auth
 def v2_sunday_note_state(note_id):
-    """The Sunday note's lens as it stands (N158 L3 to L8)."""
+    """Previous clients can still read a saved note. Its workflow is closed."""
     from services.sunday_note import state
-    return _sunday(lambda user_id: state(db, user_id, str(note_id)))
-
-
-@v2_bp.route("/notebook/sunday/<note_id>/answer", methods=["POST"])
-@require_auth
-def v2_sunday_note_answer(note_id):
-    """One tap of the lens, or Not now under the case: kept as rows of the
-    one thread; answers with the lens as it stands."""
-    from services.sunday_note import answer
-    body = request.get_json(silent=True) or {}
-    return _sunday(lambda user_id: answer(db, user_id, str(note_id),
-                                          str(body.get("step") or ""), body.get("value")))
+    from services.voice_notebook import enabled
+    user_id = str(request.user_id)
+    note = state(db, user_id, str(note_id)) if enabled(db, user_id) else None
+    if not note:
+        return jsonify({"code": "NOT_FOUND", "error": "Not found."}), 404
+    return jsonify(note), 200

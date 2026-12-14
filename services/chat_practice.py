@@ -9,6 +9,7 @@ from typing import Any
 
 from config import Config
 from services.lounge_clips import chat_moment_reference
+from services.lounge_messages import outside_chat_history
 from services.speaking_coach_scope import normalize
 from utils.ids import is_uuid
 
@@ -81,7 +82,8 @@ def _same_personal_chat(database, user: str, first: dict, second: dict) -> bool:
 
 
 def _main_scope(meta: dict) -> bool:
-    return meta.get("place") == "speaking" and not meta.get("arc_id") and not meta.get("chat")
+    return (meta.get("place") == "speaking" and not meta.get("arc_id")
+            and not meta.get("chat") and not outside_chat_history(meta, scoped=True))
 
 
 def _retry_scope_matches(row: dict, project: str | None, take: str, snippet: str) -> bool:

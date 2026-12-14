@@ -289,6 +289,8 @@ def _chat_items(database: Any, user_id: str) -> list[_Item]:
     """The speaker's own earlier messages: role ``user`` only, never Will's
     replies, never an answer to "Did this help?", and older than the
     conversation Will already reads."""
+    from services.lounge_messages import outside_chat_history
+
     rows = database.get_lounge_messages_page(user_id, limit=_CHAT_ROWS) or []
     rows = [r for r in reversed(rows) if isinstance(r, dict)]   # oldest first
     keep = len(rows) - _SKIP_NEWEST
@@ -296,6 +298,8 @@ def _chat_items(database: Any, user_id: str) -> list[_Item]:
     for i, row in enumerate(rows[:max(keep, 0)]):
         body = str(row.get("body") or "").strip()
         if row.get("role") != "user" or row.get("kind") != "text" or not body:
+            continue
+        if outside_chat_history(row.get("metadata"), scoped=False):
             continue
         before = next((r for r in reversed(rows[:i]) if r.get("role") == "bot"), None)
         after = next((r for r in rows[i + 1:] if r.get("role") == "bot"), None)

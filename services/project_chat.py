@@ -32,7 +32,7 @@ from services.content_language import (
     resolve_content_language,
 )
 from services.llm_config import SPEC_PROJECT_CHAT, SPEC_PROJECT_CHAT_TAKE
-from services.lounge_messages import speaking_coach_feature
+from services.lounge_messages import outside_chat_history, speaking_coach_feature
 from services.prompts.coaching_evidence import (
     COACHING_COPY_RULES,
     DELIVERY_RULES,
@@ -973,7 +973,7 @@ def _project_history(rows: list[dict] | tuple[dict, ...]) -> list[dict]:
     turns = []
     for row in rows:
         meta = _dict(row.get("metadata"))
-        if meta.get("project_chat") is not True:
+        if meta.get("project_chat") is not True or outside_chat_history(meta, scoped=True):
             continue
         role = "assistant" if row.get("role") == "bot" else "user" if row.get("role") == "user" else None
         body = _text(row.get("body"), 800)
@@ -1351,7 +1351,7 @@ Delivery observations belong to their own passage. Stick to what the words
 support when there is no sound evidence. Give the listening impression in
 plain language. In recorded_passages, the words and cues belong to the same
 passage and Take. For a comparison, use matching parts of the authorised Takes.
-Keep speaker-wide Strengths and weekly principles in Speaking Coach. A
+Keep speaker-wide Strengths in Speaking Coach. A
 project reply can describe the strength you hear in this Take and what to try
 on this talk.
 

@@ -176,100 +176,10 @@
       "module": "pending",
       "sha256": "93b5de55c65489c53a648a1e52b014c19c65b588448621e2cc7e783a0e7250db"
     },
-    "life_board.advisors": {
-      "kind": "source_ref",
-      "module": "pending",
-      "sha256": "93b8498511d70374ce18e800eafb164d7c0ea568899bafe823eeb818104bacc0"
-    },
-    "life_board.system": {
-      "kind": "source_ref",
-      "module": "pending",
-      "sha256": "02153f42e34251aec16b5afc2b601306b55b23a7613e501d20e6034e31be711b"
-    },
-    "life_case.system": {
-      "kind": "source_ref",
-      "module": "pending",
-      "sha256": "03636e1f53f824b0b2ba53322884fbda3eaccaabda8268833007b930e414a384"
-    },
-    "life_day_draft.system": {
-      "kind": "source_ref",
-      "module": "pending",
-      "sha256": "ef4df0cf9f7a3c0d4f1f5c37a431e4fe00d287075eeccb0a91439875be229358"
-    },
-    "life_diff.system": {
-      "kind": "source_ref",
-      "module": "pending",
-      "sha256": "1cd2c1ee0eaa85ea54062218e1c9ce15c2efe64d7a510f7e51222bfc99adb3ab"
-    },
-    "life_doc_draft.system": {
-      "kind": "source_ref",
-      "module": "pending",
-      "sha256": "6dd526b5e477731fc07bb96d8621c0ff5d13ff84e9b2b43af70ef5f2d870fd14"
-    },
-    "life_doc_draft_kind.system": {
-      "kind": "source_ref",
-      "module": "pending",
-      "sha256": "4bd505537bb813e1e599f418a7ed73966935db0f6dea967613b25f1174194923"
-    },
-    "life_docs.system": {
-      "kind": "source_ref",
-      "module": "pending",
-      "sha256": "6c29e98790679d0008df1e102455d66ab05ce0ca5d472ca9f8e6a6c3adfc1331"
-    },
-    "life_goal_rank.system": {
-      "kind": "source_ref",
-      "module": "pending",
-      "sha256": "1334b3d2a311b07a5395297232c37798df891e0f955447d331c778d50768323a"
-    },
-    "life_goals.ask": {
-      "kind": "source_ref",
-      "module": "pending",
-      "sha256": "ddfa22d8b3fa46a69d692478ce4caef8d3def89ea2e54dcd153948829b212952"
-    },
-    "life_goals.clash": {
-      "kind": "source_ref",
-      "module": "pending",
-      "sha256": "cdbd989606cf00fb1ecb96fbf72c762b9b447fb06eb6fd7a0432e0b8045cc9d3"
-    },
-    "life_goals.draft": {
-      "kind": "source_ref",
-      "module": "pending",
-      "sha256": "1b868da9903f8ad8fa0bd89cf237166b7929803b2c5fdecf8429db13aedd28e0"
-    },
-    "life_goals.note_change": {
-      "kind": "source_ref",
-      "module": "pending",
-      "sha256": "ae96121a7ecb612e6c90e975e03623ff14e3c82a6a1c4733a785bec68499e238"
-    },
-    "life_goals.quarter_notes": {
-      "kind": "source_ref",
-      "module": "pending",
-      "sha256": "0bdb8f2f2a15c06f5de9fe9a63e5bc650c80a76aa778f788802e212bf1856014"
-    },
-    "life_goals.redraft": {
-      "kind": "source_ref",
-      "module": "pending",
-      "sha256": "39457634fb7e296a194f6c125422d11b128c10306950139e0abc3d519463e854"
-    },
-    "life_wins.system": {
-      "kind": "source_ref",
-      "module": "pending",
-      "sha256": "da79c4473370974d79afbc98b6b3c0d18e38997a982a9e5d7508311f4ed635e4"
-    },
     "llm_schemas.all": {
       "kind": "source_ref",
       "module": "pending",
       "sha256": "ac4f4edd978e586660b333559117f9d8e15560aab35128fd95f3973c8036222f"
-    },
-    "master_doc_rag.life_block": {
-      "kind": "source_ref",
-      "module": "pending",
-      "sha256": "cadf76a0f4ac5643173790fc9845af5225f6644ea10cc0c72c9363dc716931d5"
-    },
-    "master_doc_rag.life_guardrail": {
-      "kind": "source_ref",
-      "module": "pending",
-      "sha256": "795d04f082dad99089fc01b9373dd5e9188d256417f6f80ede2a5a8677ed20fd"
     },
     "master_doc_rag.master_document": {
       "kind": "source_ref",
@@ -294,7 +204,7 @@
     "master_doc_rag_lane.builder": {
       "kind": "source_ref",
       "module": "pending",
-      "sha256": "970d4686797e6ebd1ea391a63bf1a5203bd15d5d0ecf1baf944a9a1d3b89c61a"
+      "sha256": "a122e163a676a2b24a1a24fea0e0e3aeb1cb8e9709ec31a3428e10b8d604e988"
     },
     "master_doc_rag_router.classifier": {
       "kind": "source_ref",
@@ -414,7 +324,7 @@
     "project_chat.system": {
       "kind": "source_ref",
       "module": "pending",
-      "sha256": "98f667988f1f900e4e3d2f689410c01f4796b6d43695d91cc65f74cac5c3edd9"
+      "sha256": "63fca8f4f7f370f36560edb0efda87e9184ddd28d8d5265b620c5141450f980e"
     },
     "project_chat.wording": {
       "kind": "source_ref",
@@ -536,16 +446,6 @@
       "module": "moment_suggestions",
       "sha256": "afddc06242feeacdf42217b9db5b6a81c3bef5168d99b20d9a9516c87bae4fe0"
     },
-    "sunday_note.ask": {
-      "kind": "source_ref",
-      "module": "pending",
-      "sha256": "4ae2648122745e8df9b02bc6ea8a853e09d36768ccc9489f363f0e6c18ad65dd"
-    },
-    "sunday_note.system": {
-      "kind": "source_ref",
-      "module": "pending",
-      "sha256": "e6e3996fabf29f6ccfa964504cb69d747ff5dee294ad45e30ea7e9f86160a3c6"
-    },
     "swap_continuity.system": {
       "kind": "builder",
       "module": "swap_continuity",
@@ -569,7 +469,7 @@
     "verbal_read.system": {
       "kind": "static",
       "module": "verbal_read",
-      "sha256": "14ec80153bf161150497b1658fe8e7573ba22360e3eaec48990074f1ef00c6e4"
+      "sha256": "5158e97aed40d1cb7420fdeeb3e4f6a3ad777b3e5c948f005d8531b6f32163f3"
     },
     "walk_voice.copy": {
       "kind": "static",

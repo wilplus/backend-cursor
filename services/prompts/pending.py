@@ -38,14 +38,11 @@ _OAI = "services/openai_service.py"
 # Hence the rule: a route module rename/move updates this map in the SAME
 # commit. The manifest fails loudly (never silently drops coverage), so a
 # green `python -m services.prompts.registry check` is the proof.
-_LIFE = "services/life_engine.py"
 
 REGISTER = {
     # ── master_doc_rag — the Lounge chat mega-prompt (probe-guarded) ──
     "master_doc_rag.master_document": SourceRef(_MDR, "MASTER_DOCUMENT"),
     "master_doc_rag.system": SourceRef(_MDR, "_SYSTEM_PROMPT"),
-    "master_doc_rag.life_guardrail": SourceRef(_MDR, "_LIFE_GUARDRAIL"),
-    "master_doc_rag.life_block": SourceRef(_MDR, "_render_life_block"),
     "master_doc_rag_router.classifier": SourceRef(_MDR, "_CLASSIFIER_SYSTEM"),
     "master_doc_rag_lane.base": SourceRef(_MDR, "_LANE_BASE"),
     "master_doc_rag_lane.bodies": SourceRef(_MDR, "_LANE_BODIES"),
@@ -58,18 +55,6 @@ REGISTER = {
     # in _whisper_request since transcribe_audio was split into stages
     # (audit W1, 2026-09-28); the rest of the method is not prompt text.
     "legacy_openai.whisper_priming": SourceRef(_OAI, "_whisper_request"),
-
-    # ── Life Panel engine ──
-    "life_case.system": SourceRef(_LIFE, "_CASE_SYSTEM"),
-    "life_wins.system": SourceRef(_LIFE, "_WINS_SYSTEM"),
-    "life_diff.system": SourceRef(_LIFE, "_DIFF_SYSTEM"),
-    "life_docs.system": SourceRef(_LIFE, "_DOCS_SYSTEM"),
-    "life_doc_draft.system": SourceRef(_LIFE, "_DOC_DRAFT_SYSTEM"),
-    "life_doc_draft_kind.system": SourceRef(_LIFE, "_DOC_DRAFT_LINES_SYSTEM"),
-    "life_board.system": SourceRef(_LIFE, "_BOARD_SYSTEM"),
-    "life_board.advisors": SourceRef("services/life_panel.py", "ADVISORS"),
-    "life_goal_rank.system": SourceRef(_LIFE, "_GOAL_RANK_SYSTEM"),
-    "life_day_draft.system": SourceRef(_LIFE, "_DAY_DRAFT_SYSTEM"),
 
     # ── Will voice rules (spliced into 13+ system prompts) ──
     "will_voice.off_brand": SourceRef("services/will_voice.py", "OFF_BRAND_EXAMPLES"),
@@ -98,14 +83,6 @@ REGISTER = {
     "speaking_coach.system": SourceRef("services/speaking_coach.py", "_SYSTEM"),
     "speaking_coach.scoped_evidence": SourceRef("services/speaking_coach.py", "_SCOPED_EVIDENCE_RULES"),
     "speaking_coach.practice": SourceRef("services/speaking_coach.py", "_practice_prompt"),
-    "sunday_note.system": SourceRef("services/sunday_note.py", "_SYSTEM"),
-    "sunday_note.ask": SourceRef("services/sunday_note.py", "_ASK_SYSTEM"),
-    "life_goals.draft": SourceRef("services/life_goals.py", "_DRAFT_SYSTEM"),
-    "life_goals.redraft": SourceRef("services/life_goals.py", "_REDRAFT_SYSTEM"),
-    "life_goals.ask": SourceRef("services/life_goals.py", "_ASK_SYSTEM"),
-    "life_goals.clash": SourceRef("services/life_goals.py", "_CLASH_SYSTEM"),
-    "life_goals.quarter_notes": SourceRef("services/life_goals.py", "_NOTES_SYSTEM"),
-    "life_goals.note_change": SourceRef("services/life_goals.py", "_CHANGE_SYSTEM"),
     "will_question.heard": SourceRef("services/will_question.py", "_HEARD_SYSTEM"),
     "will_question.heard_user": SourceRef("services/will_question.py", "heard"),
     "will_question.vary": SourceRef("services/will_question.py", "_VARY_SYSTEM"),

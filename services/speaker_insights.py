@@ -69,12 +69,15 @@ def _clip(value: Any, limit: int = _MAX_LINE) -> str:
     return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
 
 
-def _messages(database: Any, user_id: str) -> list[dict]:
+def _messages(database: Any, user_id: str, *, scoped: bool) -> list[dict]:
+    from services.lounge_messages import outside_chat_history
+
     reader = getattr(database, "get_lounge_messages_page", None)
     if not callable(reader):
         return []
     rows = reader(user_id, limit=_PAGE) or []
-    rows = [row for row in rows if isinstance(row, dict)]
+    rows = [row for row in rows if isinstance(row, dict)
+            and not outside_chat_history(row.get("metadata"), scoped=scoped)]
     return list(reversed(rows))  # oldest first
 
 
@@ -100,7 +103,7 @@ def _record(database: Any, user_id: str) -> str:
     from services import speaker_memory
 
     note = speaker_memory.prompt_block(speaker_memory.note_for(database, user_id))
-    rows = _messages(database, user_id)
+    rows = _messages(database, user_id, scoped=False)
     allowed = _takes_in_force(database, user_id) if rows else set()
     take_lines: list[str] = []
     own_lines: list[str] = []
@@ -141,7 +144,7 @@ def scoped_answer(database: Any, user: str, question: str, chats: list[dict]) ->
     if not chats:
         return None
     evidence = []
-    for row in reversed(_messages(database, user)):
+    for row in reversed(_messages(database, user, scoped=True)):
         if row.get("role") != "user" or not (row.get("metadata") or {}).get("voice_clip"):
             continue
         chat = chat_of_row(row, chats)

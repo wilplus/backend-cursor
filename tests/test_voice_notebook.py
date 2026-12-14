@@ -38,7 +38,10 @@ OUTCOME
   O13 Opening the app asks the notebook's state (the dump screen opens on
       its answer, N522): the ring and the Yes are read side by side, and my
       time zone is written only when it changed, not on every open.
-PROVES   O1 -> test_without_the_notebook_the_chat_is_unchanged
+  O14 A saved note keeps the privacy reminder, then sales or worry and
+      strength responses, with no prompts from the retired features.
+PROVES   O14 -> test_saved_notes_keep_follow_ups_in_order_without_reopening_goals
+         O1 -> test_without_the_notebook_the_chat_is_unchanged
          O2 -> test_the_first_note_asks_and_yes_keeps_it
          O3 -> test_a_voice_note_is_cleaned_kept_and_shown_with_a_hash
          O4 -> test_a_crisis_note_gets_the_safety_reply
@@ -401,3 +404,19 @@ def test_the_opening_state_reads_side_by_side_and_writes_a_new_zone_only(monkeyp
     assert same.get_json() == moved.get_json() == {
         "enabled": True, "consented": True, "max_seconds": nb.MAX_SECONDS}
     assert written == ["Europe/Lisbon"]
+
+
+def test_saved_notes_keep_follow_ups_in_order_without_reopening_goals(monkeypatch):
+    events = []
+
+    def step(name):
+        def respond(database, user):
+            events.append((name, user))
+            return [{"body": name}]
+        return respond
+
+    monkeypatch.setattr(nb, "privacy_after_note", step("privacy"))
+    monkeypatch.setattr("services.sales_framing.answers_after_note", step("sales"))
+    monkeypatch.setattr("services.strengths.after_note", step("strength"))
+    assert [row["body"] for row in nb.follow_ups(_Db(), "u")] == ["privacy", "sales", "strength"]
+    assert events == [("privacy", "u"), ("sales", "u"), ("strength", "u")]

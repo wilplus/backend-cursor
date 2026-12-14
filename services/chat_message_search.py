@@ -15,7 +15,7 @@ from cryptography.fernet import Fernet, InvalidToken
 from config import Config
 
 from services import chat_safety, chats, own_chats
-from services.lounge_messages import host_rooms
+from services.lounge_messages import host_rooms, outside_chat_history
 
 
 def _cipher(user, query):
@@ -58,7 +58,8 @@ class _Reader:
         from services import chat_structure
         from services.project_deletion import ProjectDeletionService
 
-        own = [c for c in self.own if not c.get("archived_at") and not c.get("deletion_requested_at")]
+        own = [c for c in self.own if not c.get("archived_at")
+               and not c.get("deletion_requested_at") and not own_chats.retired_section(c)]
         arcs = {str(c["arc_id"]) for c in own if c.get("arc_id")}
         unavailable = set()
         if arcs:
@@ -82,6 +83,8 @@ class _Reader:
             hosted = self.rooms.chat_of(message)
             if hosted:
                 return hosted
+            if outside_chat_history(meta, scoped=True):
+                return None
             legacy_take = not (meta.get("chat_id") or meta.get("arc_id")) and (meta.get("take_session_id") or meta.get("session_id"))
             own = own_chats.chat_of_row(message, self.own, self.take_arcs if legacy_take else {})
             return own if own in self.active else None

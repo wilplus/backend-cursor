@@ -722,25 +722,6 @@ class Config:
     # the FE can act on.
     SYNC_UPLOAD_DEADLINE_SECONDS = _env_int("SYNC_UPLOAD_DEADLINE_SECONDS", 600)
 
-    # ── Phase 1: tenant-scoped few-shot pool ─────────────────────────────
-    # When TRUE, services.db.get_top_followup_examples scopes exemplars
-    # to the viewer's company (joined via user_settings.company_id) plus
-    # any 'canonical' rows admins have explicitly promoted. When FALSE
-    # (default), behaviour matches the pre-Phase-1 cross-tenant retrieval
-    # so the flag flip is the only thing the rollout depends on.
-    # Flip to TRUE only after:
-    #   1. The companies / sharing_scope migration has run.
-    #   2. The discovery SQL (in the Phase 1 plan) returns at least one
-    #      candidate tenant with ≥3 active users + ≥50 commented snippets.
-    #   3. Pool-depth backtest confirms the candidate tenant gets a
-    #      non-empty few-shot block on most retrievals.
-    FEW_SHOT_TENANT_SCOPED = (
-        (os.getenv("FEW_SHOT_TENANT_SCOPED") or "").strip().lower()
-        in ("1", "true", "yes", "on")
-    )
-
-
-    
     # Frontend URL (for email links)
     FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000")
 
@@ -852,28 +833,6 @@ class Config:
         uid.strip() for uid in (os.getenv("LIFE_PANEL_ALLOWLIST") or "").split(",")
         if uid.strip()
     )
-    # The hour (0-23, UTC) at or after which the evening pass may generate.
-    # Read on the API path so a card opened at 09:00 does not stamp
-    # evening_generated_at and open the evening section twelve hours early —
-    # the FE branches on that stamp. The cron is the primary trigger; this is
-    # what keeps a read from pre-empting it.
-    #
-    # UTC, not local: there is no per-user timezone in the schema, and
-    # inventing one for a single-user feature would be the wrong thing to
-    # guess. Set it to the UTC hour that corresponds to 23:00 where the user
-    # actually is — 21 for Poland in summer, 22 in winter.
-    LIFE_PANEL_EVENING_HOUR_UTC = _env_int("LIFE_PANEL_EVENING_HOUR_UTC", 21)
-
-    # BE-10: "use an API path with no training retention". OpenAI's retention
-    # posture is a PROJECT/ORG setting, not a request parameter — so the code
-    # side of that requirement is the ability to point life derivations at a
-    # separate zero-data-retention project key. Unset ⇒ falls back to the
-    # shared OPENAI_API_KEY (dev), which is why the operator step is called
-    # out in the migration notes rather than assumed.
-    LIFE_PANEL_OPENAI_API_KEY = (
-        os.getenv("LIFE_PANEL_OPENAI_API_KEY") or ""
-    ).strip().strip('"').strip("'")
-
     # Bumped whenever the consent copy changes materially. A user who accepted
     # an older version is re-asked before any further life row is written
     # (L-6) — which is the point of versioning it rather than storing a bool.

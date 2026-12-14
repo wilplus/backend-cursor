@@ -310,17 +310,25 @@ def _own_chat_id(value) -> Optional[str]:
     return value if isinstance(value, str) and value else None
 
 
+def _requires_own_chat(transport) -> bool:
+    # A legacy client can still send a section instead of its chat ID.
+    return bool(transport.get("own_chat") or (
+        transport.get("place") == "principles" and not transport.get("project_id")))
+
+
 def _own_chat_scope(transport, user_id, *, touch: bool = True) -> dict:
     """The speaker's own chat the turn was typed in (N700): its rows name it,
     and it becomes the chat used last."""
     chat = transport.get("own_chat")
-    if not chat or not user_id:
+    if not user_id or not _requires_own_chat(transport):
         return {}
     from services import own_chats
     try:
-        row = own_chats.owned(db, user_id, chat)
-        if not row or row.get("archived_at"):
+        row = own_chats.owned(db, user_id, chat) if chat else next(
+            (c for c in own_chats.read_chats(db, user_id) if c.get("legacy_place") == "principles"), None)
+        if not row or row.get("archived_at") or own_chats.retired_section(row):
             return {}
+        chat = chat or row["id"]
         project = transport.get("project_id")
         if project and row.get("arc_id") and str(row["arc_id"]) != project:
             return {}
@@ -337,7 +345,7 @@ def _with_own_chat(scope, own: dict):
 
 
 def _missing_own_chat(transport, user_id, scope: dict) -> bool:
-    return bool(transport["own_chat"] and user_id and not scope)
+    return bool(user_id and _requires_own_chat(transport) and not scope)
 
 
 def _personal_chat_turn(transport, user_id, scope: dict) -> bool:

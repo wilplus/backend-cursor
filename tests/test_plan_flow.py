@@ -47,9 +47,9 @@ OUTCOME
       recorded, so it reads the same on every opening; off a plan, or on
       "Make it yours", the walk is as today.
   O11 While a speaker is onboarded (the questions; a new speaker's plan
-      until the first Take), the principles show nothing and Will's chat
-      does not answer as them; after the first Take they are back; a plan
-      waiting for the next Take holds nothing back (N243).
+      until the first Take), the notebook waits. After the first Take it
+      accepts notes again. A plan waiting for the next Take holds nothing
+      back (N243).
   O12 A voice answer with no speech in it, or no words, is not kept and
       not sent on: Will says "Sorry, I didn't quite catch that. Could you
       say it again?" and the same question stays (N262).
@@ -95,7 +95,7 @@ PROVES   O1 -> test_without_the_ring_nothing_happens
          O9 -> test_every_take_fills_a_mark_and_four_start_the_next_level
          O18 -> test_after_the_third_level_start_new_levels
          O10 -> test_a_walk_reads_the_level_of_its_takes_time
-         O11 -> test_the_principles_wait_while_the_speaker_is_onboarded
+         O11 -> test_the_notebook_waits_while_the_speaker_is_onboarded
          O12 -> test_an_answer_with_nothing_heard_is_asked_again
          O13 -> test_a_correction_is_taken_and_the_question_asked_again
          O14 -> test_a_new_speaker_can_record_before_answering
@@ -105,7 +105,7 @@ PROVES   O1 -> test_without_the_ring_nothing_happens
                 test_the_coach_hears_the_first_takes_voice_message_and_key_line
 WHY      The plan, built one to one with the prototype (founder 2026-10-26,
          N203, N204); a level moving on, N134 items 3 and 4, N209; the
-         principles waiting for the onboarding, N243; record first, Will
+         notebook waiting for the onboarding, N243; record first, Will
          asking again and a correction taken, N262; the calls hidden, not
          removed, N315; the plan simplified, N319; the goodbye's day,
          N347; three levels of four Takes, never points, no deadline but a
@@ -597,23 +597,13 @@ def test_a_walk_reads_the_level_of_its_takes_time(db, monkeypatch):
     assert plan_walk.walk_inputs(db, USER, later) == {}
 
 
-def test_the_principles_wait_while_the_speaker_is_onboarded(db, monkeypatch):
-    from services import life_goals, sunday_note, voice_notebook
+def test_the_notebook_waits_while_the_speaker_is_onboarded(db):
+    from services import voice_notebook
     consent = {"decision": "yes"}
     db.get_voice_notebook_consent = lambda user: consent
-    db.list_voice_notebook_consents = lambda: [{"user_id": USER, "time_zone": "UTC"}]
-    db.get_sunday_note_for_week = lambda user, week: None
-    monkeypatch.setattr("services.job_queue.enqueue", lambda path, *a, **k: True)
-    monkeypatch.setattr("services.life_store.list_goals", lambda *a, **k: [])
-    sunday_evening = datetime(2026, 10, 25, 18, 5, tzinfo=timezone.utc)
 
     def silent():
-        return (voice_notebook.chat_turn(db, USER, "# the hotel was loud") is None
-                and sunday_note.chat_turn(db, USER, "sunday note") is None
-                and life_goals.chat_turn(db, USER, "#goals") is None
-                and life_goals.after_note(db, USER) == []
-                and life_goals.quarter_due(db, USER) == []
-                and sunday_note.sweep_due(db, sunday_evening) == 0)
+        return voice_notebook.chat_turn(db, USER, "# the hotel was loud") is None
 
     assert F.state(db, USER, tz="UTC", first_name="Artur")["plan"]["onboarding"]
     assert silent()  # the questions
@@ -623,7 +613,6 @@ def test_the_principles_wait_while_the_speaker_is_onboarded(db, monkeypatch):
     took = datetime.fromisoformat(plan["started_at"]) + timedelta(minutes=5)
     db.takes.rows = [{"created_at": took.isoformat(), "arc_id": "arc-1", "take_index": 1}]
     assert not F.state(db, USER, tz="UTC")["plan"]["onboarding"]
-    assert sunday_note.sweep_due(db, sunday_evening) == 1  # back after the first Take
     consent = None
     assert voice_notebook.chat_turn(db, USER, "# the hotel was loud")["answer"] == voice_notebook.COPY["ask"]
 

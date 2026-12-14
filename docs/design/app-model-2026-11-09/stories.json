@@ -4166,58 +4166,51 @@
  {
   "id": "PRI-03",
   "area": "Principles / Sunday note",
-  "title": "The Sunday note",
+  "title": "Closed Sunday note history",
   "status": "built",
   "screen": "pri.sunday",
-  "prototype": "https://claude.ai/artifact/Bt2YEZLKhu9fLTA1deWTvo",
-  "given": "a ring-5 speaker whose last seven days of # notes show a pattern",
-  "when": "Sunday from 6 pm in their time zone, or they ask any day",
+  "prototype": null,
+  "given": "a saved Sunday note from before retirement",
+  "when": "the owner reads a written note through an older client",
   "then": [
-   "\"We spotted a pattern!\" and the case in one sentence, with Not now | Investigate",
-   "the lens \"‹ Sunday note ›\": \"What one of those was it?\" (👾 Too much pleasure, Blind spots, Hubris, Wishful thinking, \"Add a new bug\"), \"Did you have a principle in place already?\", \"Reflections: what do you take from this?\" (never written by Will)",
-   "\"Will suggests a new principle:\" with Accept, Edit, Not now; propose, never commit"
+   "Only its owner can read it with the original access checks. The note stays closed. Chat offers no new note or response."
   ],
   "rules": [
-   "principles.md L1 to L8",
-   "N158",
-   "N170"
+   "N810"
   ],
   "code": [
-   "fe:src/components/willab/SundayLens.tsx",
-   "be:services/sunday_note.py::def week_of"
+   "be:services/sunday_note.py::def state",
+   "fe:src/components/willab/loungeOffers.ts"
   ],
   "tests": [
-   "src/components/willab/sundayLens.test.tsx",
-   "tests/test_sunday_note.py"
+   "tests/test_sunday_note.py",
+   "src/components/willab/chats/principlesOpening.test.tsx"
   ],
   "evals": []
  },
  {
   "id": "PRI-04",
   "area": "Principles / Sunday note",
-  "title": "Life goals, one per sitting",
+  "title": "Retired goals stay private",
   "status": "built",
   "screen": "pri.goals",
-  "prototype": "https://claude.ai/artifact/HaWehtwfg1jzJvGeGM1c24",
-  "given": "a ring-5 speaker after their first # note, or who asks",
-  "when": "the life goals lens opens",
+  "prototype": null,
+  "given": "a person has older goals or a Principles conversation",
+  "when": "they open chat, export records or delete their account",
   "then": [
-   "\"Which matters most right now?\", three open questions, Will's draft only from their words, the long run or a want, \"Is it ambitious enough?\", \"What will you give up for it?\", \"By when?\"",
-   "worked back from the horizon to this quarter with real dates; the ladder kept with every version dated"
+   "No goal prompts or default Principles chat appear. Records remain owner-scoped for export and erasure. Other conversations stay available."
   ],
   "rules": [
-   "principles.md M1 to M16",
-   "N172"
+   "N810"
   ],
   "code": [
-   "fe:src/components/willab/LoungeLifeGoals.tsx",
-   "be:services/life_goals.py::def enabled",
-   "fe:src/lib/willab/lifeGoals.ts"
+   "be:services/own_chats.py",
+   "fe:src/components/willab/chats/ChatList.tsx"
   ],
   "tests": [
-   "src/components/willab/loungeLifeGoals.test.tsx",
-   "src/lib/willab/lifeGoals.test.ts",
-   "tests/test_life_goals.py"
+   "tests/test_own_chats.py",
+   "tests/test_purge_v1_4_rules.py",
+   "src/components/willab/chats/principlesOpening.test.tsx"
   ],
   "evals": []
  },
@@ -4451,11 +4444,12 @@
   ],
   "code": [
    "fe:src/components/willab/useWillabFlow.ts",
-   "fe:src/components/willab/loungeOpenAsks.ts"
+   "fe:src/lib/chatBoot.ts"
   ],
   "tests": [
    "src/components/willab/useWillabFlow.test.ts",
-   "src/components/willab/loungeOpenAsks.test.ts",
+   "src/components/willab/useWillabFlow.chatBoot.test.tsx",
+   "src/components/willab/chats/principlesOpening.test.tsx",
    "src/lib/willab/f1LoopContract.test.ts"
   ],
   "evals": []

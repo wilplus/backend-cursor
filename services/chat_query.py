@@ -5,20 +5,9 @@ Moved out of ``routes.v2.coaching`` unchanged (founder 2026-10-12: "move logic
 out of the backend routes"). The route keeps the processing boundary, the
 rate limit, the optional auth, the request parsing and the 500 boundary.
 
-The answer comes from the first of these that claims the turn, in this
-order; each is best-effort, and a failure falls through to the next:
-
-  1. the feedback check (signed in): an answer to "Did this feedback help
-     you?" or "What was missing?" (``services.feedback_check``);
-  2. the WhatsApp number (signed in): a number typed under the WhatsApp ask
-     (``services.whatsapp_notify.chat_turn``);
-  3. the Life Panel hashtag router (signed in, flag on, consented);
-  4. the goal-update intercept (signed in);
-  5. the audit intercept (signed in, AUDIT_SURFACE_ENABLED);
-  6. the presentation-change intercept;
-  7. the Lounge-bot deterministic intents (crisis, joke, off-mission);
-  8. the librarian (``services.master_doc_rag``), with the admin's private
-     notes and the Life Panel context for a participating user.
+The first handler in ``_intercepts`` to claim the turn supplies its answer.
+Errors fall through to the next handler. The librarian answers unclaimed
+turns, respecting the admin's private instructions.
 
 Will reads the conversation in the order the Lounge draws it (founder
 2026-10-20): the client sends what is on screen (``history_source``
@@ -589,52 +578,6 @@ def persist_chat_turn(
     ) else None)
 
 
-def _control_after_note(database, user_id) -> bool:
-    """Under a note: the sales question for a sale that stalled, else Will's
-    answer to a worry (N241 O1, P2), then what the note says of a strength
-    (N2, N3); never in the way of the note."""
-    try:
-        from services.sales_framing import answers_after_note
-        from services.strengths import after_note as strengths_after_note
-        rows = answers_after_note(database, str(user_id))
-        try:
-            rows = rows + strengths_after_note(database, str(user_id))
-        except Exception as e:  # noqa: BLE001 -- the note is kept either way
-            logger.warning("chat/query: strengths read failed user=%s: %s", user_id, e)
-        return bool(rows)
-    except Exception as e:  # noqa: BLE001 -- the note is kept either way
-        logger.warning("chat/query: worry answer failed user=%s: %s", user_id, e)
-        return False
-
-
-def _after_note(database, user_id) -> bool:
-    """Under a # note's "Noted.", in order: the privacy line on every fifth
-    note that names someone (N411 item 3), the ask for life goals (N172 M1),
-    then the sales question or Will's answer to a worry (N241 O1, P2). True
-    when any of them wrote: the Lounge reads the thread again."""
-    wrote = _privacy_after_note(database, user_id)
-    wrote = _goals_after_note(database, user_id) or wrote
-    return _control_after_note(database, user_id) or wrote
-
-
-def _privacy_after_note(database, user_id) -> bool:
-    try:
-        from services.voice_notebook import privacy_after_note
-        return bool(privacy_after_note(database, str(user_id)))
-    except Exception as e:  # noqa: BLE001 -- the note is kept either way
-        logger.warning("chat/query: privacy reminder failed user=%s: %s", user_id, e)
-        return False
-
-
-def _goals_after_note(database, user_id) -> bool:
-    try:
-        from services.life_goals import after_note
-        return bool(after_note(database, str(user_id)))
-    except Exception as e:  # noqa: BLE001 -- the note is kept either way
-        logger.warning("chat/query: life goals ask failed user=%s: %s", user_id, e)
-        return False
-
-
 def _write_chat_response_receipt(database, user_id, bot_cid, resp: dict) -> None:
     """Refresh the receipt after post-persist walk work has settled.
 
@@ -678,22 +621,11 @@ def _post_persist_effects(database, user_id, resp: dict, intent: Optional[str]) 
         logger.warning("chat/query: after-take follow-on failed user=%s: %s",
                        user_id, error)
 
-    # The case is a server-only instruction for the follow-on writer; do not
-    # let it leak into the returned/replayed chat contract.
-    case = resp.pop("sunday_case", None)
-    if intent == "sunday_note" and case:
-        try:
-            from services.sunday_note import after_head
-            if after_head(database, user_id, case):
-                resp["after_take"] = True
-        except Exception as error:  # noqa: BLE001 -- saved reply remains terminal
-            logger.warning("chat/query: sunday-note follow-on failed user=%s: %s",
-                           user_id, error)
-
     if (intent == "voice_notebook"
             and (resp.get("row_metadata") or {}).get("voice_note")):
         try:
-            if _after_note(database, user_id):
+            from services.voice_notebook import follow_ups
+            if follow_ups(database, str(user_id)):
                 resp["after_take"] = True
         except Exception as error:  # noqa: BLE001 -- saved reply remains terminal
             logger.warning("chat/query: voice-note follow-on failed user=%s: %s",
@@ -843,24 +775,6 @@ def _render_project_context(context: Any) -> str:
     )
 
 
-def _life_panel(user_id, question, _context, _history=None) -> Optional[tuple[dict, str]]:
-    """N3: for a non-participating user every response is byte-identical to
-    main, so this returns None (keep going) for anything it does not own."""
-    from services.life_chat import handle_note
-    note = handle_note(user_id, question)
-    if not note:
-        return None
-    answer = note.get("answer") or ""
-    # The founder's own words, appended only when the wall had something
-    # above the relevance floor.
-    phrase = note.get("phrase") or {}
-    if phrase.get("body"):
-        answer = f"{answer}\n\n“{phrase['body']}”"
-    return _reply(answer, debug={"intent": "life_panel",
-                                 "route": note.get("route"),
-                                 "link": note.get("link")}), "life_panel"
-
-
 def _feedback_check(user_id, question, _context, _history=None) -> Optional[tuple[dict, str]]:
     """WIL-74: the speaker's answer to the question after the Feedback walk
     is saved and answered with the signed words, before any other voice can
@@ -963,34 +877,6 @@ def _whatsapp_number(user_id, question, _context, _history=None) -> Optional[tup
                   debug={"intent": "whatsapp_number"}, **extra), "whatsapp_number"
 
 
-def _sunday_note(user_id, question, _context, _history=None) -> Optional[tuple[dict, str]]:
-    """The founder's Sunday note, asked for in any words (Will learning plan,
-    step 2, N170 L1): "We spotted a pattern!" (its case row follows the
-    turn), or the one bubble that says there is nothing. Anyone else,
-    anything else: None."""
-    from services.db import db
-    from services.sunday_note import chat_turn
-    turn = chat_turn(db, user_id, question)
-    if not turn:
-        return None
-    extra = {"sunday_case": turn["case"]} if turn.get("case") else {}
-    return _reply(turn["answer"], row_metadata=turn["row_metadata"],
-                  debug={"intent": "sunday_note"}, **extra), "sunday_note"
-
-
-def _life_goals(user_id, question, _context, _history=None) -> Optional[tuple[dict, str]]:
-    """Life goals asked for in the founder's own words (Will learning plan,
-    step 3, N172 M2): "#goals" or "can I add another goal?" is answered and
-    opens the lens. Anyone else, anything else: None."""
-    from services.db import db
-    from services.life_goals import chat_turn
-    turn = chat_turn(db, user_id, question)
-    if not turn:
-        return None
-    return _reply(turn["answer"], row_metadata=turn["row_metadata"],
-                  debug={"intent": "life_goals"}), "life_goals"
-
-
 def _your_why(user_id, question, _context, _history=None) -> Optional[tuple[dict, str]]:
     """Their why asked for in their own words (N255 Q3): the lens opens,
     because they asked."""
@@ -1062,7 +948,6 @@ def _chat_intent(_user_id, question, _context, history=None) -> Optional[tuple[d
 
 
 def _intercepts(user_id, app_config, *, ordinary_coach=False) -> list[tuple[str, Callable]]:
-    life_on = bool(user_id and getattr(app_config, "LIFE_PANEL_ENABLED", False))
     audit_on = bool(user_id and getattr(app_config, "AUDIT_SURFACE_ENABLED", False))
     chain: list[tuple[str, Callable]] = []
     if user_id:
@@ -1071,13 +956,8 @@ def _intercepts(user_id, app_config, *, ordinary_coach=False) -> list[tuple[str,
             chain.append(("will-question intercept failed user=%s: %s",
                           functools.partial(_will_question, app_config=app_config)))
         chain.append(("whatsapp-number intercept failed user=%s: %s", _whatsapp_number))
-        chain.append(("sunday-note intercept failed user=%s: %s", _sunday_note))
-        chain.append(("life-goals intercept failed user=%s: %s", _life_goals))
         chain.append(("your-why intercept failed user=%s: %s", _your_why))
         chain.append(("voice-notebook intercept failed user=%s: %s", _voice_notebook))
-    if life_on:
-        chain.append(("life-panel intercept failed user=%s: %s", _life_panel))
-    if user_id:
         chain.append(("goal-update intercept failed user=%s: %s", _goal_update))
     if audit_on:
         chain.append(("audit intercept failed user=%s: %s", _audit))
@@ -1098,22 +978,6 @@ def _admin_notes(database, user_id) -> Optional[str]:
         logger.warning("chat/query: private_admin_notes load failed "
                        "user=%s: %s", user_id, e)
         return None
-
-
-def _life_context(user_id, question, app_config):
-    """BE-9 — the Life Panel's per-user block, participating users only;
-    everyone else passes None, so their prompt is unchanged."""
-    if not (user_id and getattr(app_config, "LIFE_PANEL_ENABLED", False)):
-        return None
-    try:
-        from services.life_chat import has_consented
-        if has_consented(user_id):
-            from services.life_engine import life_chat_context
-            return life_chat_context(user_id, question)
-    except Exception as e:
-        logger.warning("chat/query: life context load failed user=%s: %s",
-                       user_id, e)
-    return None
 
 
 def _failure_from_debug(debug: Any) -> Optional[dict]:
@@ -1143,7 +1007,7 @@ def _failure_from_debug(debug: Any) -> Optional[dict]:
     }
 
 
-def _librarian_personal_context(database, user_id, question, app_config, evidence_scope):
+def _librarian_personal_context(database, user_id, question, evidence_scope):
     from services import speaker_memory
     from services import voice_notebook as notebook
     from services.parallel import run_in_parallel
@@ -1158,7 +1022,7 @@ def _librarian_personal_context(database, user_id, question, app_config, evidenc
             lambda: notebook.prompt_block(database, user_id),
         ))
 
-    return memory, _life_context(user_id, question, app_config) if evidence_scope is None else ""
+    return memory
 
 
 def _librarian(database, user_id, question, history, app_config,
@@ -1194,15 +1058,14 @@ def _librarian(database, user_id, question, history, app_config,
     # The status card costs several reads: it is read on first use, once.
     card = functools.cache(
         lambda: app.status_card(database, user_id) if user_id else None)
-    memory, life_context = _librarian_personal_context(database, user_id, question, app_config, evidence_scope)
+    memory = _librarian_personal_context(database, user_id, question, evidence_scope)
     from services.master_doc_rag import answer_question
     payload, debug = answer_question(
         question, history=history, admin_dont_ask_notes=admin_notes,
-        life_context=life_context,
         app_context=lambda: {"features": app.features_block(card()),
                              "status": app.render_status(card())
                              if user_id else app.VISITOR_BLOCK,
-                             "principles": feedback_facts + will_facts if user_id else "",
+                             "feedback": feedback_facts + will_facts if user_id else "",
                              "memory": memory(),
                              "context": _render_project_context(context)})
     suggested = payload.get("suggested_action")
@@ -1244,11 +1107,12 @@ _HISTORY_KINDS = {"text", "joke", "cadence", "walk_step"}
 _HISTORY_ROWS = 24
 
 
-def _retired(row: dict) -> bool:
-    """The rows the Lounge hides (frontend isRetiredLoungeMessage). The
-    founder's weekly note is retired too (N516): no longer written, and the
-    ones already in the chat are never read back to Will."""
+def _retired(row: dict, *, scoped: bool = False) -> bool:
+    """Exclude hidden prompts. Named chats only supply their own context."""
+    from services.lounge_messages import outside_chat_history
     meta = row.get("metadata") or row.get("meta") or {}
+    if outside_chat_history(meta, scoped=scoped):
+        return True
     baseline_row = row.get("role") in ("bot", "assistant") and any(
         meta.get(key) for key in ("vv_setup_receipt", "vv_warmup", "baseline_clip", "plan")
     )
@@ -1325,7 +1189,7 @@ def thread_history(database, user_id, question: str, user_client_id=None, *, own
         body = (row.get("body") or "").strip()
         role = "user" if row.get("role") == "user" else "assistant"
         if (row.get("role") not in ("user", "bot") or not body
-                or row.get("kind") not in _HISTORY_KINDS or _retired(row)
+                or row.get("kind") not in _HISTORY_KINDS or _retired(row, scoped=bool(own_chat_id))
                 or _project_message(row)
                 or _walk_terminal_message(role, body, row.get("metadata"))
                 or (user_client_id and row.get("client_id") == user_client_id)):
@@ -1447,8 +1311,10 @@ def _conversation_history(database, user_id, question, history, user_client_id, 
         return thread_history(database, user_id, question, user_client_id, own_chat_id=own_chat_id)
     if screen:
         return screen_history(history)
-    if user_id:
-        return thread_history(database, user_id, question, user_client_id) or history
+    if user_id and (stored := thread_history(database, user_id, question, user_client_id)):
+        return stored
+    if isinstance(history, list):
+        return [row for row in history if isinstance(row, dict) and not _retired(row)]
     return history
 
 
