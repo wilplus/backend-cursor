@@ -328,7 +328,7 @@ def _own_chat_scope(transport, user_id, *, touch: bool = True) -> dict:
             (c for c in own_chats.read_chats(db, user_id) if c.get("legacy_place") == "principles"), None)
         if not row or row.get("archived_at") or own_chats.retired_section(row):
             return {}
-        chat = row["id"]
+        chat = chat or row["id"]
         project = transport.get("project_id")
         if project and row.get("arc_id") and str(row["arc_id"]) != project:
             return {}
