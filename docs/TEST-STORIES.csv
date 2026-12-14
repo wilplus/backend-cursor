@@ -3314,7 +3314,7 @@ O3  The Take and its transcript rows remain only as ids and times.","O1 -> TestA
 O2 -> TestAnAccountWithAPermanentTakeRecordCanBeErased::test_the_erasure_reaches_done_and_keeps_only_an_empty_receipt
 O3 -> TestAnAccountWithAPermanentTakeRecordCanBeErased::test_the_erasure_reaches_done_and_keeps_only_an_empty_receipt","Founder N12 (2026-09-26), ""keep an empty receipt"": no deletion could finish for anyone who had recorded."
 tests/test_real_take_reviews_postgres.py,Story,": The founder reviews the exact part of a real Take, independently of the Picker.",": Store one blind observation, version the coaching, and revoke both when the Take is ineligible.
-Erasing a Take still finishes when its voice reference is already gone.",": test_one_exact_observation_and_immutable_approved_versions,
+Erasing a Take still finishes when its voice reference is already gone.",": test_manual_tremble, test_one_exact_observation_and_immutable_approved_versions,
 test_skip_overrides_old_labels_until_an_explicit_correction,
 test_wrong_owner_and_a_project_pending_erasure_cannot_be_reviewed,
 test_a_transaction_started_before_withdrawal_cannot_recreate_a_review,
@@ -4432,6 +4432,8 @@ can move the moment up once, with no machine guess in the payload.
 Unvalidated models and models for other versions leave the order alone.
 The blind admin queue samples lower and higher pitch variation without
 changing practice ranks or using unauthorized recordings.",": test_pitch_authority, test_pitch_review_mixes_extremes_and_keeps_unmeasured_and_skip, test_pitch_review_reopens_blind_without_changing_original_ranks, test_dataset_uses_each_eligible_fragment_once, test_fragment_labels, test_rank_one_parent, test_reject_leakage.",
+tests/test_tremble_fit_postgres.py,Story,Learn from reviewed imports under separate permission (N809).,"O1  A verified speaker stays on one split. Approved assisted fragments train only.
+O2  Removed, unvoiced, skipped or unauthorized material has no weight.","O1, O2 -> test_external_fit",A saved review alone does not prove an example reached the optimizer.
 tests/test_user_content_not_public.py,Story,"As a speaker, I want my recordings served only through short-lived signed links, so that a leaked link does not expose my voice forever.","O1  Each of the four stored snippet row shapes resolves to a signed link
 against its own bucket, never a URL under a public base; stored public
 URLs are re-signed on read.

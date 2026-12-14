@@ -45,7 +45,7 @@ def test_dataset_uses_each_eligible_fragment_once(monkeypatch):
     good = {"id": "safe", "start_ms": 3200, "end_ms": 3400}
     parts = [good, {**good, "id": "duplicate"}, {"id": "other", "start_ms": 5000, "end_ms": 5200}]
     labels = {"clip": {"trembling": "yes", "fragments": parts}}
-    monkeypatch.setattr(ai_page, "_ready_takes", lambda *_: [{"id": "t", "labeled": 1}])
+    monkeypatch.setattr(train_tremble.eligibility, "reviewed", lambda *_: ["t"])
     monkeypatch.setattr(ai_page, "_visible", lambda *_: {"principal": "p", "source": "audit_upload"})
     monkeypatch.setattr(ai_page, "_latest", lambda *_: labels)
     monkeypatch.setattr(ai_page, "_recording", lambda *_: {"audio_url": "test"})
