@@ -18769,3 +18769,7 @@ The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/b
 **N807 · Use FCNF0++ to help blind labeling** (founder, 14 December 2026, “ok, do it”). Extends N796 for private admin review only. Before a trained detector qualifies, use local pitch variation to prioritize moments within an eligible recording. Mix in low-variation candidates and keep every moment playable. This is a sampling aid. It assigns no labels or causes, shows no guesses, and changes no speaker feedback, training eligibility, saved reviews or Skip exclusions. Keep the existing order when unavailable.
 
 The rules: [Speaking Coach build and training plan](SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md).
+
+**N808 · Identify the voice before an admin upload** (founder, 14 December 2026). After choosing a file in the AI review, the founder explicitly chooses an existing speaker by alias and short ID or creates a new speaker. The file stays local until confirmation. A new identity gets its own stable ID even when two aliases match. Reuse that ID across imports for the corpus speaker split. Never infer identity from the uploader, filename or alias. Identity grants no training rights. Existing recordings and labels stay untouched.
+
+The rules: [AI review](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ai-voice-practice.md).
