@@ -18773,3 +18773,9 @@ The rules: [Speaking Coach build and training plan](SPEAKING-COACH-BUILD-AND-TRA
 **N808 · Identify the voice before an admin upload** (founder, 14 December 2026). After choosing a file in the AI review, the founder explicitly chooses an existing speaker by alias and short ID or creates a new speaker. The file stays local until confirmation. A new identity gets its own stable ID even when two aliases match. Reuse that ID across imports for the corpus speaker split. Never infer identity from the uploader, filename or alias. Identity grants no training rights. Existing recordings and labels stay untouched.
 
 The rules: [AI review](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ai-voice-practice.md).
+
+**N809 · Train on eligible reviewed fragments** (founder, 14 December 2026, “Keep permissions operator-managed and avoid new screen text.”). Extends N796 and N808. For tremble training, accept independently marked Yes ranges and steady No on eligible Takes and verified training imports. Explicitly accepted suggested ranges can contribute to training only. Keep their provenance and exclude them from blind evaluation. Skip, rejected suggestions and unmarked parts of a Yes contribute nothing. Apply N804 and N806 throughout.
+
+A verified operator must separately document current training permission for each import and bind it to the actual speaker ID. Recheck processing rights, training rights, current decisions and speaker separation before use. Save evidence of actual fit privately. No automatic fit or change to model release criteria.
+
+The rules: [Speaking Coach build and training plan](SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md).
