@@ -59,6 +59,9 @@ def dataset(db):
             bounds = ai_page._snippet_window(clip)
             if not label or label.get("trembling") not in ("yes", "no") or not bounds:
                 continue
+            if label.get("fragment_review") is not None:
+                # Rejecting suggested slices is not a blind steady reference.
+                continue
             if ident in excluded.partial or excluded.blocks(ident, *bounds):
                 # Full-clip measurements also feed evaluation.
                 continue

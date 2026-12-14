@@ -1008,6 +1008,9 @@ if [ "$LANE" = "released" ]; then
   hard migrations/a_skipped_moment_is_listen_only.sql
   hard migrations/a_review_keeps_each_fragment.sql
   hard migrations/a_review_keeps_each_fragment.sql
+  # 0559: the current review includes only the winning label's fragments.
+  hard migrations/ai_page_fragment_comments.sql
+  hard migrations/ai_page_fragment_comments.sql
   # 0545: a project deletion finds its Takes by their arc as text. Redefines
   # 0380's resolve_phase1_purge_project_graph_v1 and 0456's
   # void_project_pair_releases_v1, comparing arc_id::text. Released lane
