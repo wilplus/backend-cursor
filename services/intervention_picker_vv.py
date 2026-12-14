@@ -28,6 +28,8 @@ LADDER_VERSION = "tremble-ladder-1"
 # The speaker's chat practice (N790 item 5). Its rows are kept here and
 # never replayed by the per-Take ladder.
 PRACTICE_VERSION = "practice-chat-1"
+# Private founder proposals and checks must never advance a speaker's ladder.
+FRAGMENT_VERSION = "intervention-fragments-1"
 # Bump when the writer rules or which examples it may see change (N782 item 15).
 WRITER_VERSION = "tremble-writer-1"
 PHASES_ON = frozenset({1})
@@ -264,7 +266,7 @@ def replay(rows: list[dict], phases: frozenset = PHASES_ON) -> dict[str, dict]:
     states: dict[str, dict] = {}
     for row in rows:
         spot_id = str(row.get("spot_id") or "")
-        if not spot_id or row.get("ladder_version") == PRACTICE_VERSION:
+        if not spot_id or row.get("ladder_version") in (PRACTICE_VERSION, FRAGMENT_VERSION):
             continue
         state = states.get(spot_id) or {
             "spot_id": spot_id, "cause": row.get("cause"), "status": "open",
@@ -823,7 +825,7 @@ def _eligible_spots(database: Any, take_id: str, trembles: list[dict],
         return trembles, history
     from services.ai_page import skipped_pairs
 
-    rows = [r for r in history if r.get("ladder_version") != PRACTICE_VERSION]
+    rows = [r for r in history if r.get("ladder_version") not in (PRACTICE_VERSION, FRAGMENT_VERSION)]
     ids = {str(r["take_id"]) for r in rows if r.get("take_id")}
     skipped = skipped_pairs(database, ids | {take_id})
     if not skipped:
