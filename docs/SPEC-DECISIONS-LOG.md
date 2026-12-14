@@ -18779,3 +18779,7 @@ The rules: [AI review](https://github.com/wilplus/frontend-cursor/blob/main/docs
 A verified operator must separately document current training permission for each import and bind it to the actual speaker ID. Recheck processing rights, training rights, current decisions and speaker separation before use. Save evidence of actual fit privately. No automatic fit or change to model release criteria.
 
 The rules: [Speaking Coach build and training plan](SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md).
+
+**N810 · Retire Principles, Sunday notes and life goals from chat** (founder, 14 December 2026). For the audio learning pivot, remove those entry points, prompts and actions and retire unused standalone Life Panel code. Keep existing records and their privacy boundaries, export, erasure and consent. Preserve the rest of simplified chat, settings, CMS, admin and audio training.
+
+The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md) and [Principles](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/principles.md).
