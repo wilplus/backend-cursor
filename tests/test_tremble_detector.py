@@ -2,7 +2,9 @@
 OUTCOME: Only explicit labels train the detector. A second shaky fragment
     can move the moment up once, with no machine guess in the payload.
     Unvalidated models and models for other versions leave the order alone.
-PROVES: test_dataset_uses_each_eligible_fragment_once, test_fragment_labels, test_rank_one_parent, test_reject_leakage.
+    The blind admin queue samples lower and higher pitch variation without
+    changing practice ranks or using unauthorized recordings.
+PROVES: test_pitch_authority, test_pitch_review_mixes_extremes_and_keeps_unmeasured_and_skip, test_pitch_review_reopens_blind_without_changing_original_ranks, test_dataset_uses_each_eligible_fragment_once, test_fragment_labels, test_rank_one_parent, test_reject_leakage.
 """
 import json
 
@@ -82,3 +84,72 @@ def test_rank_one_parent(tmp_path, monkeypatch):
     assert detector.order(candidates, pieces) == candidates[::-1]
     pieces[1]["metrics"]["tremble_rank"]["model"] = "previous"
     assert detector.order(candidates, pieces) == candidates
+
+
+def test_pitch_review_mixes_extremes_and_keeps_unmeasured_and_skip():
+    from services import ai_page, pitch_review
+    t = np.arange(100) / 100
+    levels = [2, 4, 0, 3, 5, 6, 9, 12]
+    hz = np.concatenate([180 + a * np.sin(2 * np.pi * 6 * t) for a in levels])
+    strength = np.ones_like(hz)
+    strength[:100] = 0
+    moments = [dict(id=str(i), start_ms=i * 1000, end_ms=i * 1000 + 1000)
+               for i in range(len(levels))]
+    blocked = ai_page.Exclusions({"7": {"trembling": "skip"}}, moments)
+    order = pitch_review.sample((hz, strength), moments, blocked, "fixed")
+    assert order[0] == 0 and order[7] == 7
+    assert set(order[1:4]) == {2, 5, 6}
+    assert sorted(order) == list(range(len(moments)))
+    assert order == pitch_review.sample((hz, strength), moments, blocked, "fixed")
+    assert pitch_review.sample((hz, strength * 0), moments, blocked, "fixed") == list(range(8))
+
+
+def test_pitch_review_reopens_blind_without_changing_original_ranks(monkeypatch):
+    from types import SimpleNamespace
+    from services import ai_page, db, pitch_review, vv_suite
+    from tests.test_ai_page import _Store, SESSION
+
+    take = SESSION["id"]
+    store = _Store()
+    store.moments = [dict(moment_id=str(i), rank=i, take_id=take, rules_version=ai_page.RULES,
+                          start_ms=i * 1000, end_ms=i * 1000 + 1000) for i in range(6)]
+    store.rows = [dict(take_id=take, moment_id="0", trembling="skip")]
+    cache = {}
+    jobs = []
+    broker = SimpleNamespace(get=cache.get, set=lambda k, v, **kw: cache.setdefault(k, v)
+                             if kw.get("nx") else cache.update({k: v}),
+                             mget=lambda keys: [cache.get(k) for k in keys], delete=cache.pop)
+    monkeypatch.setattr(pitch_review.job_queue, "get_redis", lambda: broker)
+    monkeypatch.setattr(pitch_review.job_queue, "enqueue", lambda job, key, **kw: jobs.append(key) or True)
+    monkeypatch.setattr(db, "db", store)
+    monkeypatch.setattr(ai_page, "_visible", lambda *_: dict(SESSION))
+    monkeypatch.setattr(ai_page, "_recording", lambda *_: {"storage_path": "private"})
+    monkeypatch.setattr(vv_suite, "_recording_pcm", lambda _: np.zeros(96000))
+    monkeypatch.setattr(detector, "contour", lambda _: _track())
+    original = ai_page._moments(store, SESSION)
+    pitch_review.schedule([take])
+    assert pitch_review.review_order(take, original) == original
+    assert jobs == [take]
+    pitch_review.prepare(take)
+    shown = ai_page.open_recording(store, take)["moments"]
+    assert {m["id"] for m in shown[1:4]} == {"3", "4", "5"}
+    assert shown[0]["trembling"] == "skip"
+    assert all(not {"score", "rank", "pitch", "suggestion"}.intersection(m) for m in shown)
+    assert ai_page._moments(store, SESSION) == original
+    assert len(store.rows) == 1
+    assert pitch_review.review_order(take, original[:-1]) == original[:-1]
+
+
+def test_pitch_authority(monkeypatch):
+    from services import ai_page, db, pitch_review
+    from types import SimpleNamespace
+    from tests.fakes import FakeSupabaseClient
+
+    client = FakeSupabaseClient()
+    monkeypatch.setattr(db, "db", SimpleNamespace(client=client))
+    monkeypatch.setattr(pitch_review.job_queue, "get_redis", lambda: object())
+    monkeypatch.setattr(ai_page, "_moments", lambda *_: pytest.fail("No authority for this import"))
+    monkeypatch.setattr(ai_page, "_visible", lambda *_: None)
+    pitch_review.prepare("removed")
+    monkeypatch.setattr(ai_page, "_visible", lambda *_: dict(recording_id="rec", source="training_import"))
+    pitch_review.prepare("unregistered")

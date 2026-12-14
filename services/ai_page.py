@@ -16,6 +16,7 @@ from functools import partial
 from typing import Any
 
 from services import acted_examples, cause_picker_vv, moment_picker_vv, tremble_detector, vv_baseline
+from services import pitch_review
 from services.chats import _rows, _table
 from services.pair_consent import take_holds_training_yes
 from services.parallel import run_in_parallel
@@ -51,6 +52,8 @@ def recordings(database: Any) -> dict:
     takes, uploads = run_in_parallel(lambda: _ready_takes(database), lambda: _ready_uploads(database))
     rows = [*takes, *uploads]
     rows.sort(key=lambda row: row["created_at"], reverse=True)
+    pitch_review.schedule([row["id"] for row in rows
+                           if row["moments"] > 1 and row["labeled"] < row["moments"]])
     payload = {"recordings": [{key: row[key] for key in _PUBLIC} for row in rows]}
     _blind(payload)
     return payload
@@ -74,6 +77,7 @@ def open_recording(database: Any, recording_id: str) -> dict:
     moments = stored or _build_moments(database, session, duration)
     if moments:
         _keep_causes(database, session, moments, picked)
+        moments = pitch_review.review_order(take_id, moments)
     if not duration and _context_ms(session) is None:
         duration = max((moment["end_ms"] for moment in moments), default=0)
     payload = {

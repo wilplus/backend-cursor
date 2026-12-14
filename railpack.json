@@ -1,5 +1,11 @@
 {
   "$schema": "https://schema.railpack.com",
+  "steps": {
+    "build": {
+      "secrets": ["...", "RAILWAY_SERVICE_NAME"],
+      "commands": ["...", "sh bin/build-admin-pitch.sh"]
+    }
+  },
   "deploy": {
     "aptPackages": ["...", "ffmpeg", "curl"]
   }
