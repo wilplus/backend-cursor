@@ -18817,3 +18817,16 @@ Not decided here: which admin parts the MVP keeps beyond those N792 keeps (the A
 
 No migration. No rules page yet.
 
+
+**N814 · The learning tool is a Python package that runs on the person's own computer and opens in their browser** (founder, the Claude Code chat, 15 December 2026, adopting a written proposal with "ok so it should work that way": "your tool is distributed as a Python package or GitHub repo that the user installs in one command and opens in their web browser"; "Your target users (agent builders, software engineers, coding bootcamp students) already use pip, git, and a browser every day"; "When someone does want to host their trained model ... you run the exact same Python server in a container"; "you do not need that [a desktop app] at all to launch and validate"). This is how the learning tool of N812 and N813 is delivered. N813 item 4 stands: nothing is hosted for others.
+
+1. **Install in one command, start in one command:** `pip install` (or `git clone`), then a start command run inside the person's project folder.
+2. **A small local web server** on the person's computer, at `127.0.0.1` only, serves the tool's pages to their own browser and reads and writes a `dataset.sqlite` file in that folder. Their recordings, labels and models stay in that folder.
+3. **The same local server answers their own scripts:** `POST /predict` lets their code or local automations call the model they trained. It is their model on their machine, not a service WillpowerLab runs.
+4. **No desktop installer** (no `.dmg` or `.exe`, no code signing) for the launch. A desktop wrapper is a later step, if ever.
+5. **For people who already use pip, git and a browser:** builders, engineers and coding students.
+6. **Hosting later reuses the same server,** run in a container; when and by whom is N812 item 2's later step.
+
+Not decided here: the package's name (neither `willlab` nor `willpowerlab` is taken on PyPI today); whether the tool's pages are the admin and the chat of N813, and what happens to the hosted admin and chat on dev.willpowerlab.com; how the local server keeps other websites in the same browser from calling it (Jupyter uses a token); whether the trembling model's heavy dependencies (PyTorch, penn) are an optional extra; whether Artur's trained trembling model may ship, given that it was learned from speakers' recordings and their consent; the licence. As N812 says, every pending account and project deletion is completed before anything that holds personal data is removed.
+
+No migration. No rules page yet.
