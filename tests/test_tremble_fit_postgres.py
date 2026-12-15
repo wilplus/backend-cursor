@@ -102,7 +102,6 @@ def test_external_fit(db, monkeypatch, tmp_path):
     monkeypatch.setattr(ai_page, "_playback", lambda *_: (None, 39000))
     monkeypatch.setattr(ai_page, "_keep_causes", lambda *_: None)
     monkeypatch.setattr(ai_page.cause_picker_vv, "stored_moment_ids", lambda *_: set())
-    monkeypatch.setattr(ai_page.pitch_review, "review_order", lambda _, moments: moments)
     monkeypatch.setattr(ai_page.tremble_detector, "order", lambda found, _: found)
     monkeypatch.setattr(ai_page, "_ready_takes", lambda _: [])
     monkeypatch.setattr(trainer.vv_suite, "_recording_pcm", lambda ref: audio_metrics.decode_audio_to_pcm(objects[ref]))

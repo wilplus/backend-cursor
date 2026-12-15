@@ -98,14 +98,4 @@ else
 fi
 
 # ── Boot the worker ────────────────────────────────────────────────────
-# Separate queue and OS process. Never occupy a recording or bake slot.
-if [ -f .pitch.pt ] && [ -d .pitch-packages ]; then
-  (
-    export FCNF0_CHECKPOINT="$PWD/.pitch.pt" OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
-    while true; do
-      nice -n 10 "$PYTHON" -m services.pitch_review || echo "[pitch] worker exited"
-      sleep 60
-    done
-  ) &
-fi
 exec "$PYTHON" worker.py

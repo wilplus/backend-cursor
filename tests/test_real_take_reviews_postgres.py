@@ -545,7 +545,6 @@ def test_manual_tremble(db, source, monkeypatch, request):
     monkeypatch.setattr(ai_page, "_playback", lambda *_: (None, 6000))
     monkeypatch.setattr(ai_page, "_keep_causes", lambda *_: None)
     monkeypatch.setattr(ai_page.cause_picker_vv, "stored_moment_ids", lambda *_: set())
-    monkeypatch.setattr(ai_page.pitch_review, "review_order", lambda _, moments: moments)
     monkeypatch.setattr(train_tremble.vv_suite, "_recording_pcm", lambda _: np.zeros(1))
     monkeypatch.setattr(train_tremble.detector, "contour", lambda _: _track())
     app = Flask(__name__)
