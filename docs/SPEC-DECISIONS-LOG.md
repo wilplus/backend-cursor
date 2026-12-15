@@ -18686,7 +18686,14 @@ No migration, no new provider call, no new fixed line. The rules: frontend [`doc
 
 No migration. The rules: frontend [`docs/flows/feedback-walk-and-chat.md`](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md), changed by the pull requests that build it.
 
-**N792 · Remove the internals: delete directly, one group at a time** (founder, the Claude Code chat, 11 December 2026: "and allllll the rest should be removed", "do not touch the dev.willpowerlab.com though", then for dev "in the AI tab it only does the tremble yes/ no and the cause 3 options and the writer … all the rest should be removed except the rings ceo and users", "keep the book blog and cms", and "yes, delete directly"). Builds on N790 and on the removals in backend pull request #2233.
+**N791 · Guests' recordings go after 30 days, and six features are removed** (founder, the Claude Code chat, 11 December 2026: taking the proposed 30 days for a guest's recordings, and of the features below "all that is removed!"). Extends N790 items 9 and 10.
+
+1. **A guest's recordings delete themselves after 30 days,** unless the guest signs up and the chat moves to the account. The retention cleaner's first rule already erases an unclaimed guest after 30 days; it acts only once the deletion and retention crons run again (N790 item 10).
+2. **Removed, not only hidden:** Chat Builder, hosted chats and chats between people; the notification and push code (for example `coach_feedback_notice`); Calendar15 and the Introduction; the AI version of the speaker's voice; the microphone in the iPhone app's native composer; installing the website to the home screen. The sign-in and account messages stay, and so do the public pages N790 item 9 keeps.
+
+No migration. The rules: frontend [`docs/flows/feedback-walk-and-chat.md`](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md), changed by the pull requests that build it.
+
+**N792 · Remove the internals: delete directly, one group at a time** (founder, the Claude Code chat, 11 December 2026: "and allllll the rest should be removed", "do not touch the dev.willpowerlab.com though", then for dev "in the AI tab it only does the tremble yes/ no and the cause 3 options and the writer … all the rest should be removed except the rings ceo and users", "keep the book blog and cms", and "yes, delete directly"). Builds on N790 and on the removals in N791.
 
 1. **Delete directly, no hiding step.** One group per pull request, so each can be reverted alone. Before each one, the agent finds every caller of what it deletes; anything the chat, processing, payments or dev still uses stays. CI must be green, including the critical path (record → feedback → next Take, consent, deletion, payments). No table is dropped; data stays in the database.
 2. **The one exception: the project-deletions page on dev** is hidden, not deleted, until the deletion-completion and retention crons run again, because it carries out speakers' erasure requests.
