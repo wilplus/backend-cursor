@@ -1,8 +1,9 @@
 # CLAUDE.md — WillpowerLab (one page)
 
-WillpowerLab is a platform for sharing knowledge and launching the models
-people train (N581). Speaking coaching, described below, is Artur's chat,
-the first case.
+WillpowerLab is becoming a lightweight framework for building small models
+and learning how (N812): the speaker app on willpowerlab.com is being
+retired. Until the pull request that retires it lands, the speaker loop
+described below and its rules still guard the code that serves it.
 
 ## What we are building
 
