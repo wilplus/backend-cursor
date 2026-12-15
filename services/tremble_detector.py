@@ -1,4 +1,5 @@
-"""N796. Local FCNF0++ frames -> overlapping fragments -> one rank per moment.
+"""N796. The tremble detector: FCNF0++ frames (services/fcnf0.py) ->
+overlapping fragments -> one rank per moment.
 
 Only the peak and detector fingerprint are retained in private snippet metrics.
 Training and scoring use the same windows. No network model downloads.
@@ -9,40 +10,17 @@ import hashlib
 import json
 import logging
 import os
-import threading
 from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
 
+from services import fcnf0
+
 logger = logging.getLogger(__name__)
-CHECKSUM = "28d89add04722461f831249a338b74516a96dedd3301ed794c18953d51d1b960"
 VERSION = "fcnf0pp-fragments-1"
 FEATURES = ("voiced", "periodicity", "pitch_residual", "pitch_step", "reversals",
             "jitter_local", "shimmer_local", "hnr_db", "pitch_sd_st")
-_LOCK = threading.Lock()
-
-
-@lru_cache(maxsize=1)
-def checkpoint() -> Path:
-    path = Path(os.environ["FCNF0_CHECKPOINT"])
-    with path.open("rb") as stream:
-        if hashlib.file_digest(stream, "sha256").hexdigest() != CHECKSUM:
-            raise ValueError("FCNF0++ checkpoint mismatch")
-    return path
-
-
-def contour(signal):
-    import penn
-    import torch
-
-    audio = torch.as_tensor(np.asarray(signal, dtype=np.float32)).reshape(1, -1)
-    # PENN caches a model globally. Serialize access within each worker.
-    with _LOCK, torch.inference_mode():
-        pitch, strength = penn.from_audio(audio, sample_rate=16000, hopsize=.01,
-                                          fmin=60., fmax=550., checkpoint=checkpoint(),
-                                          center="half-hop", batch_size=256)
-    return pitch.cpu().numpy().ravel(), strength.cpu().numpy().ravel()
 
 
 def _features(hz, confidence, vocal):
@@ -126,7 +104,7 @@ def annotate(signal, pieces):
         return
     fingerprint, model = loaded
     try:
-        track = contour(signal)
+        track = fcnf0.contour(signal)
         for piece in pieces:
             start = int(piece.get("start_ms") or 0)
             metrics = piece["metrics"]

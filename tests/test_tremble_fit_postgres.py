@@ -102,7 +102,6 @@ def test_external_fit(db, monkeypatch, tmp_path):
     monkeypatch.setattr(ai_page, "_playback", lambda *_: (None, 39000))
     monkeypatch.setattr(ai_page, "_keep_causes", lambda *_: None)
     monkeypatch.setattr(ai_page.cause_picker_vv, "stored_moment_ids", lambda *_: set())
-    monkeypatch.setattr(ai_page.pitch_review, "review_order", lambda _, moments: moments)
     monkeypatch.setattr(ai_page.tremble_detector, "order", lambda found, _: found)
     monkeypatch.setattr(ai_page, "_ready_takes", lambda _: [])
     monkeypatch.setattr(trainer.vv_suite, "_recording_pcm", lambda ref: audio_metrics.decode_audio_to_pcm(objects[ref]))
@@ -110,7 +109,7 @@ def test_external_fit(db, monkeypatch, tmp_path):
         assert len(signal) == 39*16000
         t = np.arange(len(signal)//160)/100
         return 160 + (t >= 3.2)*9*np.sin(12*np.pi*t), np.ones(len(t))
-    monkeypatch.setattr(trainer.detector, "contour", contour)
+    monkeypatch.setattr(trainer.fcnf0, "contour", contour)
     app = Flask(__name__)
     endpoint = "/api/v2/admin/ai-page/"
     app.add_url_rule(endpoint + "<recording_id>", view_func=route.ai_page_recording, methods=["GET", "POST"])
@@ -220,7 +219,7 @@ def test_external_fit(db, monkeypatch, tmp_path):
     import sys
     output = tmp_path / "model.json"
     receipts = tmp_path / "model.receipts.json"
-    monkeypatch.setattr(trainer.detector, "checkpoint", lambda: None)
+    monkeypatch.setattr(trainer.fcnf0, "checkpoint", lambda: None)
     monkeypatch.setattr(sys, "argv", ["train_tremble", "--rights", str(rights), "--check", sid])
     trainer.main()
     assert not output.exists() and not receipts.exists()
@@ -263,7 +262,7 @@ def test_external_fit(db, monkeypatch, tmp_path):
 
     # When every frame is unvoiced, even both classes on paper cannot fit.
     with monkeypatch.context() as m:
-        m.setattr(trainer.detector, "contour", lambda _: (np.ones(3900), np.zeros(3900)))
+        m.setattr(trainer.fcnf0, "contour", lambda _: (np.ones(3900), np.zeros(3900)))
         assert not list(trainer.dataset(api, rights=rights))
         with pytest.raises(ValueError, match="Both Yes"):
             trainer.train_recorded(api, rights)

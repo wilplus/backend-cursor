@@ -4035,7 +4035,7 @@ golden eval set. Do not edit by hand: change the test or the eval, then run the 
 
 `tests/test_tremble_detector.py` · Story
 
-- : Only explicit labels train the detector. A second shaky fragment can move the moment up once, with no machine guess in the payload. Unvalidated models and models for other versions leave the order alone. The blind admin queue samples lower and higher pitch variation without changing practice ranks or using unauthorized recordings.
+- : Only explicit labels train the detector. A second shaky fragment can move the moment up once, with no machine guess in the payload. Unvalidated models and models for other versions leave the order alone.
 
 ### Learn from reviewed imports under separate permission (N809).
 

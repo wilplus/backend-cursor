@@ -4377,9 +4377,7 @@ O2 -> test_polish_discourse_fillers_are_removed_only_at_a_paused_sentence_start
 O3 -> test_polish_meaningful_grammar_and_conjunctions_are_preserved",Founder decision N652: Polish filler handling is meaning-preserving.
 tests/test_tremble_detector.py,Story,: A speaker practises one moment even if several fragments tremble.,": Only explicit labels train the detector. A second shaky fragment
 can move the moment up once, with no machine guess in the payload.
-Unvalidated models and models for other versions leave the order alone.
-The blind admin queue samples lower and higher pitch variation without
-changing practice ranks or using unauthorized recordings.",": test_pitch_authority, test_pitch_review_mixes_extremes_and_keeps_unmeasured_and_skip, test_pitch_review_reopens_blind_without_changing_original_ranks, test_dataset_uses_each_eligible_fragment_once, test_fragment_labels, test_rank_one_parent, test_reject_leakage.",
+Unvalidated models and models for other versions leave the order alone.",": test_dataset_uses_each_eligible_fragment_once, test_fragment_labels, test_rank_one_parent, test_reject_leakage.",
 tests/test_tremble_fit_postgres.py,Story,Learn from reviewed imports under separate permission (N809).,"O1  A verified speaker stays on one split. Approved assisted fragments train only.
 O2  Removed, unvoiced, skipped or unauthorized material has no weight.","O1, O2 -> test_external_fit",A saved review alone does not prove an example reached the optimizer.
 tests/test_user_content_not_public.py,Story,"As a speaker, I want my recordings served only through short-lived signed links, so that a leaked link does not expose my voice forever.","O1  Each of the four stored snippet row shapes resolves to a signed link

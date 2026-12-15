@@ -19,7 +19,7 @@ from pathlib import Path
 import numpy as np
 
 from services import tremble_training as eligibility
-from services import ai_page, practice_chat, tremble_detector as detector, vv_suite
+from services import ai_page, fcnf0, practice_chat, tremble_detector as detector, vv_suite
 
 
 def examples(rows, label):
@@ -61,7 +61,7 @@ def dataset(db, *, trace=None, rights=None):
         signal = vv_suite._recording_pcm(ref)
         if signal is None:
             continue
-        track = detector.contour(signal)
+        track = fcnf0.contour(signal)
         admin = ai_page._shifts(db, take, clips)
         speaker = practice_chat._strengths(report)
         group, lineage = [], []
@@ -223,7 +223,7 @@ def main():
     receipts = args.output.with_suffix(".receipts.json")
     if args.output.exists() or receipts.exists():
         raise FileExistsError("Choose a new private output path")
-    detector.checkpoint()
+    fcnf0.checkpoint()
     model, report = train_recorded(db, args.rights)
     write_private(receipts, report)
     write_private(args.output, model)
