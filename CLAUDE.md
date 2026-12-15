@@ -1,8 +1,8 @@
 # CLAUDE.md — WillpowerLab (one page)
 
-WillpowerLab is becoming a lightweight framework for building small models
-and learning how (N812): the speaker app on willpowerlab.com is being
-retired. Until the pull request that retires it lands, the speaker loop
+WillpowerLab is becoming a local, static tool for learning to build small
+models (N812): everything on willpowerlab.com except privacy and terms is
+being removed. Until the pull request that retires it lands, the speaker loop
 described below and its rules still guard the code that serves it.
 
 ## What we are building
