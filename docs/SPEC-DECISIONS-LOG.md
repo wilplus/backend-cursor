@@ -18830,3 +18830,18 @@ No migration. No rules page yet.
 Not decided here: the package's name (neither `willlab` nor `willpowerlab` is taken on PyPI today); whether the tool's pages are the admin and the chat of N813, and what happens to the hosted admin and chat on dev.willpowerlab.com; how the local server keeps other websites in the same browser from calling it (Jupyter uses a token); whether the trembling model's heavy dependencies (PyTorch, penn) are an optional extra; whether Artur's trained trembling model may ship, given that it was learned from speakers' recordings and their consent; the licence. As N812 says, every pending account and project deletion is completed before anything that holds personal data is removed.
 
 No migration. No rules page yet.
+
+
+**N815 · The first build of the learning tool is willab-ai: the approved design, served by the N814 package** (founder, the Claude Code chat, 15 December 2026, after reviewing the design canvas "Learning tool MVP (plan A)": "Terminology you learned not words ... And the rest is fine go and build it"; then, asked how to square the design with N814, choosing "Both: package serves the page"). How N812, N813 and N814 become the first thing built.
+
+1. **A new repository, `willab-ai`,** separate from this one and from the frontend.
+2. **The screens are the approved design, desktop and phone:** What we build, Your models, then five steps (Ask, Collect, Label, Train, Use) and Learn ("Terminology you've learned"). One idea per step, a check-yourself question beside it. The founder approved the words on those screens.
+3. **The MVP model:** text messages, Yes or No answers, the 60 refund messages as the sample, or the person's own (pasted or a `.csv`).
+4. **Five ways to learn, each trained in the page:** Weigh the words (logistic regression), Count the words (Naive Bayes), Nearest neighbours, Decision tree, My own rule (a baseline). Compare all tests each on the same five hidden sets of 12 and says when the difference is too small to call. Every number on screen comes from that training, none is written in.
+5. **Use:** type any message and see which words decide; a slider shows which messages the small model would answer and which it would hand to an LLM. The LLM is not called.
+6. **Delivered as N814 says:** one `pip install`, one start command, a local server at `127.0.0.1` only that serves the page and keeps the person's examples, labels and model in `dataset.sqlite` in their folder, and `POST /predict` for their own scripts. The page also opens on its own, without the server.
+7. **Not in this build:** the Smart and Sound recipes, more than two answers, table data, real LLM calls, accounts, and the trembling model.
+
+Not decided here: the licence; the PyPI name; the admin and the chat of N813 and what becomes of dev.willpowerlab.com.
+
+No migration. No rules page.
