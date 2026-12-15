@@ -1,8 +1,8 @@
 # CLAUDE.md — WillpowerLab (one page)
 
-WillpowerLab is becoming a local, static tool for learning to build small
-models (N812): everything on willpowerlab.com except privacy and terms is
-being removed. Until the pull request that retires it lands, the speaker loop
+WillpowerLab is becoming an MVP learning tool of two parts, the admin
+interface and the chat (N813): the chat shows only what the admin defines,
+and everything else is being removed. Until the pull request that retires it lands, the speaker loop
 described below and its rules still guard the code that serves it.
 
 ## What we are building
