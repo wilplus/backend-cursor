@@ -18804,3 +18804,16 @@ The rules: [Speaking Coach build and training plan](SPEAKING-COACH-BUILD-AND-TRA
 Not decided here: whether the dev site, the backend on Railway and the Supabase database are shut down too; how current speakers are told and offered an export; what the privacy and terms pages say once nothing is collected; when and how the code is opened, with its licence. Before anything that holds personal data is shut down, every pending account and project deletion is completed (the purge needs the v1.4 retention rules, the providers' deletion contracts and the registry rows for unknown tables). CLAUDE.md's "What we are building" is rewritten by the pull request that removes the speaker app.
 
 No migration. No rules page yet.
+
+**N813 · The app is the admin and the chat, an MVP learning tool; the chat shows only what the admin defines** (founder, the Claude Code chat, 15 December 2026: "I generally just want to really clean the app, really clean it to only the access where things are being defined from the admin interface, and then what is only being defined there actually shows up in the chat, and the chat is just the chat. It's nothing more, it's just the chat. And it's all wired to the admin interface. Whatever is being served there shows up here. And we're going to have a step where we define the governance for each and every chat. So it's good that we save some of the GDPR and privacy policy that we already have as a framework for each and every new chat ... It's just going to be a learning tool. And we can cut off this part where we are serving user through API ... Just the first phase, only the MVP"; then "So we keep the admin interface and the chat"). Corrects N812 items 1 and 3; N812 item 2 stands.
+
+1. **The app is two parts: the admin interface and the chat.** Everything else is removed. This replaces N812's "local and static, not an app".
+2. **The admin defines; the chat shows.** Whatever the admin defines and serves shows up in the chat, and nothing else. The chat is just the chat.
+3. **A learning tool, the first phase only: an MVP.**
+4. **No model is served to users through an API.**
+5. **The privacy policy and the GDPR texts stay,** as the framework for each chat's governance. Defining the governance for each chat is a later step.
+
+Not decided here: which admin parts the MVP keeps beyond those N792 keeps (the AI tab's trembling Yes or No, its cause and the writer; Rings, CEO and Users); whether guests and yearly access (N790 items 10 and 11) are in the MVP; what the local workshop kit (audio-mvp) is for now; how current speakers are told. As N812 says, every pending account and project deletion is completed before anything that holds personal data is removed.
+
+No migration. No rules page yet.
+
