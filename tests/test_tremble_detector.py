@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 
 from scripts import train_tremble
+from services import fcnf0
 from services import tremble_detector as detector
 
 
@@ -51,7 +52,7 @@ def test_dataset_uses_each_eligible_fragment_once(monkeypatch):
     monkeypatch.setattr(ai_page, "picker_report", lambda *_: ([{"id": "clip"}], {}))
     monkeypatch.setattr(ai_page, "_snippet_window", lambda *_: (3000, 6000))
     monkeypatch.setattr(train_tremble.vv_suite, "_recording_pcm", lambda *_: np.zeros(96000))
-    monkeypatch.setattr(detector, "contour", lambda *_: _track())
+    monkeypatch.setattr(fcnf0, "contour", lambda *_: _track())
     assert len(next(train_tremble.dataset(None))[2][0][1]) == 2
     labels["blocked"] = {"trembling": "skip", "start_ms": 5999, "end_ms": 8000}
     assert not list(train_tremble.dataset(None))
@@ -71,7 +72,7 @@ def test_rank_one_parent(tmp_path, monkeypatch):
     group = _group()
     path = tmp_path / "model.json"
     monkeypatch.setenv("TREMBLE_DETECTOR_JSON", str(path))
-    monkeypatch.setattr(detector, "contour", lambda _: _track())
+    monkeypatch.setattr(fcnf0, "contour", lambda _: _track())
     candidates = [{"id": "steady"}, {"id": "trembling"}]
     pieces = [{"id": row["id"], "metrics": {}, "start_ms": i * 3000, "dur_ms": 3000}
               for i, row in enumerate(candidates)]

@@ -2,6 +2,7 @@ name: FCNF0++ pitch smoke
 on:
   pull_request:
     paths:
+      - services/fcnf0.py
       - services/tremble_detector.py
       - requirements-tremble.txt
       - .github/workflows/tremble-pitch.yml
@@ -27,7 +28,8 @@ jobs:
           curl -fsSL --retry 2 'https://huggingface.co/maxrmorrison/fcnf0-plus-plus/resolve/main/fcnf0%2B%2B.pt' -o "$FCNF0_CHECKPOINT"
           python - <<'PY'
           import numpy as np
-          from services.tremble_detector import contour, fragments
+          from services.fcnf0 import contour
+          from services.tremble_detector import fragments
           audio = .25 * np.sin(2 * np.pi * 180 * np.arange(32000) / 16000)
           track = contour(audio)
           assert abs(np.median(track[0]) - 180) < 5

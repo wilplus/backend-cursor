@@ -546,7 +546,7 @@ def test_manual_tremble(db, source, monkeypatch, request):
     monkeypatch.setattr(ai_page, "_keep_causes", lambda *_: None)
     monkeypatch.setattr(ai_page.cause_picker_vv, "stored_moment_ids", lambda *_: set())
     monkeypatch.setattr(train_tremble.vv_suite, "_recording_pcm", lambda _: np.zeros(1))
-    monkeypatch.setattr(train_tremble.detector, "contour", lambda _: _track())
+    monkeypatch.setattr(train_tremble.fcnf0, "contour", lambda _: _track())
     app = Flask(__name__)
     endpoint = "/api/v2/admin/ai-page/"
     app.add_url_rule(endpoint + "<recording_id>", view_func=route.ai_page_recording, methods=["GET", "POST"])
@@ -592,7 +592,7 @@ def test_manual_tremble(db, source, monkeypatch, request):
     labels = ai_page._latest(api, take)
     assert not list(ai_page.training_parts(labels["m"], ai_page.Exclusions(labels)))
     with monkeypatch.context() as m:
-        m.setattr(train_tremble.detector, "contour", lambda _: (np.ones(600), np.zeros(600)))
+        m.setattr(train_tremble.fcnf0, "contour", lambda _: (np.ones(600), np.zeros(600)))
         assert status() == split + "_pending_audio" and not data()
     with monkeypatch.context() as m:
         m.setattr(api, "v2_get_session_by_id", lambda tid: dict(session(tid), source="training_import"))
