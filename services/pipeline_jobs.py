@@ -1195,16 +1195,22 @@ def sweep_stale_jobs(max_rows: int = 100) -> Dict[str, int]:
     except Exception as e:
         logger.warning("pipeline_jobs: orphan sweep failed: %s", e)
         counts["orphans_failed"] = 0
-    try:
-        from services.ideal_text_core_snapshot import (
-            sweep_pending_publications,
-        )
-        counts["ideal_text_publications_requeued"] = (
-            sweep_pending_publications(db, limit=max_rows))
-    except Exception as e:
-        logger.warning(
-            "pipeline_jobs: Ideal Text publication sweep failed: %s", e)
-        counts["ideal_text_publications_requeued"] = 0
+    # Every five minutes, not every run: it reads up to 500 pending
+    # generations each time, most of them resting after repeated failures,
+    # and a publication's own path retries at once (Supabase quotas,
+    # 2026-12-15).
+    if _once_per_interval("ideal-text-publications:swept",
+                          PUBLICATION_SWEEP_INTERVAL_SECONDS):
+        try:
+            from services.ideal_text_core_snapshot import (
+                sweep_pending_publications,
+            )
+            counts["ideal_text_publications_requeued"] = (
+                sweep_pending_publications(db, limit=max_rows))
+        except Exception as e:
+            logger.warning(
+                "pipeline_jobs: Ideal Text publication sweep failed: %s", e)
+            counts["ideal_text_publications_requeued"] = 0
     if _upkeep_sweep_due():
         counts.update(_sweep_upkeep(max_rows))
     counts.update(_gather_model_examples(min(max_rows, 20)))
@@ -1320,6 +1326,9 @@ def _once_per_interval(flag: str, seconds: int) -> bool:
     except Exception:  # noqa: BLE001 -- a flag that cannot be read never stops the work
         logger.warning("pipeline_jobs: sweep flag %s unreadable", flag, exc_info=True)
         return True
+
+
+PUBLICATION_SWEEP_INTERVAL_SECONDS = 300
 
 
 def upkeep_sweep_interval_seconds() -> int:
