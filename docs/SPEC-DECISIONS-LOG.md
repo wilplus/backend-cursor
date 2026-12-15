@@ -18790,3 +18790,7 @@ The rules: [Speaking Coach build and training plan](SPEAKING-COACH-BUILD-AND-TRA
 **N810 · Retire Principles, Sunday notes and life goals from chat** (founder, 14 December 2026). For the audio learning pivot, remove those entry points, prompts and actions and retire unused standalone Life Panel code. Keep existing records and their privacy boundaries, export, erasure and consent. Preserve the rest of simplified chat, settings, CMS, admin and audio training.
 
 The rules: [Feedback walk and chat](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/feedback-walk-and-chat.md) and [Principles](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/principles.md).
+
+**N811 · Take FCNF0++ off the worker; keep the saved review order** (founder, 15 December 2026, “yes remove the shuffle and take FCNF0++ off the worker”). Reverses N807. The AI review opens each recording's moments in their saved order, shakiest first by Praat (N796). No background pitch pass, no mixed-in calm moments and no FCNF0++ on the processing worker. FCNF0++ stays for offline tremble training only (N809). Labels, Skip, saved reviews and speaker feedback are unchanged.
+
+The rules: [Speaking Coach build and training plan](SPEAKING-COACH-BUILD-AND-TRAINING-PLAN.md).
