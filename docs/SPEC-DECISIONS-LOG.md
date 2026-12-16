@@ -18898,3 +18898,16 @@ No migration. No rules page.
 2. **The third card is now One simple rule** (a hand-written rule, the baseline): it learns nothing and says Yes whenever the text has the topic's trap word. It makes clearly different mistakes and shows what learning from examples adds over a rule.
 
 No migration. No rules page.
+
+
+**N821 · The example gets its own page, `/example-drill`, with notes on what to tap, what you hear and what the two drills are for** (founder, the Claude Code chat, 16 December 2026: "can you separate the example from this page [willpowerlab.com] and make it a separate page only with this example; and describe on the sides what you should click and what you will hear; the intonation training and the pacing training; based on the feedforward method of reducing the public speaking anxiety (PSA); and are also source of the shaky voice; and thus helping reduce it through these drills; make it a separate webpage on willpowerlab.com/example-drill"). Changes N471's first page, where "See an example" opened N277's overlay. The page's words were approved by the founder the same day, on its screenshots: "Approve words and ship".
+
+1. **The example has its own public page, `/example-drill`,** on the web and in the iPhone app. Its middle column is the example as N277 and N279 have it: the founder's clip and words, the walk's line with the AI version of his voice, the slow tempo lines and the Sniper on a set pace, with the same order of calls.
+2. **"See an example" on the first page opens that page** in place of the overlay. Its "Try it with your talk" comes back to the first page with the link field focused. The in-app welcome keeps its overlay.
+3. **Beside the example** (on a phone, each step just before its part and each drill just after): on the left, three steps saying what to tap and what you hear or see; on the right, the intonation drill and the pacing drill and what each trains. Under it, "Why these two": feedforward (the next step shown in your own voice, rather than a grade for the last one; Dowrick's self-modelling), the shaky voice and the pace and pitch that travel with it, and what is not known yet.
+4. **The notes describe the clips as measured** (Praat): his Take is broken by pauses and keeps a narrow pitch band; the AI clip is quicker, starts high, lifts again mid-sentence and falls clearly at the end. A new clip needs new notes.
+5. **The claims stay within the evidence.** The page says that most self-modelling studies used video, many with children, and that whether hearing an AI version of your own voice eases nerves before a talk is still being tested (SPEC §9.3; N527 item 2).
+
+Not decided here: whether the page stays once N812 item 3 and N813 item 1, which remove the rest of willpowerlab.com, are built.
+
+No migration. The rules: frontend [`docs/flows/consent-screens.md`](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/consent-screens.md), the first page.
