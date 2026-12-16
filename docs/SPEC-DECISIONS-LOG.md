@@ -18881,3 +18881,12 @@ No migration. No rules page.
 5. **Not in it:** feedback saved inside the page, because people who only view a shared link cannot save anything there.
 
 No migration. No rules page.
+
+
+**N819 · The lesson names the algorithm and lets the learner compare another one** (founder, the Claude Code chat, 16 December 2026: asked "and at which step does it ask about the type of an algorithm", then "yes" to two screens after the result). Adds to N817 and N818.
+
+1. **New word: algorithm,** a recipe for learning. The first model is named "Weigh the words"; teens and adults also see its real name, logistic regression.
+2. **The learner picks one of three others:** Count the words (Naive Bayes), Copy the closest (nearest neighbours), Ask yes/no questions (decision tree). Kids see only the plain names.
+3. **Which one won:** the chosen algorithm is trained on the same examples and tested on the same hidden 12; both scores sit side by side, with one test text where they disagree and the chosen one's reason. The lesson: no algorithm is best everywhere, so professionals try several on the same hidden test.
+
+No migration. No rules page.
