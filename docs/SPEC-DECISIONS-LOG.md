@@ -18859,3 +18859,14 @@ No migration. No rules page.
 Not decided here: the licence (the message says open-source; it is not until one is chosen); the PyPI name; whether willab-filter and willab-ai become one product.
 
 No migration. No rules page.
+
+
+**N817 · willab-ai becomes a lesson: one idea and one action per screen, simple enough for a 12-year-old** (founder, the Claude Code chat, 16 December 2026, looking at the live page: "is this as simple as for a 12 years old? can you make it an action per screen and that it is focused on teaching you"). This replaces N815 items 2, 4 and 5; the rest of N815 stands.
+
+1. **Twenty screens in four chapters,** Learn, Teach, Test and Use. Each screen gives one idea in a sentence or two and asks for one thing: a tap, a choice, or typing.
+2. **The learner meets seven words, one at a time:** model, classifier, label, data set, test, training, prediction.
+3. **The path:** the learner labels 8 of the sample's messages; the other 52 come labelled, and the screen says so. They hide 12 for the test, guess the score, train, see the real score, tap the word that fooled it in one mistake, look at the words it learned, try their own messages, and learn that sure is not the same as right.
+4. **One way to learn:** Weigh the words (logistic regression), trained in the page. With `willab-ai start` the trained model is saved, so `POST /predict` keeps working.
+5. **What stops:** the four other algorithms and Compare all, the learner's own messages and `.csv`, the LLM slider, download and code snippets, saving or opening a file. They can come back as later lessons.
+
+No migration. No rules page.
