@@ -18845,3 +18845,17 @@ No migration. No rules page yet.
 Not decided here: the licence; the PyPI name; the admin and the chat of N813 and what becomes of dev.willpowerlab.com.
 
 No migration. No rules page.
+
+
+**N816 · Build willab-filter: a local detector builder for people who put an LLM agent behind a filter** (founder, the Claude Code chat, 16 December 2026, after sending a prospect a description of it and asking "do we have it built?"; told that only part of it was, saying "build what the message promises ... and host it also on the github with a separate link to it", and confirming it needs no Supabase or Railway). The message promised: "You label real examples from your data as Yes, No or Unclear, train a small detector on them, and compare each version against the last one using precision, recall and F1 ... serve the detector on a local API, or as an MCP tool, and put it in front of your agent as a filter ... a sealed test set keeps you honest."
+
+1. **A new repository, `willab-filter`,** separate from `willab-ai` (N815), which stays as it is.
+2. **Three labels: Yes, No, Unclear.** Unclear examples are kept but not trained on or scored. The detector answers Unclear when it is less sure than a threshold the person sets; those are the cases the LLM sees.
+3. **A sealed test set,** drawn once per project and never trained on. Drawing it again takes an explicit unseal, which is logged, because earlier results stop being comparable.
+4. **Versions:** every training run is kept with its precision, recall and F1 on the sealed set, and compared with the one before: mistakes fixed, mistakes new, mistakes still there.
+5. **Serving:** `POST /predict` on `127.0.0.1` with a token, and an MCP tool, so an agent calls the detector before the LLM. No network calls when predicting.
+6. **Local only,** as N814: no Supabase, no Railway, no accounts.
+
+Not decided here: the licence (the message says open-source; it is not until one is chosen); the PyPI name; whether willab-filter and willab-ai become one product.
+
+No migration. No rules page.
