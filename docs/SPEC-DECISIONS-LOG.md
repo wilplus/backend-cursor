@@ -18890,3 +18890,11 @@ No migration. No rules page.
 3. **Which one won:** the chosen algorithm is trained on the same examples and tested on the same hidden 12; both scores sit side by side, with one test text where they disagree and the chosen one's reason. The lesson: no algorithm is best everywhere, so professionals try several on the same hidden test.
 
 No migration. No rules page.
+
+
+**N820 · One simple rule replaces Count the words** (founder, the Claude Code chat, 16 December 2026: "swap Count the words for something less alike"). Changes N819 item 2.
+
+1. Count the words (Naive Bayes) mostly got the same texts right as Weigh the words, so the comparison often showed a draw.
+2. **The third card is now One simple rule** (a hand-written rule, the baseline): it learns nothing and says Yes whenever the text has the topic's trap word. It makes clearly different mistakes and shows what learning from examples adds over a rule.
+
+No migration. No rules page.
