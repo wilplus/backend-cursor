@@ -18870,3 +18870,14 @@ No migration. No rules page.
 5. **What stops:** the four other algorithms and Compare all, the learner's own messages and `.csv`, the LLM slider, download and code snippets, saving or opening a file. They can come back as later lessons.
 
 No migration. No rules page.
+
+
+**N818 · The lesson fits the learner: kid, teen or adult, and four topics with a built-in trap** (founder, the Claude Code chat, 16 December 2026: "we define how old are you and what do you do and we adjust the few scenarios we have to the needs of the user"; then "go with your 4 and kid/teen/adult split"; and, after testing, asking that labels visibly matter, that quizzes allow a retry, that Back go one step back, and for "a bridge ('ChatGPT is a huge version of this that predicts the next word') and something to do at the end"). Adds to N817.
+
+1. **Two taps first:** who's learning (kid 8 to 12, teen 13 to 17, adult), then a topic. Only the band is asked, never an age, and it is used only to choose examples and wording.
+2. **Four topics,** each 60 written examples with a trap word that usually means Yes but not always: game-chat scams ("free") for kids, spoilers ("ending") for teens, server log errors ("error") and refund requests ("refund") for adults. Any topic can be picked by anyone.
+3. **The learner's labels matter, visibly:** their 8 never go into the test, which is marked with the right answers, and a screen shows what their labels changed and the score on their labels against ours.
+4. **A bridge to large language models** (they predict the next word, at a vastly bigger scale), then a next lesson (another topic) and a link to a feedback form, once the founder gives one.
+5. **Not in it:** feedback saved inside the page, because people who only view a shared link cannot save anything there.
+
+No migration. No rules page.
