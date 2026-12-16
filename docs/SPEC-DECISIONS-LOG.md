@@ -18911,3 +18911,11 @@ No migration. No rules page.
 Not decided here: whether the page stays once N812 item 3 and N813 item 1, which remove the rest of willpowerlab.com, are built.
 
 No migration. The rules: frontend [`docs/flows/consent-screens.md`](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/consent-screens.md), the first page.
+
+
+**N822 · `/example-drill` has no "Try it with your talk"** (founder, the Claude Code chat, 16 December 2026, after seeing the page run: "delete the button to try it with your talk; and then release"). Changes N821 item 2.
+
+1. **The example's page ends with "Why these two".** The button that took you back to the first page with the link field focused is gone, and so is the first page's focus on `/#link`, which only that button used. **WillpowerLab** at the top still goes to the first page.
+2. **The in-app welcome's overlay keeps its own "Try it with your talk"** (N277); this changes only the page.
+
+No migration. The rules: frontend [`docs/flows/consent-screens.md`](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/consent-screens.md), the first page.
