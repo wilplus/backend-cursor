@@ -57,11 +57,11 @@ def check(current: dict[str, int], baseline: dict[str, int]) -> list[str]:
         elif score > frozen:
             problems.append(f"{key}: complexity {score} is above its frozen {frozen}. It may only come down.")
     for key, frozen in sorted(baseline.items()):
-        score = current.get(key)
-        if score is None:
+        now = current.get(key)
+        if now is None:
             problems.append(f"{key}: no longer over {THRESHOLD}. Remove it from the baseline.")
-        elif score < frozen:
-            problems.append(f"{key}: complexity {score} is below its frozen {frozen}. Lower the baseline.")
+        elif now < frozen:
+            problems.append(f"{key}: complexity {now} is below its frozen {frozen}. Lower the baseline.")
     return problems
 
 
