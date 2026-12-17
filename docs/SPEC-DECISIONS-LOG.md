@@ -18908,3 +18908,7 @@ No migration in this entry; each step brings its own. No rules page yet: step 1 
 Not decided here: what the privacy answer (N824) says once measurements and outcomes leave the device, which must be settled, with consent, before Stage 0 logs anything; when exactly a decision is made; the list of interventions; the exploration rate; which large language model.
 
 No migration in this entry; Stage 0 brings its two tables. No rules page yet.
+
+**N829 · The docs match the app as it is today** (founder, the Claude Code chat, 17 December 2026: make the docs readable in one sitting). Two pages replace the pile: `docs/BUSINESS.md` and `docs/DEV.md`. Every other doc moves to `docs/archive/` unchanged, except this log, the legal pack, signed texts, and files the code or a test reads. Nothing else is decided here.
+
+The rules: docs/BUSINESS.md, docs/DEV.md.
