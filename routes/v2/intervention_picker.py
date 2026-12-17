@@ -2,7 +2,6 @@
 from flask import request
 
 from routes.admin import require_founder
-from routes.v2.blueprint import v2_bp
 from routes.v2.common import _is_valid_uuid
 from routes.v2.speaking_calibration import _json
 from services import intervention_fragments
@@ -10,7 +9,6 @@ from services.db import db
 from services.refusal import Refusal
 
 
-@v2_bp.route("/admin/ai-page/<recording_id>/intervention-proposal", methods=["POST"])
 @require_founder
 def intervention_proposal(recording_id):
     """The client addresses a confirmed fragment. Only the server supplies its cause and words."""

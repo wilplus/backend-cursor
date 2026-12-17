@@ -728,41 +728,19 @@ def test_only_the_requested_fragment_and_no_ambiguous_credit(practice):
         _check(db, single, "one", "", None)
 
 
-def test_only_founder_can_get_the_confirmed_proposal_from_the_server(monkeypatch):
+def test_the_admin_ai_page_does_not_serve_a_proposal():
     from flask import Flask
-    import auth
-    from routes import admin
-    from routes.v2 import register_domains, intervention_picker
+    from routes.v2 import register_domains
     from routes.v2.blueprint import v2_bp
 
     register_domains()
     app = Flask(__name__)
     app.register_blueprint(v2_bp, url_prefix="/v2")
     client = app.test_client()
-    db = Book()
-    monkeypatch.setattr(intervention_picker, "db", db)
-    monkeypatch.setattr(auth, "verify_supabase_token", lambda token: {"sub": token, "email": token})
-    monkeypatch.setattr(admin, "is_admin", lambda _: True)
-    monkeypatch.setattr(admin, "is_founder_email", lambda email: email == "founder")
     path = f"/v2/admin/ai-page/{TAKE}/intervention-proposal"
-    request = {"moment_id": "moment", "rules_version": "rules-1", "fragment_id": "f1"}
-
-    def post(user="founder", **extra):
-        return client.post(path, headers={"Authorization": "Bearer " + user}, json={**request, **extra})
-
-    assert client.post(path, json=request).status_code == 401
-    assert post("other").status_code == 403
-    assert post(cause="searching", draft="unsaved").status_code == 400
-    assert post().status_code == 409 and not db.events
-    db.moment["cause_checkpoint"] = {"base": None, "state": {
-        "current": "f1", "fragments": [dict(id="f1", start_ms=21000, end_ms=22500,
-                                           cause="searching", quote="say this", comment="")]}}
-    response = post()
-    assert response.status_code == 200 and "no-store" in response.headers["Cache-Control"]
-    visible = response.get_json()["proposal"]
-    assert visible["kind"] == "coaching" and "'say'" in visible["text"]
-    assert {"cause", "reviewer", "first_review", "score", "baseline"}.isdisjoint(visible)
-    assert post().get_json()["proposal"] == visible and len(db.events) == 1
+    body = {"moment_id": "moment", "rules_version": "rules-1", "fragment_id": "f1"}
+    assert client.post(path, json=body).status_code == 404
+    assert client.post(path, headers={"Authorization": "Bearer founder"}, json=body).status_code == 404
 
 
 def test_shared_pause_inside_each_fragment_uses_its_own_weekday(practice):
