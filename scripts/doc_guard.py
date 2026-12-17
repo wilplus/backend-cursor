@@ -156,10 +156,15 @@ def is_doc(path: str) -> bool:
     return path.endswith(".md") and not path.startswith(NOT_DOCS)
 
 
+def _kept_aside(path: str) -> bool:
+    """The archive, the legal pack and signed texts stay, and are not each a line in the README."""
+    return path.startswith(("docs/archive/", "docs/legal/", "legal/"))
+
+
 def check_listed(files: list[str], readme: str) -> list[str]:
     listed = links_in(readme)
     return [f"{f} is not listed in {MASTER}. Every doc has a line there with its label (N106)."
-            for f in files if is_doc(f) and f != MASTER and f not in listed]
+            for f in files if is_doc(f) and f != MASTER and f not in listed and not _kept_aside(f)]
 
 
 def check_new(added: list[str], readme: str) -> list[str]:
@@ -205,7 +210,7 @@ def rules_pages(files: list[str], root: Path) -> dict[str, str]:
     """CLAUDE.md, README.md and every doc labelled In force."""
     pages = {}
     for f in files:
-        if not f.endswith(".md") or f.startswith(NOT_DOCS) or f.startswith("legal/"):
+        if not f.endswith(".md") or f.startswith(NOT_DOCS) or f.startswith(("legal/", "docs/archive/", "docs/legal/")):
             continue
         text = (root / f).read_text(encoding="utf-8")
         if f in ("CLAUDE.md", MASTER) or IN_FORCE in text[:2000]:
@@ -235,6 +240,10 @@ def run(base: str) -> tuple[int, list[str]]:
         problems.append(f"cannot see the base {base}, so new docs were not checked. Fetch it (git fetch origin main).")
         return 2, problems
     problems += check_new(added_since(base), readme)
+    for name, limit in (("docs/BUSINESS.md", 150), ("docs/DEV.md", 300), ("CLAUDE.md", 50), ("AGENTS.md", 50)):
+        length = len((ROOT / name).read_text(encoding="utf-8").splitlines())
+        if length > limit:
+            problems.append(f"{name} is {length} lines. The limit is {limit}.")
     if problems:
         return 1, problems
     code = sum(1 for f in files if is_code(f))
