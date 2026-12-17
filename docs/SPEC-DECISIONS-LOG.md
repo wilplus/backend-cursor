@@ -18863,3 +18863,16 @@ No migration. The rules: frontend [`docs/flows/consent-screens.md`](https://gith
 Not built and not decided here: the tutor's name on the app, a tutor's subscription and its price, and the coach's videos. The privacy answer describes the real app in the present tense; the speaker loop on willpowerlab.com still uploads and transcribes Takes until N812 and N813 remove it. Whether the page stays once N812 item 3 and N813 item 1 are built stays open (N821).
 
 No migration. The rules: frontend [`docs/flows/consent-screens.md`](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/consent-screens.md), the first page.
+
+
+**N826 · The demo is the web landing: willpowerlab.com shows the `/example-drill` page, with nothing else** (founder, the Claude Code chat, 17 December 2026: "can you make the demo actually the main landing page?"; "and still keep the old url still active"; "delete the sign in and everything else, just exactly the demo page should be the landing page, no CTA there for now"; "then push"). Changes N471 item 4 on the web, and N812 item 3 for the landing and `/example-drill`, which stay; settles what N821 left open.
+
+1. **`/` on the web is the demo page exactly** (N824): no "Sign in", no link field, no "Join the waitlist", no call to action. Its page title is **WillpowerLab** and its description the demo's.
+2. **`/example-drill` stays live,** the same page. **`/example`** forwards to it. `/` is the canonical address, so search engines list the page once; `/example-drill` leaves the sitemap.
+3. **The iPhone app keeps the first page by invitation** (N471 item 4: "Sign in", the link field, the waitlist). The server knows the app by its user agent (N561), so the demo never shows there.
+4. **Signed-in visitors still go to their chats,** and a first visit is still counted (N271).
+5. **What stops on the web landing:** "Sign in" (still at `/login`), the link field (invite links still open at `/c/…`), "No link yet? Join the waitlist" (the waitlist is still at `/signup?waitlist=1`, now with no link to it on the web), "See an example", and the three newest blog posts (the blog stays in the footer).
+
+Not decided here: a call to action for tutors, and the rest of N812 and N813, which still remove the speaker app.
+
+No migration. The rules: frontend [`docs/flows/consent-screens.md`](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/consent-screens.md), the first page.
