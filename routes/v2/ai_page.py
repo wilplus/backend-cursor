@@ -1,24 +1,23 @@
-"""The founder's AI page: recordings, moments, and one label at a time."""
+"""Handlers for the founder's AI page.
+
+The page is gone. These functions are not registered on the app (the admin
+AI tab was removed). Tests that still call one mount it themselves.
+"""
 from flask import request
 
 from routes.admin import require_founder
-from routes.v2.blueprint import v2_bp
 from routes.v2.common import _is_valid_uuid
 from routes.v2.speaking_calibration import _json
 from services import ai_page
 from services.db import db
 from services.refusal import Refusal
 
-_ROOT = "/admin/ai-page"
 
-
-@v2_bp.route(_ROOT, methods=["GET"])
 @require_founder
 def ai_page_recordings():
     return _json(ai_page.recordings(db))
 
 
-@v2_bp.route(_ROOT + "/upload", methods=["GET", "POST"])
 @require_founder
 def ai_page_upload():
     if request.method == "GET":
@@ -32,7 +31,6 @@ def ai_page_upload():
     return _json(payload, status)
 
 
-@v2_bp.route(_ROOT + "/<recording_id>/cards", methods=["GET", "POST"])
 @require_founder
 def ai_page_cards(recording_id):
     if not _is_valid_uuid(recording_id):
@@ -49,7 +47,6 @@ def ai_page_cards(recording_id):
         return _json(error.body, error.status)
 
 
-@v2_bp.route(_ROOT + "/<recording_id>", methods=["GET", "POST"])
 @require_founder
 def ai_page_recording(recording_id):
     if not _is_valid_uuid(recording_id):

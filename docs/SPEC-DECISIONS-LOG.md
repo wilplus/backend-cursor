@@ -18876,3 +18876,14 @@ No migration. The rules: frontend [`docs/flows/consent-screens.md`](https://gith
 Not decided here: a call to action for tutors, and the rest of N812 and N813, which still remove the speaker app.
 
 No migration. The rules: frontend [`docs/flows/consent-screens.md`](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/consent-screens.md), the first page.
+
+
+**N827 · The admin AI tab is removed** (founder, 17 December 2026, asked to be sent as written: "Before dewiring the AI tab, tag the current main as before-ai-removal. ... Then remove the AI tab in its own PR, listing what stops happening, with a decisions-log entry."). Replaces N792 item 6 where it keeps the AI tab. The tag `before-ai-removal` is that main, in this repo and in the frontend, taken before the removal.
+
+1. **What stops on dev.willpowerlab.com.** The menu has no AI row, and `/admin/ai` does not open. From that screen the founder can no longer list recordings, upload an external clip, answer Trembling? (yes, no or skip), mark a fragment, choose a cause (breath/pause, hard word, searching, or can't tell), or open Rewrite. The browser routes under `/api/v2/admin/ai-page` and the server routes under `/v2/admin/ai-page` (the recording list, upload, one recording's label, writer cards, and the intervention proposal) are not registered.
+2. **What stays.** Labels already stored stay. The speaker chat still reads moments, skips and playback through `services/ai_page.py`. Consent, training rights and migrations are unchanged.
+3. **The reference copies** of `services/tremble_detector.py`, `services/fcnf0.py`, `services/corpus_split.py`, `services/tremble_training.py` and `scripts/train_tremble.py` live in wilplus/willab-ai at `reference/from-willpowerlab/`. They are not wired in. Routes, migrations, consent and rights code were not copied.
+
+Not decided here: when labelling continues in willab.
+
+No migration. The rules: frontend [`docs/flows/ai-voice-practice.md`](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/ai-voice-practice.md).
