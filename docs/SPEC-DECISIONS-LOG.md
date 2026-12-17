@@ -18947,7 +18947,7 @@ Not built and not decided here: the tutor's name on the app, a tutor's subscript
 No migration. The rules: frontend [`docs/flows/consent-screens.md`](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/consent-screens.md), the first page.
 
 
-**N821 · Lesson 2: "Your model is worse than you think", text version** (founder, the Claude Code chat, 17 December 2026: "build the text version of lesson 1", the first of the course lessons the framework session handed over). Adds to N817.
+**N825 · Lesson 2: "Your model is worse than you think", text version** (founder, the Claude Code chat, 17 December 2026: "build the text version of lesson 1", the first of the course lessons the framework session handed over). Adds to N817.
 
 1. **The lesson:** 60 messages from 6 customers who each write their own way; the question is whether the customer is happy. The same model is tested twice: on a shuffled 20 (a random split), then on 20 messages from 2 people it never met (a group split). The gap is the lesson; it is checked over 30 shuffles against every pair of people, so it is not a lucky draw.
 2. **Why:** it shows what the model really learned (each person's own words), names data leakage, and ends with the voice case: keep each speaker on one side.
