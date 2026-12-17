@@ -76,7 +76,10 @@ _BEFORE_TUTOR_SEALS = {
     "account": "185a897412382bdffa43a40b090228a231bd047dca05c67d4dfb5ac634801909",
     "project": "6c4ff4dfe3ae9aa2e7f85f4877779180755cf502e4a71e84c788113a67cf7b4c",
 }
-_TUTOR_RELATIONS = ("tutor_students", "tutors")
+# tutor_students is keyed by student_id, so the catalog audit (which looks
+# for user_id and the other subject columns) never lists it. Only tutors,
+# which is keyed by user_id, changes the frozen catalog.
+_TUTOR_RELATIONS = ("tutors",)
 _LABELS_RELATION = "ai_page_labels"
 _MOMENTS_RELATION = "ai_page_moments"
 _CAUSE_RELATION = "ai_page_cause_picks"
