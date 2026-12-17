@@ -161,6 +161,7 @@ step "Migration runner unit tests" "$PY" -m unittest tests.test_migrations -v
 step "Ruff (lint)" "$VENV/bin/ruff" check .
 step "Mypy (type-check)" "$VENV/bin/mypy" .
 step "Complexity ratchet" "$PY" scripts/complexity_ratchet.py
+step "Complexity at 10" "$PY" scripts/complexity_c901.py
 step "Silent-except ratchet" "$PY" scripts/except_ratchet.py
 
 # Audit ledger (row X1). Same condition and same base as the workflow step.
