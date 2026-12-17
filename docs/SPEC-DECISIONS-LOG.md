@@ -18876,3 +18876,21 @@ No migration. The rules: frontend [`docs/flows/consent-screens.md`](https://gith
 Not decided here: a call to action for tutors, and the rest of N812 and N813, which still remove the speaker app.
 
 No migration. The rules: frontend [`docs/flows/consent-screens.md`](https://github.com/wilplus/frontend-cursor/blob/main/docs/flows/consent-screens.md), the first page.
+
+
+**N827 · The plan: a white-label coach panel and the student's chat, built in phases; dev.willpowerlab.com loses the AI page and the CEO page** (founder, the Claude Code chat, 17 December 2026: "we don't need to have the AI module in our website ... that's why we have the framework that's going to be helping us manage that part ... it will connect to our backend"; "on the dev.willpowerlab.com, we can actually delete the AI part, and we can delete the CEO ... The only thing we need is actually the users and the rings ... this is going to be the panel of the coach"; "the main page ... where we define our hour rate, where we have the invoices for the past payments ... the payment for the application, and ... the payments incoming from the users"; "a working white label that when I deliver it, people can actually set it up under their name, under their domain, like the minimum, but sufficient to call it a white label"; "You can wait with videos ... this is something that needs to be handled by the algorithm ... First, I wanted to have the sketch. Then we're gonna handle our algorithm. Then we're gonna handle the interactions with the user"). Builds on N813 (the admin and the chat): the admin becomes the coach's panel, and a tutor can run it under their own name and domain. Where N812 or a `CLAUDE.md` says otherwise, this entry is the later word.
+
+1. **Phase 1, the sketch: the smallest working white label.** One pull request per step, in this order, each shown to the founder before the next:
+   1. **Clean dev.willpowerlab.com.** Delete the AI page (`/admin/ai`, labeling recordings) and its routes: the framework takes that work over and talks to the backend directly. Delete the CEO page (`/admin/ceo`, Bugs and Tasks). Keep Users, Rings and Project deletions (pending deletions must finish, N812). The panel opens on its new Home.
+   2. **Tutors.** Every student belongs to one tutor; the founder is the first. Invite links (`/c/<token>`) carry the tutor. A tutor sees only their own students; Rings, Project deletions and all users stay the founder's alone.
+   3. **Brand.** The tutor's name and picture wherever a student looks: the chat's header, the browser tab, the emails. The WillpowerLab name appears only on the legal pages.
+   4. **Domain.** First `<name>.willpowerlab.com`, then the tutor's own domain by a CNAME, with the panel showing the record to add and whether it is live.
+   5. **Money.** Stripe Connect: the tutor sets a monthly price per student, and students pay into the tutor's own account. WillpowerLab's share (around 20 to 35%, not set yet, so one setting) is taken from each payment; a tutor with many students can have a fixed monthly or yearly plan instead. Home shows this month (in from students, to WillpowerLab, the tutor's) and the invoices.
+   6. **The student's way in.** The invite link, signing in, paying the tutor, then the chat with the two drills: Feedforward and Voice feedback (N824).
+2. **Phase 2, the algorithm:** interventions, and learning which ones help, through the framework. The coach's videos come here, because what tutors upload has to be handled by the algorithm.
+3. **Phase 3, the interactions with the user.**
+4. **Not in Phase 1:** videos, choosing drills per student, interventions, a tutor's own colours, the iPhone app under a tutor's name (that needs its own App Store listing; Phase 1 is the web app), a tutor's own email sender.
+
+Not decided here: what the hour rate is for (Phase 1 shows a monthly price per student instead); WillpowerLab's share; the data processing agreement a tutor signs as the controller of their students' data, needed before the first paying tutor.
+
+No migration in this entry; each step brings its own. No rules page yet: step 1 starts the coach panel's.
