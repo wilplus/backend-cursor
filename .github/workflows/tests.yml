@@ -103,6 +103,9 @@ jobs:
       - name: Complexity ratchet
         run: python scripts/complexity_ratchet.py
 
+      - name: Complexity at 10
+        run: python scripts/complexity_c901.py
+
       # Silent catch-all handlers (audit A4, 2026-09-28): per file, an
       # `except Exception` that neither re-raises nor keeps the traceback may
       # only get rarer, frozen in scripts/except_ratchet_baseline.json. The
