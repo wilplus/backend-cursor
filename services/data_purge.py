@@ -92,7 +92,7 @@ _SPEAKER_NORMAL_RELATIONS = (_VOICE_RELATION, _SPOTS_RELATION, _STEADY_RELATION)
 def legacy_additions(scope: str, frozen_hash: str, current_hash: str) -> tuple[str, ...] | None:
     """Relations added since a frozen seal, or None when that seal cannot finish."""
     contract = _REAL_TAKE_REVIEW_CONTRACTS.get(scope)
-    brought_forward = (*_SPEAKER_NORMAL_RELATIONS, _CAUSE_RELATION, *_LADDER_RELATIONS, *_TUTOR_RELATIONS)
+    brought_forward = (*_SPEAKER_NORMAL_RELATIONS, _CAUSE_RELATION, *_LADDER_RELATIONS)
     if contract == (frozen_hash, current_hash):
         return (_MOMENTS_RELATION, _LABELS_RELATION, _REVIEW_RELATION, *brought_forward)
     if frozen_hash and (frozen_hash, current_hash) == (
@@ -106,11 +106,11 @@ def legacy_additions(scope: str, frozen_hash: str, current_hash: str) -> tuple[s
     if frozen_hash and (frozen_hash, current_hash) == (
         _CAUSE_PICK_SEALS.get(scope), current_hash,
     ):
-        return (_CAUSE_RELATION, *_LADDER_RELATIONS, *_TUTOR_RELATIONS)
+        return (_CAUSE_RELATION, *_LADDER_RELATIONS)
     if frozen_hash and (frozen_hash, current_hash) == (
         _LADDER_SEALS.get(scope), current_hash,
     ):
-        return (*_LADDER_RELATIONS, *_TUTOR_RELATIONS)
+        return _LADDER_RELATIONS
     if frozen_hash and (frozen_hash, current_hash) == (
         _BEFORE_TUTOR_SEALS.get(scope), current_hash,
     ):
