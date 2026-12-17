@@ -721,20 +721,22 @@ def test_a_seal_from_before_the_labels_can_finish():
     assert dependency_manifest_sha256() == _REAL_TAKE_REVIEW_CONTRACTS["account"][1]
     assert project_placement_sha256() == _REAL_TAKE_REVIEW_CONTRACTS["project"][1]
     current = _REAL_TAKE_REVIEW_CONTRACTS["account"][1]
-    brought = (*_SPEAKER_NORMAL_RELATIONS, "ai_page_cause_picks", *_LADDER_RELATIONS)
+    brought = (*_SPEAKER_NORMAL_RELATIONS, "ai_page_cause_picks", *_LADDER_RELATIONS, "tutor_students", "tutors")
     assert legacy_additions("account", _REAL_TAKE_REVIEW_CONTRACTS["account"][0], current) == (
         "ai_page_moments", "ai_page_labels", "real_take_reviews", *brought)
     assert legacy_additions("account", _AI_PAGE_LABEL_SEALS["account"], current) == (
         "ai_page_moments", "ai_page_labels", *brought)
     assert legacy_additions("account", _SPEAKER_NORMAL_SEALS["account"], current) == brought
     assert legacy_additions("account", _CAUSE_PICK_SEALS["account"], current) == (
-        "ai_page_cause_picks", *_LADDER_RELATIONS)
-    assert legacy_additions("account", _LADDER_SEALS["account"], current) == _LADDER_RELATIONS
+        "ai_page_cause_picks", *_LADDER_RELATIONS, "tutor_students", "tutors")
+    assert legacy_additions("account", _LADDER_SEALS["account"], current) == (
+        *_LADDER_RELATIONS, "tutor_students", "tutors")
     project = _REAL_TAKE_REVIEW_CONTRACTS["project"][1]
     assert legacy_additions("project", _SPEAKER_NORMAL_SEALS["project"], project) == brought
     assert legacy_additions("project", _CAUSE_PICK_SEALS["project"], project) == (
-        "ai_page_cause_picks", *_LADDER_RELATIONS)
-    assert legacy_additions("project", _LADDER_SEALS["project"], project) == _LADDER_RELATIONS
+        "ai_page_cause_picks", *_LADDER_RELATIONS, "tutor_students", "tutors")
+    assert legacy_additions("project", _LADDER_SEALS["project"], project) == (
+        *_LADDER_RELATIONS, "tutor_students", "tutors")
     assert legacy_additions("account", "other", current) is None
 
 

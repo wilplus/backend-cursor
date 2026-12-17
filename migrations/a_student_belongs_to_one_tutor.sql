@@ -23,7 +23,11 @@ INSERT INTO public.tutors (user_id)
 SELECT id FROM auth.users WHERE lower(email) = 'artur@willonski.com'
 ON CONFLICT (user_id) DO NOTHING;
 
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.tutors TO service_role;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.tutor_students TO service_role;
+ALTER TABLE public.tutors ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.tutor_students ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.tutors FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON TABLE public.tutor_students FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.tutors TO service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.tutor_students TO service_role;
 
 COMMIT;
