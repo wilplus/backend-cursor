@@ -114,6 +114,22 @@ class ChatLinksTest(unittest.TestCase):
         for r in (wrong, bad):
             self.assertEqual((r.status_code, r.get_json()["code"]), (404, "NOT_FOUND"))
 
+    def test_a_tutors_link_keeps_the_student(self):
+        # N827: the link carries the tutor. A second tutor's link does not
+        # move someone who already belongs to one.
+        self.store.table("tutors").insert({"user_id": TOMEK}).execute()
+        token = self._link(TOMEK).get_json()["token"]
+        self.assertEqual(self._join(PIOTR, token).status_code, 200)
+        pairs = [(row["student_id"], row["tutor_id"])
+                 for row in self.store.tables["tutor_students"]]
+        self.assertEqual(pairs, [(PIOTR, TOMEK)])
+        self.store.table("tutors").insert({"user_id": NOBODY}).execute()
+        other = self._link(NOBODY).get_json()["token"]
+        self.assertEqual(self._join(PIOTR, other).status_code, 200)
+        pairs = [(row["student_id"], row["tutor_id"])
+                 for row in self.store.tables["tutor_students"]]
+        self.assertEqual(pairs, [(PIOTR, TOMEK)])
+
     def test_joining_makes_one_chat_for_the_two(self):
         token = self._link(TOMEK).get_json()["token"]
         chat = self._join(PIOTR, token).get_json()["chat"]["id"]

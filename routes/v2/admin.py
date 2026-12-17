@@ -20,6 +20,8 @@ import hashlib
 from datetime import datetime, timezone
 from typing import Any
 
+from auth import require_auth
+import routes.admin as admin_routes
 from routes.admin import require_admin
 from routes.v2.common import (
     _COACH_PSEUDONYM_SALT,
@@ -47,9 +49,10 @@ def v2_admin_health():
 
 
 @v2_bp.route("/admin/users", methods=["GET"])
-@require_admin
+@require_auth
 def v2_admin_users():
-    """List a bounded page of accounts for the admin-only user directory."""
+    """List a bounded page of accounts. The founder sees every account. A
+    tutor sees only their own students (N827)."""
     try:
         try:
             limit = int(request.args.get("limit", "50"))
@@ -66,10 +69,17 @@ def v2_admin_users():
                 "error": "limit must be positive and offset cannot be negative",
             }), 400
 
+        from services import tutors
+        founder = admin_routes.is_founder_email(admin_routes._token_email())
+        tutor = tutors.is_tutor(db, request.user_id)
+        if not (founder or tutor or admin_routes.is_admin(request.user_id)):
+            return jsonify({"code": "FORBIDDEN", "error": "Not available"}), 403
+        only_ids = tutors.student_ids(db, request.user_id) if tutor and not founder else None
         result = admin_user_directory.list_users(
             limit=limit,
             offset=offset,
             search=request.args.get("search", ""),
+            only_ids=only_ids,
         )
         return jsonify(result), 200
     except admin_user_directory.AdminUserDirectoryError as exc:

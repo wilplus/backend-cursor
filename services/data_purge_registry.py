@@ -407,6 +407,13 @@ DEPENDENCIES: tuple[PurgeDependency, ...] = (
     # set to NULL); the person's membership of it goes above.
     PurgeDependency("chat_links", "chat_links", "user_id", "user",
                     "delete", "database_row", 60),
+    # A tutor and the students who belong to them (N827). The student row
+    # goes with the student; the tutor row goes with the tutor. A student's
+    # row also cascades when the tutor's account goes.
+    PurgeDependency("tutor_students", "tutor_students", "student_id", "user",
+                    "delete", "database_row", 60),
+    PurgeDependency("tutors", "tutors", "user_id", "user",
+                    "delete", "database_row", 60),
     # A person's profile (migration a_person_has_a_profile, N366): their
     # name, who they are, their About and their photo.
     PurgeDependency("people_profiles", "people_profiles", "user_id", "user",
