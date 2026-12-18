@@ -27,7 +27,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 
 from services import push_devices
-from tests.test_chats import _Store
+from tests.chat_fakes import _Store
 
 ME = "11111111-1111-4111-8111-111111111111"
 YOU = "22222222-2222-4222-8222-222222222222"

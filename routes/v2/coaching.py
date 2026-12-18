@@ -46,7 +46,7 @@ _SESSION_STATE_COLUMNS = (
 )
 
 
-@v2_bp.route("/chat/session-state", methods=["GET"])
+# removed with the MVP chat: @v2_bp.route("/chat/session-state", methods=["GET"])
 @require_auth
 def v2_chat_session_state():
     """Drive the /chat route's UI state for a returning user.
@@ -365,7 +365,7 @@ def _claim_project_scope(transport, context):
     }
 
 
-@v2_bp.route("/chat/voice", methods=["POST"])
+# removed with the MVP chat: @v2_bp.route("/chat/voice", methods=["POST"])
 @phase1_provider_route
 @llm_limit
 @require_auth
@@ -411,7 +411,7 @@ def v2_chat_voice():
         return jsonify({"code": "V2_ERROR", "error": "Failed to transcribe the answer"}), 500
 
 
-@v2_bp.route("/chat/voice/<turn>", methods=["GET"])
+# removed with the MVP chat: @v2_bp.route("/chat/voice/<turn>", methods=["GET"])
 @require_auth
 def v2_chat_voice_play(turn):
     from io import BytesIO
@@ -428,7 +428,7 @@ def v2_chat_voice_play(turn):
     return response
 
 
-@v2_bp.route("/chat/voice/<turn>", methods=["POST"])
+# removed with the MVP chat: @v2_bp.route("/chat/voice/<turn>", methods=["POST"])
 @phase1_provider_route
 @llm_limit
 @require_auth
@@ -456,7 +456,7 @@ def v2_chat_voice_attach(turn):
         return jsonify({"code": "VOICE_ATTACHMENT_FAILED"}), 503
 
 
-@v2_bp.route("/user/vv-baseline", methods=["GET"])
+# removed with the MVP chat: @v2_bp.route("/user/vv-baseline", methods=["GET"])
 @require_auth
 def v2_user_vv_baseline():
     """Compatibility status for clients that still check the old setup gate."""
@@ -589,6 +589,24 @@ def v2_chat_query():
                 "error": "question must be a non-empty string",
             })
             return jsonify(payload), 400
+
+        # N832: the model stays wired below and is off. Every typed message
+        # gets the one reply. Nothing is sent to a provider.
+        answer = "You can record, and you get a trembling result."
+        return jsonify({
+            "answer": answer,
+            "bubbles": [answer],
+            "show_record_ui": True,
+            "suggested_action": None,
+            "suggested_actions": [],
+            "terminal": True,
+            "outcome": "reply",
+            "retryable": False,
+            "timeout": False,
+            "failure": None,
+            "client_id": turn_id,
+            "request_id": turn_id,
+        }), 200
 
         own = _own_chat_scope(transport, request.user_id, touch=False)
         if _missing_own_chat(transport, request.user_id, own):

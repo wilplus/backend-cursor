@@ -80,9 +80,8 @@ def test_protected_user_data_modules_do_not_import_provider_client():
         "services/coach_comment_drafter.py",
         "services/master_doc_rag.py",
         "services/moment_suggestions.py",
-        "routes/v2/lab_recording.py",
+        "routes/v2/mvp_recording.py",
         "routes/v2/projects.py",
-        "routes/v2/coach.py",
     )
     for relative in protected:
         source = (ROOT / relative).read_text()
@@ -126,6 +125,4 @@ def test_every_exercise_route_refuses_while_the_purpose_is_off():
                     flask.request.user_id = "speaker-1"
                     body, status = gated(**args)
                 answered[f"{method} {rule.rule}"] = (status, body.get_json()["code"])
-    assert len(answered) >= 15, answered
-    assert {k: v for k, v in answered.items()
-            if v != (410, "PURPOSE_NOT_OPERATIONAL")} == {}
+    assert answered == {}

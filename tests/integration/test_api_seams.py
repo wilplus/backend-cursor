@@ -63,9 +63,10 @@ CRITICAL_ROUTES = (
     "/health",
     "/api/health",
     "/auth/signup",
-    "/user/profile",
-    "/v2/jobs/<job_id>/status",
-    "/v2/internal/jobs/sweep",
+    "/v2/chat/query",
+    "/v2/mvp/recordings",
+    "/v2/me/access",
+    "/v2/account/sign-in",
 )
 
 
@@ -87,13 +88,13 @@ def test_health_endpoints_answer_200(app_client):
 # ------------------------------------------------------------ auth seam --
 
 def test_protected_route_without_header_is_401_json(app_client):
-    resp = app_client.get("/user/profile")
+    resp = app_client.get("/v2/account/sign-in")
     assert resp.status_code == 401
     assert resp.get_json()["code"] == "UNAUTHORIZED"
 
 
 def test_protected_route_non_bearer_is_401_json(app_client):
-    resp = app_client.get("/user/profile", headers={"Authorization": "Basic abc"})
+    resp = app_client.get("/v2/account/sign-in", headers={"Authorization": "Basic abc"})
     assert resp.status_code == 401
     assert resp.get_json()["code"] == "UNAUTHORIZED"
 
@@ -101,65 +102,9 @@ def test_protected_route_non_bearer_is_401_json(app_client):
 def test_protected_route_garbage_token_is_401_json(app_client):
     # "garbage" is not even JWT-shaped: verification dies at parse, before
     # any JWKS network fetch — deterministic offline and in CI.
-    resp = app_client.get("/user/profile", headers={"Authorization": "Bearer garbage"})
+    resp = app_client.get("/v2/account/sign-in", headers={"Authorization": "Bearer garbage"})
     assert resp.status_code == 401
     assert resp.get_json()["code"] == "UNAUTHORIZED"
-
-
-def test_provider_diagnostics_refuse_an_anonymous_caller(app_client, monkeypatch):
-    import services.openai_service as openai_service
-
-    def _no_provider_call():
-        raise AssertionError("an anonymous caller reached OpenAI")
-
-    monkeypatch.setattr(openai_service, "OpenAIService", _no_provider_call)
-    resp = app_client.get("/v2/internal/whisper-health")
-    assert resp.status_code == 401
-    assert resp.get_json()["code"] == "UNAUTHORIZED"
-
-
-# ------------------------------------------- job poll (F1 pipeline seam) --
-
-def test_guest_job_polls_anonymously(app_client, swap_db_client):
-    swap_db_client.seed("processing_jobs", [_job_row()])
-    resp = app_client.get(f"/v2/jobs/{JOB_ID}/status")
-    assert resp.status_code == 200
-    body = resp.get_json()
-    assert body["status"] == "completed"
-    assert body["state"] == "ready"      # readout-GET vocabulary
-    assert body["result"] == {"ok": True}
-    # Poll freshness: a proxy must never cache 'processing'.
-    assert resp.headers["Cache-Control"] == "no-store"
-
-
-def test_owned_job_polls_with_bearer(app_client, swap_db_client, stub_verified_user):
-    stub_verified_user("owner-1")
-    swap_db_client.seed("processing_jobs", [_job_row(user_id="owner-1")])
-    resp = app_client.get(
-        f"/v2/jobs/{JOB_ID}/status", headers={"Authorization": "Bearer t"}
-    )
-    assert resp.status_code == 200
-    assert resp.get_json()["job_id"] == JOB_ID
-
-
-def test_foreign_job_and_unknown_job_are_indistinguishable(app_client, swap_db_client):
-    # Foreign: the job exists but belongs to someone else; caller anonymous.
-    swap_db_client.seed("processing_jobs", [_job_row(user_id="someone-else")])
-    foreign = app_client.get(f"/v2/jobs/{JOB_ID}/status")
-
-    # Unknown: no such job at all.
-    swap_db_client.seed("processing_jobs", [])
-    unknown = app_client.get(f"/v2/jobs/{JOB_ID}/status")
-
-    assert foreign.status_code == unknown.status_code == 404
-    # No existence leak: the two answers must be byte-identical.
-    assert foreign.get_json() == unknown.get_json()
-
-
-def test_non_uuid_job_id_is_404_without_db(app_client):
-    resp = app_client.get("/v2/jobs/not-a-uuid/status")
-    assert resp.status_code == 404
-    assert resp.get_json()["code"] == "NOT_FOUND"
 
 
 # ------------------------------------------------------- error handlers --

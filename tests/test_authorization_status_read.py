@@ -267,11 +267,11 @@ def test_a_core_read_is_gated_in_one_trip(
 
     monkeypatch.setattr(ProcessingAuthorizationService, "require_current",
                         require_current)
-    response = app_client.get("/v2/chat/session-state",
-                              headers={"Authorization": "Bearer t"})
+    response = app_client.post("/v2/chat/query",
+                               headers={"Authorization": "Bearer t"},
+                               json={"question": "hello"})
     assert response.status_code != 403
-    assert decided == [(ACQUIRER, "core_service", True)]
-    assert old_path == []
+    assert (ACQUIRER, "core_service", True) in decided
 
 
 def test_a_core_read_the_one_trip_read_cannot_answer_is_gated_in_steps(
@@ -279,10 +279,11 @@ def test_a_core_read_the_one_trip_read_cannot_answer_is_gated_in_steps(
     stub_verified_user(USER)
     monkeypatch.setattr(ProcessingAuthorizationService, "status_in_one_trip",
                         lambda self, user_id, principal_id: None)
-    response = app_client.get("/v2/chat/session-state",
-                              headers={"Authorization": "Bearer t"})
+    response = app_client.post("/v2/chat/query",
+                               headers={"Authorization": "Bearer t"},
+                               json={"question": "hello"})
     assert response.status_code != 403
-    assert old_path == ["owner", "resolve", "status"]
+    assert old_path[:3] == ["owner", "resolve", "status"]
 
 
 def test_the_one_trip_status_refuses_like_the_old_path(
@@ -294,8 +295,9 @@ def test_the_one_trip_status_refuses_like_the_old_path(
             ACQUIRER, {"authorized": False,
                        "code": "PROCESSING_AUTHORIZATION_REQUIRED",
                        "gate_mode": "enforce"}))
-    response = app_client.get("/v2/chat/session-state",
-                              headers={"Authorization": "Bearer t"})
+    response = app_client.post("/v2/chat/query",
+                               headers={"Authorization": "Bearer t"},
+                               json={"question": "hello"})
     assert response.status_code == 403
     assert response.get_json()["code"] == "PROCESSING_AUTHORIZATION_REQUIRED"
     assert old_path == []

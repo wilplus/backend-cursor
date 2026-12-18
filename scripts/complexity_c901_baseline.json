@@ -1,13 +1,7 @@
 {
   "routes/auth.py:signup": 12,
-  "routes/v2/admin.py:_validate_directives_rows": 11,
-  "routes/v2/admin.py:v2_admin_coaching_attempt_annotation_create": 12,
-  "routes/v2/admin.py:v2_admin_update_snippet_coaching_rationale": 13,
   "routes/v2/coaching.py:v2_chat_query": 17,
-  "routes/v2/lab_recording.py:v2_guest_get_recording_readout": 11,
-  "routes/v2/practice.py:v2_practice_try": 14,
   "routes/v2/projects.py:v2_create_project": 14,
-  "routes/v2/user_account.py:v2_user_put_sharing_consent": 11,
   "scripts/backfill_sniper_metrics.py:backfill_session": 12,
   "scripts/backfill_snippet_wpm_fillers.py:main": 15,
   "scripts/cleanup_corrupt_stress_snippets.py:main": 17,
@@ -133,11 +127,9 @@
   "services/walk_voice.py:write": 11,
   "services/way_in.py:_advance": 11,
   "services/way_in.py:_beat_rows": 16,
-  "tests/chat_route_fakes.py:setUp": 21,
   "tests/evals/harness.py:deterministic_check": 22,
   "tests/evals/master_doc_probe.py:_deterministic_check": 27,
   "tests/test_legal_citations.py:test_every_cited_line_is_real_and_not_blank": 11,
-  "tests/test_tremble_fit_postgres.py:test_external_fit": 19,
   "worker.py:_run_worker_pool": 11,
   "worker.py:main": 13
 }

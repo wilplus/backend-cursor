@@ -148,14 +148,14 @@ def _run(label: str, work, answer=_json):
     return answer(result)
 
 
-@v2_bp.route("/chats", methods=["GET"])
+# removed with the MVP chat: @v2_bp.route("/chats", methods=["GET"])
 @require_auth
 def v2_chats_list():
     from services.chats import list_chats
     return _run("list", lambda: list_chats(db, str(request.user_id)))
 
 
-@v2_bp.route("/chats/<thread_id>/messages", methods=["GET"])
+# removed with the MVP chat: @v2_bp.route("/chats/<thread_id>/messages", methods=["GET"])
 @require_auth
 def v2_chats_read(thread_id):
     from services.chats import read
@@ -165,14 +165,14 @@ def v2_chats_read(thread_id):
     return _run("read", lambda: read(db, str(request.user_id), thread_id))
 
 
-@v2_bp.route("/chats/<thread_id>/messages/search", methods=["GET"])
+# removed with the MVP chat: @v2_bp.route("/chats/<thread_id>/messages/search", methods=["GET"])
 @require_auth
 def v2_chats_search_messages(thread_id):
     from services.chats import read
     return _run("search", lambda: read(db, str(request.user_id), thread_id, preview=True))
 
 
-@v2_bp.route("/chats/<thread_id>/messages", methods=["POST"])
+# removed with the MVP chat: @v2_bp.route("/chats/<thread_id>/messages", methods=["POST"])
 @limiter.limit("600 per hour", scope="chats_post")
 @require_auth
 def v2_chats_post(thread_id):
@@ -183,7 +183,7 @@ def v2_chats_post(thread_id):
 
 # ── Block and Report (services/chat_safety.py; N466) ────────────────────
 
-@v2_bp.route("/chats/<thread_id>/block", methods=["POST"])
+# removed with the MVP chat: @v2_bp.route("/chats/<thread_id>/block", methods=["POST"])
 @limiter.limit("60 per hour", scope="chats_block")
 @require_auth
 def v2_chats_block(thread_id):
@@ -191,7 +191,7 @@ def v2_chats_block(thread_id):
     return _run("block", lambda: block(db, str(request.user_id), thread_id))
 
 
-@v2_bp.route("/chats/<thread_id>/block", methods=["DELETE"])
+# removed with the MVP chat: @v2_bp.route("/chats/<thread_id>/block", methods=["DELETE"])
 @limiter.limit("60 per hour", scope="chats_block")
 @require_auth
 def v2_chats_unblock(thread_id):
@@ -199,7 +199,7 @@ def v2_chats_unblock(thread_id):
     return _run("unblock", lambda: unblock(db, str(request.user_id), thread_id))
 
 
-@v2_bp.route("/chats/<thread_id>/report", methods=["POST"])
+# removed with the MVP chat: @v2_bp.route("/chats/<thread_id>/report", methods=["POST"])
 @limiter.limit("20 per hour", scope="chats_report")
 @require_auth
 def v2_chats_report(thread_id):
@@ -208,7 +208,7 @@ def v2_chats_report(thread_id):
     return _run("report", lambda: report(db, str(request.user_id), thread_id, body))
 
 
-@v2_bp.route("/admin/chat-reports", methods=["GET"])
+# removed with the MVP chat: @v2_bp.route("/admin/chat-reports", methods=["GET"])
 @require_admin
 def v2_admin_chat_reports():
     """The founder's list of reports, in the CEO panel (N466 item 3)."""
@@ -216,7 +216,7 @@ def v2_admin_chat_reports():
     return _run("reports", lambda: reports(db))
 
 
-@v2_bp.route("/admin/chat-reports/<report_id>/handled", methods=["POST"])
+# removed with the MVP chat: @v2_bp.route("/admin/chat-reports/<report_id>/handled", methods=["POST"])
 @require_admin
 def v2_admin_chat_report_handled(report_id):
     from services.chat_safety import handled
@@ -258,7 +258,7 @@ def _recording_refused():
     return None
 
 
-@v2_bp.route("/chats/<thread_id>/voice", methods=["POST"])
+# removed with the MVP chat: @v2_bp.route("/chats/<thread_id>/voice", methods=["POST"])
 @require_auth
 @_a_member_first
 @phase1_provider_route
@@ -289,7 +289,7 @@ def v2_chats_voice(thread_id):
         content_type=content_type, duration_ms=request.form.get("duration_ms")))
 
 
-@v2_bp.route("/chats/<thread_id>/answer", methods=["POST"])
+# removed with the MVP chat: @v2_bp.route("/chats/<thread_id>/answer", methods=["POST"])
 @limiter.limit("120 per hour", scope="chats_answer")
 @require_auth
 @_a_member_first
@@ -310,7 +310,7 @@ def v2_chats_answer(thread_id):
         body.get("hold_ms")))
 
 
-@v2_bp.route("/chats/<thread_id>/take", methods=["POST"])
+# removed with the MVP chat: @v2_bp.route("/chats/<thread_id>/take", methods=["POST"])
 @limiter.limit("120 per hour", scope="chats_take")
 @require_auth
 @_a_member_first
@@ -328,7 +328,7 @@ def v2_chats_take_made_here(thread_id):
     return _run("take", lambda: tag(db, str(request.user_id), thread_id, body.get("take")))
 
 
-@v2_bp.route("/chats/<thread_id>/question", methods=["POST"])
+# removed with the MVP chat: @v2_bp.route("/chats/<thread_id>/question", methods=["POST"])
 @limiter.limit("120 per hour", scope="chats_question")
 @require_auth
 @_a_member_first
@@ -347,7 +347,7 @@ def v2_chats_question(thread_id):
         body.get("hold_ms"), asks=True))
 
 
-@v2_bp.route("/chats/<thread_id>/answer/undo", methods=["POST"])
+# removed with the MVP chat: @v2_bp.route("/chats/<thread_id>/answer/undo", methods=["POST"])
 @limiter.limit("120 per hour", scope="chats_answer_undo")
 @require_auth
 @_a_member_first
@@ -361,7 +361,7 @@ def v2_chats_answer_undo(thread_id):
         db, str(request.user_id), thread_id, body.get("message"), body.get("project")))
 
 
-@v2_bp.route("/chats/<thread_id>/messages/<message_id>/audio", methods=["GET"])
+# removed with the MVP chat: @v2_bp.route("/chats/<thread_id>/messages/<message_id>/audio", methods=["GET"])
 @require_auth
 def v2_chats_audio(thread_id, message_id):
     """A voice note's recording, for any member of its chat; byte ranges
@@ -389,21 +389,21 @@ def _sent(thread_id, kind):
         file_name=upload.filename if upload is not None else None))
 
 
-@v2_bp.route("/chats/<thread_id>/photo", methods=["POST"])
+# removed with the MVP chat: @v2_bp.route("/chats/<thread_id>/photo", methods=["POST"])
 @limiter.limit("120 per hour", scope="chats_photo")
 @require_auth
 def v2_chats_photo(thread_id):
     return _sent(thread_id, "photo")
 
 
-@v2_bp.route("/chats/<thread_id>/file", methods=["POST"])
+# removed with the MVP chat: @v2_bp.route("/chats/<thread_id>/file", methods=["POST"])
 @limiter.limit("120 per hour", scope="chats_file")
 @require_auth
 def v2_chats_file(thread_id):
     return _sent(thread_id, "file")
 
 
-@v2_bp.route("/chats/<thread_id>/messages/<message_id>/file", methods=["GET"])
+# removed with the MVP chat: @v2_bp.route("/chats/<thread_id>/messages/<message_id>/file", methods=["GET"])
 @require_auth
 def v2_chats_file_read(thread_id, message_id):
     """A photo or a file, for any member of its chat: a photo shown in place,
@@ -422,7 +422,7 @@ def v2_chats_file_read(thread_id, message_id):
                 answer=served)
 
 
-@v2_bp.route("/chats/demo", methods=["POST"])
+# removed with the MVP chat: @v2_bp.route("/chats/demo", methods=["POST"])
 @require_auth
 def v2_chats_demo():
     from services.chats import seed_demo
@@ -467,7 +467,7 @@ def v2_chats_join(token):
 
 # ── Asked when they join (services/join_questions.py; N487) ─────────────
 
-@v2_bp.route("/chats/join-questions", methods=["GET"])
+# removed with the MVP chat: @v2_bp.route("/chats/join-questions", methods=["GET"])
 @require_auth
 def v2_chats_join_questions():
     """The questions I set for whoever joins through my link, or null; "set":
@@ -478,7 +478,7 @@ def v2_chats_join_questions():
     return _run("join-questions", lambda: {"questions": mine(db, uid), "set": is_set(db, uid)})
 
 
-@v2_bp.route("/chats/join-questions", methods=["PUT"])
+# removed with the MVP chat: @v2_bp.route("/chats/join-questions", methods=["PUT"])
 @limiter.limit("30 per hour", scope="chats_join_questions")
 @require_auth
 def v2_chats_join_questions_save():
@@ -487,7 +487,7 @@ def v2_chats_join_questions_save():
     return _run("join-questions save", lambda: save(db, str(request.user_id), body))
 
 
-@v2_bp.route("/chats/join-questions/setup", methods=["POST"])
+# removed with the MVP chat: @v2_bp.route("/chats/join-questions/setup", methods=["POST"])
 @limiter.limit("60 per hour", scope="chats_join_setup")
 @require_auth
 def v2_chats_join_setup():
@@ -497,7 +497,7 @@ def v2_chats_join_setup():
     return _run("join setup", lambda: begin(db, str(request.user_id)))
 
 
-@v2_bp.route("/chats/join-questions/setup/again", methods=["POST"])
+# removed with the MVP chat: @v2_bp.route("/chats/join-questions/setup/again", methods=["POST"])
 @limiter.limit("60 per hour", scope="chats_join_setup")
 @require_auth
 def v2_chats_join_setup_again():
@@ -506,7 +506,7 @@ def v2_chats_join_setup_again():
     return _run("join setup again", lambda: again(db, str(request.user_id)))
 
 
-@v2_bp.route("/chats/join-questions/setup/answer", methods=["POST"])
+# removed with the MVP chat: @v2_bp.route("/chats/join-questions/setup/answer", methods=["POST"])
 @limiter.limit("120 per hour", scope="chats_join_setup_answer")
 @require_auth
 def v2_chats_join_setup_answer():
@@ -516,7 +516,7 @@ def v2_chats_join_setup_answer():
     return _run("join setup answer", lambda: answer(db, str(request.user_id), body))
 
 
-@v2_bp.route("/chats/<thread_id>/setup/<message_id>", methods=["POST"])
+# removed with the MVP chat: @v2_bp.route("/chats/<thread_id>/setup/<message_id>", methods=["POST"])
 @require_auth
 def v2_chats_setup_answer(thread_id, message_id):
     """The joiner's tap on one of the link owner's questions (N487 item 4)."""
@@ -525,7 +525,7 @@ def v2_chats_setup_answer(thread_id, message_id):
     return _run("setup answer", lambda: answer(db, str(request.user_id), thread_id, message_id, body))
 
 
-@v2_bp.route("/chats/<thread_id>/setup/<message_id>/photo", methods=["POST"])
+# removed with the MVP chat: @v2_bp.route("/chats/<thread_id>/setup/<message_id>/photo", methods=["POST"])
 @limiter.limit("60 per hour", scope="chats_setup_photo")
 @require_auth
 @_a_member_first
@@ -565,7 +565,7 @@ def _builder_or_404(work):
     return work()
 
 
-@v2_bp.route("/chats/recipe", methods=["GET"])
+# removed with the MVP chat: @v2_bp.route("/chats/recipe", methods=["GET"])
 @require_auth
 def v2_chats_recipe():
     """My chat's recipe as kept, the builder's start and what stays locked."""
@@ -576,7 +576,7 @@ def v2_chats_recipe():
         db, str(request.user_id), name_of(payload))))
 
 
-@v2_bp.route("/chats/recipe", methods=["PUT"])
+# removed with the MVP chat: @v2_bp.route("/chats/recipe", methods=["PUT"])
 @limiter.limit("60 per hour", scope="chats_recipe")
 @require_auth
 def v2_chats_recipe_save():
@@ -587,7 +587,7 @@ def v2_chats_recipe_save():
         db, str(request.user_id), body)))
 
 
-@v2_bp.route("/chats/recipe/setup/offer", methods=["POST"])
+# removed with the MVP chat: @v2_bp.route("/chats/recipe/setup/offer", methods=["POST"])
 @limiter.limit("30 per hour", scope="chats_recipe_setup")
 @require_auth
 def v2_chats_recipe_offer():
@@ -599,7 +599,7 @@ def v2_chats_recipe_offer():
         db, str(request.user_id), name_of(payload))))
 
 
-@v2_bp.route("/chats/recipe/setup", methods=["POST"])
+# removed with the MVP chat: @v2_bp.route("/chats/recipe/setup", methods=["POST"])
 @limiter.limit("60 per hour", scope="chats_recipe_setup")
 @require_auth
 def v2_chats_recipe_setup():
@@ -611,7 +611,7 @@ def v2_chats_recipe_setup():
         db, str(request.user_id), name_of(payload))))
 
 
-@v2_bp.route("/chats/recipe/setup/answer", methods=["POST"])
+# removed with the MVP chat: @v2_bp.route("/chats/recipe/setup/answer", methods=["POST"])
 @limiter.limit("120 per hour", scope="chats_recipe_setup_answer")
 @require_auth
 def v2_chats_recipe_setup_answer():
@@ -625,7 +625,7 @@ def v2_chats_recipe_setup_answer():
 # ── The blank setup and what a person meets (services/chat_recipes.py,
 #    services/chat_replies.py; N612 to N618; the contract in PR #1893) ──
 
-@v2_bp.route("/chats/setup", methods=["GET"])
+# removed with the MVP chat: @v2_bp.route("/chats/setup", methods=["GET"])
 @require_auth
 def v2_chats_blank_setup():
     """My chat as the blank setup keeps it, its parts, my own chat and its cost."""
@@ -635,7 +635,7 @@ def v2_chats_blank_setup():
         db, str(request.user_id), payload)))
 
 
-@v2_bp.route("/chats/structure", methods=["GET", "POST"])
+# removed with the MVP chat: @v2_bp.route("/chats/structure", methods=["GET", "POST"])
 @require_auth
 def v2_chats_structure():
     from services import chat_structure
@@ -647,7 +647,7 @@ def v2_chats_structure():
     return jsonify(payload), status
 
 
-@v2_bp.route("/chats/structure/coach/projects", methods=["GET"])
+# removed with the MVP chat: @v2_bp.route("/chats/structure/coach/projects", methods=["GET"])
 @require_auth
 def v2_chats_structure_projects():
     from services import chat_structure
@@ -655,7 +655,7 @@ def v2_chats_structure_projects():
     return jsonify({"projects": chat_structure.coach_projects(db, str(request.user_id))})
 
 
-@v2_bp.route("/chats/structure/<section_id>/turns", methods=["GET", "POST"])
+# removed with the MVP chat: @v2_bp.route("/chats/structure/<section_id>/turns", methods=["GET", "POST"])
 @require_auth
 def v2_chats_section_turns(section_id):
     from services import chat_structure
@@ -668,7 +668,7 @@ def v2_chats_section_turns(section_id):
     return jsonify(payload), status
 
 
-@v2_bp.route("/chats/setup/start", methods=["POST"])
+# removed with the MVP chat: @v2_bp.route("/chats/setup/start", methods=["POST"])
 @limiter.limit("30 per hour", scope="chats_blank_setup_start")
 @require_auth
 @phase1_provider_route
@@ -682,7 +682,7 @@ def v2_chats_blank_setup_start():
         db, str(request.user_id), body, person)))
 
 
-@v2_bp.route("/chats/setup/suggest", methods=["POST"])
+# removed with the MVP chat: @v2_bp.route("/chats/setup/suggest", methods=["POST"])
 @limiter.limit("60 per hour", scope="chats_blank_setup_suggest")
 @require_auth
 @phase1_provider_route
@@ -701,7 +701,7 @@ def v2_chats_blank_setup_suggest():
     return _builder_or_404(work)
 
 
-@v2_bp.route("/chats/setup/models", methods=["GET"])
+# removed with the MVP chat: @v2_bp.route("/chats/setup/models", methods=["GET"])
 @require_auth
 def v2_chats_blank_setup_models():
     """"Models you can use." (N617 item 1)."""
@@ -710,7 +710,7 @@ def v2_chats_blank_setup_models():
         db, str(request.user_id))))
 
 
-@v2_bp.route("/chats/<chat_id>/reply", methods=["POST"])
+# removed with the MVP chat: @v2_bp.route("/chats/<chat_id>/reply", methods=["POST"])
 @require_auth
 @phase1_provider_route
 @whisper_limit
@@ -751,7 +751,7 @@ def v2_chats_builder_reply(chat_id):
     return jsonify(body), status
 
 
-@v2_bp.route("/chats/setup/try", methods=["POST"])
+# removed with the MVP chat: @v2_bp.route("/chats/setup/try", methods=["POST"])
 @limiter.limit("120 per hour", scope="chats_blank_setup_try")
 @require_auth
 @phase1_provider_route
@@ -765,7 +765,7 @@ def v2_chats_blank_setup_try():
         db, str(request.user_id), name_of(payload), body)))
 
 
-@v2_bp.route("/chats/setup/edit", methods=["POST"])
+# removed with the MVP chat: @v2_bp.route("/chats/setup/edit", methods=["POST"])
 @limiter.limit("120 per hour", scope="chats_blank_setup_edit")
 @require_auth
 def v2_chats_blank_setup_edit():
@@ -778,7 +778,7 @@ def v2_chats_blank_setup_edit():
         db, str(request.user_id), body, person)))
 
 
-@v2_bp.route("/chats/setup/drafts", methods=["GET"])
+# removed with the MVP chat: @v2_bp.route("/chats/setup/drafts", methods=["GET"])
 @require_auth
 def v2_chats_blank_setup_drafts():
     """In my Will: what people asked, with the drafted answer, not yet sent."""
@@ -787,7 +787,7 @@ def v2_chats_blank_setup_drafts():
         db, str(request.user_id))))
 
 
-@v2_bp.route("/chats/setup/drafts/<message_id>/send", methods=["POST"])
+# removed with the MVP chat: @v2_bp.route("/chats/setup/drafts/<message_id>/send", methods=["POST"])
 @limiter.limit("600 per hour", scope="chats_blank_setup_send")
 @require_auth
 def v2_chats_blank_setup_send(message_id):
@@ -798,7 +798,7 @@ def v2_chats_blank_setup_send(message_id):
         db, str(request.user_id), message_id, body)))
 
 
-@v2_bp.route("/chats/setup/walk/want", methods=["POST"])
+# removed with the MVP chat: @v2_bp.route("/chats/setup/walk/want", methods=["POST"])
 @limiter.limit("30 per hour", scope="chats_blank_setup_walk_want")
 @require_auth
 def v2_chats_blank_setup_walk_want():
@@ -809,7 +809,7 @@ def v2_chats_blank_setup_walk_want():
         db, str(request.user_id), payload)))
 
 
-@v2_bp.route("/chats/setup/walk", methods=["GET"])
+# removed with the MVP chat: @v2_bp.route("/chats/setup/walk", methods=["GET"])
 @require_auth
 def v2_chats_blank_setup_walk():
     """The walk, what it notices, what it says and how each is doing (N647)."""
@@ -818,7 +818,7 @@ def v2_chats_blank_setup_walk():
         db, str(request.user_id))))
 
 
-@v2_bp.route("/chats/setup/walk/items/<model_id>", methods=["PUT"])
+# removed with the MVP chat: @v2_bp.route("/chats/setup/walk/items/<model_id>", methods=["PUT"])
 @limiter.limit("600 per hour", scope="chats_blank_setup_walk_item")
 @require_auth
 def v2_chats_blank_setup_walk_item(model_id):
@@ -829,7 +829,7 @@ def v2_chats_blank_setup_walk_item(model_id):
         db, str(request.user_id), model_id, body)))
 
 
-@v2_bp.route("/chats/setup/dev", methods=["GET"])
+# removed with the MVP chat: @v2_bp.route("/chats/setup/dev", methods=["GET"])
 @require_auth
 def v2_chats_blank_setup_dev():
     """Developer mode (N648): what Will measures in my chat, for me only."""
@@ -837,7 +837,7 @@ def v2_chats_blank_setup_dev():
     return _builder_or_404(lambda: _run("setup dev", lambda: dev_mode.read(db, str(request.user_id))))
 
 
-@v2_bp.route("/chats/setup/dev/charts/<name>.csv", methods=["GET"])
+# removed with the MVP chat: @v2_bp.route("/chats/setup/dev/charts/<name>.csv", methods=["GET"])
 @require_auth
 def v2_chats_blank_setup_dev_chart(name):
     """One chart's counts by week, as a CSV file (N648 item 5)."""
@@ -850,7 +850,7 @@ def v2_chats_blank_setup_dev_chart(name):
         db, str(request.user_id), name), answer=csv_file))
 
 
-@v2_bp.route("/chats/setup/<part>", methods=["PUT"])
+# removed with the MVP chat: @v2_bp.route("/chats/setup/<part>", methods=["PUT"])
 @limiter.limit("600 per hour", scope="chats_blank_setup_part")
 @require_auth
 def v2_chats_blank_setup_part(part):
@@ -861,7 +861,7 @@ def v2_chats_blank_setup_part(part):
         db, str(request.user_id), part, body)))
 
 
-@v2_bp.route("/chats/<thread_id>/messages/<message_id>/useful", methods=["POST"])
+# removed with the MVP chat: @v2_bp.route("/chats/<thread_id>/messages/<message_id>/useful", methods=["POST"])
 @limiter.limit("600 per hour", scope="chats_useful")
 @require_auth
 def v2_chats_useful(thread_id, message_id):
@@ -874,7 +874,7 @@ def v2_chats_useful(thread_id, message_id):
 
 # ── One recording answers everyone who asked (services/question_bundles.py; N584)
 
-@v2_bp.route("/chats/bundles", methods=["GET"])
+# removed with the MVP chat: @v2_bp.route("/chats/bundles", methods=["GET"])
 @require_auth
 def v2_chats_bundles():
     """My bundles of questions, in Will's chat: the ones waiting first."""
@@ -883,7 +883,7 @@ def v2_chats_bundles():
         db, str(request.user_id))))
 
 
-@v2_bp.route("/chats/bundles/<bundle_id>", methods=["GET"])
+# removed with the MVP chat: @v2_bp.route("/chats/bundles/<bundle_id>", methods=["GET"])
 @require_auth
 def v2_chats_bundle_who(bundle_id):
     """"See who asked ›": the sheet "Who asked" (N602 item 2)."""
@@ -892,7 +892,7 @@ def v2_chats_bundle_who(bundle_id):
         db, str(request.user_id), bundle_id)))
 
 
-@v2_bp.route("/chats/bundles/<bundle_id>/<action>", methods=["POST"])
+# removed with the MVP chat: @v2_bp.route("/chats/bundles/<bundle_id>/<action>", methods=["POST"])
 @limiter.limit("120 per hour", scope="chats_bundles")
 @require_auth
 def v2_chats_bundle_act(bundle_id, action):
@@ -916,7 +916,7 @@ def v2_chats_bundle_act(bundle_id, action):
         db, str(request.user_id), bundle_id, body)))
 
 
-@v2_bp.route("/user/takes/<take_id>/answers", methods=["GET"])
+# removed with the MVP chat: @v2_bp.route("/user/takes/<take_id>/answers", methods=["GET"])
 @require_auth
 def v2_take_answers(take_id):
     """The answers to my Take, gathered under it, for me only (N587)."""
@@ -925,7 +925,7 @@ def v2_take_answers(take_id):
         db, str(request.user_id), take_id)))
 
 
-@v2_bp.route("/chats/<thread_id>/host", methods=["GET"])
+# removed with the MVP chat: @v2_bp.route("/chats/<thread_id>/host", methods=["GET"])
 @require_auth
 def v2_chats_host(thread_id):
     """For someone in a host's chat: whose assistant answers, who the host
@@ -955,7 +955,7 @@ def _photo_out(got):
     return response
 
 
-@v2_bp.route("/profile", methods=["GET"])
+# removed with the MVP chat: @v2_bp.route("/profile", methods=["GET"])
 @require_auth
 def v2_profile_mine():
     from services.people_profiles import mine
@@ -963,7 +963,7 @@ def v2_profile_mine():
     return _run("profile", lambda: mine(db, str(request.user_id), payload))
 
 
-@v2_bp.route("/profile", methods=["PATCH"])
+# removed with the MVP chat: @v2_bp.route("/profile", methods=["PATCH"])
 @limiter.limit("60 per hour", scope="profile_save")
 @require_auth
 def v2_profile_save():
@@ -973,14 +973,14 @@ def v2_profile_save():
     return _run("profile save", lambda: save_mine(db, str(request.user_id), payload, body))
 
 
-@v2_bp.route("/profile/photo", methods=["GET"])
+# removed with the MVP chat: @v2_bp.route("/profile/photo", methods=["GET"])
 @require_auth
 def v2_profile_my_photo():
     from services.people_profiles import my_photo
     return _run("profile photo", lambda: my_photo(db, str(request.user_id)), answer=_photo_out)
 
 
-@v2_bp.route("/profile/photo", methods=["PUT"])
+# removed with the MVP chat: @v2_bp.route("/profile/photo", methods=["PUT"])
 @limiter.limit("30 per hour", scope="profile_photo")
 @require_auth
 def v2_profile_set_photo():
@@ -993,21 +993,21 @@ def v2_profile_set_photo():
     return _run("profile photo", lambda: set_photo(db, str(request.user_id), data, kind))
 
 
-@v2_bp.route("/profile/photo", methods=["DELETE"])
+# removed with the MVP chat: @v2_bp.route("/profile/photo", methods=["DELETE"])
 @require_auth
 def v2_profile_drop_photo():
     from services.people_profiles import drop_photo
     return _run("profile photo", lambda: drop_photo(db, str(request.user_id)))
 
 
-@v2_bp.route("/chats/<thread_id>/profile", methods=["GET"])
+# removed with the MVP chat: @v2_bp.route("/chats/<thread_id>/profile", methods=["GET"])
 @require_auth
 def v2_chats_their_profile(thread_id):
     from services.people_profiles import theirs
     return _run("their profile", lambda: theirs(db, str(request.user_id), thread_id))
 
 
-@v2_bp.route("/chats/<thread_id>/profile/photo", methods=["GET"])
+# removed with the MVP chat: @v2_bp.route("/chats/<thread_id>/profile/photo", methods=["GET"])
 @require_auth
 def v2_chats_their_photo(thread_id):
     from services.people_profiles import their_photo
@@ -1019,7 +1019,7 @@ def v2_chats_their_photo(thread_id):
 # N479). Behind TAKE_SEND_ENABLED, default off: the reads answer
 # {enabled: false}, the send 409 SENDING_OFF, before anything else runs.
 
-@v2_bp.route("/user/takes/send/people", methods=["GET"])
+# removed with the MVP chat: @v2_bp.route("/user/takes/send/people", methods=["GET"])
 @require_auth
 def v2_take_send_people():
     """{enabled, people: [{user_id, name, title, avatar_url, chat_id,
@@ -1028,7 +1028,7 @@ def v2_take_send_people():
     return _run("send people", lambda: people(db, str(request.user_id)))
 
 
-@v2_bp.route("/user/takes/send/last", methods=["GET"])
+# removed with the MVP chat: @v2_bp.route("/user/takes/send/last", methods=["GET"])
 @require_auth
 def v2_take_send_last():
     """{enabled, choice: {all, user_ids} | null}: the speaker's last choice."""
@@ -1036,7 +1036,7 @@ def v2_take_send_last():
     return _run("send last", lambda: last(db, str(request.user_id)))
 
 
-@v2_bp.route("/user/takes/<take_id>/send", methods=["POST"])
+# removed with the MVP chat: @v2_bp.route("/user/takes/<take_id>/send", methods=["POST"])
 @limiter.limit("120 per hour", scope="take_send")
 @require_auth
 def v2_take_send(take_id):
@@ -1059,7 +1059,7 @@ def v2_take_send(take_id):
     return _run("send", lambda: send(db, str(request.user_id), take_id, body, payload))
 
 
-@v2_bp.route("/chats/<thread_id>/messages/<message_id>/take", methods=["GET"])
+# removed with the MVP chat: @v2_bp.route("/chats/<thread_id>/messages/<message_id>/take", methods=["GET"])
 @require_auth
 def v2_chats_take(thread_id, message_id):
     """"Open Take": {audio_url, duration_ms, slides: [{index, title,
@@ -1069,7 +1069,7 @@ def v2_chats_take(thread_id, message_id):
     return _run("take", lambda: opened(db, str(request.user_id), thread_id, message_id))
 
 
-@v2_bp.route("/chats/<thread_id>/messages/<message_id>/not-now", methods=["POST"])
+# removed with the MVP chat: @v2_bp.route("/chats/<thread_id>/messages/<message_id>/not-now", methods=["POST"])
 @require_auth
 def v2_chats_not_now(thread_id, message_id):
     """"Not now" under what someone asked me (N483 item 3, N493 item 3):
@@ -1090,7 +1090,7 @@ def _widget_guest():
     return request.headers.get(WIDGET_GUEST_HEADER, "")
 
 
-@v2_bp.route("/chats/widget/<token>", methods=["GET"])
+# removed with the MVP chat: @v2_bp.route("/chats/widget/<token>", methods=["GET"])
 @limiter.limit("300 per hour", key_func=client_ip, scope="chats_widget_preview")
 def v2_chats_widget_preview(token):
     """The pill's read: whose chat it is, and how a visitor may write."""
@@ -1098,7 +1098,7 @@ def v2_chats_widget_preview(token):
     return _run("widget_preview", lambda: preview(db, token))
 
 
-@v2_bp.route("/chats/widget/<token>/start", methods=["POST"])
+# removed with the MVP chat: @v2_bp.route("/chats/widget/<token>/start", methods=["POST"])
 @limiter.limit("20 per hour", key_func=client_ip, scope="chats_widget_start")
 def v2_chats_widget_start(token):
     """The visitor's chat, made at their first message or tap, with no card
@@ -1108,14 +1108,14 @@ def v2_chats_widget_start(token):
     return _run("widget_start", lambda: start(db, token, body.get("site"), body))
 
 
-@v2_bp.route("/chats/widget/<token>/messages", methods=["GET"])
+# removed with the MVP chat: @v2_bp.route("/chats/widget/<token>/messages", methods=["GET"])
 @limiter.limit("600 per hour", key_func=client_ip, scope="chats_widget_read")
 def v2_chats_widget_read(token):
     from services.chat_widget import read
     return _run("widget_read", lambda: read(db, token, _widget_guest()))
 
 
-@v2_bp.route("/chats/widget/<token>/messages", methods=["POST"])
+# removed with the MVP chat: @v2_bp.route("/chats/widget/<token>/messages", methods=["POST"])
 @limiter.limit("120 per hour", key_func=client_ip, scope="chats_widget_write")
 def v2_chats_widget_write(token):
     """The visitor's own message: an emoji, or typed words where the chat's
@@ -1125,7 +1125,7 @@ def v2_chats_widget_write(token):
     return _run("widget_write", lambda: write(db, token, _widget_guest(), body))
 
 
-@v2_bp.route("/chats/widget/<token>/setup/<message_id>", methods=["POST"])
+# removed with the MVP chat: @v2_bp.route("/chats/widget/<token>/setup/<message_id>", methods=["POST"])
 @limiter.limit("120 per hour", key_func=client_ip, scope="chats_widget_setup")
 def v2_chats_widget_setup(token, message_id):
     from services.chat_widget import answer_setup
@@ -1133,7 +1133,7 @@ def v2_chats_widget_setup(token, message_id):
     return _run("widget_setup", lambda: answer_setup(db, token, _widget_guest(), message_id, body))
 
 
-@v2_bp.route("/chats/widget/<token>/messages/<message_id>/audio", methods=["GET"])
+# removed with the MVP chat: @v2_bp.route("/chats/widget/<token>/messages/<message_id>/audio", methods=["GET"])
 @limiter.limit("300 per hour", key_func=client_ip, scope="chats_widget_audio")
 def v2_chats_widget_audio(token, message_id):
     """An answer's voice, for a visitor who has signed up; byte ranges
@@ -1149,7 +1149,7 @@ def v2_chats_widget_audio(token, message_id):
                 answer=played)
 
 
-@v2_bp.route("/chats/widget/<token>/sign-up", methods=["POST"])
+# removed with the MVP chat: @v2_bp.route("/chats/widget/<token>/sign-up", methods=["POST"])
 @limiter.limit("30 per hour", scope="chats_widget_sign_up")
 @require_auth
 def v2_chats_widget_sign_up(token):

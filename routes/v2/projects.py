@@ -102,7 +102,7 @@ def _chat_project_scope(body: dict, user_id: str | None) -> tuple[dict | None, s
     return chat, speaking_setup.recording_topic(speaking_setup.load(db, user_id, chat_id))
 
 
-@v2_bp.route("/projects", methods=["POST"])
+# removed with the MVP: @v2_bp.route("/projects", methods=["POST"])
 @guest_identity_limit
 @optional_auth
 def v2_create_project():
@@ -197,7 +197,7 @@ def _already_claimed(principal: dict | None) -> bool:
     return bool(principal.get("user_id") or principal.get("claimed_by_owner_principal_id"))
 
 
-@v2_bp.route("/projects/claim", methods=["POST"])
+# removed with the MVP: @v2_bp.route("/projects/claim", methods=["POST"])
 @require_auth
 def v2_claim_guest_project_owner():
     """Atomically bind the complete guest-owned graph to this account."""
@@ -225,10 +225,10 @@ def v2_claim_guest_project_owner():
                         "error": str(error)}), 409
 
 
-@v2_bp.route(
-    "/projects/<project_id>/takes/<take_id>/send-to-coach",
-    methods=["POST"],
-)
+# removed with the MVP: @v2_bp.route(
+# removed with the MVP:     "/projects/<project_id>/takes/<take_id>/send-to-coach",
+# removed with the MVP:     methods=["POST"],
+# removed with the MVP: )
 @require_auth
 def v2_send_project_take_to_coach(project_id: str, take_id: str):
     """Send one exact, authenticated Project Take to asynchronous review."""
@@ -358,7 +358,7 @@ def _archive(project_id: str, archive: bool):
                     "archived": bool(row.get("archived_at"))}), 200
 
 
-@v2_bp.route("/projects/<project_id>", methods=["PATCH"])
+# removed with the MVP: @v2_bp.route("/projects/<project_id>", methods=["PATCH"])
 @require_auth
 def v2_rename_project(project_id: str):
     """Rename one owned project; no project content or lifecycle state changes.
@@ -394,7 +394,7 @@ def v2_rename_project(project_id: str):
     return jsonify(renamed), 200
 
 
-@v2_bp.route("/projects/<project_id>/archive", methods=["POST"])
+# removed with the MVP: @v2_bp.route("/projects/<project_id>/archive", methods=["POST"])
 @require_auth
 def v2_archive_project(project_id: str):
     """Archive one owned project (N14): it leaves the project list; nothing
@@ -402,7 +402,7 @@ def v2_archive_project(project_id: str):
     return _archive(project_id, True)
 
 
-@v2_bp.route("/projects/<project_id>/archive", methods=["DELETE"])
+# removed with the MVP: @v2_bp.route("/projects/<project_id>/archive", methods=["DELETE"])
 @require_auth
 def v2_restore_project(project_id: str):
     """Bring an archived project back to the list (N14). Idempotent.
@@ -410,7 +410,7 @@ def v2_restore_project(project_id: str):
     return _archive(project_id, False)
 
 
-@v2_bp.route("/projects/<project_id>/deck", methods=["PUT"])
+# removed with the MVP: @v2_bp.route("/projects/<project_id>/deck", methods=["PUT"])
 @require_auth
 def v2_update_project_deck(project_id: str):
     """Add or replace the project's deck, inside the project (N257). Body

@@ -67,7 +67,15 @@ _RETIRED_DOCS = frozenset({
 # documents keep citing it; each citation is read at the last `main` that held
 # the file, as the booking citations above are.
 _RETIRED_REVISION = "009bc9624bf141e1dfa7a2f1496c94b7f4908da2"
-_RETIRED = _RETIRED_DOCS | frozenset({
+# Routes the MVP removed (2026-12-18). The signed documents keep citing them;
+# each citation is read at the last commit that held the file.
+_MVP_RETIRED_REVISION = "e147d73084b9a604ddfc62a86bd4869d3ae8c455"
+_MVP_RETIRED = frozenset({
+    "routes/v2/user_account.py",
+    "routes/v2/lab_recording.py",
+    "routes/v2/mlc2_consent.py",
+})
+_RETIRED = _RETIRED_DOCS | _MVP_RETIRED | frozenset({
     "services/mlc2_confidence_blind.py", "services/session_concatenation.py",
     "services/snippet_extraction.py", "services/tutor_video_url.py",
     "services/golden_evaluation.py", "services/model_training.py",
@@ -81,7 +89,12 @@ _RETIRED = _RETIRED_DOCS | frozenset({
 
 @lru_cache(maxsize=None)
 def _retired_source(path: str) -> list[str] | None:
-    revision = _RETIRED_DOCS_REVISION if path in _RETIRED_DOCS else _RETIRED_REVISION
+    if path in _RETIRED_DOCS:
+        revision = _RETIRED_DOCS_REVISION
+    elif path in _MVP_RETIRED:
+        revision = _MVP_RETIRED_REVISION
+    else:
+        revision = _RETIRED_REVISION
     result = subprocess.run(
         ["git", "show", f"{revision}:{path}"],
         cwd=REPO, capture_output=True, text=True,
