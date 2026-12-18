@@ -18,7 +18,7 @@ The demo does not charge. Token prices are off unless `TOKEN_PRICING_ENABLED` is
 
 - N827. A tutor's own panel: their students, their name, their domain, and a monthly price paid into their Stripe account. Step 1 is on main: the AI page and the CEO page are gone from the panel, which opens on an empty Home (frontend #1649). Step 2, a student belongs to one tutor, is open pull requests (backend #2293, frontend #1650).
 - N828. A small policy, trained outside the app, chooses an intervention. Not built.
-- N830. The tutor panel's shape: tabs along the top (Home, Students, Calls, Prices, Settings), as simple as Preply. The tutor sets two prices, the app per month and one call (part of N827 step 5). Students book a call with their own tutor from the top of their chat (a new N827 step 7, after step 6; it reverses N739 for that alone). Not built.
+- N830 and N831. The tutor panel: one action per screen, phone first. The first time, four screens: name, price, Stripe, invite link. Then three tabs: Students, Money and You (N831 changes N830's top tabs). The tutor sets one price, the app per month (part of N827 step 5). Calls wait (N831). Not built.
 - N812 and N813. Remove the speaker app and leave the admin and the chat. Not built. N826 keeps the demo and `/example-drill`.
 
 ## Hidden
