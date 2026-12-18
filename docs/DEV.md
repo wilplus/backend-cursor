@@ -8,12 +8,13 @@ Evidence is a path. LIVE means a person can open it on main. HIDDEN means a flag
 - iPhone app: LIVE for invited people. User agent `WillpowerLabApp`. `src/lib/nativeAppAgent.ts`.
 - Invite: LIVE. `/c/<token>`, backend `POST` join under `routes/v2/chats.py`.
 - Sign-in: LIVE at `/login`, `/signup`, `/auth/*`. Backend `routes/auth.py` and `routes/v2/login_code.py`.
-- Chat, Takes, Ideal Text, feedback walk: LIVE for a signed-in person. `src/app/chat/`, `routes/v2/chats.py`, `routes/v2/explore_ideal_text.py`.
+- Chat: LIVE for a signed-in person. The frame stays. A typed message gets one reply, "You can record, and you get a trembling result." The model stays wired and is off. The microphone records. `POST /v2/mvp/recordings` stores the audio and returns no trembling number until the detector is wired. `src/app/chat/`, `routes/v2/coaching.py`, `routes/v2/mvp_recording.py`.
 - Privacy and terms: LIVE. `src/app/privacy/page.tsx`, `src/app/terms/page.tsx`.
-- Developer panel: LIVE on dev.willpowerlab.com. `src/app/admin/`: an empty Home, Users, Rings, and Project deletions as a page. Backend `routes/v2/admin.py`, `routes/v2/rings.py`. The backend still serves the removed AI and CEO pages' routes, `routes/v2/ai_page.py` and `routes/v2/ceo.py`.
+- Tutor panel: LIVE on dev.willpowerlab.com. Setup, Students, Money and You. The founder keeps Rings and Project deletions. Users is gone.
+- Sign-in keeps password reset. WhatsApp sign-in stays when it is on. The WhatsApp code is sent by `routes/v2/login_code.py`.
 - Health: LIVE. `GET /health` in `app.py`.
-- Payments: HIDDEN. `TOKEN_PRICING_ENABLED` default `0` (`config.py`). Webhook `routes/internal_webhooks.py`.
-- Scheduled work: runs only where its secret is set; the production settings are not in the code. Retention `routes/retention_cleaner_webhook.py`, deletions `routes/deletion_completion_webhook.py`, pipeline sweep `routes/jobs.py`. Worker `worker.py` (RQ).
+- Payments: gone from the app. Tokens are not sold.
+- Scheduled work: runs only where its secret is set; the production settings are not in the code. Retention `routes/retention_cleaner_webhook.py`, deletions `routes/deletion_completion_webhook.py`.
 - Life panel HTTP routes: DEAD. `config.py` still names them. `routes/life_routes.py` is not in the tree, and `app.py` does not register one.
 
 ## Layout
@@ -30,18 +31,16 @@ Branch from `main`, open a pull request, squash-merge when the checks are green.
 
 ## Rules still in force for what is live
 
-No scores or verdicts shown to a speaker. A coach does not see the machine's guess first. The loop is record, process, Ideal Text, next Take, and the feelings check can be skipped. No new words on screen without the founder's OK. The Ideal Text is only what the speaker said in the latest Take. Every recording and every provider call goes through the processing-authorization path (`routes/v2/processing_authorization.py`).
+The trembling number is the one number a speaker sees, and only when the detector returns one. The loop is record, the trembling result, and the next recording. The app sends no mail. Password reset stays with sign-in. No new words on screen without the founder's OK. Every recording goes through the processing-authorization path (`routes/v2/processing_authorization.py`).
 
 ## Locked screens
 
 These stay as they are. A visible change needs the founder's OK. The files are listed in the frontend `scripts/design-locked-files.txt` and `scripts/flow-pages.txt`, which point here.
 
-- Ideal Text and the feedback walk.
-- The coach panel.
-- The recording screens.
-- The consent screens.
-- The plan, where it is already built.
-- AI voice in practice.
+- The chat frame, including New chat and the microphone.
+- The consent screens and Settings.
+- The tutor panel.
+- Privacy and terms, unchanged.
 
 ## Kept as is
 

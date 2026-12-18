@@ -162,9 +162,9 @@ def send_email_resend(
     callers import it as a free function and it's a tiny generic
     sender — no need to instantiate.
     """
-    if not config.SEND_EMAILS:
-        logger.info("send_email_resend: SEND_EMAILS is false — skipping (to=%s)", to)
-        return {"status": "pending", "sent": False}
+    # N832: the app sends no mail. Password reset stays with sign-in.
+    logger.info("send_email_resend: mail is off (to=%s)", to)
+    return {"status": "pending", "sent": False}
 
     if not config.RESEND_API_KEY:
         raise RuntimeError("RESEND_API_KEY not configured")

@@ -63,7 +63,7 @@ def _me() -> str:
     return str(getattr(request, "user_id", ""))
 
 
-@people_bp.route("/v2/admin/people/<user_id>", methods=["GET"])
+# removed with the MVP: @people_bp.route("/v2/admin/people/<user_id>", methods=["GET"])
 @require_admin
 def get_person(user_id: str):
     profile = admin_person.person(user_id)
@@ -72,7 +72,7 @@ def get_person(user_id: str):
     return _reply(profile)
 
 
-@people_bp.route("/v2/admin/people/<user_id>/speaker-memory", methods=["GET", "PUT"])
+# removed with the MVP: @people_bp.route("/v2/admin/people/<user_id>/speaker-memory", methods=["GET", "PUT"])
 @require_founder
 def speaker_memory_note(user_id: str):
     """Founder only (WIL-74, 2026-10-20): Will's private note on this
@@ -96,7 +96,7 @@ def speaker_memory_note(user_id: str):
         return _reply({"code": "V2_ERROR", "error": "Could not read the note"}, 500)
 
 
-@people_bp.route("/v2/admin/will-questions", methods=["GET", "PUT"])
+# removed with the MVP: @people_bp.route("/v2/admin/will-questions", methods=["GET", "PUT"])
 @require_founder
 def will_questions():
     """Founder only (N83, 2026-10-20): Will's questions after a Take, as the
@@ -118,7 +118,7 @@ def will_questions():
         return _reply({"code": "V2_ERROR", "error": "Could not read Will's questions"}, 500)
 
 
-@people_bp.route("/v2/admin/people/<user_id>/practice-effects", methods=["GET"])
+# removed with the MVP: @people_bp.route("/v2/admin/people/<user_id>/practice-effects", methods=["GET"])
 @require_founder
 def get_practice_effects(user_id: str):
     """Founder only (founder 2026-10-18): counts in words per exercise, never
@@ -131,7 +131,7 @@ def get_practice_effects(user_id: str):
         return _reply({"code": "V2_ERROR", "error": "Could not read practice"}, 500)
 
 
-@people_bp.route("/v2/admin/people/<user_id>/not-now", methods=["GET"])
+# removed with the MVP: @people_bp.route("/v2/admin/people/<user_id>/not-now", methods=["GET"])
 @require_founder
 def get_not_now(user_id: str):
     """Founder only (N504 item 2): how often the person said "Not now" to
@@ -156,7 +156,7 @@ def _ask_refused(e: person_asks.AskError):
     return _reply({"code": e.code, "error": str(e)}, e.status)
 
 
-@people_bp.route("/v2/admin/people/<user_id>/asks", methods=["POST"])
+# removed with the MVP: @people_bp.route("/v2/admin/people/<user_id>/asks", methods=["POST"])
 @require_admin
 def send_ask(user_id: str):
     body = request.get_json(silent=True) or {}
@@ -168,13 +168,13 @@ def send_ask(user_id: str):
     return _reply({"ask": ask}, 201)
 
 
-@people_bp.route("/v2/user/asks/next", methods=["GET"])
+# removed with the MVP: @people_bp.route("/v2/user/asks/next", methods=["GET"])
 @require_auth
 def my_next_ask():
     return _reply({"ask": person_asks.next_for(_me())})
 
 
-@people_bp.route("/v2/user/asks/<ask_id>", methods=["POST"])
+# removed with the MVP: @people_bp.route("/v2/user/asks/<ask_id>", methods=["POST"])
 @require_auth
 def mark_my_ask(ask_id: str):
     person_asks.mark(_me(), ask_id, str((request.get_json(silent=True) or {}).get("event") or ""))
@@ -186,7 +186,7 @@ def _promotion_refused(e: plan_promotions.PromotionError):
     return _reply({"code": e.code, "error": str(e)}, e.status)
 
 
-@people_bp.route("/v2/admin/people/<user_id>/promotion", methods=["PUT", "DELETE"])
+# removed with the MVP: @people_bp.route("/v2/admin/people/<user_id>/promotion", methods=["PUT", "DELETE"])
 @require_admin
 def person_promotion(user_id: str):
     if request.method == "DELETE":
@@ -202,7 +202,7 @@ def person_promotion(user_id: str):
         ends_on=str(body.get("ends_on") or ""), admin_id=_me())})
 
 
-@people_bp.route("/v2/user/offers", methods=["GET"])
+# removed with the MVP: @people_bp.route("/v2/user/offers", methods=["GET"])
 @require_auth
 def my_offers():
     """What the pricing screen shows for me: my plan promotion, if any, and
@@ -213,7 +213,7 @@ def my_offers():
     })
 
 
-@people_bp.route("/v2/admin/people/<user_id>/delete", methods=["POST"])
+# removed with the MVP: @people_bp.route("/v2/admin/people/<user_id>/delete", methods=["POST"])
 @require_admin
 def delete_person(user_id: str):
     from services.processing_authorization import ProcessingAuthorizationError
@@ -225,7 +225,7 @@ def delete_person(user_id: str):
         return _reply({"code": e.code, "error": e.message}, e.status)
 
 
-@people_bp.route("/v2/admin/people/<user_id>/delete/<request_id>/cancel", methods=["POST"])
+# removed with the MVP: @people_bp.route("/v2/admin/people/<user_id>/delete/<request_id>/cancel", methods=["POST"])
 @require_admin
 def cancel_delete_person(user_id: str, request_id: str):
     from services.processing_authorization import ProcessingAuthorizationError
@@ -235,14 +235,14 @@ def cancel_delete_person(user_id: str, request_id: str):
         return _reply({"code": e.code, "error": e.message}, e.status)
 
 
-@people_bp.route("/v2/admin/people/<user_id>/takes", methods=["GET"])
+# removed with the MVP: @people_bp.route("/v2/admin/people/<user_id>/takes", methods=["GET"])
 @require_admin
 def person_takes(user_id: str):
     from services import admin_takes
     return _reply(admin_takes.takes(user_id))
 
 
-@people_bp.route("/v2/admin/people/<user_id>/takes/<session_id>", methods=["GET"])
+# removed with the MVP: @people_bp.route("/v2/admin/people/<user_id>/takes/<session_id>", methods=["GET"])
 @require_admin
 def person_take_pieces(user_id: str, session_id: str):
     from services import admin_takes
@@ -252,7 +252,7 @@ def person_take_pieces(user_id: str, session_id: str):
     return _reply({"pieces": rows})
 
 
-@people_bp.route("/v2/admin/people/<user_id>/transcripts", methods=["GET"])
+# removed with the MVP: @people_bp.route("/v2/admin/people/<user_id>/transcripts", methods=["GET"])
 @require_founder
 def person_transcripts(user_id: str):
     from services import admin_takes

@@ -28,7 +28,7 @@ from services.project_repository import ProjectOwnershipError, ProjectRepository
 
 
 _CORE_SERVICE_PREFIXES = (
-    "/v2/lab/", "/v2/projects", "/v2/chat/", "/v2/coaching/",
+    "/v2/lab/", "/v2/projects", "/v2/chat/", "/v2/mvp/", "/v2/coaching/",
     "/v2/explore/", "/v2/arc/", "/v2/voice-album",
     "/v2/user/sessions/", "/v2/user/snippets/",
 )

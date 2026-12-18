@@ -18,8 +18,6 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-import pytest
-
 from services.user_content_keys import CLASSIFIED_PREFIXES, USER_CONTENT_PREFIXES
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -48,7 +46,7 @@ def test_every_written_prefix_is_classified():
     # The scan must see the writers it is known to cover, or it proves nothing.
     # charisma_snippets/ and session_recordings/ lost their last writers with
     # N792; their stored objects stay classified for erasure.
-    assert {"willab_lab/", "willab_presentations/", "pair-releases/"} <= set(found)
+    assert {"mvp/"} <= set(found)
     unclassified = {
         prefix: sorted(paths) for prefix, paths in found.items()
         if not prefix.startswith(CLASSIFIED_PREFIXES)
@@ -57,12 +55,10 @@ def test_every_written_prefix_is_classified():
         "classify these in services/user_content_keys.py")
 
 
-@pytest.mark.parametrize("prefix", ["ai-voice/", "coach-answers/"])
-def test_the_voice_and_coach_answer_prefixes_sign(prefix):
-    # Classified 2026-10-20 (founder): the speaker's cloned voice and a
-    # coach's answer filed under the speaker are user content, so signed.
-    assert prefix in _written_prefixes()
-    assert prefix.startswith(USER_CONTENT_PREFIXES)
+def test_the_chat_recording_prefix_signs():
+    # The MVP recording is the speaker's voice, so it is user content.
+    assert "mvp/" in _written_prefixes()
+    assert "mvp/".startswith(USER_CONTENT_PREFIXES)
 
 
 class TestRetainedUserVoiceSigns:

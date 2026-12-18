@@ -198,29 +198,12 @@ O3  Erasing the owner's account keeps their public model, with no owner;
 erasing a teacher's account takes their teaching and answers.","O1 -> test_the_tables_are_locked_to_the_backend_and_the_ring_is_six
 O2 -> test_the_tables_refuse_what_the_rules_never_allow
 O3 -> test_an_owners_model_outlives_their_account_and_a_teachers_rows_go","Migration a_person_can_teach_and_start_ai_models (0516), applied twice in both rehearsal lanes (the reapply is its idempotency check)."
-tests/test_a_practise_try_is_read_fast_postgres.py,Story,"As a speaker practising, I want each try read once, quickly, against my own practice and Take, so that feedback on the try arrives fast, belongs to me, and its number never reaches me.","O1  One stored read per try; the database takes the owner, practice and
-Take from the try itself and computes W and S*W; a repeat is a no-op.
-O2  A read that fails (services.v4_practice_read.record) still keeps its
-row, with no values, and counts as ""not reached yet"".
-O3  The phone's times are stored once, only for the try's owner, and only
-for a wait within 0..600 000 ms; the timing route answers 204 with no
-body, so the speaker is told nothing about the read (Never rule 1:
-no numbers shown to speakers).
-O4  The read goes when the try goes (deletion: FK cascade).","O1 -> test_the_read_is_stored_once_with_its_owner
-O2 -> test_a_failed_read_keeps_an_empty_row
-O3 -> test_phone_times_are_kept_once_for_the_owner_and_never_answered
-O4 -> test_the_read_goes_with_the_try","Migration 0450 (V4 B1.4, D-ML-9; founder O5, V7 A). The app's writers run over a thin RPC-to-SQL client on the rehearsal tier."
 tests/test_a_praise_search_stops_looking.py,Story,"As a speaker, I want my Take processed without a long wait when there is nothing to praise structurally, so that I get to my feedback sooner.","O1  With no device anywhere, the praise pass asks the model about at most
 three waves of three pieces (nine calls), in document order, then
 stops; nothing is stored.
 O2  A Take whose first pieces carry devices stores exactly those pieces,
 without asking about the rest.","O1 -> test_a_take_with_no_device_stops_after_three_waves
 O2 -> test_the_first_pieces_with_devices_are_stored_as_before","Founder 2026-10-14 (the wait). Driven through the public generate_praise_for_session; only the provider call (chat_complete), the Take's readout and the cross-Take baseline are faked."
-tests/test_a_short_take_meets_the_served_floor.py,Story,"As a speaker, I want the recording screen to use the server's minimum-speech threshold, so that a short but valid Take is not rejected.","O1  /config/recording serves no minimum duration and 3 s of voiced
-speech: the same thresholds the upload gate enforces.
-O2  The upload gate passes a short, fully voiced Take and refuses the same
-length of silence.","O1 -> test_serves_the_gate_s_own_thresholds
-O2 -> test_a_short_voiced_take_passes_and_silence_does_not",Founder 2026-07-15: the duration minimum was retired; the FE used to hardcode 60 s. (Formerly tests/test_wave2_be.py.)
 tests/test_a_skip_keeps_an_empty_receipt_postgres.py,Story,"As a speaker who deletes my account after skipping helper words, I want the erasure to finish, with my skip kept only as an empty receipt, so that deletion never gets stuck and nothing I wrote survives.","O1  The account erasure reaches ""done"": my skip stays with an empty
 payload and my paragraph text reads ""[erased]"".
 O2  Someone else's skip is untouched.
@@ -287,22 +270,6 @@ O3 -> test_the_link_changes_the_email_once_and_only_the_newest
 O4 -> test_a_password_change_checks_the_current_one_and_signs_out_the_rest
 O5 -> test_a_google_account_sets_its_first_password_with_a_link
 O6 -> test_an_email_that_didnt_go_is_not_reported_as_sent","WIL-95 (founder 2026-10-26, N190: ""approved, implement it""; rules in the frontend's docs/flows/consent-screens.md §1)."
-tests/test_admin_delete_user.py,Story,"As the founder, I want ""Delete"" on the Users list and on a profile to delete any account, an old one that never agreed to processing included, and to delete again after an Undo, so that the people I delete are really deleted.","O1  An account with no owner principal is given one and gets the same
-pending seven-day deletion as everyone else; its sign-in record is
-never deleted outright. The person then leaves the Users list.
-O2  Deleting again after a cancel records a new pending deletion, not the
-cancelled one.","O1 -> AdminDeleteUserTest::test_an_account_without_a_principal_takes_the_seven_day_road
-O2 -> AdminDeleteUserTest::test_a_delete_after_a_cancel_is_a_new_deletion","Founder 2026-10-28 (N222): the list's Delete failed with a 500 for an account from May; Supabase refuses to delete a sign-in record whose Takes are kept as history. ""Make Delete really delete""."
-tests/test_admin_speaker_permit.py,Story,"As a speaker, I want any AI call an admin makes about me to run under my own processing permit, and be refused when I have none, so that my words never reach a provider without my authority (processing authorization on the critical path).","O1  Directive suggestions: with my authority the model call runs inside
-the protected scope bound to MY principal; a refused permit answers
-403 before any provider client exists.
-O2  Icebreaker regenerate: with my authority it runs inside my scope;
-without it the route answers 403 and the model is never called.
-O3  No principal is minted for me: the fake database has no create method.","O1 -> test_directives_run_under_the_speakers_scope
-test_directives_reach_the_permit_through_the_real_llm_wrapper
-O2 -> test_the_icebreaker_runs_under_the_speakers_scope
-test_the_icebreaker_is_refused_without_the_speakers_authority
-O3 -> every test (_FakeDB)","Founder 2026-10-05, N48.1 step 6: ""every AI call carries its permission slip""; the two admin tools called the provider with none."
 tests/test_admin_takes_transcripts.py,Story,"As the founder, I want each Take on a person's admin page to show what was said, and to export the full text to a CSV only for speakers who said yes to training, so that I can look for verbal patterns without taking words the speaker never agreed to share.","O1  A Take row carries a one-line preview of its transcript, cut at a word,
 never the whole text.
 O2  Without the training yes the export releases no text.
@@ -313,12 +280,6 @@ O3 -> test_the_export_releases_full_text_with_the_yes_and_skips_hidden_projects"
 tests/test_admin_takes_willfidence.py,Story,"As the founder, I want each Take on a person's admin page to show its willfidence, so I can read how a speaker's Takes are going.","O1  A Take row carries `willfidence`: the mean of its pieces' willfidence in
 whole percent, counting only pieces with a sound read; none when no piece
 has one (never the middle of the scale made up).",O1 -> test_a_take_row_carries_its_willfidence_in_percent,"Founder 2026-10-21 (N105): ""add the willfidence column here (in the ceo panel but only here)""."
-tests/test_admin_users_being_deleted.py,Story,"As the founder, I want a person whose account is being deleted to leave the Users list at once, though their data is deleted only after seven days, so that the list shows only the people who are still here.","O1  The list leaves out everyone whose account is being deleted, whether
-the founder deleted it or the person did, and the next page starts
-where this one ended. A finished deletion is left out too.",O1 -> AdminUsersBeingDeletedTest::test_the_list_leaves_out_who_is_being_deleted,"Founder 2026-10-27 (N219; N221 drops the ""Being deleted"" view)."
-tests/test_admin_users_leave_out_deleted_accounts.py,Story,"As the founder, I want a finished deletion gone from the Users list, so that the list never shows an emptied account with no email and no name.","O1  Every auth user whose deleted_at is set is left out of the paged list
-and of the search; one without it stays. A page shortened by a deleted
-account still says there is more, so the list does not end early.",O1 -> AdminUsersLeaveOutDeletedAccountsTest::test_a_deleted_account_is_in_neither_the_page_nor_the_search,"N219: a finished deletion is in neither tab. N218: its auth record stays, emptied, with deleted_at set."
 tests/test_after_take.py,Story,"As a speaker, after a Take I want one thing to do at a time: the Take's card and its summary, then each ask on its own, then a goodbye with nothing pushing me to record again, and the settings asks only the next time I open the app, so that nothing competes with the walk and I practise because I want to (founder 2026-10-20, N89; 2026-10-31, N294, N295; N319 item 7).","O1  One ask after each Take, the first that waits (founder 2026-10-26,
 N189). After Take 1 that is Will's question when he has one, else
 ""Did this help?"" when the Take looks off; never an ask from the CEO
@@ -382,8 +343,6 @@ test_a_miss_while_keeping_moments_does_not_stop_the_take,
 test_the_list_counts_every_recording_in_one_read,
 test_private_evaluation_uses_the_latest_blind_label_and_original_guess,
 test_erasing_a_take_reaches_its_labels.",
-tests/test_ai_upload_speakers_postgres.py,Story,Assign a speaker before uploading a recording (N808).,"O1  A returning speaker keeps the same split after a reload and namesakes remain separate.
-O2  Invalid choices create nothing and retry is idempotent.","O1, O2 -> test_upload_speakers",Admin uploads must preserve the identity of the actual speaker.
 tests/test_an_attempt_after_the_third_saves_postgres.py,Story,"As a speaker practising, I want my 4th and 10th tries saved like my 1st, so that practice never silently stops recording.","O1  Through the app's writer (DatabaseService.
 insert_confident_voice_practice_attempt), attempts 1, 2, 3, 4 and 10
 of one practice all save.
@@ -440,51 +399,6 @@ O3 -> test_no_purchase_or_a_failed_read_keeps_the_paywall_up
 O4 -> test_missing_ids_are_never_entitled","services/arc_entitlement.py: ""a failure keeps the paywall up, never opens it""."
 tests/test_arc_notifications.py,Story,"As a speaker, I want the ""your voice album is ready"" chat message to speak in words, never counts or rankings, so that it encourages rather than grades.","O1  The message has no digits and none of: score, best, top, rank, %,
 points.",O1 -> VoiceAlbumBubbleTests::test_ac9_it_never_counts_or_grades,Never-rule 1; founder 2026-08-15 (post the album bubble once it is available).
-tests/test_assistants.py,Story,"As someone who invites people, I want my own chat answered by ""{name}'s assistant"", so that whoever joins through my link meets my chat, set up my way, and knows an AI answers for me (N578, N579, N580, N585, N586, N588).","O1  With the chat builder's ring, each chat with a person in my list says
-whose assistant answers there: ""Tomek's assistant""; without the ring,
-nothing changes (N579 item 2, N580 items 1 and 3).
-O2  The join page of anyone's link is three lines: ""Tomek invited you"",
-one sentence of what you'll learn, ""Only the two of you are in this
-chat.""; Artur's link says his signed sentence; a tester's link also
-names ""Tomek's assistant""; the old line about Will's chat is gone
-(N601).
-O3  A host sets the welcome, the first Take's questions and how people
-answer; the builder starts from Artur's five; a locked field (the
-Nevers, consent, the bar...) is refused (N578 item 5, N579 item 1).
-O4  A host's own words pass the checks Will's bubbles pass: a score or a
-verdict about the speaker is refused, their own numbers are not
-(N578 item 6, Never 1).
-O5  A simple recognizer reads on one line with two cuts: Yes past the
-upper, No below the lower, the queue between, coloured green, yellow
-or red, never a number (N580 item 3, N585 item 2).
-O6  A speaking coach is suggested only for a recording of you talking; a
-topic expert for their topic from any message; adding a coach your
-message doesn't suit brings one line with ""Record"" and ""Send anyway""
-(N588).
-O7  As a tester I keep my chat's recipe and read it back, with Artur's
-five to start from; without the ring the builder is 404; a locked
-field is 400 RECIPE_LOCKED and nothing is kept.
-O8  Someone who joins through my link meets my welcome first, as my
-own words (no assistant's mark, N606), and my join page says who I am and what they
-can learn with me, in my own words (N586 item 1, N590 item 2).
-O9  In my chat, the person who joined reads whose assistant answers, my
-first Take's questions and how they may answer; a chat with someone
-who has no recipe is as it was.
-O10 With the new setup (N632 item 1), Will's chat gets none of the
-earlier setup: no offer line, no ""Set up my chat"", no questions as
-bubbles; one it left waiting answers nothing more. A recipe made
-with it is kept and read as before. (Was: N582 item 1, N586 item 5,
-Will's questions one at a time, and a welcome that scores people
-asked again; the overlay's checks are tests/test_blank_setup.py.)","O1 -> AssistantsTest::test_my_list_says_whose_assistant_answers
-O2 -> AssistantsTest::test_the_join_page_is_three_lines
-O3 -> RecipeTest::test_a_host_sets_welcome_questions_and_how_people_answer
-O4 -> RecipeTest::test_a_hosts_words_never_score_the_speaker
-O5 -> RecipeTest::test_a_recognizer_reads_on_one_line_with_two_cuts
-O6 -> RecipeTest::test_suggestions_are_sensible_and_anyone_can_still_be_asked
-O7 -> AssistantsTest::test_a_tester_keeps_their_recipe
-O8 -> AssistantsTest::test_someone_who_joins_meets_my_welcome_and_who_i_am
-O9 -> AssistantsTest::test_the_joiner_reads_what_my_chat_is
-O10 -> SetupInWillsChatTest::test_the_earlier_setup_writes_nothing_in_wills_chat",Every inviter has a coach chat of their own (N578); the builder's MVP is for the founder and a few testers first (N579).
 tests/test_authorization_status_read.py,Story,"As a speaker, I want the app to check my permission quickly every time I open it, and to show a deletion I asked for when my account is blocked, so that opening the app is fast and I always see my pending deletion.","O1  An ordinary open reads only the status; a blocked person also gets
 both deletion lists.
 O2  The status comes back in one database call, keeping the gate mode
@@ -527,7 +441,6 @@ timing, and nothing else: no owner, machine or peer value, no words.
 O2  coach_evidence_comparison_v1 shows the owner, machine and peer answers
 only after the coach's own answer is committed; before it, nothing.","O1 -> test_the_blind_packet_is_audio_and_timing_only
 O2 -> test_the_comparison_opens_only_after_the_coach_answers","CLAUDE.md Never rule 2; 0296 add_canonical_feedback_data_contract.sql. Runs on the released confident-moment lane (scripts/rehearsal_tier.sh). Every case is one transaction as the superuser that seeds, then calls the functions as service_role (the backend's role), and is always rolled back."
-tests/test_booking_email.py,Story,"As a speaker with a previous booking, I can still read its confirmation.",Old booking links cannot create meetings. Existing confirmations still resolve.,test_retired_booking_does_not_open_checkout,N739 retires human-coach meetings and keeps prior confirmations.
 tests/test_booking_erase.py,Story,"As a speaker who closes my account, I want my lesson bookings deleted, with a paid lesson kept only as a bare accounting record, so that nothing personal about me stays.","O1  Unpaid bookings are deleted.
 O2  A paid booking keeps only its date, price and Stripe reference; my
 name, email, WhatsApp number, note and account link are removed.
@@ -567,14 +480,6 @@ table.
 O2  The two checked functions every Take's feedback is written through
 stay callable.","O1 -> TestServiceRoleCannotWrite::test_service_role_cannot_insert_into_canonical_tables
 O2 -> TestWhyTheRevokeIsSafe::test_the_served_v3_writers_stay_executable","R-1, audit 2026-09-22: the service key could write 28 tables directly (migration 0389)."
-tests/test_canonical_take_rows_ring.py,Story,"As the founder, I want canonical Recording Attempt rows created only for Takes the canonical_take_rows ring reaches, failing closed, so that learning data is written only where the ring is on.","O1  No signed-in user, or no owner principal: no canonical row.
-O2  The ring table cannot be read: no canonical row (closed door).
-O3  The ring is on for this owner principal: a canonical row; off: none.","O1 -> test_no_user_or_no_principal_gets_no_canonical_row
-O2 -> test_an_unreachable_ring_table_is_a_closed_door
-O3 -> test_the_ring_decides_for_the_owner_principal
-NOTE     Calls the upload route's private decision (_is_data_foundation_canary_owner,
-the name is historical) with only the ring RPC faked; driving the whole
-upload route for one boolean would need half the recording stack mocked.","The data-foundation canary's three doors were retired 2026-09-29 for the one canonical_take_rows ring row (rings, 0394)."
 tests/test_cause_picker_vv.py,Story,"As a speaker, a tremble gets one private suggestion of why, read against my own usual, so the next step can be specific.","O1  A short gap and a long stretch since the last pause suggest
 breath/pause, and the measures that say so are kept.
 O2  Fillers or a mid-sentence pause above their usual suggest searching.
@@ -597,66 +502,6 @@ O5 -> test_the_steady_reference_keeps_measures_and_no_cause
 O6 -> test_a_cause_never_reaches_a_speaker
 O7 -> test_hard_word_needs_timing_and_a_clue,
 test_import_uses_its_own_speech_and_persists_the_winning_word",N781. The cause stays internal. The founder sets the cutoffs from blind labels. Whisper still drops Polish fillers; that is not fixed here.
-tests/test_chat_answers.py,Story,"As a speaker talking to Will in the Lounge, I want answers that use what I already told him and take me straight to the right form or page, and a chat as private as any other AI chat, so that the chat helps me get to my next Take.","O1  JSON and form posts carry the same turn (trimmed question, deck
-context, history only as a list) to the answer.
-O2  A visitor who is not signed in gets two answers, then the sign-up
-line without a model call.
-O3  Naming WhatsApp or a phone number opens the number form; with a
-number saved, asking whether it is saved does not.
-O4  A feature with a page (booking) comes with its link.
-O5  Feedback about the app is kept like any turn, with nothing marking it
-for a person to read.
-O6  A reply to the summary after a Take reaches Will with that summary,
-read from the speaker's own thread; the signed fallback is marked as
-the fixed message, so Will knows the specifics are missing.
-O7  When the app sends what is on my screen, Will reads my bubbles in
-the order I see them, cards included, not the stored thread.
-O8  A number I type under the WhatsApp ask opens the form on its code and
-is not saved until the code is typed (N235); one without its country
-code gets the form's own words and the form, and the ask is not asked
-twice.
-O9  Project questions and answers stay in their project and are not replayed
-as Speaking Coach dialogue, whether history comes from storage or screen.","O1 -> test_both_transports_carry_the_same_turn_to_the_answer
-O2 -> test_a_visitor_gets_two_answers_then_the_signup_line
-O3 -> test_the_whatsapp_form_opens_to_add_or_change_a_number
-O4 -> test_a_feature_with_a_page_comes_with_its_link
-O5 -> test_what_a_speaker_tells_will_is_not_marked_for_anyone
-O6 -> test_will_reads_the_summary_he_wrote_after_the_take
-O7 -> test_will_reads_the_screen_in_the_order_it_is_drawn
-O8 -> test_a_number_typed_under_the_whatsapp_ask_answers_it
-O9 -> test_project_questions_stay_out_of_speaking_coach_history","Founder 2026-10-14 to 2026-10-18 (cost, WhatsApp, privacy, context); 2026-10-20 (""the chat should be aware of the order of bubbles it displays""); 2026-11-18 (project questions stay per project). Split out of test_chat_persist.py; the harness is tests/chat_route_fakes.py."
-tests/test_chat_builder_reply.py,Story,"As a visitor in a host's chat, I get an answer in the host's words, or a plain line when the host must see it first. A recording comes back as a walk I can tap. A score about me, or a feeling, never does.","O1  The prompt is built from what the host does, their first line, their
-questions, taps, taught answers, a photo and a document.
-O2  Only the host answers when they said so. Shadow, and health, law or
-money, stay a draft. An assistant waits for 20 answers, then sends.
-O3  A score or a feeling about the person is removed. A photo over 4 MB,
-a file that cannot be read, and a recording over 5 minutes or 25 MB
-are refused before a provider is called.
-O4  A recording's walk is a clear stretch, one place to say again, helper
-words, and the Ideal Text only when the host chose it. The facts name
-a pause at its time and no feeling.","O1 -> ChatBuilderReplyTest::test_the_prompt_uses_the_hosts_setup
-O2 -> ChatBuilderReplyTest::test_who_answers_chooses_silence_wait_draft_or_send
-O3 -> ChatBuilderReplyTest::test_a_score_or_a_feeling_is_removed_and_a_huge_file_is_refused
-O4 -> ChatBuilderReplyTest::test_a_recording_returns_a_walk_the_visitor_can_tap","The chat builder's visitor try (frontend PR 1427). The reply is POST /v2/chats/<id>/reply. Health, law or money stays a draft."
-tests/test_chat_conversation_behavior.py,Story,"As a speaker, I want Will to answer my latest question in my language, remember the visible conversation and project, and keep the structured response fields stable, so that a useful answer does not collapse into a generic acknowledgement.","O1  English and Polish golden turns mirror the typed content language,
-including unaccented Polish through the production default router.
-O2  Earlier turns and bounded project context reach the writer together,
-without crowding out the latest typed message, including the live
-default router classifier.
-O3  Model and timeout fallback responses retain the structured chat
-contract and an explicit stable failure category.","O1 -> test_language_golden_turns_follow_the_typed_message
-O2 -> test_writer_receives_conversation_and_project_context,
-test_default_router_bounds_classifier_context_and_keeps_latest_message
-O3 -> test_model_and_fallback_payloads_are_shape_complete,
-test_router_timeout_returns_a_safe_terminal_fallback_without_mega_prompt,
-test_real_provider_timeout_reaches_the_terminal_chat_contract","Will conversational behavior: content language, context retention, useful framing and structured response/card compatibility."
-tests/test_chat_jokes.py,Story,"As a speaker chatting with Will, I want ""next"" after a dad joke to get another joke, and my answers to Will's questions not treated as requests, so that the chat follows the thread.","O1  ""next"", ""another"" or ""more"" after a joke gives a different joke.
-O2  ""next"" with no joke before it is left to Will.
-O3  Telling the story of my startup after Will asks about my talk is an
-answer, not deflected; ""tell me a story"" on its own is still a
-request.","O1 -> test_next_after_a_joke_tells_another_one
-O2 -> test_next_without_a_joke_before_is_left_to_will
-O3 -> test_answering_wills_question_is_not_deflected","Founder 2026-10-15: ""next"" after a dad joke was read as a new message."
 tests/test_chat_links.py,Story,"As a person in WillpowerLab, I want my own link that I paste into any email, so that a colleague who opens it joins me in a chat, and nobody else can reach me (N308, N328, N335).","O1  My link is made the first time I ask and stays the same after;
 replacing it makes a new one, and the old one opens nothing.
 O2  Before signing in, the join page learns only the first name of whose
@@ -681,205 +526,6 @@ O5 -> ChatLinksTest::test_as_a_user_without_any_ring_I_get_my_link_and_someone_j
 O6 -> ChatLinksTest::test_the_one_who_joined_sees_whose_link_it_was
 O7 -> ChatLinksTest::test_a_chat_left_without_its_people_gets_them_back
 O8 -> ChatLinksTest::test_a_message_reaches_the_other_persons_iphone","The join link, the chats' second slice (founder 2026-11-02: ""go, build the join link slice""); the intimacy rule (N328); joining is onboarding (N335 item 1)."
-tests/test_chat_message_search.py,Story,A member finds an older visible message in its original conversation.,,,
-tests/test_chat_persist.py,Story,"As a speaker, I want every chat turn saved with its buttons, so that my chat bubbles never disappear when I reload.","O1  POST /v2/chat/query with persist writes my row and the bot's row,
-with the bot's choices in its metadata; posting the same turn again
-writes the same two ids, so the table keeps it once.
-O2  A reload (GET /v2/user/lounge/messages) brings the bot's choices back.
-O3  If the durable turn claim cannot be saved, the composer receives an
-explicit terminal retry state and no model or stateful handler runs.
-O4  The bot's reply is saved under my turn even when my browser's clock
-runs ahead of the server's, so a reload keeps the order I saw.
-O5  A typed answer to Will's open practice question is stored in the talk
-and memory, answered by contextual Will from that question and screen,
-and persisted with the settling metadata before the chain advances once.
-O6  A retry with the same turn id replays its completed terminal result
-without another model/state/charge path; the same words with a fresh id
-are a new turn. A changed payload with the same id is rejected instead
-of being attached to the earlier answer.
-O7  A concurrent retry sees the durable pending claim and settles with an
-explicit retry state without running a second model/state/charge path.
-A bot-write failure is retained as a terminal receipt so the same id
-cannot run those side effects again; a committed answer whose write
-acknowledgement is lost, or whose later best-effort follow-on fails,
-remains the successful answer. An optimistic bubble's surrounding
-whitespace does not stop it from being claimed.
-O8  A completed walk closing is neither model context nor a response to a
-later unrelated chat message; structured reply metadata survives retry.","O1, O2 -> test_a_turn_is_saved_once_and_its_choices_come_back
-O3     -> test_a_claim_failure_is_terminal_without_running_the_turn
-O4     -> test_the_reply_is_saved_under_the_turn_it_answers
-O5     -> test_a_typed_practice_answer_is_contextual_and_settles_once
-O6     -> test_a_correlated_retry_replays_once_and_a_new_id_is_a_new_turn,
-test_an_optimistic_row_keeps_its_words_and_metadata_until_its_owner_claims_it,
-test_a_reused_bot_row_cannot_become_a_user_turn_claim
-O7     -> test_a_pending_claim_and_a_failed_receipt_never_reexecute_a_turn,
-test_a_committed_bot_write_with_a_lost_acknowledgement_replays_successfully,
-test_a_post_persist_follow_on_failure_replays_the_same_success,
-test_an_optimistic_whitespace_bubble_can_be_claimed_once,
-test_an_unexpected_accepted_turn_error_is_still_a_renderable_terminal
-O8     -> test_a_turn_is_saved_once_and_its_choices_come_back,
-test_a_completed_walk_closing_cannot_answer_a_later_question",Founder #2: bubbles must never disappear; founder 2026-10-20: the chat keeps the order it shows. The harness is tests/chat_route_fakes.py; what the chat answers is pinned in test_chat_answers.py.
-tests/test_chat_practice.py,Story,"As a speaker correcting a recorded passage, I want the Sniper in the reply and the mic to check my retry, then let me move on.","O1 The published passage opens the Sniper with its exact words.
-O2 A comparable improved retry closes the target without another correction.
-O3 An off-cue or unmeasurable retry offers one optional same-target attempt.","O1, O2, O3 -> test_retry_advances_only_after_the_same_passage_lands",N741 keeps progress grounded in the retry and stops unnecessary corrections.
-tests/test_chat_provider.py,Story,"As the founder, I can compare and activate Mistral one text surface at a time without moving Whisper, strong reasoning, or an unapproved production path away from OpenAI.","O1  OpenAI remains the default and strong-model calls remain on OpenAI.
-O2  Only an explicitly allowed cheap-model surface selects Mistral.
-O3  Missing Mistral configuration never silently falls back to OpenAI.
-O4  The speaker's provider permit and usage record name Mistral before the
-provider client is built.
-O5  A real provider timeout, or a response that arrives after the shared
-request budget, returns the normal fallback signal with only a stable
-timeout category, never provider exception text.","O1 -> test_openai_is_the_default_even_when_mistral_is_configured,
-test_only_an_allowlisted_cheap_surface_moves_to_mistral
-O2 -> test_only_an_allowlisted_cheap_surface_moves_to_mistral,
-test_mistral_uses_the_compatible_endpoint_without_hiding_its_identity
-O3 -> test_missing_mistral_credentials_never_fall_back_to_openai
-O4 -> test_chat_complete_names_mistral_before_building_the_client
-O5 -> test_chat_complete_marks_real_timeout_in_failure_out,
-test_chat_complete_caps_each_call_to_the_request_deadline,
-test_chat_complete_discards_a_response_after_the_request_deadline","Provider portability is useful only when it preserves the live loop, processing authorization, and a one-variable rollback path."
-tests/test_chat_safety.py,Story,"As a person in a chat with someone else, I want to block them and to report what they sent, so that I stop hearing from someone abusive and the founder can act on it; and as the founder, I want every report in front of me at once.","O1  When I block the other person, what they send from then on never
-reaches me: not in my chat, not as my list's last line, not as a push,
-and not after I unblock either. They are not told: their own chat
-reads as before, their message sent. My chat and my list say I
-blocked them; after Unblock, what they send reaches me again (N466
-item 2).
-O2  When I report them, the chat's last five messages as I see them are
-kept with who reported whom and whether I also blocked; the founder
-gets an email and sees it in the CEO panel's list, and can mark it
-read. Nobody else can read that list, and someone not in the chat can
-neither block nor report it, and writes nothing (N466 item 3).","O1 -> ChatSafetyTest::test_a_blocked_persons_messages_never_reach_me_and_they_are_not_told
-O2 -> ChatSafetyTest::test_a_report_keeps_the_last_five_and_reaches_the_founder","Founder 2026-11-04 (N466): Block and Report in the chats between people, for Apple's rule 1.2."
-tests/test_chat_talk.py,Story,"As a speaker, I want Will to read my whole talk slide by slide, so that his answers refer to what I actually said on each slide.","O1  Each slide lists its bullet points and what I said on it.
-O2  A slide I said nothing on reads ""(nothing yet)"".
-O3  Words not tied to a slide are listed on their own.","O1, O2, O3 -> test_each_slide_carries_its_points_and_what_they_said",Founder 2026-10-15; Privacy 3.7 section 4.
-tests/test_chat_turn_claim.py,Story,"As a speaker retrying a saved message, I want exactly one worker to own its durable turn, so that an optimistic bubble cannot be overwritten or answered twice.","O1  An optimistic user/text row is claimed once only when its logical words
-match, while its existing metadata and visible whitespace are retained.
-O2  A different payload or an existing bot row is returned untouched; it
-cannot be converted into a pending user turn.
-O3  Only the pending claim that owns the user row can mark it terminal.","O1 -> test_claim_adapter_stamps_only_the_matching_optimistic_user_row_once
-O2 -> test_claim_adapter_refuses_mismatched_or_bot_rows_without_writing
-O3 -> test_completion_adapter_compares_claim_and_pending_state",The database's unique client id and conditional update are the cross-worker arbitration point for a persisted chat retry.
-tests/test_chat_voice_attempt.py,Story,"As a speaker practising in chat, I can hear and revisit the same recording after sending or retrying an edited caption.","O1  The receipt binds the original speech to the exact owner's audio and
-message. Only Send keeps the audio, full evidence, and playback.
-O2  A retry keeps one clip and reads its existing evidence. Other owners
-and erased messages cannot play it or use its analysis.","O1, O2 -> test_prepared_clip_is_attached_once_with_its_own_private_analysis",
-tests/test_chat_widget.py,Story,"As a person in WillpowerLab, I want my own chat on my website, so that anyone there can write to me, I answer as in any chat, and they sign up after asking to get my answer (N591).","O1  Before the visitor writes, with no card in the way, the website chat
-learns only whose chat it is, my welcome and how a visitor may write,
-as my chat's setup says: no fixed questions; a wrong or replaced link,
-or the switch still off (the default), opens nothing, the same answer
-as the join page's.
-O2  The visitor's first message makes their own chat with me: in my list
-it is ""Widget / Visitor 1"" with ""From {site}"" under it, like any other
-chat, and it does not count toward the day's joins through my link;
-my welcome and my own questions come first, as for anyone who joins;
-a first message the chat does not take makes nothing.
-O3  The visitor taps my questions, then writes as my setup lets them:
-typed words when I allow typing, refused when I don't; no recording
-without an account.
-O4  I answer as in any chat, recorded or typed; the visitor gets my answer
-only after signing up, and nobody without the visitor's secret reads
-or plays anything.
-O5  Signing up after asking (phone, email, Google): the signed-in person
-takes the visitor's seat, my list names the chat after them, the chat
-is theirs in the app, their questions join their bundles, and the
-widget, in its own tab too, learns where the first notice goes.
-O6  The first answer after the sign-up goes once to the email they signed
-up with, in the signed words.","O1 -> ChatWidgetTest::test_the_widget_learns_only_whose_chat_it_is_and_how_to_write
-O2 -> ChatWidgetTest::test_the_first_message_makes_a_chat_in_my_list_like_any_other
-O3 -> ChatWidgetTest::test_the_visitor_taps_my_questions_then_writes_as_my_setup_allows
-O4 -> ChatWidgetTest::test_my_answer_waits_for_the_sign_up_and_no_one_else_reads_it
-O5 -> ChatWidgetTest::test_signing_up_after_asking_makes_the_chat_theirs
-O6 -> ChatWidgetTest::test_the_first_answer_after_the_sign_up_is_noticed_once","The founder, 9 November 2026 (N591): ""There's really no difference between the widget and the normal chat. It's just that the chat is placed on the public side."""
-tests/test_chats.py,Story,"As the founder, I want my own chats with a colleague and a customer, apart from my chat with Will, where I answer with one of three emoji or a voice note, and start something new with a photo or a file, so that I can see the chats between people working before anyone else is in them.","O1  As a user, I have my chats with no ring at all: the list answers
-without the rings ever being read (N456; was ring 6 only). As a
-server, I answer nobody who is not signed in, and write nothing.
-O2  The demo makes Sarah's customer chat and Ariel's colleague chat once,
-however often it is asked; the list names each chat for the other
-person, with their line and the last thing said.
-O3  In my chat I read what was said, oldest first, mine marked; I send 👍,
-👀 or 🙏 with its meaning kept as a label (N311), and anything else is
-refused.
-O4  Someone not in a chat can neither read it, nor send to it (an emoji,
-a voice note, a photo or a file), nor play its voice notes, nor open
-its photos and files, not even through a chat of their own.
-O5  I send a voice note (N321 item 2) and the other person in the chat
-sees it, with its length, and plays my recording as I sent it.
-O6  A recording that is missing, empty, not audio or over two minutes is
-refused (400), one over 12 MB too (413), and nothing is written.
-O7  A voice note is a recording: it passes the processing authorization
-and the recording consent a Take asks for, after the chat's own 404;
-when they refuse, their refusal is the answer and nothing is written.
-O8  My voice note is turned into words (N324) under my own permit, before
-the transcriber hears it, and the words are kept with its recording,
-up to 20000 characters; the chat's members get them with the voice
-note, to open under its player (N331), and the list never shows them.
-O9  A voice note that cannot be turned into words (none heard, the
-transcriber failing, the permit refused) is sent all the same: the
-same answer, its message and recording kept, its words empty.
-O10 I send a photo and a file from the ""+"" (N351); the other person in the
-chat sees them, the list's last line has the file's own name, and the
-photo opens in place and the file downloads under its name, as I sent
-them, never sniffed as anything else.
-O11 My photo or file opens a new question for the other person (N341 item
-2): it is marked as one, and so is the voice note I send straight after
-it to say what I need (N337); a voice note that follows nothing of mine
-is not.
-O12 A photo that is not a raster image (text, SVG), an empty or missing
-file, or anything over 10 MB is refused (400, 413), and nothing is
-written.
-O13 An answer I recorded with ""Record an answer"" is sent into the chat as a
-voice message that plays my Take's own recording (N363): I see it with
-its Take; the other person gets just the answer, no Take (N336). An
-answer has no five-minute cap: a long one is sent (N486 item 4). A
-Take that is not mine, or a withdrawn recording consent, sends
-nothing.
-O14 Once my answer's Take has its words, both of us get them with the
-answer, slide by slide, and when each slide starts, for the strip that
-follows its voice (N355, N331); before that, no words and no slides.
-O15 Will reads a question that waits for an answer once its words are
-known (N361 item 1): asking about a product or a treatment, it carries
-his mark (record_answer), the one ""Record an answer"" waits for; his
-no is kept as no; anything else leaves no mark and the note is sent
-all the same. The demo customer's question carries it, an older
-seeded one too.
-O16 My answer waits on the server for what is left of its 5 seconds (N441
-item 3): until then the other person does not see it, the list does
-not show it and no push goes; Undo takes it back then, and Will says
-so in my chat with him, once, naming the other person (N441 item 5).
-Once its time is over Undo is refused and it reaches them; with no
-time left it goes at once. Nobody else can take my answer back.
-O17 A question I recorded with ""Record your question"" (N483 item 4) is
-sent and held as an answer is, and the other person gets it marked
-for them to answer (""Record your answer""), without its Take; Undo
-takes it back the same way.
-O18 ""Not now"" under a Take or a question someone asked me (N483 item 3,
-N493 item 3) tells nobody: no message is written. The system keeps it
-once, with whose it was, what and the flow (N504 item 2), and the
-founder reads how often and the newest; ""Not now"" on my own message,
-or on one that asks for nothing, is refused.
-O19 The list reads every chat's newest messages with the chats in one
-read, never one read per chat, and answers what the reads one per
-chat answer.","O1 -> ChatsTest::test_as_a_user_I_have_my_chats_without_any_ring,
-ChatsTest::test_as_a_server_I_answer_nobody_who_is_not_signed_in
-O2 -> ChatsTest::test_the_demo_is_made_once_and_listed
-O3 -> ChatsTest::test_a_member_reads_and_sends_one_of_three_emoji
-O4 -> ChatsTest::test_someone_not_in_the_chat_is_refused
-O5 -> ChatsTest::test_a_voice_note_is_sent_and_the_other_member_plays_it
-O6 -> ChatsTest::test_a_recording_that_is_not_a_voice_note_is_refused
-O7 -> ChatsTest::test_the_processing_authorization_refuses_a_voice_note
-O8 -> ChatsTest::test_a_voice_note_is_turned_into_words_under_my_permit_and_its_members_read_them
-O9 -> ChatsTest::test_a_voice_note_without_words_is_sent_all_the_same
-O10 -> ChatsTest::test_a_photo_and_a_file_are_sent_and_the_other_member_opens_them
-O11 -> ChatsTest::test_my_photo_and_the_voice_note_after_it_are_a_question_for_the_other_person
-O12 -> ChatsTest::test_a_photo_that_is_not_one_or_anything_over_10_mb_is_refused
-O13 -> ChatsTest::test_an_answer_plays_my_take_and_the_other_member_gets_just_the_answer
-O14 -> ChatsTest::test_an_answer_carries_its_takes_words_and_slides_once_processed
-O15 -> ChatsTest::test_will_marks_a_question_about_a_product_or_a_treatment
-O16 -> ChatsTest::test_an_answer_waits_its_five_seconds_and_undo_takes_it_back
-O17 -> ChatsTest::test_my_question_is_sent_as_an_answer_is_and_marked_for_them_to_answer
-O18 -> ChatsTest::test_not_now_tells_nobody_and_is_kept_once_for_the_founder
-O19 -> ChatsTest::test_the_list_reads_every_chats_messages_in_one_read","The chats between people, first slice (founder 2026-10-31, N298 to N316; the three emoji N311; the mic N321 item 2; its words N324, shown under the player N331; the photos and files of the ""+"" N351; an answer recorded with ""Record an answer"" N336, N361, N363; a question recorded with ""Record your question"" N483 item 4, N498). Every speaker's recording and every provider call goes through the processing-authorization path (CLAUDE.md)."
 tests/test_clearer_versions_reach_the_manager.py,Story,"As a speaker, I want the model's clearer rewrites to reach my feedback with their evidence, so that I get a rewrite where my wording was weak.","O1  A clearer version written because a read was weak (unconfident,
 stickiness, profanity) carries the Manager evidence naming that weak
 read, and the generator version; any other trigger carries none (and
@@ -888,11 +534,6 @@ O2  The evidence and the version never leave the server: the payload the
 speaker gets (strip_internal_evidence) keeps the rewrite and drops
 them (AC-9; Never rule 1, no numbers or verdicts shown to speakers).","O1 -> test_a_clearer_version_carries_the_weak_read_behind_it
 O2 -> test_the_served_rewrite_carries_no_evidence","D-ML-3 (contract 24f, 25, 27, 29b; ledger A059a/A066): the model's clearer versions reached the Manager with no evidence, so V3 excluded every one. V3's one-rewrite-per-weak-block selection is not pinned here."
-tests/test_coach_answer_brings_what_happened.py,Story,"As a coach, I want ""What happened"" to come back with my saved answer, fast, and never before I answer.","O1  A first answer's save carries the moment's read: the passage, my own
-answer, the machine's ""heard"", and the exposure is recorded; the save
-reads no piece of the talk beyond the one judged (it took 9 s).
-O2  BLIND COACH: an Audio unclear answer carries no read.","O1 -> test_a_first_answer_brings_what_happened_without_reading_the_talk
-O2 -> test_audio_unclear_brings_nothing","Founder 2026-10-21 (N99): ""please make sure it is smooth that it loads fast""; C2 (founder 2026-10-08): What happened arrives with the saved answer."
 tests/test_coach_answer_video_erase.py,Story,"As a speaker who closes my account, I want every coach answer video made for me deleted, and no one else's, so that my data really goes.","O1  All of my coach answer videos are deleted and counted.
 O2  Another speaker's videos stay.","O1, O2 -> test_closing_an_account_deletes_that_speakers_answer_videos_only","Founder 2026-10-15, fix 5; Privacy 3.6 section 7."
 tests/test_coach_answers_five_ways_postgres.py,Story,"As a coach, I want my answer on a practice recording limited to the speaker's five values, so that coach and speaker answers can be compared.","O1  yes, in_between, no, not_sure and audio_unclear are stored.
@@ -944,18 +585,6 @@ tests/test_coach_guidance_delivery_d3_postgres.py,Story,"As a speaker, I want co
 missing.
 O2  Once coach review is removed, a new batch is refused
 (CURRENT_AUTHORITY_REQUIRED).","O1, O2 -> test_coach_review_remains_live_without_exercise_purpose",Coach Guidance D3 (disabled feature); runs on a disposable database with synthetic data only.
-tests/test_coach_imports_list_loads_fast.py,Story,"As a coach, I want the training corpus list to open fast and show only the imports in languages I speak.","O1  An import that declares its language is listed, or withheld when the
-coach does not speak it, without reading its pieces or its recording
-(one read of every piece per import made the list take 15.7 s).
-O2  An import without a declared language takes its language from its
-recording, else its pieces, read once for every such import.
-O3  Each import's labelled count stays right past the database's 1000
-rows a read (600 clips' labels pass it): a done import reads done.
-O4  The list comes in steps (N100): ?limit imports from ?offset, newest
-first, and next_offset leads to the next step, null after the last.","O1 -> test_declared_imports_need_no_read_of_their_pieces
-O2 -> test_undeclared_imports_take_their_language_from_one_read
-O3 -> test_labelled_counts_stay_right_past_a_thousand_labels
-O4 -> test_the_list_comes_in_steps","Founder 2026-10-21 (N99): ""please make sure it is smooth that it loads fast""."
 tests/test_coach_listen_again.py,Story,"As a coach asked to listen to a moment again, I want it shown with only its line key and nothing of the speaker's side, so that my second listen stays blind.","O1  That moment's row carries only its id, its state and the line key,
 with no sign of what the speaker asked.
 O2  It still counts in the ""waiting"" totals.","O1, O2 ->
@@ -1013,46 +642,6 @@ tests/test_coach_reach_alarm.py,Story,"As the founder, I want an alarm when new 
 reached: one warning, once a day.
 O2  One of them reached, or a Take is too fresh to judge: no warning.","O1 -> ReachAlarmTests::test_fires_once_a_day_when_nothing_new_reached
 O2 -> ReachAlarmTests::test_quiet_while_reach_works_or_takes_are_fresh",Founder 2026-10-20: the walk (lock 2026-10-12) stopped recording the reach and no coach heard the newest tester (frontend #866).
-tests/test_coach_route_contracts.py,Story,"As a developer moving coach routes into services, I want each route's success answer and main refusals pinned, so that the move changes nothing a coach sees.","O1  Student detail returns the same drill-down, and refuses a bad or
-unknown student.
-O2  Practice review refuses before the coach's blind answer, and a
-shared decision writes in the same order.
-O3  Session and exercise video uploads store the video, and refuse a
-wrong format or an empty file; a repeated upload is not stored twice.
-O4  Training import answers with a receipt and analyses in the
-background; it refuses missing fields, rejected audio and a missing
-corpus basis.
-O5  The confidence label refuses bad input, an unknown moment and a
-rater who must be fresh.","O1 -> StudentDetailContract::test_the_drill_down_shape,
-StudentDetailContract::test_refusals
-O2 -> PracticeReviewContract::test_the_blind_gate_refuses_first,
-PracticeReviewContract::test_a_shared_decision_writes_in_order
-O3 -> SessionVideoContract::test_a_stored_video,
-SessionVideoContract::test_refusals,
-ExerciseVideoContract::test_the_upload_reaches_the_library,
-ExerciseVideoContract::test_refusals
-O4 -> TrainingImportContract::test_a_receipt_then_the_background_analysis,
-TrainingImportContract::test_refusals
-O5 -> ConfidenceLabelContract::test_refusals","Founder 2026-10-12: ""move logic out of the backend routes and cut glue""."
-tests/test_coach_session.py,Story,"As a coach reopening a review, I want my earlier notes, tags and surfaced moments back, with context hidden until all my blind labels are in, so that I can resume without losing blindness.","O1  Never-2: until every moment has my blind label, the context is hidden
-(no domain, deck or stickiness) and an unanswered moment is audio-only.
-O2  Once my labels are in, my saved note, tag and surfaced state come back
-on the moment I left them on, and the context opens.
-O3  The payload never carries the speaker's user id (pseudonym only).
-O4  A re-read's moments come after the Take's, each blind on my answers
-for its own session; my drafts and ratings are read once for the Take
-and its re-reads, and the re-read is stamped opened (the link took
-6.7 s, one read after another).","O1 -> test_context_is_redacted_until_every_blind_label_is_committed
-O2 -> test_saved_notes_tags_and_surfaced_moments_resume_after_commit
-O3 -> test_saved_notes_tags_and_surfaced_moments_resume_after_commit
-O4 -> test_a_reread_folds_after_the_take_blind_on_its_own_answers","FE PR #73: notes and tags were lost on reopen; section S.4 identity strip. O4: founder 2026-10-21, the coach's link took 6.7 s to open."
-tests/test_coach_students.py,Story,"As a speaker, I want my coach to see me only by pseudonym, so that my identity stays private.","O1  The coach's roster shows each speaker by pseudonym and domain; no
-name or email reaches it, even when the profile holds them.
-O2  The roster also carries no user_id (founder 2026-10-20).
-O3  The Students screens' walk-take read stays off: 404 for a valid id,
-400 for a bad one.","O1 -> test_the_roster_shows_a_pseudonym_and_no_name_or_email
-O2 -> test_the_roster_carries_no_user_id
-O3 -> test_the_walk_take_read_stays_off","Founder 2026-10-01 (Phase 0b), N48.5 Q26 A. The profile drill-down (GET /v2/coach/students/<id>) is pinned whole in test_coach_route_contracts.py (StudentDetailContract)."
 tests/test_coach_take_word_permit.py,Story,"As a speaker, I want my coach's Take-word video transcribed only under my processing permit, and only when I said yes to training, so that my coach's recording about my talk is processed with my consent and never slows the coach's save.","O1  Enforce + my authority: my principal, the Take and recording None are
 on the permit (openai, transcription); the permit comes before the
 provider and the terminal event after it; the transcript is saved.
@@ -1119,25 +708,6 @@ O3  A rushed, compressed moment is eligible; the same passage at my usual
 pace is not.","O1 -> test_user_attempt_shape_never_exposes_scores_or_metrics
 O2 -> test_the_trace_never_reaches_the_speaker
 O3 -> test_only_a_clearly_rushed_moment_is_eligible",
-tests/test_consent_choices.py,Story,"As a speaker, I want to change my consent choices at any time and have every processing decision obey them, so that turning practice off or withdrawing my sensitive-information consent really takes effect.","O1  An explicit ""no"" to personalised practice is refused, whether the gate
-is enforcing or off.
-O2  After I withdraw sensitive-information consent, new recording is refused
-(403 PROCESSING_RECORDING_WITHDRAWN).
-O3  A practice route I said ""no"" to answers 403 CONSENT_CHOICE_OFF before it
-runs.
-O4  A coach's practice review checks the speaker's choice (after the blind
-rating gate), never the coach's.
-O5  Turning practice off erases my practice: each recording first, then its
-rows.
-O6  The coach's gate reads me where my own Data & consent page does: an
-older Take recorded under an earlier principal of mine is judged by my
-account's choices now.","O1 -> ChoicePermittedTests::test_an_explicit_no_is_refused_in_every_mode
-O2 -> RecordingWithdrawalTests::test_recording_is_refused_after_a_withdrawal_in_either_mode
-O3 -> GuardTests::test_a_no_is_refused_before_the_handler
-O4 -> CoachTests::test_it_runs_after_the_blind_gate_and_before_the_practice
-O5 -> ErasureTests::test_everything_goes_recording_first_then_rows,
-ChangeChoiceTests::test_turning_practice_off_erases_it
-O6 -> CoachTests::test_an_older_take_is_judged_by_the_speakers_account","Founder 2026-09-25, locked E1, E3, E5-A. O6: the coach panel said ""The speaker turned practice off."" of a speaker with every choice on (2026-10-20)."
 tests/test_consent_choices_postgres.py,Story,"As a speaker, I want each change of my mind recorded once, as permanent evidence that no browser can touch, so that my consent history can be trusted.","O1  Turning practice off and back on is recorded once each; repeating the
 same choice records nothing.
 O2  The record cannot be edited or deleted.
@@ -1145,12 +715,6 @@ O3  Browser roles (anon, authenticated) cannot call the read or change
 functions.","O1 -> test_turning_off_and_on_is_recorded_once_each
 O2 -> test_the_record_is_append_only
 O3 -> test_browser_roles_cannot_call_either_function","Founder 2026-09-25, locked E1-E5 (migration 0361)."
-tests/test_consent_endpoint.py,Story,"As the founder, I want the retired /v2/user/consent route to refuse every call without touching anyone's consent, and to tell me if anything still calls it, so that consent is recorded only where it is meant to be (consent on the critical path).","O1  GET and PUT /v2/user/consent answer 410 GONE and read or write
-nothing (founder 2026-10-19), and each call logs retired_route_called.
-O2  The retired bundled route (/v2/user/mlc2-consent) records no grant
-(410) and still lets a holder withdraw.","O1 -> test_get_and_put_answer_410_write_nothing_and_warn
-O2 -> test_post_records_nothing_and_answers_410_with_a_code_only
-test_delete_withdraws_a_held_grant_and_never_erases_it",No frontend caller of /v2/user/consent was found on 2026-10-19. Terms acceptance at sign-up is routes/auth.py and is not affected.
 tests/test_content_language.py,Story,"As a speaker, I want coaching output to follow the language of my recording or typed message, so that the interface locale never changes what Will says to me.","O1  Recording language takes precedence over typed-message evidence.
 O2  Typed English and Polish content is detected from the immediate message.
 O3  Generated output is validated and gets at most one target-language retry.","O1 -> test_content_language_uses_recording_before_typed_message
@@ -1158,19 +722,6 @@ O2 -> test_content_language_detects_polish_and_english_typed_messages
 O3 -> test_output_language_validation_distinguishes_polish_and_english,
 test_language_generation_retries_once_then_returns_valid_result,
 test_language_generation_is_bounded_when_both_outputs_fail",Founder decision N652: coaching content follows the immediate content; UI locale is separate.
-tests/test_corpus_mixed_queue.py,Story,"As the founder judging the training corpus, I want the clips really mixed: never the same speaker twice in a row, and the machine's high, neutral and low reads all there, without anything on screen hinting which is which.","O1  Never one speaker twice in a row while another is left in the round.
-O2  The machine's bands in equal measure: up to the same number from
-each, all of a scarce band.
-O3  BLIND COACH: the order is the same whichever clip carries which band;
-the band decides only which clips come in.
-O4  The import the coach opened comes first.
-O5  The round's payload carries only the queue's allowlist and the topic:
-no import id, speaker, band or score; clips this coach answered, and
-imports not set up, are not in it.","O1 -> test_never_one_speaker_twice_in_a_row
-O2 -> test_the_machines_reads_in_equal_measure
-O3 -> test_the_order_does_not_follow_the_band
-O4 -> test_the_opened_import_comes_first
-O5 -> test_the_round_carries_nothing_of_the_machine","Founder 2026-10-21 (N101): ""they do not come from the same speaker; the fragments are really mixed, with different willfidence scores like really neutral, high, and low""."
 tests/test_country_asked_once.py,Story,"As a speaker re-accepting new terms, I want my country already filled in, so that I am not asked for it again.","O1  When I am asked to re-accept, the status carries my newest receipt's
 country, lower-cased, and everything else in the status is unchanged.",O1 -> AReAcceptanceIsPrefilledTests::test_the_newest_receipts_country_comes_back_lower_cased,"Founder 2026-10-05, decisions log N48.4 Q21 A: country is asked once."
 tests/test_cross_take_selection.py,Story,"As a speaker, I want the strongest moments of each of my Takes shown without any score or rank, so that feedback stays in words.","O1  Each Take shows its own strongest moments, strongest first, up to the
@@ -1203,16 +754,6 @@ in parallel (loading times, 2026-11-05)
 test_a_takes_job_opens_its_connections_without_waiting
 the job worker: the connections open together while the job
 goes on; the job never waits for them","If removed: Boot requests queue behind the slowest one again (founder 2026-10-16: fast calls took 4.00 s on the socket, 0.07 s on the pool) and nobody notices until speakers do."
-tests/test_deck_update_inside_project.py,Story,"As a speaker, I want to add slides to my project, or update them, inside the same project, so that my next Take uses them and my Take count, my coach's history and my plan carry on. (N257)","O1  Updating the slides stores them for the next Take and tells which
-Take that is; the recording screen's setup then serves them and says
-the next Take is the first on new slides. Someone else's project is
-not found, and an empty deck is refused.
-O2  A Take recorded on the new slides is accepted (no 409
-PRESENTATION_LOCKED any more) and spends the stored slides.
-O3  In the chat, a new or updated deck gets Will's signed answer and one
-""update_slides"" action, however many Takes are done.","O1 -> test_updated_slides_set_up_the_next_take
-O2 -> test_a_take_on_the_new_slides_is_accepted_and_spends_them
-O3 -> test_the_chat_offers_to_update_the_slides_in_this_project",N257 (founder 2026-10-29). The rewrite of the Ideal Text on that Take is proven in tests/test_take_review.py (O4).
 tests/test_deletion_window.py,Story,"As a speaker who deletes my account, I want it to complete by itself after seven days unless I cancel, so that my data really goes.","O1  The daily run finishes a due deletion: started, purged, then marked
 done; a dry run only reports what it would do and writes nothing.
 O2  A purge that cannot finish is left for a person, with its reasons, and
@@ -1229,18 +770,6 @@ O3 -> LearningTests::test_the_stamp_keeps_the_yes_and_releases_nothing_of_a_leav
 O4 -> SpeakerRouteTests::test_an_account_deletion_takes_the_window_and_a_termination_does_not
 O5 -> CronRouteTests::test_the_route_is_dead_without_its_secret_and_refuses_a_wrong_one,
 CronRouteTests::test_it_deletes_only_with_the_kill_switch_on","Founder 2026-10-05, decisions log N48.4 Q14 A, Q17 A, Q19 A (migration 0422)."
-tests/test_delivery_layer.py,Story,"As a speaker, I want my feedback page to show the moments my coach surfaced, with playback and the coach's words, never verdicts or scores, and my readout to show processing or failed states honestly, so that feedback is in words and the next Take is never blocked.","O1  Never-1: a surfaced moment comes back with its words, exact playback and
-the coach's note, exactly those fields, and no score, confidence,
-quorum or acoustic read anywhere in the page.
-O2  Only a coach's judgement surfaces a moment; peers agreeing does not.
-O3  Never-3: while processing, or after the Ideal Text failed, the readout
-says so by name and carries no stale readout.
-O4  Never-3: retrying a failed Ideal Text enqueues exactly one job for that
-Take and answers ""processing"".","O1 -> test_the_verdict_is_never_serialized
-O2 -> test_peer_answers_alone_surface_nothing
-O3 -> test_processing_state_served_without_readout
-O3 -> test_ideal_text_unconfirmed_state_is_preserved_exactly
-O4 -> test_enqueues_identity_only_take_one_job","Founder 2026-07-15, the delivery layer; AC-9 (no number to a speaker)."
 tests/test_detector_fit.py,Story,"As the founder, I want the learned detector trained only on blind answers from consenting speakers, with its verdicts going only to a shadow log, so that no speaker sees an untested detector and no data is used without a yes.","O1  Switch off: the weekly step reads and writes nothing, and a direct fit
 is refused.
 O2  Switch on: only answers from speakers who hold the training yes, have
@@ -1393,12 +922,6 @@ O4  A trace cannot be updated, and erasing the assignment erases it.","O1 -> tes
 O2 -> test_a_replay_writes_nothing
 O3 -> test_a_trace_that_disagrees_with_the_pool_refuses_the_draw
 O4 -> test_a_trace_is_immutable_and_goes_with_its_draw","Founder 2026-09-28, step 2 of the exercise routing plan (0384)."
-tests/test_exercise_pick_view.py,Story,"As a coach, I want to see the machine's exercise pick and its reasons only after my blind rating, and never its confidence read, so that I judge the speaker myself.","O1  The pick names the chosen exercise, the spotted problems by library
-name and every candidate, ranked first in rank order, then excluded;
-it never carries the machine's confidence read or raw measurements.
-O2  Never-2: before my blind rating the practice review refuses and shows
-no pick; after it, the review carries the pick.","O1 -> test_the_machine_s_confidence_read_never_reaches_the_coach
-O2 -> test_the_practice_review_shows_the_pick_only_after_the_rating",
 tests/test_exercise_versions_postgres.py,Story,"As a coach, I want each exercise version stored once and unchangeable, so that a speaker's practice always points at the exact text and video they saw.","O1  A re-record returns the first row unchanged; a new version gets its
 own row.
 O2  Only the transcript may arrive later, exactly once; any other change
@@ -1519,24 +1042,6 @@ and nothing kept about them; an unknown step is refused.
 O2  The founder reads the whole path in order, the sign-up screen and the
 accounts made included, in all and per day; nobody else can read it.","O1 -> FirstVisitTest::test_a_step_counts_without_an_account
 O2 -> FirstVisitTest::test_the_founder_reads_the_whole_path","Founder 2026-10-29, N271."
-tests/test_founder_clip_chat_postgres.py,Guard,: Saved founder conversation data follows the source and curator erasure boundaries.,,,
-tests/test_fragment_voxtral_postgres.py,Story,One private AI example stays with the exact source clip.,The same claim survives repeat requests and erasure follows the original source.,test_fragment_example_keeps_one_recording_and_cannot_reappear_after_erasure.,
-tests/test_guest_readout_video.py,Story,"As a signed-out speaker, I want to reopen my own readout with my guest pass but never someone else's, and to have a video upload refused clearly, so that my recording stays private and the record step stays audio-only.","O1  My guest pass (or my account, once claimed) opens my readout, with
-its state.
-O2  A bare Take id, or someone else's Take, answers 404 SESSION_NOT_FOUND
-without saying whose it is; a malformed id answers 400.
-O3  A video upload answers 415 AUDIO_ONLY; the mic's own audio/webm passes
-the gate.
-O4  The readout that opens the walk reads my Take's pieces, its edits and
-its taps side by side, and reads my Take's row once.","O1 -> test_the_guest_owner_reads_their_readout
-test_claimed_owner_can_read
-test_state_reflects_lifecycle
-O2 -> test_bare_session_id_is_not_authorization
-test_claimed_by_other_404s_without_leak
-test_bad_uuid_400s
-O3 -> test_a_video_upload_is_refused_as_audio_only
-test_mic_audio_webm_is_NOT_rejected_as_video
-O4 -> ReadoutReadsTests.test_the_readout_reads_side_by_side_and_the_row_once","Bug batch 2026-07-13 (BE-1 guest re-read, BE-2 video reject)."
 tests/test_helper_words_any_words.py,Story,"As a speaker, I want to pick up to eight helper words from my paragraph, in the order I said them, so that my cues match my talk.","O1  Words picked apart from each other are saved (without a position).
 O2  Words out of order, or words I never said, are refused.
 O3  Eight words are accepted on a pick by hand; a ninth is refused (the
@@ -1559,14 +1064,6 @@ O2  A day with no Takes sends nothing.
 O3  A failed send keeps its Takes for the next day's email.","O1 -> test_one_email_a_day_lists_every_student
 O2 -> test_a_day_without_takes_sends_nothing
 O3 -> test_a_failed_send_keeps_its_takes_for_tomorrow","Founder 2026-10-26, N174 item 3: ""One email a day with the list. The coach queue in the app still shows every Take straight away."""
-tests/test_host_chat_take_reaches_coach.py,Story,"As a person who records in a host's chat, I want the moments I meet to reach a coach and the alarm to watch them, so that no moment is lost because of where I recorded.","O1  A Take made in a host's chat is an ordinary Take of the person: once
-the speaker opens a moment, it is listed for a coach as ""judge it"".
-O2  Three such Takes whose moments never reached the speaker fire the
-reach alarm; with one reached, it stays quiet.
-O3  When the alarm fires, its message names the host chat of each
-unreached Take; a chat that cannot be read never stops the alarm.","O1 -> HostChatTakeTests::test_an_opened_moment_is_listed_for_a_coach
-O2 -> HostChatTakeTests::test_unreached_host_chat_takes_fire_the_alarm
-O3 -> HostChatTakeTests::test_the_alarm_names_the_host_chats",N648 item 8 (coaches answer the moments of a Take made in a host's chat); promise: every moment a speaker meets reaches a coach.
 tests/test_human_coach_handoff.py,Story,I want to ask Artur for private feedback on the exact Take.,"I can see the exact Take, send once, and only Artur can open the review.","test_direct_request_offers_the_exact_take_without_sending
 test_private_email_keeps_a_stable_delivery_key_on_retry
 test_private_inbox_is_confined_to_the_assigned_reviewer","N688, private access and an explicit handoff."
@@ -1574,59 +1071,8 @@ tests/test_ideal_text_bake_fresh_head.py,Story,"As a speaker, I want my feedback
 republished first and the new Take is the one baked.
 O2  If it is already current, it is baked as it stands, with no republish.","O1 -> test_a_stale_head_is_republished_and_the_new_take_is_baked
 O2 -> test_a_current_head_is_baked_as_it_stands",Founder 2026-10-15: the bake re-ran the old Take and threw every mark away.
-tests/test_ideal_text_bake_in_flight.py,Story,"As a speaker, I want my feedback marks to appear quickly and the same every time, without the server working them out twice, so that the page never goes blank or slow.","O1  If the marks are already being prepared (by the background job or by
-another request), I am told at once to ask again, nothing is worked out
-a second time, and my next ask gets the finished marks.
-O2  With nothing in progress, the marks are worked out right away, as
-before, and stored.
-O3  Repeated asks that find no marks are answered from memory, not
-recomputed, until I answer an item or it is a new version; an empty
-answer before the Take is ready is not remembered.
-O4  A stored mark gets a fresh audio link, read for its own clip only.","O1 -> test_a_reader_finding_a_bake_in_flight_asks_again_and_never_recomputes,
-test_a_second_reader_during_a_live_run_asks_again_and_never_recomputes
-O2 -> test_without_a_bake_in_flight_the_reader_computes_live_as_before
-O3 -> test_the_settle_loops_repeat_asks_are_served_the_remembered_empty,
-test_an_empty_computed_before_the_take_is_ready_is_not_remembered
-O4 -> test_a_stored_bookmark_is_served_a_fresh_clip_read_for_it_alone",Founder 2026-10-14 (blank lens screen) and 2026-10-15 (six runs in 31 s).
 tests/test_ideal_text_block.py,Story,"As a speaker, I want my Ideal Text document never rebuilt by a later Take, so that my accepted words stay put.","O1  Assembling after Take 2 on a project that already has a document does
 not rebuild, replace or re-version the stored document.",O1 -> test_take_two_does_not_rebuild_the_stored_document,CLAUDE.md rule 5 and N48.3 Q13 A: Take 1 creates the canonical Ideal Text; later Takes only produce feedback.
-tests/test_ideal_text_changes.py,Story,"As a speaker, I want my Ideal Text's feedback block to be the V3 feedback, each answered item keeping its decision, every Confident Voice item playable, served fast, and empty rather than wrong when something fails, so that I can trust what is marked (feedback on the critical path).","O1  A failing stage serves its named fallback (no rows, a named stage in
-`degraded`), never wrong rows.
-O2  When V3 fails on the way, no V2 rows are served and the failure is
-reported.
-O3  A served V3 Confident Voice row carries its recording
-(snippet_audio_ref), so the speaker can hear the moment.
-O4  An answered row stays, with its decision as its status.
-O5  Every served V3 row carries its learning handles and nothing else
-leaves the server with it.
-O6  The block equals the frozen block, each row read once, and the live
-read is served before the dark frame is written.
-O7  On a plan, the walk I see knows this week's level, and which helper
-words I had when I recorded (N246).
-O8  My walk reads this Take's frame even when the Ideal Text was computed
-live and its frame is not written yet: ""Last time"" plays the fix that
-rose, and the tempo step knows the One thing walk, with the frame
-written once.","O1 -> test_the_span_check_serving_none_is_a_named_fallback
-O2 -> test_a_failure_on_the_way_to_v3_serves_no_v2_rows
-O3 -> test_a_served_confident_voice_row_carries_its_recording
-O4 -> test_a_yes_on_the_legacy_route_marks_the_row_approved_and_keeps_it
-O5 -> test_every_served_v3_row_carries_its_learning_handles
-O6 -> test_the_block_is_the_same_block_and_no_row_is_read_twice
-test_the_live_read_serves_the_block_before_the_dark_frame_is_written
-O7 -> test_on_a_plan_the_walk_i_see_knows_my_level
-O8 -> test_the_walk_reads_this_takes_frame_before_the_live_write_lands","services.ideal_text_changes (audit Q-C1). O3: founder 2026-09-20 ""there is no playback on the overlay"". O4 and O5 drive stages of _ChangesRun directly; the rest go through build_changes_block. O8: founder 2026-11-06 ""Go, fix both"", through the walk's own readers."
-tests/test_ideal_text_cold_open.py,Story,"As a speaker, I want opening my Ideal Text never to show it as missing when the read failed, and never to serve an out-of-date snapshot, so that the loop never breaks quietly.","O1  A failed cold-open read answers 503 IDEAL_TEXT_READ_FAILED, retryable,
-never the ""pending"" 404 that would show an existing Ideal Text as
-missing.
-O2  A snapshot that turns stale while the enrichment readers run answers
-409 SNAPSHOT_STALE with the current snapshot id, and the server-side
-acknowledgement token never leaves.
-O3  An open answers with whether the version on screen was saved and with
-the deck flags, read side by side once the document is read: each is
-one read of its own, and one after the other they added a round trip
-to every open.","O1 -> test_a_failed_cold_open_read_says_retry_not_pending
-O2 -> test_enrichment_rejects_snapshot_that_turns_stale_during_readers
-O3 -> test_an_open_reads_its_save_state_and_deck_flags_side_by_side","Founder 2026-09-26: a dropped connection showed an existing Ideal Text as missing. (The old v1 fallback and its ""degraded read is counted"" tests are gone: a failed read is now a visible 503.) NOTE     Stale-at-first-check refusals live in tests/test_ideal_text_route_contracts.py::test_enrichment_refusals; this file pins the stale-DURING-readers case only."
 tests/test_ideal_text_confirmation.py,Story,"As a speaker, I want my first Ideal Text built from my first Take, retried after a dropped connection, and never undone by a failed notification, so that Take 1 always produces my text.","O1  A retry builds version 1 from the Take that created the document, not
 from a later Take.
 O2  One dropped database connection is retried instead of failing Take 1.
@@ -1637,92 +1083,11 @@ audio, upload or transcription fields.","O1 -> IdealTextConfirmationTests::test_
 O2 -> IdealTextConfirmationTests::test_a_dropped_connection_is_retried_not_final
 O3 -> IdealTextRetryJobTests::test_ready_card_failure_cannot_reclassify_a_confirmed_document
 O4 -> TheRetryFollowsTheCreatingTakeTests::test_a_later_take_may_retry_creating_the_document","Founder 2026-09-26: one ""Server disconnected"" cost a whole Take 1."
-tests/test_ideal_text_part_root_unlocked.py,Story,"As a speaker, I want to save helper words on a paragraph I have not locked, without it locking, so that the first pass works without an error.","O1  PUT root on an unlocked paragraph answers 200 saved with my words, and
-writes exactly those words and their span.
-O2  Never-5 (the speaker's words are theirs to commit): saving helper words
-never locks the paragraph -- no lock is written.","O1 -> test_unlocked_paragraph_saves_helper_words_without_locking
-O2 -> test_unlocked_paragraph_saves_helper_words_without_locking","#442 put the save before the Lock step; every first-pass save got a 409 PART_NOT_LOCKED (founder 2026-09-24: save them, do not lock)."
-tests/test_ideal_text_parts.py,Story,"As a speaker, I want my paragraphs to keep their identity, my locked words never rewritten by the machine and my saves never quietly refused, so that the words I committed stay mine.","O1  An invalid part list is refused whole; an empty list is an empty
-document, and no stored rows is ABSENT (not empty).
-O2  The parts join exactly as the FE's joinSegments joins them, so a save
-whose parts match its text is never refused for drift.
-O3  Never-5 (my latest words are the Ideal Text): every compose path
-serves each locked part exactly once, with its id and words intact.
-O4  On a locked part the machine only re-offers (tagged), Confident Voice
-arrives as a pending prompt, a straddling change is dropped, and Save
-never silently declines an offer hidden under a lock.
-O5  A bad PUT writes nothing; an explicit unlock reopens the paragraph.
-O6  Locking a never-edited document seeds its parts and locks.
-O7  An edit alone marks a paragraph reviewed.","O1 -> test_an_empty_list_is_a_valid_empty_document,
-test_a_non_object_entry, test_a_duplicate_id_in_DIFFERENT_CASE,
-test_missing_or_blank_text, test_too_many_parts,
-test_the_ceiling_is_on_the_JOINED_document,
-test_a_broken_row_is_dropped_not_repaired,
-test_all_rows_broken_is_ABSENT
-O2 -> test_joined_mirrors_the_fe_join_segments
-O3 -> test_identity_case_is_unchanged,
-test_twin_locks_with_one_machine_copy_pin,
-test_every_branch_upholds_the_invariant,
-test_nothing_to_pin_is_none
-O4 -> test_progressive_locking_needs_no_special_case,
-test_a_locked_part_RE_OPENS_on_a_new_rewrite,
-test_a_locked_part_passes_confident_voice_as_pending,
-test_a_straddling_change_is_dropped,
-test_case_and_whitespace_do_not_decide_it
-O5 -> test_explicit_false_reopens_the_paragraph,
-test_a_non_boolean_lock_is_refused,
-test_a_malformed_part_is_a_400_and_writes_NOTHING
-O6 -> test_a_seed_with_open_feedback_locks
-O7 -> test_changed_words_are_edited_and_only_those,
-test_no_generated_text_means_no_flag_at_all","Founder field report #5: ""my locked chunk came back unlocked""."
 tests/test_ideal_text_publication_rests_after_repeated_failures.py,Story,"As a developer on call, I want an Ideal Text whose publication keeps failing to stop being retried every minute, so that the logs and the job queue stay usable.","O1  After three failed publications the sweep leaves that version alone for
 the failure window instead of queueing it again.
 O2  Resting versions never use up the sweep: a newer interrupted
 publication behind them is still queued.","O1 -> test_three_failed_deliveries_put_the_generation_to_rest
 O2 -> test_resting_generations_do_not_starve_a_newer_one",Production 2026-10-03: two documents failed LINEAGE_REQUIRED every minute. Production 2026-10-26: 103 resting versions filled the 100-row sweep.
-tests/test_ideal_text_route_contracts.py,Story,"As a speaker, I want the Ideal Text routes (read, extras, earlier-Take decision, paragraph lock, helper words and my own edits) to answer exactly as they did before the code was moved into services, so that the loop never breaks.","O1  Reading my Ideal Text returns the same full answer and records, in
-order, what I was shown; someone else's project is ""not found"".
-O2  The extras (notes, history, entitlement) are served for the current
-version only, with no caching; a missing, unknown, outdated or wrong
-request gets its exact refusal.
-O3  Accepting an earlier Take's text, locking a paragraph and picking or
-skipping helper words each write their records in the same order; every
-refusal returns its exact code and writes nothing.
-O4  My own edit is saved through the one safe writer and published; a bad,
-outdated or failed edit returns its exact code (a database refusal is a
-409) and publishes nothing.
-O5  The One thing walk's own helper words are saved whole; a pick by hand
-past eight words is refused (N323 item 2).","O1 -> test_the_notebook_read_composes_locks_and_prepares_the_exposure,
-test_the_notebook_read_refuses_a_project_not_owned
-O2 -> test_enrichment_serves_the_asked_sections_for_the_current_snapshot,
-test_enrichment_refusals
-O3 -> test_an_accepted_prior_take_writes_in_order, test_prior_take_refusals,
-test_a_lock_writes_the_lock_its_record_and_the_canonical_decision,
-test_lock_refusals, test_a_root_pick_and_a_skip_write_their_records,
-test_root_refusals
-O4 -> test_a_current_edit_is_saved_through_the_one_cas_writer,
-test_user_edit_refusals,
-test_a_typed_ideal_text_refusal_from_the_database_is_a_409
-O5 -> test_the_walks_own_helper_words_are_saved_whole",Founder 2026-10-12: move logic out of the routes; Never-rule 3; 2026-11-02 (N323 item 2).
-tests/test_ideal_text_slide_linkage.py,Story,"As a speaker, I want each paragraph of my Ideal Text tied to its slide and my deck link kept, and my locked words shown even when composing fails, so that I can read my talk slide by slide.","O1  Pieces that line up 1:1 with the served paragraphs carry their slide.
-O2  Pieces that do not line up all degrade to slide_index null; the
-paragraph text still serves.
-O3  presentation_ref is the first deck across Takes; a later deckless
-Take never clobbers it.
-O4  The GET never runs the composer (only the stored compose cache is read).
-O5  A compose failure serves the pinned locked text, locks still on the wire.","O1 -> test_aligned_pieces_carry_their_slide_index
-O2 -> test_misaligned_counts_degrade_every_index_to_null
-O3 -> test_a_deckless_retake_keeps_the_first_deck
-O4 -> test_aligned_pieces_carry_their_slide_index (composer patched to explode)
-O5 -> test_compose_exception_serves_the_pinned_state_with_its_locks",FE PR #222 (slide linkage); SPEC 12.1 field report #5 (compose fallback).
-tests/test_ideal_text_slides_survive_a_missing_head.py,Story,"As a speaker, I want my talk to stay split across its slides even when the project has no published head, and opening it not to be slow, so that I never see my talk squashed into two pages (the Ideal Text step of the critical path).","O1  Publishing a head for a Take with no owner copy (most Takes) uses the
-project's owner and keeps every paragraph on its slide.
-O2  Opening a project with no head builds one and serves it, its pieces
-still on their slides.
-O3  After three failed builds the open answers ""pending"" at once, until a
-new Take finishes.","O1 -> test_a_take_without_an_owner_copy_publishes_with_its_slides
-O2 -> test_an_owner_opening_a_project_with_no_head_gets_one_built
-O3 -> test_a_head_that_keeps_failing_to_build_stops_slowing_every_open","Founder 2026-09-28: ""the text was not assigned to the slides ... it was all concatenated into two pages""; 2026-10-18: a 404 took 5.9 s."
 tests/test_import_transcription_once.py,Story,": An acted recording is transcribed in one call, in the language the founder chose, so the words come back without a second pass.",": The import marks one transcription call in the language the
 founder chose.",: test_an_import_is_one_call_in_the_chosen_language.,
 tests/test_in_control.py,Story,"As a speaker who worries before a talk, I want Will to sort the worry once into what is mine and what is not, and end on one thing I can do, so that I spend the evening on what I control.","O1  A note that worries about something out of my hands gets Will's two or
@@ -1765,29 +1130,6 @@ test_the_ceiling_is_the_shared_constant_not_a_local_number
 O7 -> test_flipping_the_flag_passes_the_arm_key_through,
 test_an_EMPTY_serve_still_reports_where_it_emptied,
 test_an_EMPTY_INPUT_still_writes_a_funnel_line","2026-08-07: manager_engine had no production caller, so the budget was enforced nowhere and every lane's marks reached the page."
-tests/test_intervention_picker_vv.py,Story,"As a speaker, one trembling spot gets one written support, and the next try decides whether it held.","O1  Each pair in the what-next table gives its decision. Can't tell waits.
-O2  The lead-in is not checked. The move into the target line is.
-Breath/pause is checked at the cause picker's spot.
-O3  Searching the first time sends nothing. A name as the hard word
-starts with Coaching. No cause is the plain retry, and a support
-goes out without a review only when the line checks pass.
-O4  Three failures leave the spot for the coach. A skip is not a failure.
-O5  An edit keeps one pair. Next with no edit keeps none.
-O6  A measure, a cause and a decision never reach a speaker.
-O7  A pair from a speaker without the training yes is never a writer
-example, before or after the weekly consent refresh. The tremble
-surfaces are not a door.","O1 -> test_each_pair_in_the_what_next_table
-O2 -> test_the_lead_in_is_not_checked,
-test_breath_pause_is_checked_at_the_cause_pickers_spot
-O3 -> test_searching_the_first_time_sends_nothing,
-test_a_name_as_the_hard_word_starts_with_coaching,
-test_no_cause_is_the_plain_retry,
-test_without_a_review_a_support_needs_the_suitability_check
-O4 -> test_three_failures_leave_the_spot_and_a_skip_is_not_a_failure,
-test_admin_skip_blocks_a_new_support_an_open_spot_and_a_fallback
-O5 -> test_an_edit_keeps_one_pair_and_next_without_an_edit_keeps_none
-O6 -> test_no_measure_cause_or_decision_reaches_a_speaker
-O7 -> test_a_pair_without_the_yes_is_never_a_writer_example","N782, N785. Phase 1 is text. The ladder order is fixed. N782 item 13 and N759: a tremble pair needs the speaker's yes."
 tests/test_intervention_review.py,Story,": The founder reviews the intervention of a labelled corpus clip, and the app keeps the chain from the moment to the right way (N713).",": Approve and correct keep the audio, its VV suite and the matched
 pair. Reject keeps the reason. An approved clip can be read as a pair.",": test_approve_keeps_the_chain_and_reject_keeps_the_reason,
 test_an_approved_intervention_can_be_read_as_a_pair.",
@@ -1798,7 +1140,6 @@ test_the_praat_guide_is_slower_and_longer_when_asked,
 test_a_longer_hedgier_line_is_refused,
 test_their_voice_is_cloned_only_for_the_call_and_a_refusal_is_not_replaced,
 test_delivery_directions_change_the_audio_without_rewriting (N723).",
-tests/test_iphone_chat_drafts_postgres.py,Story,A speaker can open New chat twice and keep every draft they have already started.,Overlapping requests share one untouched draft. Sent messages and unfinished edits keep their own chat.,,
 tests/test_iphone_m4a_take.py,Story,"As a speaker recording in the iPhone app, I want my Take (an m4a the phone writes itself, N655, N662) to be heard like a web Take, so that it reaches the Ideal Text and the feedback. (Critical path: record.)","O1  An iPhone m4a, whose index sits at the END of the file as iOS writes
 it, passes the no-speech gate and decodes in full: before, ffmpeg read
 it from stdin, found nothing, and the gate refused it as ""no_audio"".
@@ -1808,57 +1149,6 @@ O3  The same speech gate accepts a quiet but voiced native Take; turning
 phone-call gain processing off must not turn a voice into dead air.","O1 -> test_an_iphone_m4a_passes_the_gate_and_decodes_in_full
 O2 -> test_the_upload_keeps_an_iphone_m4a_as_audio_bytes_unchanged
 O3 -> test_a_quiet_voiced_iphone_take_passes_the_same_gate",
-tests/test_jobs_status_route.py,Story,"As a speaker, I want the processing poll to show only progress, the same for an unknown job and someone else's job, and never a score, so that waiting is private and judgement-free.","O1  The poll body carries status/stage/percent and a state from the
-readout GETs' vocabulary: processing, ready or failed.
-O2  An unknown, malformed or someone else's job gets the identical 404.
-O3  Never-1 (no scores, numbers or verdicts to speakers): no score or
-verdict key or value anywhere in the body, even when the job row
-itself carries one.
-O4  The recovery sweep runs only with the internal secret.","O1 -> test_poll_shows_progress_in_the_readout_vocabulary
-O2 -> test_unknown_and_foreign_jobs_look_identical
-O3 -> test_no_score_or_verdict_anywhere_in_the_body
-O4 -> test_sweep_needs_the_internal_secret","AC-9 split sink: results live on the readout GETs, never on the poll."
-tests/test_join_questions.py,Story,"As a person who shares what I know, I want everyone who joins through my link to answer a few practical questions by tapping, so that we start our knowledge base knowing the deadline and the language, and I read their answers on one card, not my own questions waiting (N487, words signed in N491, N496 and N502).","O1  My questions are kept and read back; a question without two to six
-answers is refused; an empty set means none.
-O2  Someone who joins me finds my first lines in our chat, as my
-messages, and is told a few questions come first; in my own view of
-the chat I see neither the questions nor their taps, only that they
-joined through my link.
-O3  They answer by tapping: ""No"" to ""Are you in a hurry?"" puts the
-deadline one step of my plan away and moves on, a day they never
-chose, never shown as theirs (N631: ``deadline_chosen`` false, the
-plan's ``deadline_given``, the card's row the question and ""No""); a question that takes
-more than one answer takes several; then my closing line; I see one
-card with the deadline and the languages.
-O4  A tap that is not one of the answers, two answers to a one-answer
-question, a second answer, or my tapping my own question is refused.
-O5  Joining someone with no questions posts nothing, and the line at the
-top says nothing about questions.
-O6  A question I type is kept only when it is practical and has answers
-to tap: Will gives a yes-or-no question its answers, and leaves out a
-question about the work itself and one he finds no answers for.
-O7  The first time I open ""Add someone to chat with"", Will asks me in his
-chat, one question at a time: how far ahead I plan, the languages (I
-speak two), anything else; my own question gets answers to tap; the
-summary shows what someone new will see; ""That's right"" keeps it, and
-the next time my link opens at once (N503).
-O8  Setting no questions is an answer too; later ""Your questions for
-people who join ›"" opens the summary again, ""Change it"" makes the
-change from my words or says it could not, and ""That's right"" saves.
-O9  ""Change it"" understands my words however I put them (the model, under
-my processing authorization), and never adds a question about the work.","O1 -> JoinQuestionsTest::test_my_questions_are_kept_and_checked
-O2 -> JoinQuestionsTest::test_whoever_joins_finds_my_first_lines_and_i_do_not
-O3 -> JoinQuestionsTest::test_they_answer_by_tapping_and_i_read_one_card
-O3 -> JoinQuestionsTest::test_a_day_picked_is_theirs
-O3 -> JoinQuestionsTest::test_an_answer_kept_before_n631_is_chosen_only_after_yes
-O3 -> JoinQuestionsTest::test_a_card_kept_before_n631_is_corrected_when_read
-O3 -> JoinQuestionsTest::test_a_plan_kept_before_n631_never_reads_no_as_chosen
-O4 -> JoinQuestionsTest::test_a_tap_that_is_not_an_answer_is_refused
-O5 -> JoinQuestionsTest::test_joining_someone_with_no_questions_posts_nothing
-O6 -> ReadyTest::test_a_typed_question_is_kept_only_when_practical_with_answers
-O7 -> WillAsksTheSetupTest::test_will_asks_me_the_setup_the_first_time_i_share_my_link
-O8 -> WillAsksTheSetupTest::test_no_questions_is_an_answer_and_the_summary_opens_again
-O9 -> WillAsksTheSetupTest::test_will_reads_my_change_in_any_words","The founder, 4 November 2026, on the prototype ""Asked When They Join"": ""in the user set up, we need to ask you the questions on what questions should be asked to the people that will ask you for the knowledge""; ""they can only click through the answers they can not type""."
 tests/test_journey_messages.py,Story,"As the founder, I want the messages after a speaker's first three Takes to say exactly the words I signed off, with their two actions, so that no unapproved words reach a speaker.","O1  The Take 1 message's text and its two actions (prepare Take 2, keep
 practising) equal the locked copy.
 O2  The Take 2 message's text and its two actions (prepare Take 3, keep
@@ -1893,14 +1183,6 @@ O3  A Take 1 whose Ideal Text could not be confirmed is reported as failed,
 never as complete.","O1 -> AnalysisDispatchTests::test_queue_failure_preserves_the_sync_fallback
 O2 -> AnalysisDispatchTests::test_daemon_returns_immediately_and_updates_state_when_run
 O3 -> AnalysisDispatchTests::test_synchronous_take_one_timeout_is_not_reported_as_success",Never-rule 3: never break record -> process -> Ideal Text -> next Take.
-tests/test_lab_recording_intake.py,Story,"As a speaker, I want the topic, target length, special words, slides and slide timings I send with my recording read correctly, so that my transcript can be split by slide.","O1  The flat form fields sent with a recording become the recording's
-context, with numbers, lists and slide data in their proper types.",O1 -> SessionContextParsingTests::test_flat_multipart_fields_become_the_canonical_context,
-tests/test_lab_recording_outcome_log.py,Story,"As a developer on call, I want every upload answer and every early worker exit to leave one log line with its code, so that a Take that ""never started"" can be traced.","O1  A refused upload logs one WARNING line with its status and code=.
-O2  An accepted upload logs one line with code= and the session and job ids.
-O3  The worker's early exits (unknown job, lost claim) each log a line.","O1 -> test_authorization_refusal_is_logged_with_its_code
-O2 -> test_accepted_upload_is_logged_with_its_ids
-O3 -> test_unknown_job_exit_is_logged,
-test_lost_claim_exit_is_logged","2026-09-28 ""processing doesn't even start"": the web log was empty."
 tests/test_label_quorum.py,Story,"As the founder, I want ground-truth labels settled only by independent blind humans, so that our confidence data is never circular.","O1  A machine prediction never counts as a vote: a machine-lane row, or a
 machine value beside a human answer, adds nothing.
 O2  Never-2 (coach judgements stay blind): a rating made after the rater
@@ -1948,34 +1230,6 @@ bullet and in order; no line is invented, dropped or reworded (Never-4).
 O2  A line a speaker can be shown carries no number except the Take number
 a later line fills in (Never-1: no scores or numbers to speakers).","O1 -> test_every_bank_line_equals_the_signed_doc
 O2 -> test_ac9_no_digit_except_take_placeholder",docs/SIGNED-line-bank-2026-10-06.md is the source of truth (N54); the AI clip's bubble signed 2026-10-23 (N120).
-tests/test_living_transcript.py,Story,"As a speaker, I want my Ideal Text to be my full latest Take with only fillers, repeats and punctuation smoothed, and feedback anchored on exact words, so that the text is what I said.","O1  The document is the full transcript of the LATEST spoken Take, in
-speech order, each piece's span slicing exactly its words; the flag
-no longer swaps in a shorter best-of text (Never-5).
-O2  Only hesitations, immediate repeats and punctuation/casing change
-silently; false starts, expressive repeats and real words stay
-(Never-5: no word silently changed). A full stop goes in between two
-pieces only where the speaker paused clearly and the next begins a
-sentence with a capital (N126).
-O3  Every change is anchored on an exact substring of the served text
-or dropped; a bold that cannot narrow is dropped, not widened.
-O4  A piece is never lost when its words change after a bake or a lock:
-it keeps its order and falls back to its paragraph.
-O5  What reaches the speaker carries no internal vocabulary, no score
-and no cue key the screen has no signed words for (Never-1, Never-4).","O1 -> test_document_is_the_full_latest_take_in_speech_order,
-test_flag_on_and_off_persist_the_same_full_transcript
-O2 -> test_only_fillers_repeats_and_punctuation_change_silently,
-test_a_full_stop_goes_in_only_where_the_speaker_paused
-O3 -> test_key_phrases_from_say_it_stronger_extraction,
-test_delivery_and_structural_are_advice_with_device,
-test_the_confident_voice_card_obeys_the_same_rule,
-test_coarse_relocation_does_not_invent_feedback_or_exact_styling,
-test_flag_on_serves_anchored_changes,
-test_a_piece_whose_slide_is_not_in_this_document_is_DROPPED
-O4 -> test_a_run_of_changed_pieces_keeps_every_one_in_order,
-test_a_locked_paragraph_keeps_every_new_piece,
-test_located_pieces_keep_word_grain_beside_a_coarse_neighbour
-O5 -> test_ac9_no_internal_vocabulary_or_scores,
-test_an_UNKNOWN_key_never_reaches_a_user_payload",Founder decisions 2026-07-20 #1-#3 (the Living Transcript re-shape).
 tests/test_llm_client_fence.py,Guard,"One OpenAI client constructor (services/llm_client.py) and no new direct `.chat.completions.create(` call sites. services/llm.py (`chat_complete`: authorization, timeouts, usage ledger) is the sanctioned entry. Both rules read the AST, so prose cannot trip or dodge them.","A second provider client, or a new direct chat call that skips the
 processing-authorization path (CLAUDE.md: every provider call goes
 through it). And a client shared across a fork: the rq worker forks
@@ -2017,27 +1271,6 @@ O3 -> test_an_older_page_carries_no_flags_and_a_failed_step_costs_only_itself
 O4 -> test_a_coach_video_plays_only_while_it_is_the_word_s_current_one
 O5 -> test_practice_tries_from_several_practices_are_read_side_by_side
 O6 -> test_requested_audio_looks_up_a_practice_for_only_the_authorized_moment",
-tests/test_lounge_place.py,Story,"As a person with the chat builder, I want Will's chat to hold only my model, my chat's setup and what needs me, the speaking chat to hold everything about my Takes, and ""Principles"" the principles coaching, without anything being stored differently (N635, widened to three places).","O1  Every writer of the Lounge is named here, and each kind of row it
-writes is placed in exactly one chat; a new writer that this list
-does not name fails the test.
-O2  GET /v2/user/lounge/messages?place=speaking returns only the
-speaking chat's rows, ?place=principles only the principles chat's,
-?place=will only Will's, and no place every
-row as before; each row says its place, and a place reads older
-pages until it has a page of its own.
-O3  A Take recorded in my chat with the speaking host (services/
-take_door.py) shows its rows in that chat, to me only: its Ideal
-Text card, the walk and its summary come back for ?chat=<that chat>,
-each placed ""chat"" with its chat_id, and are gone from
-?place=speaking; my old Takes, made in the pinned speaking chat,
-stay in ""speaking""; my own speaking rows with no Take (the plan, the
-feelings check) are in both, so nothing disappears. An arc's own
-rows go to the chat of the arc's latest Take. The host, a chat that is not mine, or a
-person off the ring row chat_builder get 404 for ?chat=, and off the
-ring every row is placed as before.","O1 -> LoungePlaceTest::test_every_lounge_writer_places_its_rows
-O1 -> LoungePlaceTest::test_a_typed_turn_stays_in_the_chat_it_was_typed_in
-O2 -> LoungePlaceTest::test_the_read_returns_one_place
-O3 -> HostChatPlaceTest::test_a_take_made_in_the_hosts_chat_is_shown_there_to_me_only",services/lounge_messages.place_of is the one list (N635 item 4: the rows stay where they are written; each chat shows its own).
 tests/test_manager_engine.py,Story,"As the founder, I want the feedback arbitration's experiment honest (protected Confident Voice slot, per-slide exploration, withheld notes recorded as having won), so that we can later learn what feedback helps.","O1  A protected note never gives up its slot to exploration or withholding.
 O2  Exploration trades only inside the swapped note's own slide.
 O3  Every withheld note is logged as would_have_surfaced, not surfaced.
@@ -2305,22 +1538,11 @@ points is suggested as that error with the cues that pulled it there; an
 ordinary clip, or a recording too short to have a usual, gets nothing.",": test_a_moment_that_deviates_like_a_pair_is_suggested_as_its_error,
 test_ordinary_moments_and_short_recordings_get_nothing,
 test_the_kept_moment_is_the_one_the_pair_uses.",
-tests/test_moment_suggestions.py,Story,"As a speaker, I want my Ideal Text read to carry no star or suggestion outside the gated changes lane and no scores, so that I see only words and the latest text.","O1  Whatever lane a stored moment suggestion came from (replace,
-emphasize, structure), the GET serves the moment with its anchor and
-playback identity but no star and no suggestion.
-O2  The GET serves the text with no score, rank or internal read
-(Never-1: no scores, numbers or verdicts shown to speakers).
-O3  Serving never writes the canonical or auto Ideal Text (L1, Never-5).","O1 -> test_no_lane_serves_a_star_or_suggestion
-O2 -> test_ac9_score_free
-O3 -> test_no_lane_serves_a_star_or_suggestion, test_ac9_score_free
-(asserted inside _get on every read)",Founder 2026-08-10: the old star lane is ripped; moment suggestions reach the speaker only through the gated ``changes`` lane.
-tests/test_named_emotion.py,Story,"As a coach, I want to see the emotion the speaker named before recording, as their own word, so that I coach from what they felt and not from a machine bucket.","O1  The upload stores the named emotion on intake_context as a key from
-the closed vocabulary (case and padding tolerated).
-O2  An unknown word is dropped and never blocks the recording.
-O3  Once the coach's blind labels are in, the coach view shows the stored
-key unchanged, and nothing else is attached to it.","O1 -> test_the_upload_stores_the_key_and_the_coach_sees_it
-O2 -> test_an_unknown_word_is_dropped_and_the_take_still_lands
-O3 -> test_the_upload_stores_the_key_and_the_coach_sees_it","F2 handoff section 2, 2026-08-03: the answer used to evaporate."
+tests/test_mvp_chat_reply.py,Story,: A signed-in student types in the chat and gets the one reply. N832. The model is off. The reply says they can record and get a trembling result. No provider is called.,,,
+tests/test_mvp_recording.py,Story,"As a signed-in person, I want my chat recording stored, and no trembling number until the detector returns one.","O1  A signed-in recording is stored through the processing-authorization
+path and the answer has no trembling number.
+O2  Without a sign-in the recording is refused.","O1 -> test_a_recording_is_stored_with_no_trembling_number
+O2 -> test_a_recording_without_a_sign_in_is_refused","Founder 2026-12-18: the microphone stays, the detector is wired later, and no number is invented."
 tests/test_new_coach_feedback_waits_on_the_lounge_bubble_postgres.py,Story,"As a speaker, I want the Lounge to show a dot when my coach has said something new and clear it once the Feedback walk shows it, so that I never miss coach feedback.","O1  Publish lights it, the walk showing it clears it, a later or edited
 coach word lights it again; a project with nothing is false.
 O2  A coach word that is not shared never lights it.
@@ -2380,33 +1602,12 @@ unset it is 2, and never fewer than 1.","O1 -> test_an_orphaned_session_is_marke
 O2 -> test_a_failing_reap_does_not_abort_the_rest
 O3 -> test_config_error_is_terminal_not_retried
 O4 -> test_worker_count_starts_that_many_slots","""Processing forever"" found live 2026-08-04 (no job row to sweep), and jobs dead at fetch_audio after 3 retries on missing R2 creds, 2026-08-06."
-tests/test_own_chats.py,Story,"As a speaker, I want every chat of my own to be the same kind of chat, in one flat list, each holding what I wrote there, so that I decide what a chat is by how I use it (founder, N700).","O1  A message written in a chat stays in it; a message written before
-N700 is read into its project's chat (by its project, or by its Take),
-else into the chat that carries on its old section.
-O2  Will's unprompted message (no chat, no Take) goes to the chat the
-speaker used last; the speaker's own words and a Take's rows keep
-their place.
-O3  A chat turn sent from one of the speaker's own chats names it and
-makes it the chat used last; a chat that is not theirs names none.
-O4  A page of messages says, row by row, the chat each belongs to; with no
-own chats yet it is left as it was.
-O5  The retired section neither opens nor receives automatic replies.
-Other conversations, including renamed and project chats, remain.
-Existing records retain their original private chat IDs.","O5 -> test_retired_section_keeps_history_without_opening_a_new_chat
-test_retired_cards_stay_in_records_and_out_of_model_history
-O1 -> test_a_message_belongs_to_its_chat_and_older_ones_find_theirs
-O2 -> test_will_s_unprompted_message_goes_to_the_chat_used_last
-O3 -> test_a_turn_names_only_the_speaker_s_own_chat
-O4 -> test_a_page_says_each_row_s_chat",
 tests/test_owner_edits_use_current_processing_authority_postgres.py,Story,"As a speaker, I can save and reload my own words after accepting the current agreement, without joining the retired coaching loop.","O1 A committed edit reloads with the same Paragraph and revision.
 O2 Missing/stale agreement or a service block refuses the write.
 O3 Another owner cannot edit my project; strict F2 access stays closed.","O1 -> test_current_authority_saves_and_reloads_without_coaching_enrollment
 O2 -> test_current_processing_authority_is_required,
 test_a_claimed_guests_account_purge_still_blocks_an_owner_edit
 O3 -> test_another_owner_cannot_edit_the_project, O1's strict F2 check","Contract 9, N663, N664; retired MLC-3 loop (contract 66)."
-tests/test_owner_feedback_answers_route.py,Story,"As a speaker, I want my latest answer to each feedback item shown back to me, and nobody else able to read it, so that my judgements stay mine and current.","O1  I get one answer per item, at its latest change.
-O2  Someone else's Take, or a Take that does not exist, is ""not found"".","O1 -> test_the_owner_reads_each_answer_at_its_latest
-O2 -> test_someone_elses_take_or_no_take_is_not_found",Q19 A: the answered bookmark's read.
 tests/test_pair_release_eligibility.py,Story,"As a speaker who withdraws, I want my pairs kept out of the next release even if last week's flag said yes, so that my withdrawal takes effect now.","O1  At release, a pair is out when there is no yes in force now; nobody
 without a yes is even asked about their service.
 O2  A pair is also out when the owner's service is ending, its Take is
@@ -2421,11 +1622,6 @@ Take's own clock (N418).
 O2  A part that fails gives the one whole-file call, as always; with the
 setting off, a Take is always the one call.","O1 -> test_a_long_take_in_parts_keeps_its_words_on_its_clock
 O2 -> test_a_failed_part_or_the_setting_off_is_the_one_call","Founder, the Claude Code chat, 3 November 2026: ""build it behind a setting"" (N418)."
-tests/test_part_histories_batch.py,Story,"As a speaker, I want the histories of my paragraphs (every old version) to load fast and exactly as the single-paragraph view shows them, so that my history is complete and the app stays quick.","O1  Each paragraph's history in the batch is exactly the single view's, and
-what the paragraphs share is read once, not once per paragraph.
-O2  If a batched read fails, that paragraph falls back to its own read and
-its history is still complete.","O1 -> test_each_batched_body_is_the_single_body_and_no_read_repeats_per_take
-O2 -> test_a_failed_batched_read_falls_back_to_the_per_paragraph_read","F5, founder 2026-10-08; Never-rule 5 (every old version stays)."
 tests/test_payment_copy_contract.py,Story,"As a speaker, I want never to be charged while the Terms I agreed to say the service takes no payment, so that what I agreed to matches what happens. (Payments.)","O1  The check fails when a Stripe key is set and the Terms in force claim
 that no payment is taken.
 O2  Every Terms copy we ship describes what is paid for (the paid plans;
@@ -2434,21 +1630,6 @@ key may be set (the copy decision came first).
 O3  This process's own config does not contradict the Terms in force.","O1 -> test_the_contradiction_is_detected_when_it_exists
 O2 -> test_every_shipped_terms_describes_payment
 O3 -> test_this_environment_does_not_contradict_the_terms_in_force","2026-09-17: STRIPE_SECRET_KEY was live in production while the Terms said ""there is no paid plan and we do not take payment"". LIMITS   The check lives in this test file only; production has no boot or readiness check for it yet. O3 passes trivially wherever the key is absent (CI); it bites on a box that holds the key."
-tests/test_people_profiles.py,Story,"As a person in WillpowerLab, I want a profile as on WhatsApp, my name, who I am, my About and my photo, that the people I chat with see, with the photos and files we shared (N366).","O1  My profile starts with my account's name; I change my name, who I am
-and my About, and the person I chat with sees them, my new name as the
-chat's title too.
-O2  An empty name or anything over its limit is refused, and nothing is
-kept.
-O3  My photo is kept and shown to me and to the person I chat with; anyone
-not in a chat with me gets 404; I can take it away.
-O4  Their profile lists the photos and files shared in our chat; mine
-lists what I sent in any chat.
-O5  As a user with no ring at all, I have my profile (N456; was ring 6
-only).","O1 -> PeopleProfilesTest::test_i_change_my_name_and_about_and_they_see_it
-O2 -> PeopleProfilesTest::test_an_empty_name_or_too_long_is_refused
-O3 -> PeopleProfilesTest::test_my_photo_is_shown_to_the_person_i_chat_with_only
-O4 -> PeopleProfilesTest::test_the_photos_and_files_we_shared_are_on_the_profiles
-O5 -> PeopleProfilesTest::test_as_a_user_without_any_ring_I_have_my_profile","A person's profile, as on WhatsApp (founder 2026-11-03, N366; locked in docs/LOCKS.md with the prototype ""One bar"")."
 tests/test_person_asks.py,Story,"As a speaker, I want a ""no"" I give in the chat to stop the same consent being asked again for 30 days, and never to be asked for a consent no screen can answer, so that my consent stays freely given.","O1  Within 30 days of a ""no"" in the chat, asking again is refused
 (TOO_SOON); after 30 days it is allowed.
 O2  A consent no screen can answer (share, email) is never asked
@@ -2495,15 +1676,6 @@ resolves that user's principal, and authorizes core service for it).
 O2  A fresh guest is refused, mints a guest token, and then passes as
 that new principal.","O1 -> test_a_signed_in_speaker_passes_the_gate_as_themselves
 O2 -> test_a_first_time_guest_mints_an_identity_the_gate_then_accepts",2026-09-21 401 storm: the before_request gate ran before the view's auth decorator and saw every caller as anonymous (#422/#425/#427). The REAL app runs through routing; only token verification and the ownership/authority reads are stubbed.
-tests/test_phase1_gate_memory.py,Story,"As a speaker, I want the app to open fast without the consent gate re-asking the database on every read, while a refusal or any consent change takes effect at once, so that speed never weakens consent.","O1  A read reuses a recent yes (also the app-open status read's yes).
-O2  A refusal is never remembered: the next read is asked and refused.
-O3  A write always asks.
-O4  A consent write forgets every remembered yes: yes, withdraw, and the
-next read is asked again and refused.","O1 -> test_a_consent_write_forgets_the_remembered_yes,
-test_the_app_open_status_read_answers_the_next_core_read
-O2 -> test_the_app_open_status_read_answers_the_next_core_read
-O3 -> test_a_write_always_asks
-O4 -> test_a_consent_write_forgets_the_remembered_yes","S1, 2026-10-08: about three queries ran before every Ideal Text read."
 tests/test_phase1_policy_3_10.py,Story,"As a speaker, I want the 3.10 terms I accept to be the texts the founder signed, word for word, with the training wording left alone, so that I can later prove what I agreed to.","O1  The terms (3.9), privacy (3.10), AI notice and agreement text in the
 publish script equal the legal pack's files byte for byte; those files
 are the signed record's texts with only the date filled in; and the
@@ -2813,56 +1985,6 @@ O2 -> test_a_refused_half_leaves_neither_attempt_nor_recording
 O3 -> test_no_principal_deletes_the_recording
 test_it_falls_back_to_the_project_when_the_take_has_no_owner
 O4 -> test_the_purge_finds_the_registered_recording","2026-09-16: practice audio was uploaded with nothing recording that it existed, so a purge removed the rows and left the voice in the bucket."
-tests/test_practice_chat.py,Story,": After a Take the speaker sees its moments, taps Practice and tries the line again.",": The rows come shakiest first, with their words, and a moment the
-founder marked ""no"" remains for listening. Comparable steady passages can be replayed. Practice gives Will's line and keeps
-private draft edits off the speaker's screen. A steadier try gets
-Praise; any other try gets the next line, without limit. A try over 30
-seconds is refused. Another speaker's Take is not found. No payload
-carries a cause, a label, a score or a measure, and the chat's rows never
-move the per-Take ladder. A reviewed fragment controls playback and the
-next instruction. A blind correction overrides any private guess.
-Each assigned phrase is checked separately. Only shared answers for
-this speaker appear. Unclear matches earn no credit. The writer combines
-verified actions and the next instruction in a single reply.",": test_moments_come_shakiest_first_and_steady_passages_remain,
-test_steady_comparison_is_local_comparable_and_optional,
-test_skip_blocks_cached_and_new_coaching,
-test_skip_follows_reused_audio_and_identity_across_moments,
-test_withdrawn_shared_clip_does_not_offer_a_generated_replacement,
-test_retry_does_not_use_a_withdrawn_comparison,
-test_skip_during_writing_withholds_the_instruction,
-test_legacy_practice_keeps_the_founders_edit_and_cause_private,
-test_one_recording_checks_each_instruction_and_returns_one_reply,
-test_phrase_only_scope_and_missing_evidence_are_private,
-test_explicit_recipient_and_audio_bounds_control_fragment_delivery,
-test_repeated_words_need_unambiguous_context,
-test_writer_receives_only_verified_actions_once_per_try,
-test_confirmed_ranges_pin_separate_instructions_without_review_text,
-test_unaligned_shared_audio_keeps_its_comment_without_a_quote,
-test_try_route_checks_consent_and_scopes_retries_before_transcription,
-test_a_negative_writer_verdict_never_reaches_the_speaker,
-test_reviewed_fragment_is_used_for_playback_coaching_and_the_try,
-test_correction_overrides_a_guess_and_uncertainty_never_falls_through,
-test_a_steadier_try_earns_praise_and_feeds_memory,
-test_a_try_that_is_not_steadier_gets_the_next_line,
-test_a_try_over_thirty_seconds_is_refused,
-test_another_speakers_take_is_not_found,
-test_chat_rows_do_not_move_the_per_take_ladder.",
-tests/test_practice_check.py,Story,"As a speaker, I want each practice try judged by the machine as Good job or try again with a word of encouragement, up to three tries, without numbers, so that practice moves me forward.","O1  decide returns praise, again or moved_on with a line key; a ""not yet""
-names the cue that went the wrong way; a rewrite is judged on its
-voice alone; a voice only a little surer is not yet a Good job, one
-surer by the lock's margin is (N84).
-O2  The loop takes up to three tries, a later praise moves the landing
-try, a fourth try is refused (409).
-O3  The check route answers the speaker with the outcome and the line key
-only: no lane, cue value or measured index (Never-1: no scores,
-numbers or verdicts shown to speakers).
-O4  The machine's decision is never written as the speaker's own answer
-(L3).","O1 -> test_a_not_yet_names_the_reading_that_went_the_wrong_way,
-test_a_clearer_version_try_is_checked_on_its_voice_alone,
-test_a_good_job_only_when_the_voice_is_clearly_surer
-O2 -> test_a_good_job_no_longer_ends_the_loop_the_speaker_may_try_until_three
-O3 -> test_the_route_answers_in_a_key_never_a_measure
-O4 -> test_the_route_answers_in_a_key_never_a_measure",Founder lock 2026-10-06 (the Feedback walk; decisions log N52.3).
 tests/test_practice_gates_read_the_speaker.py,Story,"As a speaker who accepted the policy in force, I want my exercise and the cues that route it, whatever older recording the Take is read through, so that the walk offers me what my Data & consent page says is on (WIL-90; founder 2026-10-20).","O1  The Manager's exercise offer asks about me as my own page reads me
 (`take_speaker_principal`), never about one recording's acquirer.
 O2  The verbal-cue gate asks the same question of the same person.","O1 -> test_the_exercise_offer_reads_the_speaker_as_their_page_does
@@ -2929,22 +2051,6 @@ O3  The worker's praise-only pass writes only praise rows, never an issue.","O1 
 test_with_detector_praise_no_tentative_fallback_is_added
 O2 -> test_switch_off_excludes_detector_praise_and_falls_back
 O3 -> test_the_praise_only_pass_writes_only_praise","Founder 2026-10-06, QA3 A: praise detectors get their own switch."
-tests/test_presentation_delete.py,Story,"As a speaker, I want deleting a presentation or one Take to remove exactly those Takes, and nobody else to be able to delete them, so that deleted work is gone and nothing else is (deletion).","O1  Deleting a presentation deletes every Take of that deck, and no Take
-of another deck or of a deckless talk.
-O2  Deleting Take n deletes the n-th oldest Take of that deck, only it.
-O3  Someone else asking for the same presentation or Take gets 404 and
-nothing is deleted.
-O4  A Take the database refuses to delete (its lineage still points at
-it) answers 409 and the route does not report success.","O1 -> test_deleting_a_presentation_deletes_all_its_takes
-O2 -> test_deleting_take_n_deletes_the_nth_oldest_take
-O3 -> test_someone_else_cannot_delete_my_presentation_or_take
-O4 -> test_a_take_with_lineage_is_refused_and_not_reported_deleted","FE PR #161 (hard delete, founder call). The database delete itself (v2_delete_sessions) is stubbed here: these cases prove which Takes the routes ask it to delete, for whom, not the SQL."
-tests/test_presentation_extract.py,Story,"As a speaker uploading a deck, I want a clear ""too big"" or ""wrong type"" answer before anything is stored, so that I know to export a lighter PDF.","O1  A file that is not a PDF is refused as an unsupported type.
-O2  An empty PDF is refused as invalid input.
-O3  A PDF over the size cap is refused as too large, with the limit in MB
-as a number and named in the message, so the screen can say it.","O1 -> PresentationExtractValidationTests::test_non_pdf_415
-O2 -> PresentationExtractValidationTests::test_empty_pdf_400
-O3 -> PresentationExtractValidationTests::test_oversize_pdf_413_contract",
 tests/test_presentation_vv_suite.py,Story,: Presentation moments and recorded chat retries keep their VV suites.,": The Take's scoring pass measures the suite from its audio, and a
 recorded retry carries the suite used to check its delivery.",": test_a_presentation_take_measures_every_moment,
 test_a_presentation_moment_keeps_its_words_and_suite,
@@ -2961,17 +2067,6 @@ coach answers every Take and no price list carries a review.","O1 -> test_with_v
 O2 -> test_with_v4_on_the_shop_and_prices_read_in_shown_tokens
 O3 -> test_a_package_bought_with_v4_on_is_charged_and_granted_its_new_price
 O4 -> test_a_take_reaching_the_coach_costs_nothing","Founder 2026-10-26, N198 (the prototype's version 3, ""accepted, start the build""); N187 for the coach's rate; N205 for the review (items 3 and 4: ""Yes, for the first one, yes"")."
-tests/test_prior_take_changes.py,Story,"As a speaker, I want to be told when I said a passage better in an earlier take, and to accept or keep it, so that my Ideal Text keeps my best wording.","O1  Fragments align by text, not position; an offer is made only where
-the old fragment clearly beats the new one, anchored on the NEW words
-and proposing the OLD ones; the new take holding its ground is silence.
-O2  A fragment the speaker already decided is never offered again.
-O3  The offer carries no score or internal vocabulary (Never-1).
-O4  Accept writes an approved bake row; keep writes a dismissal with no
-replacement (Never-5: the text changes only on the speaker's yes).","O1 -> test_only_the_old_fragment_that_beats_the_new_is_offered
-O2 -> test_only_the_old_fragment_that_beats_the_new_is_offered
-O3 -> test_ac9_no_scores_or_internal_vocabulary
-O4 -> test_accept_writes_an_approved_bake_row,
-test_keep_writes_a_dismissal_with_no_replacement",Founder decision 2026-07-20 #4 (cross-take discernment).
 tests/test_processing_authorization_error.py,Story,"As a developer, I want a processing refusal raised inside a processing stage to reach callers as itself, so that the upload route answers with the refusal's own code, not a generic 500.","O1  A refusal raised inside a processing stage comes out as the same
 refusal, with its code intact.",O1 -> test_a_refusal_inside_a_processing_stage_keeps_its_code,"The refusal was a frozen object; the stage wrapper turned it into an unrelated error, and the upload route answered a generic 500."
 tests/test_processing_jobs.py,Story,"As a speaker, I want my recording processed even if a worker dies or a job is delivered twice, so that a Take never sits on ""processing"" forever.","O1  A job that already finished is not run again when delivered twice; a
@@ -3034,39 +2129,6 @@ O2 -> test_restore_brings_it_back
 O3 -> test_not_the_owners_or_erased_is_404
 O4 -> test_the_list_hides_an_archived_project,
 test_data_and_consent_still_lists_it","Founder 2026-09-26, decisions log N14."
-tests/test_project_chat.py,Story,"As a speaker who has just completed a Take, I want Project Chat to remember this project's feedback, audience and desired impact without mixing in another project, so that the next conversation helps me act on the feedback.","O1  The opening is grounded in the current transcript, surfaced feedback,
-deck and Ideal Text, while sparse evidence is acknowledged rather than
-invented.
-O2  Audience and desired-impact setup skips known values, persists new
-answers structurally, and asks one clear question at a time.
-O3  English, Polish, formal and playful turns use one bounded model path;
-lightweight acknowledgements use the fast path.
-O4  Project Chat reads and writes only the owner-scoped arc and remembers
-scoped follow-ups without exposing the global Lounge.
-O5  A regular project reply can use the word and vocal evidence for its
-exact passage and show it without bringing weekly principles into the project.
-O6  Live feedback pairs an improvement with an intervention and can offer
-the Ideal Text, a readiness note in words, and another Take.
-O7  A topic request retrieves the exact passage even when the coach only has
-its words, and its practice points to the same recording.
-O8  Follow-up practice can use a previously cited authorised Take after
-reload, without moving the active exchange.
-O9  A direct request to record again after Ideal Text offers the existing
-next-Take action.
-O10 A request for the same fragment retrieves the exact recording and
-words from the project even after a reply without an attached clip.
-O11 Each new chat recording is coached as a new attempt using its own
-words and cues; a typed revision has no new vocal evidence.","O1 -> test_context_is_bounded_to_current_project_and_carries_feedback_deck_ideal_text
-O2 -> test_state_skips_known_audience_and_goal_and_asks_one_slot_at_a_time
-O3 -> test_tone_and_content_language_are_passed_to_the_single_generation
-O4 -> test_unknown_arc_fails_closed
-O5 -> test_ordinary_project_reply_uses_its_own_vocal_evidence_and_attaches_the_passage
-O6 -> test_live_feedback_pairs_an_improvement_with_an_intervention_and_offers_the_ideal_text
-O7 -> test_topic_request_can_practise_a_words_only_fragment_after_ideal_text
-O8 -> test_practice_follow_up_can_refer_to_an_older_take
-O9 -> test_record_again_is_available_after_ideal_text
-O10 -> test_fragment_follow_ups_use_the_quoted_recording_when_the_first_reply_has_no_clip
-O11 -> test_successive_recorded_endings_and_a_typed_revision_use_the_latest_attempt","Project Chat redesign, 2026-11-18; preserve the current-project processing boundary and the Feedback walk's record -> process -> Take loop. Project Chat contract tests. The fakes expose only one project at a time to make an accidental global thread read fail loudly.  The model is patched at the shared LLM wrapper so the tests assert the actual prompt/model path without making a provider call."
 tests/test_project_deletion.py,Story,"As a speaker, I want Delete on a project to be a request I can cancel within 7 days, with no new Takes added meanwhile, so that I can change my mind and nothing new lands in a project about to go.","O1  Asking to delete my project creates a pending request; someone
 else's project answers ""not found"".
 O2  A project waiting to be deleted refuses a new Take, but if the lock
@@ -3126,29 +2188,8 @@ own orchestrator.","O1 -> test_every_placement_names_an_account_keyed_entry_once
 O2 -> test_a_project_purge_counts_its_project_and_stops_on_the_unplaced
 O3 -> test_neither_orchestrator_runs_the_others_request
 O4 -> test_a_project_purge_finishes_for_a_speaker_will_knows","P1-B, decisions log N8/N12: the project graph lists no principal or user, so an unplaced account-keyed table would reach no row at all. O4: found 2026-10-20, the WIL-74 tables (speaker_memory and its events, feedback checks, goal history, the coach's goal card) were never placed, so a project purge for any speaker with a note stopped for review with PROJECT_SCOPE_UNRESOLVED. Python orchestrator only, over the in-memory `PurgeDb` of tests/test_purge_user_locators.py; the real project purge runs on the released lane in tests/test_project_purge_postgres.py. Whether each re-pointed column exists in the schema is not checked here: that purge would fail on a missing column there."
-tests/test_project_rename.py,Story,"As an authenticated speaker, I want to rename my project from its project row, so that the project keeps its contents and lifecycle.","O1  A signed-in owner can rename the owned, unerased project and receives a
-stable project id/name response.
-O2  A different user or a missing project receives the existing non-
-disclosing project-not-found contract.
-O3  Blank names are rejected without a project mutation.","O1 -> test_authenticated_rename_returns_stable_contract
-test_rename_updates_only_the_owned_live_project
-O2 -> test_cross_user_rename_is_forbidden_without_project_disclosure
-test_rename_missing_or_cross_user_project_is_not_found
-O3 -> test_rename_rejects_invalid_input_before_mutation",Founder-approved project-row Edit/Rename action.
-tests/test_project_setup.py,Story,"As a speaker recording my next Take, I want the recording screen set up from my project: the words from my latest spoken Take and the project's current slides, so that I never re-enter my setup. (Critical path: next Take.)","O1  The slides and presentation come from the latest spoken Take that
-carried a deck, with the Take they were first used on; the words
-(topic, audience) from the latest spoken Take; a read-aloud Take never
-counts.
-O2  The setup is only the setup fields: no score, count, Take number or
-session id reaches the speaker (Never-1), and the setup itself is there.
-O3  Someone else's project answers 404 and shows nothing of it.","O1 -> test_the_latest_deck_and_the_latest_words_set_up_the_next_take
-O2 -> test_the_setup_is_only_the_setup_fields
-O3 -> test_someone_elses_project_is_not_found","#1144 (founder 2026-10-16), then N257 (2026-10-29): the deck is the project's current one, updated inside the project."
 tests/test_project_tenant_isolation.py,Story,"As a speaker, I want my Take found only when the Take, the project and the owner all match, so that no one can read my Take by guessing ids.","O1  Looking up my Take with the right project but someone else as owner
 returns nothing, because all three ids are checked together.",O1 -> test_take_lookup_requires_take_project_and_owner_coordinates_together,
-tests/test_prompt_eval_outputs.py,Guard,The live grader sees the same wording and playback actions the speaker receives with the chat answer.,"Losing the conditional sentence inside a wording card, or treating
-a false, missing or string playback flag as a displayed player.","test_wording_conditions_remain_visible_to_the_grader
-test_only_a_strict_true_playback_flag_describes_a_player","If removed: Correct artifact replies can fail the evals, or unavailable audio can be described to the grader as available."
 tests/test_prompt_registry.py,Guard,"Every LLM prompt in services/prompts/ is hashed into prompts.lock.json, and the code matches the lockfile.","A prompt (or its builder logic) edited without regenerating the
 lockfile; the failure names the prompt ids that were added,
 removed or changed.",test_lockfile_matches_code,"If removed: A prompt can change without review and the speaker's feedback shifts silently. (The behavioural half, golden evals against the changed prompts, runs in the prompt-evals CI job.)"
@@ -3234,33 +2275,6 @@ O4  An address Apple no longer knows is forgotten.","O1 -> PushDevicesTest::test
 O2 -> PushDevicesTest::test_without_apples_key_nothing_is_sent
 O3 -> PushDevicesTest::test_an_app_run_from_xcode_is_reached_on_apples_sandbox
 O4 -> PushDevicesTest::test_an_address_apple_no_longer_knows_is_forgotten","Push in the iPhone app (founder 2026-11-03, N385); Apple's service is stood in for (services/push_devices.py)."
-tests/test_question_bundles.py,Story,"As a host, I want one recording to answer everyone who asked me the same thing, so that I answer a question once and everyone who asks it, now or later, gets my answer in their own chat with me (N584).","O1  Questions that ask the same thing gather in one card in Will's chat
-(N602): ""2 people asked"", the question large, ""Ariel and Ola"", ""See
-who asked"" and ""Record one answer""; ""See who asked"" opens ""Who asked"",
-each person's own words, name and where they asked (""in your chat"",
-""on your website""), then ""Split them up""; a different question starts
-its own card.
-O2  My one recording goes to everyone in the bundle, each privately in
-their own chat with me, under their own question quoted; nobody gets
-it twice.
-O3  Someone who asks the same thing later joins the bundle and waits for
-me: my assistant sends nothing by itself yet (N606). The card is back
-with ""Record one answer"", and my next recording reaches only them.
-O4  Without the chat builder's ring nothing is bundled and the queue is 404.
-O5  My own voice replies in my chats are never bundled as questions.
-O6  My recorded answer reaches each asker's iPhone like any answer.
-O7  ""Record one answer"" asks my recording consent again: withdrawn, nothing
-is sent.
-O8  When an asker's account is erased, their words leave the bundle: it
-reads as the next question, and nothing of theirs is kept.","O1 -> BundlesTest::test_questions_that_ask_the_same_thing_gather_in_one_bundle
-O2 -> BundlesTest::test_one_recording_answers_everyone_in_the_bundle
-O3 -> BundlesTest::test_a_later_asker_waits_for_me
-O4 -> BundlesTest::test_without_the_ring_nothing_is_bundled
-O1 -> BundlesTest::test_the_card_names_two_and_how_many_more_and_where_they_asked
-O5 -> BundlesTest::test_my_own_replies_are_never_bundled
-O6 -> BundlesTest::test_a_later_asker_waits_for_me
-O7 -> BundlesTest::test_one_answer_asks_my_recording_consent_again
-O8 -> BundlesTest::test_an_erased_askers_words_leave_the_bundle","""how do we bundle the people who have similar questions ... so that I can answer it to that whole group with my one recording?"" (founder, 9 November 2026, N584)."
 tests/test_reacceptance_signal_postgres.py,Story,"As a returning speaker whose Terms changed, I want to be told the Terms moved instead of being shown a first-time screen, so that I re-accept knowing what changed (consent).","O1  Someone holding a receipt for an older policy only is flagged
 reacceptance_required, with the version they last agreed to.
 O2  A first-timer (no receipt at all) is not flagged and has no version:
@@ -3282,74 +2296,6 @@ attempt.
 O3  The Take and its transcript rows remain only as ids and times.","O1 -> TestAnAccountWithAPermanentTakeRecordCanBeErased::test_the_erasure_reaches_done_and_keeps_only_an_empty_receipt
 O2 -> TestAnAccountWithAPermanentTakeRecordCanBeErased::test_the_erasure_reaches_done_and_keeps_only_an_empty_receipt
 O3 -> TestAnAccountWithAPermanentTakeRecordCanBeErased::test_the_erasure_reaches_done_and_keeps_only_an_empty_receipt","Founder N12 (2026-09-26), ""keep an empty receipt"": no deletion could finish for anyone who had recorded."
-tests/test_real_take_reviews_postgres.py,Story,": The founder reviews the exact part of a real Take, independently of the Picker.",": Store one blind observation, version the coaching, and revoke both when the Take is ineligible.
-Erasing a Take still finishes when its voice reference is already gone.",": test_manual_tremble, test_one_exact_observation_and_immutable_approved_versions,
-test_skip_overrides_old_labels_until_an_explicit_correction,
-test_wrong_owner_and_a_project_pending_erasure_cannot_be_reviewed,
-test_a_transaction_started_before_withdrawal_cannot_recreate_a_review,
-test_deleting_a_take_whose_baseline_is_gone_succeeds,
-test_erasing_one_project_removes_its_reviews_and_keeps_other_projects,
-test_pending_direct_purge_wins_against_a_waiting_save,
-test_old_seal_keeps_its_catalog_and_cannot_gain_review_rows,
-test_unrelated_catalog_change_and_review_rows_keep_old_seals_closed,
-test_old_freezer_waiting_on_the_migration_cannot_seal_afterward,
-test_old_freeze_holding_a_manifest_can_finish_during_migration.",
-tests/test_rebake_after_answers.py,Story,"As a speaker, I want my Ideal Text ready quickly after I answer feedback, and my answer never blocked by that refresh, so that the next open is fast and answering always works.","O1  However many answers land in one window, the document is rebaked once;
-an answer after the window closes asks for the next rebake.
-O2  Never-3: a broken queue never fails the answer - it is still saved.","O1 -> test_answers_in_one_window_rebake_the_document_once
-O2 -> test_a_failure_to_enqueue_does_not_fail_the_answer",F3 2026-10-08: the first open after a walk ran the whole Manager live.
-tests/test_recording_lane_guards.py,Story,"As a speaker, I want only my spoken takes to count as takes, and a new spoken take never folded into an earlier re-read, so that my take numbers and Ideal Text stay right.","O1  A ""read"" upload without its spoken take (no paired_session_id), or an
-ideal-text re-read (no paired_snippet_id, lane retired), gets 422 and
-nothing is stored.
-O2  Every accepted upload gets a fresh Take id; a session id the browser
-sends (a spent one) is never reused for the new recording.
-O3  A delivery-star snippet re-record (read + pair + snippet) is accepted,
-binds to its spoken take WITHOUT taking a new take number, and reaches
-analysis as a ""read""; a spoken upload does take a take number.
-O4  Only a spoken take builds the Ideal Text; a read never does.","O1 -> test_unpaired_or_retired_read_is_refused_before_storage
-O2 -> test_new_take_never_reuses_a_session_id_from_the_browser
-O3 -> test_snippet_rerecord_binds_to_its_take_without_a_take_number
-O4 -> test_only_a_spoken_take_builds_the_ideal_text",Founder bugs 2026-07-20: a re-read counted as a take and a spoken take was analysed as the re-read.
-tests/test_recording_roots.py,Story,"As a speaker, I want my chosen helper words to stay on their slide after a later Take, and out-of-date ones refused, so that my helper words stay until I pick new ones.","O1  Helper words whose Paragraph was changed or belongs elsewhere are
-refused rather than shown in the wrong place.
-O2  The helper-words route returns the helper words currently chosen.
-O3  Helper words picked in an earlier Take still appear, on the slide's
-Paragraph now.
-O4  After a Clearer version the walk's helper words come on their own
-(N309): the sentence the practice was opened on goes to the slide,
-with or without a try, whole, past eight words too (N323 item 2);
-words not in it are refused.
-O5  The walk locks the paragraph first and saves the words after: those
-words show on the recording screen and the page, and a pick on the
-same paragraph in the next Take replaces them.","O1 -> test_stale_or_invalid_live_root_fails_closed
-O2 -> test_recording_roots_route_returns_the_live_root
-O3 -> test_helper_words_from_an_earlier_take_stay_on_their_slide
-O4 -> test_the_clearer_versions_sentence_becomes_my_helper_words
-O5 -> test_the_walks_helper_words_show_on_the_next_take","Never-rule 5; founder 2026-10-13, project ""S""; founder 2026-10-31 (N309 item 3, ""the helper words come on their own"")."
-tests/test_remaining_route_contracts.py,Story,"As a developer moving logic out of routes, I want each route's main success and main refusal pinned, so that the move never changes what speakers and admins see.","O1  Chat answers, saves the turn and charges it; the help answer covers
-the rest; a blank question is refused.
-O2  A transcript edit lands on the right snippet or chunk; bad edits are
-refused.
-O3  A first feedback answer writes in the right order; bad answers are
-refused.
-O4  The admin session read flattens turns and highlights; an unknown
-session is refused.
-O5  Journal generators, the day card and the profile keep their success
-and refusal answers.
-O6  The profile names the speaker's first name, the first word of the
-account's name, or null; every other field is unchanged (N120).","O1 -> test_a_chat_turn_answers_persists_and_charges,
-test_the_librarian_answers_the_rest_and_a_blank_question_is_refused
-O2 -> test_a_transcript_edit_lands_on_its_snippet_or_chunk,
-test_transcript_edit_refusals
-O3 -> test_a_first_feedback_answer_writes_in_order,
-test_feedback_answer_refusals
-O4 -> test_the_admin_session_read_flattens_turns_and_highlights,
-test_the_admin_session_read_refuses_an_unknown_session
-O5 -> test_a_single_format_reroll_inherits_the_siblings_framing,
-test_community_generate_refusals, test_cover_generation_refusals,
-test_the_profile_saves_what_was_sent_and_reads_back_the_rest,
-test_profile_refusals
-O6 -> test_the_profile_names_the_speakers_first_name","Founder 2026-10-12: ""move logic out of the backend routes and cut glue""; 2026-10-23 (N120, ""add the name at the start"")."
 tests/test_repeated_phrase_feedback.py,Story,"As a speaker who repeats a phrase by accident, I want a clearer version offered in my own words, so that I see the sentence said once without anything added.","O1  Words said twice in a row, or a sentence that stops and starts over,
 are offered back said once, using only my words.
 O2  Emphasis (""Thank you, thank you."") and a sentence repeated on purpose
@@ -3361,13 +2307,6 @@ O2 -> test_emphasis_is_not_a_repeat_to_fix
 O3 -> test_the_repeat_wins_the_rewrite_lane_over_the_fallback
 O4 -> test_a_phrase_said_again_is_offered_once_in_the_speakers_words,
 test_the_repeat_wins_the_rewrite_lane_over_the_fallback",WIL-26; founder 2026-10-19; 2026-10-23 (N124).
-tests/test_reread_fold.py,Story,"As a coach, I want a mid-take re-read to show as part of its take, not a separate item, so that I review one take as one piece of work.","O1  The coach queue row marks the parent take (has_reread), is
-pseudonymized, and carries no user_id and no intake context.
-O2  A read never competes as a take: only spoken takes count.
-O3  A read enters the review flow but never sends its own coach email; a
-spoken take does.","O1 -> test_queue_row_carries_fold_markers_and_no_user_id
-O2 -> test_a_read_never_competes_as_a_take
-O3 -> test_read_flips_but_never_emails","Founder fix-pack 2026-07-16 (BE-2, BE-3a, BE-4): ""never separate items"". Packet append, write routing and publish flip are not covered here (route-heavy harness; cut, not claimed)."
 tests/test_retention_cleaner.py,Story,"As the founder, I want old data cleaned on schedule only when I turn the live key on, in a safe order, so that nothing is deleted early or out of order.","O1  A dry run only counts what is due and deletes nothing.
 O2  A live run is refused while the live key is off.
 O3  A live run deletes in order: old guest accounts, then the
@@ -3536,10 +2475,6 @@ tests/test_scheduler_keeper.py,Story,"As a speaker, I want delayed jobs to keep 
 down, and then moves due jobs on every check.
 O2  After a broken connection, the scheduler reconnects on the next check.","O1 -> test_the_new_container_takes_the_lock_as_soon_as_the_old_one_drains
 O2 -> test_a_broken_connection_is_dialled_again_on_the_next_poll",2026-10-15: no delayed job moved for 6 min 53 s after a deploy.
-tests/test_signup_claim_repeat.py,Story,"As a new speaker who recorded a Take as a guest and then signed up, I want my Take to arrive in my account even when the page reloaded before it heard back from the first claim, so that my chat is not empty as if I had never recorded.","O1  The same account presenting the same guest token again, after its
-first claim landed, is answered (200) from the claim function.
-O2  Another account presenting that token is still refused.","O1 -> test_a_repeated_claim_by_the_same_account_is_answered
-O2 -> test_another_account_is_still_refused","Founder 2026-10-20: ""after I sign up ... it shows me a button like my take was not registered; particularly the new users""."
 tests/test_signup_count.py,Story,"As the founder, I want to know how many people open the sign-up screen and how many make an account, by way, so that I can decide on signing up with WhatsApp from real numbers.","O1  Opening the sign-up screen counts once, with no account needed and
 nothing kept about the person.
 O2  The founder reads, per day and in all, how many opened the screen and
@@ -3547,17 +2482,6 @@ how many made an account, by way; nobody else can read it.","O1 -> SignupCountTe
 O2 -> SignupCountTest::test_the_founder_reads_seen_and_made_by_way","Founder 2026-10-26, N207 item 6 (N174 item 6)."
 tests/test_signup_email_in_use.py,Story,"As a person who already has an account and fills in the sign-up form again, I want to be told my email is registered and sent to sign in.","O1  A sign-up with a registered email is answered 409 EMAIL_IN_USE.
 O2  That answer is not reported to Sentry as a server error.","O1, O2 -> test_a_registered_email_is_told_to_sign_in","Sentry 2026-10-29: ""AuthApiError v2.v2_auth_signup — A user with this email address has already been registered"" raised as an error on every repeat sign-up."
-tests/test_single_deliverable.py,Story,"As a speaker, I want my Ideal Text free in both states, never the coach's unfinished edit, with the only paid item being key-moment explanations, so that I get my text without a paywall and pay only for extras.","O1  The Ideal Text GET never shows the coach's in-progress edit.
-O2  Never-1: the Ideal Text GET carries the text and no scores or
-internal reads; the stored suggestions snapshot drops internal
-triggers but keeps the speaker-facing words.
-O3  Payments: unlocking key-moment explanations charges once per
-presentation (keyed on it), grants the unlock, and a second tap is
-free; too few tokens answer 402 and grant nothing - the explanations
-stay locked.","O1 -> test_coach_working_text_never_leaks_unverified
-O2 -> test_ac9_score_free, test_write_time_projection_mirrors_serve
-O3 -> test_unlock_charges_once_and_grants_the_explanations
-test_unlock_without_tokens_grants_nothing","Single-deliverable re-shape, founder 2026-07-17."
 tests/test_slide_clock_offset.py,Story,"As a speaker using slides, I want my words matched to the right slide even when the recorder starts late, so that each slide's paragraph of my Ideal Text has the words I said while it was on screen. (Critical path: record -> process -> Ideal Text.)","O1  A measured offset moves every slide tap onto the audio clock by exactly
 that amount (never before 0), so the first words after a tap land on
 the new slide instead of the old one.
@@ -3567,8 +2491,6 @@ O3  The intake refuses an out-of-range offset loudly (seconds sent as ms is
 the classic bug) and keeps a sane one as sent.","O1 -> test_a_measured_offset_moves_the_first_words_onto_the_new_slide
 O2 -> test_no_or_unusable_offset_changes_nothing
 O3 -> test_the_intake_refuses_an_out_of_range_offset",F1 (2026-07-26): the recorder warm-up put the first words after a tap on the previous slide.
-tests/test_slide_deck_capture.py,Story,"As a speaker, I want my uploaded deck's slides captured into my take, so that the transcript splits into one paragraph per slide.","O1  The deck extract route answers 400 INVALID_INPUT when no file is
-sent, instead of failing the upload with a server error.",O1 -> test_missing_file_400,"UX Wave 4 slide-deck capture. The other extract outcomes (415, empty 400, 413) live in tests/test_presentation_extract.py; this case belongs there too (not folded: outside this batch's files)."
 tests/test_slide_word_split.py,Story,"As a speaker, I want my transcript split into one paragraph per slide at the moment I changed slide, so that my Ideal Text follows my deck. (Critical path: record -> process -> Ideal Text.)","O1  Words said before a slide change go to the earlier slide, words after it
 to the later one, with each fragment's audio span taken from its words.
 O2  Every slide of the deck gets its paragraph, even one nothing was said on.
@@ -3637,10 +2559,6 @@ test_skips_leave_both_historical_and_same_take_comparisons,
 test_no_measure_reaches_a_speaker
 O6 -> test_an_imported_recording_adds_nothing,
 test_an_unread_session_adds_nothing","N780. The cause picker reads this speaker's own middle. Chat answers still feed the same reference. A training import is someone else's voice, even when it is stored under this account. If the session cannot be read, the Take does not feed the normal."
-tests/test_speaking_calibration.py,Story,: The founder calibrates an owned speaking moment after listening to it.,": See acoustic cues after labeling, reuse only the exact retry and run the stronger chat model.",": test_review_stays_blind_until_the_founder_labels_the_clip, test_wrong_moment_cannot_use_the_recorded_retry_receipt,
-test_chat_uses_astra_and_only_passes_delivery_descriptions, test_reasoning_model_request_keeps_legacy_chat_parameters_out,
-test_a_revoice_sends_the_recording_for_speech_to_speech, test_a_revoice_refuses_before_any_provider_call (N706),
-test_a_refused_revoice_says_why (the founder can fix a key, credit or format problem).",
 tests/test_speaking_coach.py,Story,"As a speaker, I want Will to remember my speaking work across projects without turning private rows or machine labels into a verdict, so that the conversation feels longitudinal and honest.","O1  Ordinary chat, jokes and short follow-ups use deterministic routing and
 never pay for a separate intent-classifier call.
 O2  Sparse and rich histories both produce a bounded, source-labelled
@@ -3685,29 +2603,6 @@ O4 -> test_lane_comes_from_provenance
 O5 -> test_bootstrap_and_unclear_rows_stay_out_of_the_label
 O6 -> test_panel_size_outweighs_agreement",
 tests/test_stories_csv.py,Guard,"docs/TEST-STORIES.csv lists every backend test file's story, and every test file has one.","C1  a new or edited test whose STORY/GUARD header is missing, or not copied into the CSV",C1 -> test_every_test_file_has_a_story_and_the_csv_is_current,If removed: the founder reviews a stories file that silently stops matching the tests.
-tests/test_suggestion_feedback.py,Story,"As a speaker, I want my Accept/Keep taps on a suggestion in the Ideal Text to be saved, so that my choice sticks and I am never told ""Couldn't save that just now"".","O1  POST suggestion-feedback with document_replace or document_bold
-answers 200 {saved: true} and records the decision with the right kind
-(polish/replace, emphasize).
-O2  A guest without a signed Guest ID (a bare session UUID) is refused
-404 and nothing is recorded.","O1 -> test_document_replace_and_bold_are_saved_with_their_kind
-O2 -> test_a_guest_without_a_signed_id_is_refused","Founder bug 2026-07-22: the document targets were rejected 400 by the allowlist, so every Accept/Keep on the document failed. The other targets live in tests/test_user_sessions_route_contracts.py."
-tests/test_sunday_note.py,Story,"As a notebook owner, I can still read my saved Sunday notes after the old prompt and answer flow is retired.","O1  A saved note opens as closed, with its case and my earlier replies.
-Only its owner with the notebook enabled can read a written note.
-O2  An old client's answer cannot create a new principle or reply.","O1, O2 -> test_an_old_sunday_note_is_owner_only_and_read_only",
-tests/test_take_answers.py,Story,"As a speaker who sent a Take to my coach and to others, I want their answers gathered under my Take, so that I see my coach's answer and the best of the others in one place, and only I see the gathering (N587 items 3 to 5, N588 item 4).","O1  Under my Take, one bubble shows my coach's answer and the best other
-answer under each heading, with the names of everyone who answered;
-all of them open under ""On your speaking"" and ""On the matter"", each
-with the way into that person's chat.
-O2  Someone who has not answered is not listed; a Take I never sent is 404,
-and so is anyone else's Take.
-O3  A question I recorded and sent to more than one person (N596) gathers
-its answers the same way.","O1 -> TakeAnswersTest::test_the_answers_gather_under_my_take
-O2 -> TakeAnswersTest::test_only_answers_to_my_own_sent_take
-O3 -> TakeAnswersTest::test_a_recorded_questions_answers_gather_too","""if you send them the request and they all answered, you should be able to receive all of them"" (founder, 9 November 2026, N587)."
-tests/test_take_comparison.py,Story,"As a speaker, I never want to see my pitch, pace or pauses as numbers, so that feedback stays in words (Never rule 1).","O1  The retired take comparison (GET /v2/explore/arc/<id>/take-comparison,
-founder 2026-10-19) answers 410 GONE, reads nothing, sends no
-measurement number, and logs retired_route_called so any caller left
-shows up.",O1 -> test_the_retired_comparison_answers_410_with_no_numbers,"It sent raw Hz, wpm and pause milliseconds to the speaker, and no frontend called it. services/take_comparison.py has no caller left; deleting it is a follow-up."
 tests/test_take_context.py,Story,"As a speaker, I want the walk to know who my talk is for and what I want them to do, from what I already told Will or my plan, so that the moment it praises and the one it fixes are the ones my talk needs, and nothing changes when it knows nothing.","O1  What I told Will (the talk's setup) comes first, then my plan's
 answers, then a guess read from my Take; a guess never replaces
 something I said. The key line I said to Will counts on the talk's
@@ -3720,52 +2615,6 @@ top, and its fix lands there first; with no context the pick is as
 before.","O1 -> test_what_i_said_comes_before_the_plan_and_a_guess
 O2 -> test_my_key_line_counts_in_full_and_a_guess_at_half
 O3 -> test_the_strongest_and_the_fix_follow_what_my_talk_needs","Founder 2026-10-31 (N293: ""ok, it is good"", ""ok, build it""; N290: ""spot the correct moments that yield the most for the user confidence and serve the intervention that is the most relevant"")."
-tests/test_take_delete_lineage.py,Story,"As a speaker, I want deleting a Take to either really delete it or tell me it cannot, so that the app never claims a delete that did not happen. (Critical path: deletion.)","O1  Deleting my own Take answers 200 and the row is gone.
-O2  A Take the database refuses to delete (its lineage still points at it)
-answers 409 TAKE_HAS_LINEAGE, and the row is left exactly as it was,
-its recording and report links included.
-O3  A presentation's Takes delete all together or not at all: one refused
-Take means 409 and every Take of it is still there.
-O4  A delete the database did not apply is never answered as a success.
-O5  Only my own Takes can be deleted: a stranger gets 404 and the delete
-statement itself is scoped to the owner.
-O6  The hourly cleanup skips a Take with lineage without counting it as
-deleted or paging anyone.","O1 -> test_the_owner_deletes_a_take
-O2 -> test_a_take_with_lineage_answers_409_and_is_unchanged
-O3 -> test_a_presentation_deletes_all_or_none
-O4 -> test_a_delete_that_did_not_happen_is_not_a_success
-O5 -> test_a_stranger_cannot_delete_my_take
-O6 -> test_cleanup_keeps_a_take_with_lineage_quietly","2026-09-25: links were nulled before a refused DELETE and the route answered 200 (the same defect reverted the project delete, #647). Covers the Python routes and repository only, against a table double that refuses a DELETE the way PostgreSQL does (one statement, all or nothing); the database's own RESTRICT keys are not exercised here."
-tests/test_take_door.py,Story,"As a speaker in my chat with the speaking host, I want to record a Take right there, through the same loop as every Take, so that the host's chat can do what the pinned speaking chat does; as the host, I never get a speaker's Take unless they send it to me.","O1  In my chat with the speaking host, whose recipe takes a recording and
-whose walk ends in an Ideal Text, the chat says ""takes"" (the list
-and the chat), and my Take, once uploaded, is tagged with it: found by
-``made_in`` and listed once by ``takes_made_in``. The Take is the same
-Take, with its Ideal Text; nothing is copied, and no push goes.
-O2  Tagging again posts nothing new.
-O3  The door is shut, and nothing is written, for someone not on the ring
-row chat_builder, in a chat with anyone but the speaking host, for a
-recipe without a recording or without a saved walk ending in an Ideal
-Text, and for a Take that is not mine; a withdrawn recording consent
-is refused.
-O4  The host's read of the chat does not expose the Take: no tag among
-the messages or as the list's last line, and neither ""Open Take"" nor
-the audio opens anything through it.
-O5  A Take made in the chat and also sent there with ""Send"" are two
-messages; the tag never counts as a send (""Last sent"").
-O6  Practice after a Take (N648 item 8): a Take made anywhere else is
-offered practice as today; a Take made in the host's chat only while
-the host has ""Practice after a Take"" on (off by default); a lookup
-that fails answers yes.
-O7  The host's Developer mode does not count a Take recorded in their
-chat among the people who wrote or recorded.","O1 -> TakeDoorTest::test_a_take_recorded_in_the_hosts_chat_is_tagged_with_it
-O2 -> TakeDoorTest::test_tagging_again_posts_nothing
-O3 -> TakeDoorTest::test_the_door_is_shut_elsewhere_and_nothing_is_written
-O4 -> TakeDoorTest::test_the_host_never_gets_the_take_through_the_tag
-O5 -> TakeDoorTest::test_a_take_made_here_and_sent_here_are_two_messages
-O6 -> TakeDoorTest::test_practice_follows_the_hosts_switch_for_a_take_made_in_their_chat
-TakeDoorTest::test_a_practice_cannot_be_started_while_the_hosts_switch_is_off
-TakeDoorTest::test_no_exercise_is_offered_while_the_hosts_switch_is_off
-O7 -> TakeDoorTest::test_the_hosts_developer_mode_does_not_count_the_tag","N642 item 7, N644, N648 item 8 (founder, 11 November 2026): Artur's chat, set up by hand, does what the speaking coach does; the loop is never copied or broken (Never 3); a Take reaches someone else only when its speaker sends it (Privacy 4f). Built on tests/test_take_sends.py's in-memory chat tables."
 tests/test_take_error_match.py,Story,": After a take, the chat names the moment that fits a named error and says whether a try moved toward its right way.",": The closest moment is chosen from the VV suites. The stored number
 says how far the attempt moved, and the reply says closer or further.",": test_the_closest_moment_is_named,
 test_a_try_stores_how_far_it_moved_and_says_closer_or_further.",
@@ -3922,37 +2771,6 @@ same title; the others leave the page.","O1 -> EveryTakeRewritesTheSlidesItSpoke
 O2 -> EveryTakeRewritesTheSlidesItSpoke::test_the_spoken_slide_is_rebuilt_and_the_other_is_kept
 O3 -> EveryTakeRewritesTheSlidesItSpoke::test_the_spoken_slide_is_rebuilt_and_the_other_is_kept
 O4 -> TheFirstTakeOnNewSlides::test_the_whole_text_is_fresh_and_helper_words_follow_the_title",Never-rule 5; founder 2026-09-25 (contracts 8-9); N257.
-tests/test_take_sends.py,Story,"As a speaker, I want to send my Take to the people I tick, each as my own message in my chat with them, so that the people I trust hear it and can answer me; as the person it is sent to, I want to hear it and read its words, and nothing else of it.","O1  While sending is off (TAKE_SEND_ENABLED, default off), the new routes
-answer {enabled: false}, the send 409 SENDING_OFF, and nothing is
-written.
-O2  The list is the other person of each of my chats with a real person:
-the one I sent to last first (""Last sent""), then my chats' order; no
-demo chat, no guest, nobody I blocked and nobody who blocked me
-(N466).
-O3  With no chat with a person at all, the founder is listed (Artur,
-speaking coach) with no chat yet; the chat is made on my first send,
-never on a read, and only once. The founder is the account with the
-admin email (ADMIN_EMAIL), no env var needed; FOUNDER_CHAT_USER_ID,
-when set, wins. Nobody has that email: nobody.
-O4  Sending is idempotent: sending again posts nothing twice and pushes
-nothing twice; adding people later only adds; nothing is unsent. The
-line under my recording keeps who it went to, and my last choice is
-read back. Only my own Take, and never an answer. A send that goes
-late, after my next Take's line is written, never adds its people to
-that newer line (N541 item 2).
-O5  Someone not in the chat cannot open a Take sent in it, not even
-through a chat of their own.
-O6  The person it is sent to sees ""{name} sent you Take {n}"", plays the
-Take and reads its words slide by slide (the list's last line says
-whose it is and its number), and never gets the Take's id, its Ideal
-Text, its feedback, moments or levels.","O1 -> TakeSendsTest::test_while_sending_is_off_nothing_new_runs
-O2 -> TakeSendsTest::test_the_list_is_real_people_last_sent_first
-O3 -> TakeSendsTest::test_with_no_chat_with_a_person_the_founder_is_listed
-O3 -> TakeSendsTest::test_with_no_env_var_the_founder_is_the_admin_email_account
-O4 -> TakeSendsTest::test_sending_again_only_adds_people_and_is_kept_on_the_line
-O4 -> TakeSendsTest::test_a_late_send_never_changes_a_newer_takes_line
-O5 -> TakeSendsTest::test_someone_not_in_the_chat_cannot_open_the_take
-O6 -> TakeSendsTest::test_the_receiver_hears_the_take_and_reads_its_words_only","N470 and N479 (founder, the Claude Code chat, 4 November 2026): a Take goes to the people the speaker ticks; never a score or the machine's read to anyone (Never 1, 2). Built on tests/test_chats.py's in-memory chat tables."
 tests/test_take_summary.py,Story,"As a speaker, I want one short summary of my Take in words, about my own talk, so that I know what went well without a number or verdict.","O1  Each Take gets one stored summary, written from its real progress and
 about my talk (its title, slides, my most confident moment).
 O2  The summary is only a cheeky sum-up of the Take: one or two short
@@ -4049,32 +2867,6 @@ tests/test_the_arousal_capture_does_not_hold_the_wait.py,Story,"As a speaker, I 
 the same value, before the feedback moments go on.
 O2  The stores go out together, not one database round trip after
 another (a five-minute Take has about thirty pieces).","O1, O2 -> test_every_arousal_read_is_stored_and_the_stores_overlap","2026-11-05, the wait. Driven through the public generate_for_session; only the Take's readout and the speaker's cross-Take cue baseline are faked, and the store itself."
-tests/test_the_bar.py,Story,"As someone in a host's chat, I want to type to them where their chat takes typing and to add the requested photo, so I can answer with the formats the chat accepts (N610, N667).","O1  BAR-N610-1. Where my host's chat takes typing, I type to them and
-they type back; the three emoji stay as they are; what I type after
-they block me does not reach them. Where typing is off, typed words
-are refused, mine and the host's, and so they are in a chat that is
-nobody's own chat.
-O2  BAR-N610-2. Typed to the question that waits, my words are its
-answer: one of the host's own questions moves on to their next line
-and my words are on their card; a question a person sent is answered
-with a message that asks nothing back. A message that asks for
-nothing, or a second answer, is refused.
-O3  BAR-N610-3. A question of my recipe can ask for a photo: it takes no
-answers to tap, it is asked in the chat of whoever joins, after my
-own questions, and their read says so on the question that waits; it
-is not one of my first Take's questions. Without the chat builder's
-ring nothing is asked.
-O4  BAR-N610-4. The photo answers the question: it is kept as any photo,
-I (the host) see it and can open it, my next line follows; a file
-that is no photo, a tap, a second photo, or a photo for a question
-that asks for none is refused.
-O5  BAR-N610-5. Only a signed-in member with current processing authority
-adds the photo: a website visitor has no way to before signing up,
-nobody signed out does, and a refused authority writes nothing.","O1 -> TheBarTest::test_people_type_only_where_the_hosts_chat_takes_typing
-O2 -> TheBarTest::test_typed_to_the_question_that_waits_my_words_are_its_answer
-O3 -> TheBarTest::test_a_question_of_my_recipe_asks_for_a_photo_and_the_read_says_so
-O4 -> TheBarTest::test_the_photo_answers_the_question_and_the_host_sees_it
-O5 -> TheBarTest::test_only_a_signed_in_member_with_authority_adds_the_photo",The chat's permitted formats still apply in the shared composer. A required photo uses Files and its question-specific endpoint (N667).
 tests/test_the_chain_hears_the_training_yes_postgres.py,Story,"As a speaker, I want my recordings used for training only after my own training yes, so that an old bundled yes or a withdrawal is respected. (Critical path: consent.)","O1  The ring's consent door says yes only for an active training yes with
 a bound speaker.
 O2  It says no before the speaker is bound, after a withdrawal, and for an
@@ -4139,20 +2931,6 @@ O4  Every new table has RLS on and no policy, so no browser role reads it.","O1 
 O2 -> test_a_golden_judgement_takes_one_of_five_answers_once
 O3 -> test_a_golden_set_seals_once
 O4 -> test_no_browser_reaches_the_ledger","0404 (the_ledger_keeps_its_weeks.sql), founder 2026-09-30, C9, L4-L7. Runs on the released lane; every write is rolled back."
-tests/test_the_machine_heard.py,Story,"As a coach, I want to see what the machine heard only after I give my own answer, so that my judgement stays blind.","O1  Never-2: before this coach's own rating (or after ""Audio unclear""),
-the moment read answers 409 BLIND_RATING_REQUIRED and reads nothing
-about the moment.
-O2  After the rating, the read opens and ""heard"" says in words what the
-machine heard - never a number.
-O4  After the rating, the read carries the moment's willfidence as a whole
-percent for the coach (founder 2026-10-21, N104); a clip with no sound
-read carries none, never a made-up middle.
-O3  For each kind, ""heard"" names the right thing: the error labels, the
-confident cues behind praise, the clearer version's reason, all of it
-on an ambiguity, and an explicit ""nothing"" when it heard nothing.","O1 -> test_the_read_is_still_behind_the_blind_gate
-O2 -> test_after_my_rating_the_read_says_what_was_heard_in_words
-O4 -> test_the_read_carries_willfidence_as_a_percent_only_when_heard
-O3 -> test_heard_names_what_the_machine_heard_for_each_kind","D-CP-3; coach panel lock flow 5 (""What happened"")."
 tests/test_the_shadow_writer_accepts_the_frame_the_code_builds_postgres.py,Story,"As a developer, I want the database to store the feedback frame the code really builds, so that every Take's shadow record is kept instead of silently refused.","O1  The frame build_shadow_frame makes is stored byte for byte and read
 back; a replay is still ""stored"".
 O2  The same frame with an older schema label or another detector
@@ -4202,17 +2980,6 @@ O2 -> test_my_note_makes_my_buried_answer_the_one_thing
 O3 -> test_a_clearer_version_never_repeats_my_notes
 O4 -> test_my_note_makes_my_buried_answer_the_one_thing
 O5 -> test_a_coach_never_sees_my_notes_or_why_a_moment_was_picked","Founder 2026-11-02, the Claude Code chat, on the prototype https://claude.ai/artifact/KvAiek4DrxgbpDudcBFJNQ: ""Go with your picks on all four"" (N326, building N290)."
-tests/test_token_arc_charged.py,Story,"As a speaker, I want to see whether I already paid for an action on this presentation, without being charged for looking, so that the prices on its buttons are true. (Critical path: payments.)","O1  GET /v2/tokens/arc/<arc_id> answers, for every per-arc action, whether I
-already paid for it here and what it costs.
-O2  Looking charges nothing: no ledger row, no balance change, no charge
-call.
-O3  It reads only my own rows: on another user's arc every action reads
-unpaid.
-O4  Every action the routes charge once per arc is in the list the lookup
-answers for, so no button keeps a stale price.","O1 -> test_the_lookup_reports_what_i_paid_on_this_arc
-O2 -> test_the_lookup_reports_what_i_paid_on_this_arc
-O3 -> test_another_users_arc_reads_unpaid
-O4 -> test_every_per_arc_charge_is_listed","Per-arc actions charge with ref_id=arc_id, so a static price label is right once and wrong forever after."
 tests/test_token_charge_postgres.py,Story,"As a speaker, I want each action charged once at its price and never when I cannot cover it, so that my balance is always what I paid for. (Critical path: payments.)","O1  A charge takes the flat price once: charging the same reference again
 takes nothing and writes no second ledger row.
 O2  Too few tokens: the charge is refused, the balance is untouched and no
@@ -4220,48 +2987,6 @@ ledger row is written.
 O3  The monthly allowance is spent before the tokens that never expire.","O1 -> test_a_reference_is_charged_once
 O2 -> test_too_few_tokens_is_refused_with_nothing_taken
 O3 -> test_the_expiring_tokens_go_first","add_token_charge_rpc.sql: the four-call Python charge could debit twice or debit without a ledger row; the database now decides. Executed against the real token_charge() (migrations/add_token_charge_rpc.sql) on the released rehearsal lane, driven by the production Python services.token_account.charge through the SQL client of tests/test_account_deletion_starts_postgres.py as service_role. The lane does not carry the account table, so each case builds it in its own transaction from its migrations (on a one-column stand-in for v2_student_details, which predates the migrations directory) and rolls everything back."
-tests/test_token_packages.py,Story,"As a speaker, I want to buy a package once at the published price and get my tokens exactly once, so that I am never charged a subscription or credited twice. (Critical path: payments.)","O1  The buy button opens a one-time USD checkout at the listed price, never
-a subscription.
-O2  Only a session Stripe says is paid, one-time, in USD, for exactly the
-package's price grants it; anything else grants nothing.
-O3  A grant that could not be written asks Stripe to deliver again; a
-repeated delivery grants nothing more.
-O4  The webhook applies a package and nothing else: a subscription event or
-an old arc checkout is acknowledged and grants nothing.
-O5  Nothing renews: months later the balance is what it was, with no new
-grant and no renewal date.
-O6  A package carries tokens only: no package on sale grants coach reviews
-(a review is paid in tokens since 2026-10-14).","O1 -> test_checkout_is_one_time_at_the_published_price
-O2 -> test_a_paid_session_grants_the_package
--> test_anything_but_a_paid_exact_package_grants_nothing
-O3 -> test_a_failed_grant_asks_stripe_to_deliver_again
--> test_a_second_delivery_grants_nothing
-O4 -> test_the_webhook_grants_packages_and_nothing_else
-O5 -> test_nothing_renews
-O6 -> test_a_package_grants_no_coach_reviews","Contract section 8; founder 2026-10-05 ""Packages"" (N44, N48.3 Q13 A)."
-tests/test_token_pricing.py,Story,"As a speaker, I want token charges to be flat and never to block my recording, so that pricing never gets in the way of my next Take. (Critical path: payments, on the record -> process loop.)","O1  An action is charged its flat list price, whoever I am and however my
-Take went; my reference goes with it so the charge is taken once.
-O2  The charge never stops the action: an unreadable account, a charge
-function that fails, or nonsense input all let it through, and nothing
-raises.
-O6  A charge that let the action through unpaid is never silent: the
-founder gets one ERROR line named token_charge_failed (user, action,
-reference, reason) and one Sentry event. A charge that worked raises
-no alert.
-O3  The price modules never read the cost ledger (a cost-derived price
-would vary with how I performed).
-O4  An operator top-up with the same reference credits once.
-O5  My balance is read in one database call (the recording band waited
-2.3 s on three).","O1 -> test_an_action_is_charged_its_flat_price
-O2 -> test_an_unreadable_account_lets_the_action_through
--> test_a_failing_charge_lets_the_action_through
--> test_charge_never_raises_on_junk_input
-O3 -> test_pricing_never_imports_the_cost_ledger
-O4 -> test_the_same_top_up_never_credits_twice
-O5 -> test_the_balance_is_read_in_one_call
-O6 -> test_an_unreadable_account_lets_the_action_through
--> test_a_failing_charge_lets_the_action_through
--> test_a_charge_that_works_raises_no_alert",Fence section 6.1 (fail open on the F1 loop) and 6.2 (flat prices). This file covers the Python caller only. What the database does with a charge (taken once per reference; too few tokens refused with nothing taken) is proven on the real token_charge() in tests/test_token_charge_postgres.py.
 tests/test_tracked_changes.py,Story,"As a speaker, I want the most important suggestion to win when two want the same words, so that I see a real correction, not a minor style tip.","O1  On the same words a correction beats a swap, and a swap beats a style
 bold.
 O2  A wording suggestion becomes one change on its own words; bad input
@@ -4313,27 +3038,10 @@ record of my consent.","O1 -> test_a_withdrawal_makes_that_persons_copies_due_an
 O2 -> test_the_erasure_deletes_due_copies_and_never_an_active_one
 O3 -> test_a_verified_object_marks_the_copy_purged
 O4 -> test_account_erasure_reaches_the_copies","0376 (SPEC-training-corpus section 6, P4; founder locks C3, Q3). Runs on the released rehearsal lane after the consent and corpus suites. The orchestrator, the erasure job and its database helpers are the production Python, driven through the SQL client of tests/test_account_deletion_starts_postgres.py as service_role; only object storage is faked."
-tests/test_training_deletion.py,Story,"As a speaker, I want deleting a presentation or a deckless training to really remove it, so that it never comes back in my lists. (Critical path: deletion.)","O1  The owner deletes a deckless session: 200, and the row is gone from
-the table the lists read.
-O2  A stranger cannot delete someone else's session: 404, and the row is
-still there.
-O3  Deleting a presentation removes EVERY Take of that deck, and nothing
-of the speaker's other trainings.","O1 -> test_owner_deletes_a_deckless_session_and_it_is_gone
-O2 -> test_a_stranger_cannot_delete_someone_elses_session
-O3 -> test_presentation_delete_removes_every_take_of_that_deck_only","Backlog 4.4: ""deleting a training doesn't remove it"" (takes without library rows survived and resurfaced). The routes run against the real TakeRepository over an in-memory v2_sessions table, so ""gone"" is what the table holds afterwards. The SQL refusal of a Take that still has lineage (409) is test_take_delete_lineage.py's."
 tests/test_training_import_erase.py,Story,"As the founder, I want to erase a training import completely, so that its audio and everything made from it are gone and no speaker's session is touched.","O1  Erasing an import deletes its audio and every row it or its review
 wrote; another session's rows stay.
 O2  A session that is not an import is refused, with nothing deleted.","O1 -> EraseTrainingImport::test_the_import_goes_and_nothing_else_does
 O2 -> EraseTrainingImport::test_a_speakers_session_is_refused_untouched",Founder 2026-10-19.
-tests/test_training_import_on.py,Story,"As a coach labelling imported talks, I want never to see which clip the machine picked, so that my label stays blind.","O1  NEVER-2: the label response carries the coach's saved answer and no
-pick, block or policy data.
-O2  The pick is kept server-side: the import stores V3's blocks, picks and
-policy version, and the coach's rating is stamped with why the clip
-was asked (``v3_block_pick``).
-O3  NEVER-2: the import's status poll reports the import (ready, pieces,
-queue size) and no pick, block or policy data.","O1 -> test_the_label_response_never_carries_the_pick
-O2 -> test_the_label_response_never_carries_the_pick
-O3 -> test_the_import_status_never_carries_the_pick","Founder 2026-10-06, panel answer CO1 A, decisions log N56.4."
 tests/test_training_switch.py,Story,"As a speaker, I want my training switch to record exactly what I agreed to or withdrew, so that my choice is honoured and erasure follows. (Critical path: consent.)","O1  Turning on records my own act (the training toggle, not preselected)
 on the wording and policy the database holds now, binds my speaker
 identity with it, and records nothing more when already on.
@@ -4378,8 +3086,6 @@ O3 -> test_polish_meaningful_grammar_and_conjunctions_are_preserved",Founder dec
 tests/test_tremble_detector.py,Story,: A speaker practises one moment even if several fragments tremble.,": Only explicit labels train the detector. A second shaky fragment
 can move the moment up once, with no machine guess in the payload.
 Unvalidated models and models for other versions leave the order alone.",": test_dataset_uses_each_eligible_fragment_once, test_fragment_labels, test_rank_one_parent, test_reject_leakage.",
-tests/test_tremble_fit_postgres.py,Story,Learn from reviewed imports under separate permission (N809).,"O1  A verified speaker stays on one split. Approved assisted fragments train only.
-O2  Removed, unvoiced, skipped or unauthorized material has no weight.","O1, O2 -> test_external_fit",A saved review alone does not prove an example reached the optimizer.
 tests/test_user_content_not_public.py,Story,"As a speaker, I want my recordings served only through short-lived signed links, so that a leaked link does not expose my voice forever.","O1  Each of the four stored snippet row shapes resolves to a signed link
 against its own bucket, never a URL under a public base; stored public
 URLs are re-signed on read.
@@ -4389,41 +3095,6 @@ link, never a bare key or a public URL.","O1 -> test_path_a_before_finalize_a_pu
 -> test_path_b_a_public_full_url_is_re_signed
 -> test_path_c_a_supabase_key_gets_a_supabase_signed_link
 O2 -> test_a_dead_signer_falls_through_to_supabase_not_to_a_bare_key",DPIA RISK-11 (2026-09-17): every read path handed out permanent public bucket URLs. The four row shapes do not share a code path.
-tests/test_user_sessions_route_contracts.py,Story,"As a speaker, I want my suggestion answers and Confident Voice practice (start, attempt, complete) to work and refuse bad input, so that practice never loses my recording.","O1  A suggestion answer is saved (200 {""saved"": true}); a bad target is 400
-and someone else's Take is 404 with nothing written.
-O2  Starting practice on a moment creates it for me (201); an existing one
-is resumed (200) without a second row, on the other sentence I asked
-for while it has no try; a bad or premature answer is refused (400,
-409).
-O3  An attempt is stored and recorded (201) with no automatic outcome; a
-closed practice is 409 and a passage mismatch is 422 with nothing
-stored.
-O4  Keeping an attempt completes the practice and dismissing closes it
-(200); keeping an attempt that is not the strongest is 400 with nothing
-kept.
-O5  The list of my Takes the app reads on every open names each Take's
-topic and state, and a Take's deck (its slide text and timeline) never
-comes with it.","O1 -> SuggestionFeedbackContract.test_a_dismissed_star_is_saved
--> SuggestionFeedbackContract.test_refusals
-O2 -> PracticeStartContract.test_a_moment_practice_is_created
--> PracticeStartContract.test_refusals_and_the_resume
--> PracticeStartContract.test_the_other_sentence_moves_an_untried_practice
-O3 -> PracticeAttemptContract.test_an_attempt_is_recorded
-O3 -> PracticeAttemptContract.test_withdrawn_attempt_stops_before_transcription
--> PracticeAttemptContract.test_refusals
-O4 -> PracticeCompleteContract.test_a_kept_attempt_completes_the_practice
--> PracticeCompleteContract.test_refusals_and_the_dismissal
-O5 -> ReadoutsListContract.test_each_take_has_its_topic_and_not_its_deck",Founder 2026-10-12: route logic moved into services; these hold the routes' status and refusal contracts across that move. Decorators are peeled with inspect.unwrap.
-tests/test_user_trainings.py,Story,"As a speaker, I want my trainings list to show which talks have an Ideal Text ready, so that I know where I can record next.","O1  GET /v2/user/trainings groups Takes by arc, one card per talk, Takes in
-take order.
-O2  A talk is ideal_ready once the coach has corrected every slide; a talk
-with a slide still uncorrected is not.
-O3  A coach's training import is never in the coach's own project list
-(it has no project to archive, so it blocked ""One project at a time"").
-O4  Each Take carries the upload key it was sent with, so a Take kept on
-the phone knows whether it arrived (N556 item 3).
-O5  Since N689, practice and playback can read each Take's actual range.","O1, O2, O4, O5 -> test_trainings_group_by_talk_and_mark_ideal_ready
-O3     -> test_a_training_import_is_not_a_project","Founder 2026-07-13 (arc-grouped trainings). The save-at-publish half (POST /v2/internal/publish-session-results) is retired and answers 410 (routes/v2/canonical_publish.py), so it has no test here."
 tests/test_v3_end_to_end_production_shape.py,Story,"As a speaker, I want my answer to Confident Voice feedback recorded as a valid decision on real production-shaped data, so that the feedback loop works outside tests.","O1  On production-shaped data (a transcript and a DIFFERENT, shorter Ideal
 Text, snapshot-bound), the chain runs end to end and serves a Confident
 Voice row that quotes the Ideal Text and is backed by the spoken words.
@@ -4479,14 +3150,6 @@ O3 -> test_a_stray_mlc3_service_block_never_reaches_the_client
 O4 -> test_a_served_rewrite_rides_its_moments_block
 O4 -> test_a_rewrite_cut_from_the_whole_text_names_its_own_clip
 O5 -> test_a_lost_clearer_version_with_no_voice_fix_leaves_no_fix","N48.1 (Wave 1, E1), founder-approved 2026-10-05: from Take 2 on the served Ideal Text and the Take's transcript are two documents."
-tests/test_voice_album.py,Story,"As a speaker, I want a moment in my Voice Album only when the machine, I and a coach all agree, and shown without scores, so that the album is trustworthy and number-free.","O1  A moment enters only with all three yeses (machine reads it
-confident, the speaker said yes, a coach said yes); missing any one
-keeps it out.
-O2  A refresh run again adds nothing: the moment is in the album once.
-O3  NEVER-1: the album read shows the moment's words and place, and no
-confidence, tags, metrics or score.","O1 -> test_a_moment_enters_only_with_all_three_yeses
-O2 -> test_a_second_refresh_adds_nothing
-O3 -> test_the_album_read_shows_words_and_no_scores","Founder re-lock 2026-08-13/14: ""Acoustic data indicates a great moment -> User agrees -> Coach agrees = This moment lands in the Voice Album."" AC-9."
 tests/test_voice_album_clip_reconcile.py,Story,"As a speaker, I want a moment added to my Voice Album only when all three yeses align and removed only on a coach's explicit No, so that my album is never changed by accident.","O1  My yes, the machine's confident read and a professional coach Yes on a
 Take of this project add the clip, on its Take and slide.
 O2  A coach's explicit No removes the clip (no publish gate since the
@@ -4523,56 +3186,6 @@ O4  NEVER-1: the stamped read never reaches what a speaker is served
 O2 -> test_a_middling_clip_reads_neutral
 O3 -> test_no_baseline_or_too_few_cues_stamps_nothing
 O4 -> test_the_read_never_reaches_a_speaker_payload","Founder spec 2026-07-27 (Jiang & Pell 2017); AC-9. Cue DIRECTIONS are ML behaviour and belong in the golden evaluation set, not here."
-tests/test_voice_notebook.py,Story,"As the founder, I want to say or type a note into a private notebook in the Lounge, so that Will learns from what I think between Takes and nobody else reads it.","O1  Someone without the notebook types ""#..."" and the chat goes on as
-before, and the app is told the notebook is off (no mic).
-O2  The first note asks the signed question; Yes keeps the waiting note and
-answers ""Noted.""; Not now keeps nothing.
-O3  A voice note is transcribed under the caller's authorization, the
-hesitations taken out and every other word kept, the recording kept,
-and the thread shows ""# "" + the words, then ""Noted."".
-O4  A note that sounds like a crisis is kept and answered at once with the
-chat's safety reply; before the question is answered it is never asked
-instead of that reply.
-O5  Will reads the notes, only once the person said Yes.
-O6  Every typed ""#"" is one note, as the small mic's: the Life Panel's old
-tags are notes too, and ""#note"" is read as ""#"" (N253).
-O7  While a note is said, its words so far come back, hesitations and
-all, and nothing is kept (N194); streamed, the key to stream is
-given only to someone who said Yes (N396).
-O8  A note the app sends twice under one key (the app closed mid-send)
-is kept and answered once (N194).
-O9  The person fixes a voice note's words: the note and its row in the
-thread change, Will does not answer again, and only their own voice
-note can be fixed (N194).
-O10 Every fifth note that names someone gets the short line ""🔒 Security
-disclaimer"" under its ""Noted.""; the others, and notes with no name,
-get nothing more; nothing is changed or deleted (N411 item 3).
-O11 Before any note, once three Takes have their summaries, opening the
-Lounge brings ""We spotted a strength!"", the strength in one sentence
-and the notebook's ask, once; after Not now, again only after three
-more Takes; after Yes, never; a sentence with a number, or none,
-writes nothing until the next Take (N411 items 1, 5).
-O12 A Yes given on the dump screen writes ""Yes"" and ""Noted."" and asks
-nothing; a Yes in the chat still asks ""What's on your mind today?""
-(N514).
-O13 Opening the app asks the notebook's state (the dump screen opens on
-its answer, N522): the ring and the Yes are read side by side, and my
-time zone is written only when it changed, not on every open.
-O14 A saved note keeps the privacy reminder, then sales or worry and
-strength responses, with no prompts from the retired features.","O14 -> test_saved_notes_keep_follow_ups_in_order_without_reopening_goals
-O1 -> test_without_the_notebook_the_chat_is_unchanged
-O2 -> test_the_first_note_asks_and_yes_keeps_it
-O3 -> test_a_voice_note_is_cleaned_kept_and_shown_with_a_hash
-O4 -> test_a_crisis_note_gets_the_safety_reply
-O5 -> test_will_reads_the_notes_only_after_yes
-O6 -> test_every_typed_hash_is_one_note_as_the_mic
-O7 -> test_the_live_words_come_back_and_nothing_is_kept
-O8 -> test_a_note_sent_twice_is_kept_once
-O9 -> test_a_voice_note_is_fixed_in_the_notebook_and_the_thread
-O10 -> test_every_fifth_note_with_a_name_gets_the_privacy_line
-O11 -> test_a_strength_in_the_takes_opens_the_notebook
-O12 -> test_a_yes_on_the_dump_screen_asks_nothing
-O13 -> test_the_opening_state_reads_side_by_side_and_writes_a_new_zone_only","Will learning plan, step 1 (founder 2026-10-20, ""approved, start step 1""; words signed the same day)."
 tests/test_vv_baseline.py,Story,"As a speaker, I can record immediately and build a private voice reference from my speech.","O1  Older clients can record with an empty baseline or an unfinished legacy setup.
 O2  A sample contributes only measured vocal cues and usable spoken time.
 O3  Feedback compares the moment with existing speaker evidence when available.
