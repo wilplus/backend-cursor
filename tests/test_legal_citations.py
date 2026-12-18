@@ -53,11 +53,21 @@ _BOOKING_CITATION_DOCS = {
 _BOOKING_CITATION_REVISION = "43ff7b5e7c9314de2fd7502e9e433dd12a864dd4"
 
 
+# Docs the founder removed from `docs/` on 2026-12-18: the legal documents will
+# be redrafted, and nothing but them read these. The signed documents keep
+# citing them; each citation is read at the last `main` that held the file.
+_RETIRED_DOCS_REVISION = "ecc92fb6afe4a9a76e6792f6d489462a172a631c"
+_RETIRED_DOCS = frozenset({
+    "docs/AI-CONTENT-MARKING-PROPOSAL.md", "docs/LEARNING-DOORS.md",
+    "docs/MEASURE-exercise-human-delayed-v1.md", "docs/PHASE1-PROCESSING-RUNBOOK.md",
+    "docs/PRODUCT-LEGAL-FLOW-PLF-1.1.md", "docs/VENDOR_DPA_REGISTER.md",
+})
+
 # Code N792 removed (2026-12-11, the unused internals, second pass). The signed
 # documents keep citing it; each citation is read at the last `main` that held
 # the file, as the booking citations above are.
 _RETIRED_REVISION = "009bc9624bf141e1dfa7a2f1496c94b7f4908da2"
-_RETIRED = frozenset({
+_RETIRED = _RETIRED_DOCS | frozenset({
     "services/mlc2_confidence_blind.py", "services/session_concatenation.py",
     "services/snippet_extraction.py", "services/tutor_video_url.py",
     "services/golden_evaluation.py", "services/model_training.py",
@@ -71,8 +81,9 @@ _RETIRED = frozenset({
 
 @lru_cache(maxsize=None)
 def _retired_source(path: str) -> list[str] | None:
+    revision = _RETIRED_DOCS_REVISION if path in _RETIRED_DOCS else _RETIRED_REVISION
     result = subprocess.run(
-        ["git", "show", f"{_RETIRED_REVISION}:{path}"],
+        ["git", "show", f"{revision}:{path}"],
         cwd=REPO, capture_output=True, text=True,
     )
     if result.returncode == 0:
