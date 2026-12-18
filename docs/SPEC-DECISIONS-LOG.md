@@ -18912,3 +18912,35 @@ No migration in this entry; Stage 0 brings its two tables. No rules page yet.
 **N829 · The docs match the app as it is today** (founder, the Claude Code chat, 17 December 2026: make the docs readable in one sitting). Two pages replace the pile: `docs/BUSINESS.md` and `docs/DEV.md`. Every other doc moves to `docs/archive/` unchanged, except this log, the legal pack, signed texts, and files the code or a test reads. Nothing else is decided here.
 
 The rules: docs/BUSINESS.md, docs/DEV.md.
+
+**N830 · The tutor panel: top tabs as simple as Preply, the tutor sets the price, and students can book a call with their tutor** (founder, the Claude Code chat, 18 December 2026: "Probably also what we would need to have, and we need a very simple text-based design of it, is that the code [read as: the coach] sets the price. And like this price page we'd need to have, and then I don't know, but maybe they can also like have on top of the app an option to book a call with them directly. And that's the feature that's already in the app, in the users tab, but we would like to have it out. And basically like redesign this dev.willparlab.com [dev.willpowerlab.com]. We'd like to have it designed sort of like Preply, like really simple design. And compare what it is and what we're aiming for."; after seeing the sketch below: "Yes log it"). Adds to N827. Reverses N739 for one thing only: a student may book a call with their own tutor.
+
+1. **The panel's shape.** The left menu becomes tabs along the top: Home, Students, Calls, Prices, Settings. The founder also keeps Rings and Project deletions, which a tutor never sees (N827 step 2). Simple like Preply: one main button per page, few words, no charts. Preply's simplicity is the model, not its look or its brand.
+2. **Home:** this month's money (earned, how many students, the next payout), the next calls with Join, and the tutor's invite link with Copy.
+3. **Students:** the tutor's own students only (N827 step 2): name, when they joined, their last drill, paying or trial, and Open, which leads to one page per student.
+4. **Prices: the tutor sets the price.** Two prices: the app per month, and one call. The page shows what students see ("€29 a month · calls €25"), WillpowerLab's share (free for now, N824), the payments that came in and the tutor's invoices from WillpowerLab. Part of N827 step 5 (money). Today a price lives on one person's page in Users ("Tokens and prices", "Their price"); it moves here.
+5. **Calls: a new N827 step 7, after the student's way in (step 6).** The tutor turns booking on or off, sets weekly hours and the call's length, and sees upcoming and past calls with Join and Cancel; each call gets its own video link. At the top of the student's chat, next to the tutor's name, is "Book a call": pick a time, pay the tutor, see the time and the link. The booking page itself was removed (N812, N739). What is left is used where it fits: the booking tables, the confirmation (`/book/<slug>/done`, `GET /v2/booking/confirmation`), the booking settings route (`GET /v2/admin/booking`), the Stripe webhook's lesson payments and the WhatsApp reminder.
+6. **Settings:** the tutor's name, photo, address (`<name>.willpowerlab.com`, their own domain later, N827 steps 3 and 4) and payouts (Connect Stripe, N827 step 5).
+
+The sketch the founder approved, in text:
+
+```text
+HOME      Anna Kowalska        Home  Students  Calls  Prices  Settings
+          This month: €640 earned · 12 students · next payout 1 Jan
+          Next calls: Tue 14:00 Marek 30 min [Join] · Wed 09:30 Ola [Join]
+          Invite a student: anna.willpowerlab.com/c/x7k2 [Copy link]
+STUDENTS  Marek · joined 3 Dec · last drill yesterday · paying · [Open]
+CALLS     Students can book a call [On] · Your hours each week [Edit]
+          Length 30 min · a video link made for each call
+          Upcoming: Tue 14:00 Marek, paid €25 [Join] [Cancel]
+PRICES    The app, per month [€29] · One call, 30 min [€25] · [Save]
+          Students see: "€29 a month · calls €25" · WillpowerLab's share: free for now
+          Payments in · Your invoices from WillpowerLab [PDF]
+SETTINGS  Your name · Photo · Your address · Payouts [Connect Stripe]
+STUDENT   Top of the chat: Anna Kowalska [Book a call]
+          → Book a call with Anna · 30 min · €25 → pick a time → pay → "See you Tuesday at 14:00" + the link
+```
+
+Not decided here: the exact words on screen (the sketch's words are a draft, and each step shows its words to the founder before it ships, Never 4); WillpowerLab's share on calls; the currencies; which call lengths a tutor can offer; cancellation and refunds; calendar sync; which video service makes the link; when the left menu becomes top tabs (with the next panel pull request, or as its own small step).
+
+No migration in this entry. The rules: docs/BUSINESS.md.
