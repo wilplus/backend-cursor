@@ -35,15 +35,15 @@ RESOLVER_VERSION = "phase1-purge-resolver-v4"
 # these exact predecessor/successor contracts can share a frozen inventory.
 # The successor is the live registry, including the AI page tables, the
 # speaker's normal (N780), the cause picker's stored suggestion (N781)
-# and the tremble support (N782).
+# and the tremble support (N782), and a student belonging to one tutor (N827).
 _REAL_TAKE_REVIEW_CONTRACTS = {
     "account": (
         "81f8f9407f68e12dadc6aa491666f58a37f1f70fe02bc89c5403731f161e37e6",
-        "185a897412382bdffa43a40b090228a231bd047dca05c67d4dfb5ac634801909",
+        "39bcacfe260a8a8bcde0cf8243d780c5e50b9043e3602345458744b9d3703a97",
     ),
     "project": (
         "1880f99ec6fc023a6f491dea5f240094575bda03fd25dd1f493ba5db52a57f8e",
-        "6c4ff4dfe3ae9aa2e7f85f4877779180755cf502e4a71e84c788113a67cf7b4c",
+        "1c0fe38e86ce1ed5f5394666cb63d925e5c356df386ba6a9a0f4dd06a4728c93",
     ),
 }
 #: The hash that was current after the review table and before the AI page
@@ -70,6 +70,14 @@ _LADDER_SEALS = {
     "account": "e61d3b9c5f0dab8ea225a39a8e15b92aea4157972f6b1563ef4d35374bc4dbfc",
     "project": "9344fb2b4de078bc9d4bd1ccc99e7e800f033aee4d7d53c3803541d8770b76cb",
 }
+#: The hash that was current after the tremble support and before a student
+#: belonged to one tutor (N827). A purge already frozen on it can finish.
+_BEFORE_TUTOR_SEALS = {
+    "account": "185a897412382bdffa43a40b090228a231bd047dca05c67d4dfb5ac634801909",
+    "project": "6c4ff4dfe3ae9aa2e7f85f4877779180755cf502e4a71e84c788113a67cf7b4c",
+}
+# Only tutors changes the catalog: tutor_students is keyed by student_id.
+_TUTOR_RELATIONS = ("tutors",)
 _LABELS_RELATION = "ai_page_labels"
 _MOMENTS_RELATION = "ai_page_moments"
 _CAUSE_RELATION = "ai_page_cause_picks"
@@ -103,6 +111,10 @@ def legacy_additions(scope: str, frozen_hash: str, current_hash: str) -> tuple[s
         _LADDER_SEALS.get(scope), current_hash,
     ):
         return _LADDER_RELATIONS
+    if frozen_hash and (frozen_hash, current_hash) == (
+        _BEFORE_TUTOR_SEALS.get(scope), current_hash,
+    ):
+        return _TUTOR_RELATIONS
     return None
 
 #: The target kinds `freeze_phase1_purge_inventory_v4` accepts; it files any

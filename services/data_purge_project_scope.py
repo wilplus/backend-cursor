@@ -191,6 +191,8 @@ ACCOUNT_LEVEL: frozenset[str] = frozenset({
     "chat_widget_threads", "chat_widget_guests",
     # A person's join link (N308): the account's, never a project's.
     "chat_links",
+    # A tutor and their students (N827): the account's, never a project's.
+    "tutors", "tutor_students",
     # A person's profile (N366): the account's, never a project's.
     "people_profiles",
     # Taught replies from the chat builder's visitor try: the host's, never

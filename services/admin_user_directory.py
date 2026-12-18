@@ -15,7 +15,7 @@ which the Auth admin API returns, so neither is ever listed.
 from __future__ import annotations
 
 import logging
-from typing import Any
+from typing import Any, Optional
 
 from services.db import db
 from services.parallel import run_in_parallel
@@ -111,7 +111,8 @@ def _public_user(user: dict, admin_emails: set[str]) -> dict[str, Any]:
     }
 
 
-def list_users(*, limit: int = 50, offset: int = 0, search: str = "") -> dict:
+def list_users(*, limit: int = 50, offset: int = 0, search: str = "",
+               only_ids: Optional[set[str]] = None) -> dict:
     """Return one stable page of the list, scanning Auth only when a search
     is asked for."""
     clean_limit = max(1, min(int(limit), MAX_PAGE_SIZE))
@@ -128,7 +129,12 @@ def list_users(*, limit: int = 50, offset: int = 0, search: str = "") -> dict:
     def in_view(user: dict) -> bool:
         if _is_deleted(user):
             return False
-        return str(user.get("user_id") or "") not in left_out
+        user_id = str(user.get("user_id") or "")
+        if user_id in left_out:
+            return False
+        if only_ids is not None and user_id not in only_ids:
+            return False
+        return True
 
     if clean_search:
         matches: list[dict] = []
