@@ -241,12 +241,14 @@ def _is_later_spoken_take(user_id: Optional[str], arc_id: Optional[str],
     )
 
 
-def _announce_later_take_review(deg: Any, *, session_id: str, user_id: str,
-                                arc_id: str, take_index: Optional[int]) -> None:
+def _announce_later_take_review(deg: Any, *, session_id: str,
+                                user_id: Optional[str], arc_id: Optional[str],
+                                take_index: Optional[int]) -> None:
     from services.take_review import finalize_later_take_review
+    assert user_id and arc_id and isinstance(take_index, int)
     review = finalize_later_take_review(
         db, arc_id=str(arc_id), owner_user_id=str(user_id),
-        take_session_id=str(session_id), take_index=int(take_index or 0),
+        take_session_id=str(session_id), take_index=take_index,
     )
 
     def _review_version_card() -> None:
