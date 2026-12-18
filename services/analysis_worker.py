@@ -132,6 +132,137 @@ def _document_actor(session_id: str, user_id: Optional[str]) -> str:
     return str(session.get("owner_principal_id") or "")
 
 
+def _spoken_ideal_text(tl: "_Timeline", progress: ProgressFn, deg: Any,
+                       later: list, *, session_id: str, user_id: Optional[str],
+                       arc_id: str, take_index: Optional[int]) -> Any:
+    """Ideal Text for a spoken Take, in the speaker's wait.
+
+    Take 1 always creates the document. A later Take does only when a
+    database read proves the Project still has none. Returns the verbal-read
+    handle started beside that work, or None.
+    """
+    from services.ideal_text_confirmation import take_creates_ideal_text
+
+    initial_take = take_creates_ideal_text(db, arc_id, take_index)
+    if initial_take and take_index != 1:
+        logger.warning(
+            "lab: project has no Ideal Text at take %s — this take "
+            "creates it arc=%s sid=%s", take_index, arc_id, session_id,
+        )
+    confirmed_row = None
+    verbal = None
+    try:
+        from services.ideal_text_confirmation import (
+            build_initial_ideal_text_from_stored_artifacts,
+        )
+        tl.mark("feedback_moments")
+        verbal = _verbal_read_starts(session_id, arc_id, user_id)
+        _emit(progress, "speaking_anchors", 90, "Preparing your speaking anchors…")
+        tl.mark("speaking_anchors")
+        if initial_take:
+            confirmed_row = build_initial_ideal_text_from_stored_artifacts(
+                db, arc_id, source_session_id=session_id, degradation=deg,
+                on_late_confirmation=_late_ideal_text(
+                    session_id, user_id, arc_id),
+            )
+        if confirmed_row is not None and user_id:
+            _announce_new_ideal_text(
+                deg, later, user_id=user_id, arc_id=arc_id,
+                version=confirmed_row.get("version") or 1,
+            )
+    except IdealTextUnconfirmedError:
+        raise
+    except Exception as error:
+        if initial_take and confirmed_row is None:
+            raise IdealTextUnconfirmedError(str(arc_id)) from error
+        deg.record("post_take_feedback", error)
+    return verbal
+
+
+def _late_ideal_text(session_id: str, user_id: Optional[str], arc_id: str):
+    """The document landed after the 120-second wait gave up."""
+    def _clear(row: dict) -> None:
+        from services.ideal_text_confirmation import resolve_ideal_text_unconfirmed
+        if not resolve_ideal_text_unconfirmed(
+            db, session_id=session_id, user_id=user_id, arc_id=arc_id,
+        ):
+            return
+        if not user_id:
+            return
+        from services.arc_notifications import fire_ideal_version_ready
+        fire_ideal_version_ready(db, user_id, arc_id, row.get("version") or 1)
+    return _clear
+
+
+def _announce_new_ideal_text(deg: Any, later: list, *, user_id: str,
+                             arc_id: str, version: Any) -> None:
+    from services.arc_notifications import fire_ideal_version_ready
+
+    def _spoken_take_count() -> int:
+        from services.slide_selection import spoken_arc_sessions
+        return len(spoken_arc_sessions(db.takes.get_arc_sessions(arc_id)))
+
+    spoken = deg.run("spoken_take_count", _spoken_take_count, None)
+    fire_ideal_version_ready(
+        db, user_id, arc_id, version, spoken_take_count=spoken)
+
+    def _user_edit_signal() -> None:
+        edit = db.get_user_ideal_edit(arc_id, user_id)
+        if edit and isinstance(edit.get("version"), int) and edit["version"] < version:
+            logger.info(
+                "ideal_text: user-edit superseded "
+                "arc=%s edited_v=%s new_v=%s chars=%d "
+                "(preference signal; assembler "
+                "selection-influence is a follow-up)",
+                arc_id, edit["version"], version, len(edit.get("text") or ""),
+            )
+    later.append(("user_edit_signal", _user_edit_signal))
+
+
+def _fold_acoustics(deg: Any, arc_id: str, user_id: str, session_id: str) -> None:
+    """Fold this Take into the per-part average, then offer a swap."""
+    def _part_acoustics() -> None:
+        from services.part_acoustics import fold_session
+        fold_session(arc_id, user_id, session_id)
+    deg.run("part_acoustics", _part_acoustics)
+
+    def _swap_offer() -> None:
+        from services.swap_detector import offer_for_take
+        offer_for_take(arc_id, user_id, session_id)
+    deg.run("swap_offer", _swap_offer)
+
+
+def _is_later_spoken_take(user_id: Optional[str], arc_id: Optional[str],
+                          recording_kind: str, take_index: Optional[int]) -> bool:
+    return bool(
+        user_id and arc_id and recording_kind == "spoken"
+        and isinstance(take_index, int) and not isinstance(take_index, bool)
+        and take_index > 1
+    )
+
+
+def _announce_later_take_review(deg: Any, *, session_id: str,
+                                user_id: Optional[str], arc_id: Optional[str],
+                                take_index: Optional[int]) -> None:
+    from services.take_review import finalize_later_take_review
+    assert user_id and arc_id and isinstance(take_index, int)
+    review = finalize_later_take_review(
+        db, arc_id=str(arc_id), owner_user_id=str(user_id),
+        take_session_id=str(session_id), take_index=take_index,
+    )
+
+    def _review_version_card() -> None:
+        from services.arc_notifications import fire_ideal_version_ready
+        announced = fire_ideal_version_ready(db, user_id, arc_id, review["version"])
+        if announced:
+            return
+        logger.error(
+            "lab: review version card was not persisted sid=%s arc=%s version=%s",
+            session_id, arc_id, review["version"])
+        deg.note("review_version_card", "card_not_persisted")
+    deg.run("review_version_card", _review_version_card)
+
+
 def _run_full_analysis_impl(
     *,
     session_id: str,
@@ -305,132 +436,11 @@ def _run_full_analysis_impl(
         # as a take. "Only a spoken take is a real take" is now enforced
         # here, not just in the counters.
         if arc_id and recording_kind == "spoken":
-            # WHICH TAKE CREATES THE DOCUMENT (founder decision 2026-09-22,
-            # Option A). Take 1 always does. A later Take does only when a
-            # database read proves the Project still has none — which is the
-            # L1 guard itself, since a Take that creates nothing over nothing
-            # cannot overwrite words that do not exist. `take_creates_
-            # ideal_text` carries the full argument.
-            from services.ideal_text_confirmation import (
-                take_creates_ideal_text,
+            _verbal = _spoken_ideal_text(
+                tl, progress, _deg, _later,
+                session_id=session_id, user_id=user_id, arc_id=arc_id,
+                take_index=take_index,
             )
-            _initial_take = take_creates_ideal_text(db, arc_id, take_index)
-            if _initial_take and take_index != 1:
-                logger.warning(
-                    "lab: project has no Ideal Text at take %s — this take "
-                    "creates it arc=%s sid=%s", take_index, arc_id, session_id,
-                )
-            _confirmed_row = None
-            try:
-                from services.ideal_text_confirmation import (
-                    build_initial_ideal_text_from_stored_artifacts,
-                )
-                # Star suggestions (2026-07-18): generate BEFORE the
-                # assembly so the fresh text's anchors include the
-                # suggestion-flagged picks. Best-effort.
-                tl.mark("feedback_moments")
-                # THE VERBAL READ (founder 2026-11-02, N326): for a speaker
-                # the walk's ring row reaches, one read of the Take against
-                # its set-up and their own notes, beside the moments, the
-                # Ideal Text and the KPI fold, inside this run's
-                # authorization; waited for at most 5 s after the ready
-                # flip, before the walk's bake (N350 item 2,
-                # `_verbal_read_lands`). Nothing for anyone else.
-                # Feedback-moment suggestions are not run (N714).
-                _verbal = _verbal_read_starts(session_id, arc_id, user_id)
-                _emit(progress, "speaking_anchors", 90,
-                      "Preparing your speaking anchors…")
-                tl.mark("speaking_anchors")
-                if _initial_take:
-                    def _late_ideal_text(_row: dict) -> None:
-                        """The document landed after the deadline gave up.
-
-                        The 120 seconds bounds this thread's wait, not the
-                        generation, so a document can be persisted moments
-                        after the terminal state was written. It is then
-                        simply not true that we could not create it, and the
-                        card saying so has to go (founder 2026-09-24).
-                        """
-                        from services.ideal_text_confirmation import (
-                            resolve_ideal_text_unconfirmed,
-                        )
-                        if not resolve_ideal_text_unconfirmed(
-                            db,
-                            session_id=session_id,
-                            user_id=user_id,
-                            arc_id=arc_id,
-                        ):
-                            return
-                        if not user_id:
-                            return
-                        from services.arc_notifications import (
-                            fire_ideal_version_ready,
-                        )
-                        fire_ideal_version_ready(
-                            db, user_id, arc_id, _row.get("version") or 1)
-
-                    # The helper assembles solely from the transcript/snippet
-                    # artifacts already persisted above, then polls the source
-                    # row for at most 120 seconds. Its typed timeout escapes
-                    # this block and becomes the dedicated terminal state --
-                    # unless the document lands late, which the callback above
-                    # turns back into the success it actually is.
-                    _confirmed_row = \
-                        build_initial_ideal_text_from_stored_artifacts(
-                            db,
-                            arc_id,
-                            source_session_id=session_id,
-                            degradation=_deg,
-                            on_late_confirmation=_late_ideal_text,
-                        )
-                if _confirmed_row is not None and user_id:
-                    from services.arc_notifications import (
-                        fire_ideal_version_ready,
-                    )
-                    _new_v = _confirmed_row.get("version") or 1
-                    # Spoken take count → the takes-1-and-2 nudge
-                    # line (bug token 3c; soft nudge, never a gate).
-                    def _spoken_take_count() -> int:
-                        from services.slide_selection import (
-                            spoken_arc_sessions,
-                        )
-                        return len(spoken_arc_sessions(
-                            db.takes.get_arc_sessions(arc_id)))
-                    _n_spoken = _deg.run("spoken_take_count",
-                                         _spoken_take_count, None)
-                    fire_ideal_version_ready(
-                        db, user_id, arc_id, _new_v,
-                        spoken_take_count=_n_spoken)
-                    # BE-4: a student edit of a PRIOR version is the
-                    # strongest phrasing-preference signal the corpus
-                    # gets. The assembler has no per-user selection
-                    # channel yet, so capture it as structured
-                    # metadata (selection-influence = named follow-up).
-                    # A log line and nothing else, so its read runs after
-                    # the ready flip (``_after_ready``), not in the wait.
-                    def _user_edit_signal() -> None:
-                        _pe = db.get_user_ideal_edit(arc_id, user_id)
-                        if _pe and isinstance(_pe.get("version"), int) \
-                                and _pe["version"] < _new_v:
-                            logger.info(
-                                "ideal_text: user-edit superseded "
-                                "arc=%s edited_v=%s new_v=%s chars=%d "
-                                "(preference signal; assembler "
-                                "selection-influence is a follow-up)",
-                                arc_id, _pe["version"], _new_v,
-                                len(_pe.get("text") or ""))
-                    _later.append(("user_edit_signal", _user_edit_signal))
-            except IdealTextUnconfirmedError:
-                # This is the Take 1 success boundary, not optional telemetry.
-                # Queue/daemon/sync dispatchers translate it into the exact
-                # durable terminal state and card; never retry transcription.
-                raise
-            except Exception as _ea_err:
-                if _initial_take and _confirmed_row is None:
-                    # Confirmation is the gate: any unexpected builder/read
-                    # fault is also forbidden from falling through to ready.
-                    raise IdealTextUnconfirmedError(str(arc_id)) from _ea_err
-                _deg.record("post_take_feedback", _ea_err)
 
         # THE ACOUSTIC KPI (founder 2026-08-12) — fold this take into the
         # per-part moving average and advance the single-point-focus ratchet.
@@ -449,55 +459,18 @@ def _run_full_analysis_impl(
         # report `kpi` as 0ms forever.
         tl.mark("kpi")
         if arc_id and user_id and recording_kind == "spoken":
-            def _part_acoustics() -> None:
-                from services.part_acoustics import fold_session
-                fold_session(arc_id, user_id, session_id)
-            _deg.run("part_acoustics", _part_acoustics)
-            # THE ACOUSTIC SWAP OFFER (founder 2026-08-13, stage 4). A locked
-            # paragraph is invisible to the ranker, so a later take that
-            # finally lands it has no way in — this is the one path that asks.
-            #
-            # AFTER the fold, and the order is load-bearing twice over: the
-            # fold is what makes the document's per-part acoustics current,
-            # and it runs on the assembly this take just contributed to. A
-            # swap offered before it would compare against the previous take's
-            # numbers.
-            #
-            # Its own try/except rather than sharing the fold's: a swap that
-            # cannot be offered must not look like a KPI that could not be
-            # written, and neither may cost the take (LIVE LOOP).
-            def _swap_offer() -> None:
-                from services.swap_detector import offer_for_take
-                offer_for_take(arc_id, user_id, session_id)
-            _deg.run("swap_offer", _swap_offer)
+            _fold_acoustics(_deg, arc_id, user_id, session_id)
     # LATER-TAKE TERMINAL BOUNDARY — deliberately after every analysis/KPI/
     # swap stage. Reaching here does NOT by itself mean success: Take 2+ must
     # atomically establish its exact review version and historical snapshot.
     # The operation preserves the canonical/user-edited words; it changes the
     # review identity only. A fresh database read inside the service proves the
     # state before the normal 2.0/3.0 card is emitted.
-    if (user_id and arc_id and recording_kind == "spoken"
-            and isinstance(take_index, int) and not isinstance(take_index, bool)
-            and take_index > 1):
-        from services.take_review import finalize_later_take_review
-        _review = finalize_later_take_review(
-            db,
-            arc_id=str(arc_id),
-            owner_user_id=str(user_id),
-            take_session_id=str(session_id),
+    if _is_later_spoken_take(user_id, arc_id, recording_kind, take_index):
+        _announce_later_take_review(
+            _deg, session_id=session_id, user_id=user_id, arc_id=arc_id,
             take_index=take_index,
         )
-        def _review_version_card() -> None:
-            from services.arc_notifications import fire_ideal_version_ready
-            _announced = fire_ideal_version_ready(
-                db, user_id, arc_id, _review["version"])
-            if not _announced:
-                logger.error(
-                    "lab: review version card was not persisted sid=%s "
-                    "arc=%s version=%s",
-                    session_id, arc_id, _review["version"])
-                _deg.note("review_version_card", "card_not_persisted")
-        _deg.run("review_version_card", _review_version_card)
 
     # THE SPEAKER-FACING TERMINAL STATE (founder 2026-10-14, the wait).
     # Everything a read depends on is persisted above this line: the
@@ -536,8 +509,7 @@ def _run_full_analysis_impl(
     #
     # One unbranched call that cannot raise, every condition inside it
     # (spoken take, the flag, a real document, the broker for the queue):
-    # whether a bake is worth making is the bake's own question, and this
-    # function is grandfathered against the complexity ratchet.
+    # whether a bake is worth making is the bake's own question.
     # The walk's marks and the say-it-stronger cards are not made (N715).
     # The Ideal Text is already stored above, and the take is already ready.
     # Training copies (SPEC-training-corpus P3). Same shape as the bake: one

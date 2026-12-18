@@ -25,7 +25,6 @@
   "scripts/train_tremble.py:dataset": 18,
   "services/ai_page.py:_finish_review": 11,
   "services/ai_voice_validator.py:validate": 11,
-  "services/analysis_worker.py:_run_full_analysis_impl": 26,
   "services/audio_metrics.py:segment_into_snippets": 16,
   "services/audio_ref_resolver.py:resolve_playable_ref": 11,
   "services/ceo.py:_architecture_rows": 12,
