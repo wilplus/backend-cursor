@@ -20,6 +20,7 @@ The demo does not charge. Token prices are off unless `TOKEN_PRICING_ENABLED` is
 - N828. A small policy, trained outside the app, chooses an intervention. Not built.
 - N830 and N831. The tutor panel: one action per screen, phone first. The first time, four screens: name, price, Stripe, invite link. Then three tabs: Students, Money and You (N831 changes N830's top tabs). The tutor sets one price, the app per month (part of N827 step 5). Calls wait (N831). Not built.
 - N812 and N813. Remove the speaker app and leave the admin and the chat. Not built. N826 keeps the demo and `/example-drill`.
+- N832. The MVP is login, the chat frame, a recording and a trembling number. The chat answers once: the student can record and get a trembling result. The model stays wired and off. New chat and the microphone stay. Practise goes. The coach has login and the N831 panel. No mail. Privacy and terms stay. The detector is wired later. Not built.
 
 ## Hidden
 
