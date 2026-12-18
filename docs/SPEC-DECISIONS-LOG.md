@@ -18944,3 +18944,43 @@ STUDENT   Top of the chat: Anna Kowalska [Book a call]
 Not decided here: the exact words on screen (the sketch's words are a draft, and each step shows its words to the founder before it ships, Never 4); WillpowerLab's share on calls; the currencies; which call lengths a tutor can offer; cancellation and refunds; calendar sync; which video service makes the link; when the left menu becomes top tabs (with the next panel pull request, or as its own small step).
 
 No migration in this entry. The rules: docs/BUSINESS.md.
+
+**N831 · The tutor panel, one action per screen: four screens the first time, then three tabs (Students, Money, You); calls wait** (founder, the Claude Code chat, 18 December 2026, on the clickable mock of N830: "delete the video", "for now deldet ethe bookings [read as: for now delete the bookings], that is not necessary here"; then "Now, as the best UX and UI designer in the world, please redesign it. Keep it really simple, please. Incredibly simple and intuitive. Incredibly intuitive. No, not necessarily small fonts. Everything should be like an action per screen. Like really an MVP of it. Like a really pure, clean, simple, minimalistic MVP. So you simply know what to do. Just click and go."; after seeing the redesign: "Add to N830 prompt"). Changes N830's shape. Where N830 says otherwise, this entry is the later word.
+
+1. **One action per screen.** Each screen asks one thing and has one big button at the bottom. Big type: titles 34 px, body 18 to 19 px, buttons 60 px tall and the full width. Black on white; the one colour is orange, for a student who has gone quiet. Phone first; on a computer the same column sits in the middle of the page. The left menu goes.
+2. **The first time: four screens.** Your name, then Next. Your price, euros a month ("Students start with a free trial."), then Next. Get paid: Connect Stripe, or Later. Invite your first student: the link, Copy link, then Done. A thin bar at the top shows which of the four the tutor is on.
+3. **Then three tabs at the bottom: Students, Money, You.** They replace N830's top tabs (Home, Students, Calls, Prices, Settings).
+   - **Students** is the home screen: one row per student, with their initial, their name and one line on their last drill. A student who has gone quiet comes first, with an orange dot ("No drill for 5 days"). The button: Invite a student, which copies the link. A row opens the student's page: their plan (free trial, or the price a month) and when they joined, their last drills, and one button, Message and their name, which opens the chat with them.
+   - **Money:** what came in this month in big type, the next payout, the price and the payments. The button: Change price, which opens one screen with the price and Save.
+   - **You:** photo, name, address (`<name>.willpowerlab.com`, N827 steps 3 and 4), the price and payouts. The button: Edit your profile, which opens one screen with the photo, the name and Save.
+4. **What stops from N830.** Calls wait: no Calls tab, no "Book a call" in the student's chat, no price for a call. The tutor sets one price, the app per month. N830 item 5, its new N827 step 7 and its reversal of N739 wait until the founder says so again. The first version also leaves out the tutor's invoices from WillpowerLab and the search on Students.
+5. **What stays from N830.** The tutor sets the price (N827 step 5). WillpowerLab's share is free for now (N824). N830 also said the price on one person's page in Users moves here; that was wrong. "Their price" there is a promotion for one person (a plan, a price, an end date, `/api/v2/admin/people/<id>/promotion`), not a tutor's monthly price, and it stays in Users. The tutor's monthly price has no backend yet (N827 step 5). The founder keeps Rings and Project deletions, which a tutor never sees (N827 step 2).
+6. **The student's chat** (N827 step 6) shows the tutor's name and photo at the top, the drills and the student's replies. No coach video yet (N827: videos wait).
+
+The sketch the founder approved, in text:
+
+```text
+FIRST TIME (one screen each, the button at the bottom)
+  1  What's your name?            [Anna Kowalska]                      [Next]
+  2  Your price                   [€ 29  a month]  Students start with a free trial.   [Next]
+  3  Get paid                     Stripe sends the money to your bank on the 1st of each month.
+                                                                       [Connect Stripe]  Later
+  4  Invite your first student    anna.willpowerlab.com/c/x7k2         [Copy link] → [Done]
+STUDENTS (home)   ● Kuba  No drill for 5 days  >   Ewa  New · drilled today  >   Zosia  Drilled today  >
+                                                                       [Invite a student]
+  A STUDENT       Kuba · Free trial · joined 8 Dec · No drill for 5 days
+                  Last drills: Feedforward 13 Dec · Voice feedback 10 Dec   [Message Kuba]
+  THE CHAT        < Kuba · the drill sent · "Done. It felt easier the second time." · Write a message
+MONEY             €116 earned this month · Next payout 1 Jan · Your price €29 a month
+                  Payments: Ola 9 Dec €29 · Marek 3 Dec €29 · ...      [Change price]
+YOU               AK · Anna Kowalska · anna.willpowerlab.com
+                  Your price €29 a month · Payouts Stripe connected    [Edit your profile]
+TABS              Students   Money   You
+WHAT A STUDENT SEES   Anna Kowalska at the top · Drill: Feedforward [Listen] · their reply · Write a message
+```
+
+The mock's screens are in `docs/design/tutor-panel-2026-12-18/`, one file a screen (`Setup1` to `Setup4`, `Main` for Students, `Person`, `Chat`, `Money`, `You`, and `Student` for what a student sees). They are the source of a claude.ai canvas and run only there: read them for the sizes, the colours and the words.
+
+Not decided here: the exact words on screen (the sketch's words are a draft, and each step shows its words to the founder before it ships, Never 4); how long the free trial lasts; the currencies; whether Message opens the chat inside the panel or in the app (the coach's chat is on willpowerlab.com today, not on dev.willpowerlab.com); when a student counts as gone quiet (five days is the mock's example).
+
+No migration in this entry. The rules: docs/BUSINESS.md.

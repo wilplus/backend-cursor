@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Money</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+input{font:inherit}
+button:disabled{opacity:.35;cursor:not-allowed}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #c24700;outline-offset:2px}
+input:focus{border-color:#121212 !important}
+label:focus-within{border-color:#121212 !important}
+input::placeholder{color:#737373}
+input[type=number]{-moz-appearance:textfield}
+input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; display: flex; flex-direction: column; background: #ffffff; color: #121212; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 18px; line-height: 1.45">
+<sc-if value="{{isView}}" hint-placeholder-val="{{true}}">
+<div style="flex: 1; min-height: 0; display: flex; flex-direction: column">
+<header style="flex: none; padding: 28px 24px 8px"><h1 style="margin: 0; font-size: 34px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15">Money</h1></header>
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 16px 24px 24px; padding-top: 8px">
+<div style="font-size: 64px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; font-variant-numeric: tabular-nums">€116</div>
+<p style="margin: 4px 0 0; font-size: 19px; color: #6b6b6b">earned this month</p>
+<div style="margin-top: 24px; border-top: 1px solid #efefef">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; border-bottom: 1px solid #efefef; font-size: 18px"><span>Next payout</span><span style="font-weight: 600">1 Jan</span></div>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; border-bottom: 1px solid #efefef; font-size: 18px"><span>Your price</span><span style="font-weight: 600">{{priceText}}</span></div>
+</div>
+<h2 style="margin: 32px 0 4px; font-size: 16px; font-weight: 600; color: #6b6b6b">Payments</h2>
+<sc-for list="{{payments}}" as="x" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; border-bottom: 1px solid #efefef; font-size: 18px"><span>{{x.name}} <span style="color: #6b6b6b">· {{x.date}}</span></span><span style="font-weight: 600; font-variant-numeric: tabular-nums">{{x.amount}}</span></div>
+</sc-for>
+</div>
+<div style="flex: none; padding: 12px 24px 32px; display: flex; flex-direction: column; gap: 4px; padding-bottom: 16px"><button type="button" onClick="{{edit}}" style="display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 100%; min-height: 60px; padding: 0 20px; border: 0; border-radius: 16px; background: #121212; color: #ffffff; font-size: 19px; font-weight: 600; text-decoration: none">Change price</button></div>
+<nav aria-label="Panel" style="flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid #ececec; padding: 6px 8px 22px">
+<a href="Main.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 56px; color: #6b6b6b; text-decoration: none; font-size: 14px; font-weight: 600"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg><span>Students</span></a>
+<a href="Money.dc.html" aria-current="page" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 56px; color: #121212; text-decoration: none; font-size: 14px; font-weight: 600"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"></path><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"></path></svg><span>Money</span></a>
+<a href="You.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 56px; color: #6b6b6b; text-decoration: none; font-size: 14px; font-weight: 600"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><circle cx="12" cy="8" r="5"></circle><path d="M20 21a8 8 0 0 0-16 0"></path></svg><span>You</span></a>
+</nav>
+</div>
+</sc-if>
+<sc-if value="{{isEdit}}" hint-placeholder-val="{{false}}">
+<div style="flex: 1; min-height: 0; display: flex; flex-direction: column">
+<div style="flex: none; height: 64px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 0 16px"><button type="button" onClick="{{cancel}}" style="display: inline-flex; align-items: center; gap: 2px; min-height: 44px; min-width: 44px; padding: 0 8px 0 0; border: 0; background: none; color: #121212; font-size: 18px; font-weight: 500; text-decoration: none"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="m15 18-6-6 6-6"></path></svg><span>Money</span></button></div>
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 16px 24px 24px">
+<h1 style="margin: 0; font-size: 34px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15">Your price</h1>
+<p style="margin: 12px 0 0; font-size: 19px; color: #6b6b6b">What a student pays you each month.</p>
+<label style="margin-top: 32px; display: flex; align-items: center; gap: 2px; min-height: 96px; box-sizing: border-box; padding: 0 20px; border: 2px solid #e2e2e2; border-radius: 16px; font-size: 44px; font-weight: 700">€<input aria-label="Price per month" type="number" min="1" inputmode="numeric" value="{{price}}" onChange="{{setPrice}}" style="flex: 1; min-width: 0; border: 0; padding: 0; background: none; color: #121212; font-size: 44px; font-weight: 700; outline: none"><span style="font-size: 19px; font-weight: 500; color: #6b6b6b">a month</span></label>
+</div>
+<div style="flex: none; padding: 12px 24px 32px; display: flex; flex-direction: column; gap: 4px"><button type="button" onClick="{{save}}" disabled="{{saveOff}}" style="display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 100%; min-height: 60px; padding: 0 20px; border: 0; border-radius: 16px; background: #121212; color: #ffffff; font-size: 19px; font-weight: 600; text-decoration: none">Save</button></div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { editing: false, price: '29', saved: '29' };
+  }
+
+  renderVals() {
+    const s = this.state;
+    const ok = Number(s.price) > 0;
+    return {
+      isView: !s.editing, isEdit: s.editing,
+      priceText: '€' + s.saved + ' a month',
+      payments: [
+        { name: 'Ola', date: '9 Dec', amount: '€29' },
+        { name: 'Marek', date: '3 Dec', amount: '€29' },
+        { name: 'Zosia', date: '1 Dec', amount: '€29' },
+        { name: 'Tomek', date: '1 Dec', amount: '€29' }
+      ],
+      edit: () => this.setState({ editing: true, price: s.saved }),
+      cancel: () => this.setState({ editing: false }),
+      price: s.price, setPrice: (e) => this.setState({ price: e.target.value }),
+      saveOff: !ok, save: () => { if (ok) this.setState({ editing: false, saved: s.price }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

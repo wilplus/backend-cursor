@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Students</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+input{font:inherit}
+button:disabled{opacity:.35;cursor:not-allowed}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #c24700;outline-offset:2px}
+input:focus{border-color:#121212 !important}
+label:focus-within{border-color:#121212 !important}
+input::placeholder{color:#737373}
+input[type=number]{-moz-appearance:textfield}
+input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; display: flex; flex-direction: column; background: #ffffff; color: #121212; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 18px; line-height: 1.45">
+<sc-if value="{{isList}}" hint-placeholder-val="{{true}}">
+<div style="flex: 1; min-height: 0; display: flex; flex-direction: column">
+<header style="flex: none; padding: 28px 24px 8px"><h1 style="margin: 0; font-size: 34px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15">Students</h1></header>
+<div style="flex: 1; min-height: 0; overflow-y: auto">
+<sc-for list="{{people}}" as="p" hint-placeholder-count="6">
+<button type="button" onClick="{{p.open}}" style="display: flex; align-items: center; gap: 14px; width: 100%; min-height: 80px; padding: 12px 24px; border: 0; border-bottom: 1px solid #efefef; background: none; color: #121212; text-align: left">
+<span aria-hidden="true" style="width: 48px; height: 48px; flex: none; border-radius: 50%; background: #f1f1f1; color: #121212; display: flex; align-items: center; justify-content: center; font-size: 19px; font-weight: 600">{{p.initial}}</span>
+<span style="flex: 1; min-width: 0"><span style="display: block; font-size: 19px; font-weight: 600">{{p.name}}</span><span style="display: flex; align-items: center; gap: 8px; font-size: 16px; color: {{p.statusInk}}"><sc-if value="{{p.needs}}" hint-placeholder-val="{{false}}"><span aria-hidden="true" style="width: 8px; height: 8px; flex: none; border-radius: 50%; background: #c24700"></span></sc-if>{{p.status}}</span></span>
+<span style="color: #9a9a9a; display: flex"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="m9 18 6-6-6-6"></path></svg></span>
+</button>
+</sc-for>
+</div>
+<div style="flex: none; padding: 12px 24px 32px; display: flex; flex-direction: column; gap: 4px; padding-bottom: 16px"><button type="button" onClick="{{copy}}" style="display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 100%; min-height: 60px; padding: 0 20px; border: 0; border-radius: 16px; background: #121212; color: #ffffff; font-size: 19px; font-weight: 600; text-decoration: none">{{copyLabel}}</button></div>
+<nav aria-label="Panel" style="flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid #ececec; padding: 6px 8px 22px">
+<a href="Main.dc.html" aria-current="page" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 56px; color: #121212; text-decoration: none; font-size: 14px; font-weight: 600"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg><span>Students</span></a>
+<a href="Money.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 56px; color: #6b6b6b; text-decoration: none; font-size: 14px; font-weight: 600"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"></path><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"></path></svg><span>Money</span></a>
+<a href="You.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 56px; color: #6b6b6b; text-decoration: none; font-size: 14px; font-weight: 600"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><circle cx="12" cy="8" r="5"></circle><path d="M20 21a8 8 0 0 0-16 0"></path></svg><span>You</span></a>
+</nav>
+</div>
+</sc-if>
+<sc-if value="{{isPerson}}" hint-placeholder-val="{{false}}">
+<div style="flex: 1; min-height: 0; display: flex; flex-direction: column">
+<div style="flex: none; height: 64px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 0 16px"><button type="button" onClick="{{back}}" style="display: inline-flex; align-items: center; gap: 2px; min-height: 44px; min-width: 44px; padding: 0 8px 0 0; border: 0; background: none; color: #121212; font-size: 18px; font-weight: 500; text-decoration: none"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="m15 18-6-6 6-6"></path></svg><span>Students</span></button></div>
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 16px 24px 24px">
+<span aria-hidden="true" style="width: 80px; height: 80px; flex: none; border-radius: 50%; background: #f1f1f1; color: #121212; display: flex; align-items: center; justify-content: center; font-size: 32px; font-weight: 600">{{p.initial}}</span>
+<h1 style="margin: 0; font-size: 34px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; margin-top: 16px">{{p.name}}</h1>
+<p style="margin: 8px 0 0; font-size: 18px; color: #6b6b6b">{{p.plan}}</p>
+<p style="margin: 4px 0 0; font-size: 18px; font-weight: 600; color: {{p.personInk}}">{{p.status}}</p>
+<h2 style="margin: 32px 0 4px; font-size: 16px; font-weight: 600; color: #6b6b6b">Last drills</h2>
+<sc-for list="{{p.drills}}" as="d" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; border-bottom: 1px solid #efefef; font-size: 18px"><span>{{d.what}}</span><span style="color: #6b6b6b">{{d.when}}</span></div>
+</sc-for>
+</div>
+<div style="flex: none; padding: 12px 24px 32px; display: flex; flex-direction: column; gap: 4px"><button type="button" onClick="{{message}}" style="display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 100%; min-height: 60px; padding: 0 20px; border: 0; border-radius: 16px; background: #121212; color: #ffffff; font-size: 19px; font-weight: 600; text-decoration: none">{{p.messageLabel}}</button></div>
+</div>
+</sc-if>
+<sc-if value="{{isChat}}" hint-placeholder-val="{{false}}">
+<div style="flex: 1; min-height: 0; display: flex; flex-direction: column">
+<div style="flex: none; height: 64px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 0 16px; border-bottom: 1px solid #ececec"><button type="button" onClick="{{backToPerson}}" aria-label="Back" style="display: inline-flex; align-items: center; gap: 2px; min-height: 44px; min-width: 44px; padding: 0 8px 0 0; border: 0; background: none; color: #121212; font-size: 18px; font-weight: 500; text-decoration: none"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="m15 18-6-6 6-6"></path></svg></button><span aria-hidden="true" style="width: 36px; height: 36px; flex: none; border-radius: 50%; background: #f1f1f1; color: #121212; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 600">{{p.initial}}</span><span style="font-size: 19px; font-weight: 600">{{p.name}}</span></div>
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<div style="align-self: flex-end; width: 85%; box-sizing: border-box; border: 1.5px solid #e6e6e6; border-radius: 18px; padding: 14px 16px"><div style="font-weight: 600">Drill: Feedforward</div><div style="color: #6b6b6b">Hear your voice at its best. Then copy it.</div></div>
+<div style="align-self: flex-start; max-width: 85%; background: #f1f1f1; color: #121212; border-radius: 18px; padding: 10px 14px">Done. It felt easier the second time.</div>
+<sc-for list="{{sent}}" as="m" hint-placeholder-count="0"><div style="align-self: flex-end; max-width: 85%; background: #121212; color: #ffffff; border-radius: 18px; padding: 10px 14px">{{m.text}}</div></sc-for>
+</div>
+<div style="flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 12px 24px; border-top: 1px solid #ececec">
+<input aria-label="Message" value="{{draft}}" onChange="{{setDraft}}" placeholder="Write a message" style="flex: 1; min-width: 0; box-sizing: border-box; min-height: 48px; padding: 0 16px; border: 2px solid #e2e2e2; border-radius: 24px; color: #121212; font-size: 17px">
+<button type="button" onClick="{{send}}" disabled="{{sendOff}}" aria-label="Send" style="width: 48px; height: 48px; flex: none; border-radius: 50%; border: 0; background: #121212; color: #ffffff; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="m5 12 7-7 7 7"></path><path d="M12 19V5"></path></svg></button>
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { view: 'list', id: 'kuba', copied: false, draft: '', sent: [] };
+  }
+
+  people() {
+    return [
+      { id: 'kuba', name: 'Kuba', initial: 'K', status: 'No drill for 5 days', needs: true, plan: 'Free trial · joined 8 Dec',
+        drills: [{ what: 'Feedforward', when: '13 Dec' }, { what: 'Voice feedback', when: '10 Dec' }] },
+      { id: 'ewa', name: 'Ewa', initial: 'E', status: 'New · drilled today', needs: false, plan: 'Free trial · joined 16 Dec',
+        drills: [{ what: 'Feedforward', when: '18 Dec' }] },
+      { id: 'zosia', name: 'Zosia', initial: 'Z', status: 'Drilled today', needs: false, plan: '€29 a month · joined 17 Nov',
+        drills: [{ what: 'Feedforward', when: '18 Dec' }, { what: 'Voice feedback', when: '15 Dec' }] },
+      { id: 'marek', name: 'Marek', initial: 'M', status: 'Drilled yesterday', needs: false, plan: '€29 a month · joined 19 Nov',
+        drills: [{ what: 'Feedforward', when: '17 Dec' }] },
+      { id: 'tomek', name: 'Tomek', initial: 'T', status: 'Drilled 2 days ago', needs: false, plan: '€29 a month · joined 17 Nov',
+        drills: [{ what: 'Voice feedback', when: '16 Dec' }, { what: 'Feedforward', when: '12 Dec' }] },
+      { id: 'ola', name: 'Ola', initial: 'O', status: 'Drilled 4 days ago', needs: false, plan: '€29 a month · joined 25 Nov',
+        drills: [{ what: 'Feedforward', when: '14 Dec' }] }
+    ];
+  }
+
+  renderVals() {
+    const s = this.state;
+    const dress = (p) => ({ ...p, statusInk: p.needs ? '#c24700' : '#6b6b6b', personInk: p.needs ? '#c24700' : '#121212', messageLabel: 'Message ' + p.name });
+    const people = this.people().map((p) => ({ ...dress(p),
+      open: () => this.setState({ view: 'person', id: p.id, draft: '', sent: [] }) }));
+    const p = people.find((x) => x.id === s.id) || people[0];
+    const text = s.draft.trim();
+    const chat = {
+      sent: s.sent.map((t) => ({ text: t })), draft: s.draft,
+      setDraft: (e) => this.setState({ draft: e.target.value }), sendOff: !text,
+      send: () => { if (text) this.setState({ sent: [...s.sent, text], draft: '' }); }
+    };
+    return {
+      isList: s.view === 'list', isPerson: s.view === 'person', isChat: s.view === 'chat',
+      people, p,
+      copy: () => this.setState({ copied: true }), copyLabel: s.copied ? 'Link copied' : 'Invite a student',
+      back: () => this.setState({ view: 'list' }),
+      message: () => this.setState({ view: 'chat' }),
+      backToPerson: () => this.setState({ view: 'person' }),
+      ...chat
+    };
+  }
+}
+</script>
+</body>
+</html>
