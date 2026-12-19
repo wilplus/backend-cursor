@@ -63,7 +63,6 @@ CRITICAL_ROUTES = (
     "/health",
     "/api/health",
     "/auth/signup",
-    "/v2/chat/query",
     "/v2/mvp/recordings",
     "/v2/me/access",
     "/v2/account/sign-in",

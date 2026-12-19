@@ -75,9 +75,8 @@ def test_a_signed_in_speaker_passes_the_gate_as_themselves(
     app_client, enforced, stubbed_authority, stub_verified_user,
 ):
     stub_verified_user("user-1")
-    passed = app_client.post("/v2/chat/query",
-                             headers={"Authorization": "Bearer signed-in"},
-                             json={"question": "hello"})
+    passed = app_client.post("/v2/mvp/recordings",
+                             headers={"Authorization": "Bearer signed-in"})
     assert (passed.get_json() or {}).get("error") != OWNER_REQUIRED
     assert stubbed_authority.get("user_id") == "user-1"
     assert stubbed_authority.get("authorized")[0] == "owner-1"
@@ -104,7 +103,7 @@ def test_a_first_time_guest_mints_an_identity_the_gate_then_accepts(
         lambda self, principal_id: principals.get(str(principal_id)))
 
     # Before the mint: the closed loop the visitor met.
-    refused = app_client.post("/v2/chat/query", json={"question": "hello"})
+    refused = app_client.post("/v2/mvp/recordings")
     assert (refused.get_json() or {}).get("error") == OWNER_REQUIRED
 
     minted = app_client.post("/v2/processing-authorization/principal")
@@ -114,9 +113,8 @@ def test_a_first_time_guest_mints_an_identity_the_gate_then_accepts(
     assert token and body.get("is_guest") is True
 
     passed = app_client.post(
-        "/v2/chat/query",
+        "/v2/mvp/recordings",
         headers={"X-Willab-Guest-Owner": token},
-        json={"question": "hello"},
     )
     assert (passed.get_json() or {}).get("error") != OWNER_REQUIRED
     assert stubbed_authority.get("authorized")[0] == body["owner_principal_id"]

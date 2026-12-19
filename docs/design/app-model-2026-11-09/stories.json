@@ -2,22 +2,21 @@
   {
     "id": "MVP-01",
     "area": "The chat",
-    "title": "A typed message gets the one reply, and no model is called",
+    "title": "The chat keeps its frame, and the person only records",
     "status": "built",
     "screen": "chat",
     "prototype": null,
     "given": "a signed-in person in the chat",
-    "when": "they send a typed message",
+    "when": "they open the chat",
     "then": [
-      "the reply is \"You can record, and you get a trembling result.\"",
-      "the model stays wired and is not called"
+      "the chat frame stays",
+      "there is no list, no New chat, and no typed reply"
     ],
-    "rules": ["N832"],
+    "rules": [],
     "code": [
-      "be:routes/v2/coaching.py::REPLY = \"You can record, and you get a trembling result.\"",
-      "be:routes/v2/coaching.py::MODEL_ON = False"
+      "fe:src/components/mvp/MvpChat.tsx"
     ],
-    "tests": ["tests/test_mvp_chat_reply.py"],
+    "tests": ["src/components/mvp/MvpChat.test.tsx"],
     "evals": []
   },
   {
@@ -31,7 +30,7 @@
     "when": "they record with the microphone",
     "then": [
       "the audio is stored through the processing-authorization path",
-      "the answer has no trembling number until the detector returns one"
+      "the answer has no trembling number until the model returns one"
     ],
     "rules": ["N832"],
     "code": [

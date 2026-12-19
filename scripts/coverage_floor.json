@@ -1,5 +1,4 @@
 {
-  "routes/v2/coaching.py": 50.0,
   "routes/v2/mvp_recording.py": 50.0,
   "services/processing_authorization.py": 40.0,
   "services/lab_audio_storage.py": 19.2,

@@ -1,8 +1,8 @@
 """Store one chat recording and leave the trembling number for the detector.
 
-N832. The speaker records in the chat. This route keeps the audio through the
+The speaker records in the chat. This route keeps the audio through the
 processing-authorization path and does not transcribe, write Ideal Text, or
-call a model. ``tremble_score`` stays empty until the detector is wired.
+call a model. ``tremble_score`` stays empty until the model is connected.
 """
 import uuid
 

@@ -7,7 +7,7 @@ The live list is also in [`docs/DEV.md`](DEV.md).
 
 | Screens | What stays |
 |---|---|
-| The chat frame | The list, New chat, typing, and the microphone on the right of the text box. A typed message gets one reply. The trembling number appears in a normal grey bubble only when the detector returns one. |
+| The chat frame | The frame stays. Inside it, the person only records, then sees how trembling the voice was. The number comes only from the connected model. Until the model returns a number, no number is shown. |
 | The consent screens and Settings | Sign-in, delete account, and recording consent. Prototypes: `docs/design/consent-screens-2026-10-18.html`, `docs/design/settings-page-2026-10-07.html`, `docs/design/settings-email-password-2026-10-26.html`. |
 | Privacy and terms | Unchanged. |
 | The tutor panel | Setup, Students, Money and You. Prototypes: [`docs/design/tutor-panel-2026-12-18/`](design/tutor-panel-2026-12-18/). |

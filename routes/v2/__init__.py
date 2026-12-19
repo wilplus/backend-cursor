@@ -9,7 +9,6 @@ DOMAIN_MODULES = (
     "training_consent",
     "processing_authorization",
     "projects",
-    "coaching",
     "auth_alias",
     "rings",
     "account_security",
