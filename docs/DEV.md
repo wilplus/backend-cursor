@@ -41,6 +41,6 @@ These stay as they are. A visible change needs the founder's OK. The files are l
 
 ## Kept
 
-- `docs/SPEC-DECISIONS-LOG.md`, append only. The founder's decisions. It wins over the code.
+- `docs/SPEC-DECISIONS-LOG.md`. The founder's decisions. It wins over the code. From 19 December 2026, everything in the code needs a reason.
 - `legal/` and `docs/legal/`.
 - `docs/APP-MODEL-TO-DO.md`, `docs/TEST-STORIES.md` and `docs/TEST-STORIES.csv`, read by `scripts/app_model_stories.py` and `scripts/stories_csv.py`.

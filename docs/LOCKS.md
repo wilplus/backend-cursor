@@ -1,6 +1,6 @@
 # Locked screens
 
-> **Label: In force** · one of the rules, read in N95's order. Every doc and its label: [`README.md`](../README.md) (N106).
+> **Label: In force**
 
 These screens stay as they are. A visible change needs the founder's OK.
 The live list is also in [`docs/DEV.md`](DEV.md).
@@ -13,4 +13,4 @@ The live list is also in [`docs/DEV.md`](DEV.md).
 | The tutor panel | Setup, Students, Money and You. Prototypes: [`docs/design/tutor-panel-2026-12-18/`](design/tutor-panel-2026-12-18/). |
 | The App Model stories | [`docs/design/app-model-2026-11-09/stories.json`](design/app-model-2026-11-09/stories.json), checked by `scripts/app_model_stories.py`. |
 
-The coach's Judge screen stays blind. Recording, saving and processing keep working. The consent screens always let a person agree and record.
+Recording, saving and processing keep working. The consent screens always let a person agree and record.
