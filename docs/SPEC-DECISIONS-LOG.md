@@ -18998,3 +18998,11 @@ No migration in this entry. The rules: docs/BUSINESS.md.
 Not decided here: the detector itself, which is the next step; the exact sentence of the one chat reply, beyond the founder's words that the student can record and get a trembling result.
 
 No migration in this entry. The rules: CLAUDE.md, docs/BUSINESS.md, docs/DEV.md.
+
+**N833 · Archives go, the MVP stays at the minimum, and no function stays over complexity 10** (founder, the Cursor chat, 19 December 2026: "can you also remove the unused archives and archives"; "we really want to have it bear minimum for the mvp to work remove everyhting elese"; "no functions over 10 cyclomatic complexity should stay"; "keep on going until you are done").
+
+1. **Archives.** The unused archives go, including `docs/archive/` and the other archive copies. The decisions log stays, and it is append-only. The legal pack stays.
+2. **The minimum.** What stays is what the MVP needs to work: login, the chat frame, the one reply, the recording, the trembling number only when the detector returns one, the tutor panel, privacy and terms, and the founder's Rings and Project deletions. Everything else goes.
+3. **Complexity.** No remaining function stays over cyclomatic complexity 10.
+
+No migration in this entry. The rules: CLAUDE.md, docs/DEV.md.
