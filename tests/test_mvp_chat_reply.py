@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 
 def test_a_typed_message_gets_the_one_reply_and_calls_no_model(app_client):
-    with patch("services.master_doc_rag.answer_question") as model:
+    with patch("services.llm_client.build_openai_client") as model:
         response = app_client.post("/v2/chat/query", json={"question": "hello"})
     assert response.status_code == 200
     body = response.get_json()

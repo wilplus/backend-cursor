@@ -4,7 +4,6 @@ from services.db import db
 import logging
 import threading
 import time
-from utils.errors import safe_error
 
 logger = logging.getLogger(__name__)
 admin_bp = Blueprint("admin", __name__)
@@ -110,123 +109,11 @@ def is_coach(user_id: str) -> bool:
         return False
 
 
-def require_coach(f):
-    """Decorator to require an allowlisted coach (coach-only routes)."""
-    from functools import wraps
-    from auth import require_auth as base_require_auth
-
-    @wraps(f)
-    @base_require_auth
-    def decorated_function(*args, **kwargs):
-        if not is_coach(request.user_id):
-            return jsonify({"code": "FORBIDDEN", "error": "Coach access required"}), 403
-        return f(*args, **kwargs)
-
-    return decorated_function
-
-
-def require_admin_or_coach(f):
-    """Decorator: allow admin OR allowlisted coach.
-
-    The willab coach review surface lives on /admin/* + /internal/* routes (BE
-    pre-flight decision: re-gate in place, no /v2/coach/* twins). Admins retain
-    access (superset operator); allowlisted coaches gain it. A caller who is
-    neither → 403 with no payload.
-    """
-    from functools import wraps
-    from auth import require_auth as base_require_auth
-
-    @wraps(f)
-    @base_require_auth
-    def decorated_function(*args, **kwargs):
-        if not (is_admin(request.user_id) or is_coach(request.user_id)):
-            return jsonify({
-                "code": "FORBIDDEN", "error": "Coach or admin access required",
-            }), 403
-        return f(*args, **kwargs)
-
-    return decorated_function
-
-
-@admin_bp.route("/recordings", methods=["GET"])
-@require_admin
-def get_admin_recordings():
-    """Get recordings for admin review (paginated)."""
-    try:
-        limit = request.args.get("limit", default=20, type=int)
-        offset = request.args.get("offset", default=0, type=int)
-        result = (
-            db.client.table("recordings")
-            .select("*, user_id")
-            .order("created_at", desc=True)
-            .limit(limit)
-            .offset(offset)
-            .execute()
-        )
-        recordings = result.data or []
-        return jsonify({
-            "recordings": recordings,
-            "limit": limit,
-            "offset": offset,
-            "count": len(recordings),
-        }), 200
-    except Exception as e:
-        return safe_error("RECORDINGS_ERROR", 500, exc=e)
 
 
 # ── The founder and the research role (founder 2026-09-30; ML-4, ML-6) ────
 
-def _token_email() -> str:
-    payload = getattr(request, "token_payload", None) or {}
-    return str(payload.get("email") or "").strip().lower()
 
 
-def is_founder_email(email: str) -> bool:
-    """The founder's own email, as config names it (ADMIN_EMAIL)."""
-    from config import Config
-    founder = str(getattr(Config, "ADMIN_EMAIL", "") or "").strip().lower()
-    return bool(founder) and str(email or "").strip().lower() == founder
 
 
-def is_research(email: str) -> bool:
-    """A read-only research account (research_users, is_active)."""
-    if not email:
-        return False
-    try:
-        return bool(db.is_research_user(email))
-    except Exception as e:
-        logger.warning("research_users lookup failed: %s", e, exc_info=True)
-        return False
-
-
-def require_founder(f):
-    """Admin AND the founder's email: the pace panel, the golden set."""
-    from functools import wraps
-    from auth import require_auth as base_require_auth
-
-    @wraps(f)
-    @base_require_auth
-    def decorated_function(*args, **kwargs):
-        if not is_admin(request.user_id) or not is_founder_email(_token_email()):
-            return jsonify({"code": "FORBIDDEN", "error": "Not available"}), 403
-        return f(*args, **kwargs)
-
-    return decorated_function
-
-
-def require_research_read(f):
-    """The research role or an admin, for GET only: a research account may
-    call the research reads and nothing else (ML-6)."""
-    from functools import wraps
-    from auth import require_auth as base_require_auth
-
-    @wraps(f)
-    @base_require_auth
-    def decorated_function(*args, **kwargs):
-        if request.method != "GET":
-            return jsonify({"code": "FORBIDDEN", "error": "Read-only"}), 403
-        if not (is_admin(request.user_id) or is_research(_token_email())):
-            return jsonify({"code": "FORBIDDEN", "error": "Research access required"}), 403
-        return f(*args, **kwargs)
-
-    return decorated_function

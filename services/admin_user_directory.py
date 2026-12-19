@@ -64,28 +64,33 @@ def _being_deleted() -> set[str]:
     the user in its key; the person's own names them through their principal.
     If this cannot be read, nobody is left out for it: the list shows
     everyone, as it did before."""
-    from services.account_deletion import LIVE_STATES
-    from services.admin_person import admin_delete_user
     try:
-        rows = (db.client.table("account_deletion_requests")
-                .select("acquisition_principal_id,idempotency_key")
-                .in_("state", list(LIVE_STATES))
-                .limit(MAX_SEARCH_USERS).execute().data or [])
-        principals = sorted({str(row["acquisition_principal_id"]) for row in rows
-                             if row.get("acquisition_principal_id")})
-        owners = (db.client.table("owner_principals").select("id,user_id")
-                  .in_("id", principals).execute().data or []) if principals else []
+        rows, user_of = _deletion_owners()
     except Exception as exc:  # noqa: BLE001 -- the list still loads
         logger.warning("admin/users: deletions not read: %s", type(exc).__name__)
         return set()
+    return {user_id for row in rows if (user_id := _deleted_user_id(row, user_of))}
+
+
+def _deletion_owners() -> tuple[list, dict[str, str]]:
+    from services.account_deletion import LIVE_STATES
+    rows = (db.client.table("account_deletion_requests")
+            .select("acquisition_principal_id,idempotency_key")
+            .in_("state", list(LIVE_STATES))
+            .limit(MAX_SEARCH_USERS).execute().data or [])
+    principals = sorted({str(row["acquisition_principal_id"]) for row in rows
+                         if row.get("acquisition_principal_id")})
+    owners = (db.client.table("owner_principals").select("id,user_id")
+              .in_("id", principals).execute().data or []) if principals else []
     user_of = {str(o["id"]): str(o["user_id"]) for o in owners if o.get("user_id")}
-    found: set[str] = set()
-    for row in rows:
-        user_id = (admin_delete_user(str(row.get("idempotency_key") or ""))
-                   or user_of.get(str(row.get("acquisition_principal_id"))))
-        if user_id:
-            found.add(user_id)
-    return found
+    return rows, user_of
+
+
+def _deleted_user_id(row: dict, user_of: dict[str, str]) -> str | None:
+    key = str(row.get("idempotency_key") or "")
+    if key.startswith("admin-delete:"):
+        return key[len("admin-delete:"):].split(":", 1)[0] or None
+    return user_of.get(str(row.get("acquisition_principal_id")))
 
 
 def _matches(user: dict, search: str) -> bool:
@@ -111,6 +116,24 @@ def _public_user(user: dict, admin_emails: set[str]) -> dict[str, Any]:
     }
 
 
+def _searched_page(page, search, limit, offset, in_view):
+    matches: list[dict] = []
+    cursor = MAX_PAGE_SIZE
+    while True:
+        matches.extend(user for user in page if _matches(user, search) and in_view(user))
+        if len(matches) > offset + limit or len(page) < MAX_PAGE_SIZE or cursor >= MAX_SEARCH_USERS:
+            break
+        page = _auth_page(limit=MAX_PAGE_SIZE, offset=cursor)
+        cursor += MAX_PAGE_SIZE
+    selected = matches[offset: offset + limit]
+    return selected, len(matches) > offset + limit, offset + len(selected)
+
+
+def _plain_page(page, limit, offset, in_view):
+    selected = [user for user in page if in_view(user)]
+    return selected, len(page) == limit, offset + len(page)
+
+
 def list_users(*, limit: int = 50, offset: int = 0, search: str = "") -> dict:
     """Return one stable page of the list, scanning Auth only when a search
     is asked for."""
@@ -131,31 +154,10 @@ def list_users(*, limit: int = 50, offset: int = 0, search: str = "") -> dict:
         return str(user.get("user_id") or "") not in left_out
 
     if clean_search:
-        matches: list[dict] = []
-        cursor = MAX_PAGE_SIZE
-        while True:
-            matches.extend(user for user in page
-                           if _matches(user, clean_search) and in_view(user))
-            # One more visible match proves has_more. An exact fill still
-            # needs the next page, which may contain only deleted accounts.
-            if (len(matches) > clean_offset + clean_limit or len(page) < MAX_PAGE_SIZE
-                    or cursor >= MAX_SEARCH_USERS):
-                break
-            page = _auth_page(limit=MAX_PAGE_SIZE, offset=cursor)
-            cursor += MAX_PAGE_SIZE
-        selected = matches[clean_offset : clean_offset + clean_limit]
-        has_more = len(matches) > clean_offset + clean_limit
-        next_offset = clean_offset + len(selected)
+        selected, has_more, next_offset = _searched_page(
+            page, clean_search, clean_limit, clean_offset, in_view)
     else:
-        selected = [user for user in page if in_view(user)]
-        # GoTrue exposes page-based pagination rather than a stable total.
-        # A full page may be the final page; one harmless empty follow-up is
-        # preferable to fetching a differently-sized page and shifting the
-        # offset calculation in db.v2_list_auth_users. The page is counted
-        # before the people left out are taken out, so the next one starts
-        # where this one ended.
-        has_more = len(page) == clean_limit
-        next_offset = clean_offset + len(page)
+        selected, has_more, next_offset = _plain_page(page, clean_limit, clean_offset, in_view)
 
     return {
         "users": [_public_user(user, admin_emails) for user in selected],

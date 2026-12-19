@@ -5,10 +5,8 @@ STORY    As a speaker, I want every stored recording of my voice served only
 OUTCOME
   O1  Every object-key prefix the services and routes write is classified,
       as user content or deliberately not.
-  O2  A user-content key gets no public URL; a non-user key still does.
 PROVES   O1 -> test_every_written_prefix_is_classified,
-               test_the_voice_and_coach_answer_prefixes_sign
-         O2 -> test_the_audio_bucket_no_longer_hands_it_a_public_url
+               test_the_chat_recording_prefix_signs
 WHY      P1 / DPIA RISK-11: casual_voice/ sat outside the list and got
          permanent public URLs. O1 reads SOURCE TEXT: it finds key prefixes
          as written in f-strings (f"prefix/{...}") and prefix constants.
@@ -60,20 +58,3 @@ def test_the_chat_recording_prefix_signs():
     assert "mvp/" in _written_prefixes()
     assert "mvp/".startswith(USER_CONTENT_PREFIXES)
 
-
-class TestRetainedUserVoiceSigns:
-
-    def test_the_audio_bucket_no_longer_hands_it_a_public_url(self, monkeypatch):
-        from services import audio_storage
-
-        class _Cfg:
-            R2_AUDIO_PUBLIC_BASE_URL = "https://public.example"
-
-        monkeypatch.setattr(audio_storage, "_config", lambda: _Cfg())
-
-        for prefix in USER_CONTENT_PREFIXES:
-            assert audio_storage.audio_public_url(f"{prefix}u/r.webm") is None
-        # Something genuinely not user content still takes the public path,
-        # or this change would be an outage rather than a fix.
-        assert audio_storage.audio_public_url(
-            "journal/audio/x.webm") == "https://public.example/journal/audio/x.webm"

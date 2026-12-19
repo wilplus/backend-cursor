@@ -9,7 +9,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import hashlib
-import json
 import logging
 import os
 import threading
@@ -18,6 +17,77 @@ from typing import Any, Callable, Mapping, TypeVar
 import uuid
 
 logger = logging.getLogger(__name__)
+
+
+def _acceptance_args(acquisition_principal_id: str, payload: Mapping[str, Any]) -> dict:
+    accepted_at = str(payload.get("accepted_at") or "") or datetime.now(timezone.utc).isoformat()
+    args = {
+        "p_acquisition_principal_id": str(acquisition_principal_id),
+        "p_explicit_action": "agree_and_continue",
+        "p_age_18_attested": bool(payload["age_18_attested"]),
+        "p_accepted_at": accepted_at,
+        "p_optional_purposes": _optional_purposes(payload),
+    }
+    for key in (
+        "policy_version", "terms_copy_sha256", "privacy_copy_sha256",
+        "ai_notice_copy_sha256", "agreement_copy_sha256",
+        "country_of_residence", "locale", "client_version", "idempotency_key",
+    ):
+        args["p_" + key] = str(payload.get(key) or "")
+    return args
+
+
+def _permit_refusal(error, operation_kind, provider, take_id) -> ProcessingAuthorizationError:
+    if _transient_infrastructure(error):
+        code, status = "PROVIDER_PERMIT_UNAVAILABLE", 503
+        message = "The processing authority could not be reached."
+    else:
+        code, status = _domain_code(error, "PROVIDER_PERMIT_DENIED"), 403
+        message = "Provider processing is not authorized."
+    logger.warning(
+        "provider permit refused: code=%s operation=%s provider=%s "
+        "take=%s error=%s", code, operation_kind, provider,
+        take_id or "-", _error_summary(error),
+    )
+    return ProcessingAuthorizationError(code, message, status)
+
+
+def _require_acceptance(payload: Mapping[str, Any]) -> None:
+    if payload.get("explicit_action") != "agree_and_continue":
+        raise ProcessingAuthorizationError(
+            "EXPLICIT_ACCEPTANCE_REQUIRED",
+            "Choose Agree and continue to accept the current policy.", 422,
+        )
+    if payload.get("age_18_attested") is not True:
+        raise ProcessingAuthorizationError(
+            "AGE_ATTESTATION_REQUIRED", "You must confirm that you are 18+.", 422,
+        )
+
+
+def _require_authorized(status: Mapping[str, Any]) -> None:
+    if not status.get("authorized"):
+        code = str(status.get("code") or "PROCESSING_AUTHORIZATION_REQUIRED")
+        raise ProcessingAuthorizationError(
+            code,
+            "Current processing authorization is required for this action.",
+            403,
+        )
+    if status.get("pooled_learning_eligible") is not False:
+        raise ProcessingAuthorizationError(
+            "PHASE1_POOLING_INVARIANT_FAILED",
+            "Phase-1 processing cannot authorize pooled learning.",
+            500,
+        )
+
+
+def _authority_from_status(acquisition_principal_id: str, status: Mapping[str, Any]):
+    return ProcessingAuthority(
+        str(acquisition_principal_id),
+        str(status.get("receipt_id") or "") or None,
+        str(status.get("policy_id") or "") or None,
+        str(status.get("policy_version") or "") or None,
+        str(status.get("code") or "PROCESSING_AUTHORIZED"), True,
+    )
 
 _ENFORCED_VALUES = {"enforce", "enforced", "active"}
 
@@ -78,16 +148,6 @@ class ProcessingAuthority:
     code: str
     enforced: bool
 
-
-def rethrow_processing_authorization(error: BaseException) -> None:
-    """Prevent optional AI fallbacks from laundering a policy failure.
-
-    Many established generators intentionally degrade on provider/model
-    errors.  At the authorization boundary that behavior is unsafe: a denied
-    permit is a hard domain outcome, not an empty model response.
-    """
-    if isinstance(error, ProcessingAuthorizationError):
-        raise error
 
 
 def _in_force(row: Mapping[str, Any], now: datetime) -> bool:
@@ -394,19 +454,9 @@ class ProcessingAuthorizationService:
         failing requests for the state it was off for.
         """
         owner_id = str(product_owner_principal_id or "")
-        if recording_id:
-            try:
-                result = (
-                    self.client.table("processing_recording_attempts")
-                    .select("acquisition_principal_id")
-                    .eq("recording_id", str(recording_id))
-                    .limit(1).execute()
-                )
-                row = _one(result.data)
-                if row and row.get("acquisition_principal_id"):
-                    return str(row["acquisition_principal_id"])
-            except Exception:
-                pass
+        recorded = self._recorded_acquirer(recording_id)
+        if recorded:
+            return recorded
         try:
             result = self.client.rpc(
                 "resolve_phase1_acquisition_principal_v1",
@@ -435,6 +485,23 @@ class ProcessingAuthorizationService:
             "The acquisition principal could not be resolved.",
             503,
         )
+
+    def _recorded_acquirer(self, recording_id: str | None) -> str | None:
+        if not recording_id:
+            return None
+        try:
+            result = (
+                self.client.table("processing_recording_attempts")
+                .select("acquisition_principal_id")
+                .eq("recording_id", str(recording_id))
+                .limit(1).execute()
+            )
+            row = _one(result.data)
+            if row and row.get("acquisition_principal_id"):
+                return str(row["acquisition_principal_id"])
+        except Exception:
+            return None
+        return None
 
     def published_policy_text(self) -> dict | None:
         """The Terms and Privacy Policy in force, for anyone to read.
@@ -509,6 +576,20 @@ class ProcessingAuthorizationService:
             "gate_mode": "enforce" if self.enforced else "off",
         }
 
+    def _status_answer(self, answer):
+        if not answer:
+            return None
+        principal = answer.get("acquisition_principal_id")
+        status = answer.get("status")
+        if not principal or not isinstance(status, dict):
+            return None
+        row = dict(status)
+        country = row.pop("country_of_residence", None)
+        row["gate_mode"] = "enforce" if self.enforced else "off"
+        if country:
+            row["country_of_residence"] = country
+        return str(principal), row
+
     def status_in_one_trip(
         self, user_id: str | None, product_owner_principal_id: str | None,
     ) -> tuple[str, dict] | None:
@@ -559,20 +640,7 @@ class ProcessingAuthorizationService:
             logger.info("status_in_one_trip unavailable; reading in steps",
                         exc_info=True)
             return None
-        if not answer:
-            return None
-        principal = answer.get("acquisition_principal_id")
-        status = answer.get("status")
-        if not principal or not isinstance(status, dict):
-            return None
-        row = dict(status)
-        # The same keys in the same order `status` adds them: gate_mode,
-        # then the country a re-acceptance prefills.
-        country = row.pop("country_of_residence", None)
-        row["gate_mode"] = "enforce" if self.enforced else "off"
-        if country:
-            row["country_of_residence"] = country
-        return str(principal), row
+        return self._status_answer(answer)
 
     def status_with_deletions(
         self, acquisition_principal_id: str, *, status: dict | None = None,
@@ -641,6 +709,17 @@ class ProcessingAuthorizationService:
         country = str(row.get("country_of_residence") or "").strip().lower()
         return country or None
 
+    def _refuse_withdrawn_recording(self, acquisition_principal_id: str, operation: str) -> None:
+        if operation != "recording":
+            return
+        if self.choice_permitted(acquisition_principal_id, SENSITIVE_INFORMATION):
+            return
+        raise ProcessingAuthorizationError(
+            "PROCESSING_RECORDING_WITHDRAWN",
+            "Recording is off because the consent for it was withdrawn.",
+            403,
+        )
+
     def require_current(
         self, acquisition_principal_id: str, *, operation: str,
         status: dict | None = None,
@@ -651,17 +730,7 @@ class ProcessingAuthorizationService:
         gate on a core read pays one round trip, not three); without it,
         `status` is read here. The decision below is the same either way.
         """
-        if operation == "recording" and not self.choice_permitted(
-                acquisition_principal_id, SENSITIVE_INFORMATION):
-            # E5-A (founder 2026-09-25). Withdrawing the sensitive-information
-            # consent stops NEW recording, and only that: reads, exports and
-            # everything else keep answering. Checked before the mode, because
-            # an explicit withdrawal is honoured whether or not the gate is on.
-            raise ProcessingAuthorizationError(
-                "PROCESSING_RECORDING_WITHDRAWN",
-                "Recording is off because the consent for it was withdrawn.",
-                403,
-            )
+        self._refuse_withdrawn_recording(acquisition_principal_id, operation)
         if not self.enforced:
             return ProcessingAuthority(
                 str(acquisition_principal_id), None, None, None,
@@ -669,26 +738,8 @@ class ProcessingAuthorizationService:
             )
         if status is None:
             status = self.status(acquisition_principal_id)
-        if not status.get("authorized"):
-            code = str(status.get("code") or "PROCESSING_AUTHORIZATION_REQUIRED")
-            raise ProcessingAuthorizationError(
-                code,
-                "Current processing authorization is required for this action.",
-                403,
-            )
-        if status.get("pooled_learning_eligible") is not False:
-            raise ProcessingAuthorizationError(
-                "PHASE1_POOLING_INVARIANT_FAILED",
-                "Phase-1 processing cannot authorize pooled learning.",
-                500,
-            )
-        return ProcessingAuthority(
-            str(acquisition_principal_id),
-            str(status.get("receipt_id") or "") or None,
-            str(status.get("policy_id") or "") or None,
-            str(status.get("policy_version") or "") or None,
-            str(status.get("code") or "PROCESSING_AUTHORIZED"), True,
-        )
+        _require_authorized(status)
+        return _authority_from_status(acquisition_principal_id, status)
 
     # ── Choices a person changes after accepting (0361) ────────────────────
     # FOUNDER 2026-09-25, E1-E5. The receipt records the ticks given at
@@ -784,90 +835,7 @@ class ProcessingAuthorizationService:
                      "practice_erasure": {"complete": bool(erasure["complete"])}}
         return state
 
-    def user_acquisition_principal(self, user_id: str) -> str:
-        """The acquirer behind a signed-in user, as the routes resolve it."""
-        from services.project_repository import ProjectRepository
-
-        owner = ProjectRepository(self.database).owner_for_user(str(user_id))
-        return self.resolve_acquisition_principal(owner.id, user_id=str(user_id))
-
-    def take_acquisition_principal(self, take_id: str) -> str:
-        """The acquirer behind a Take, as the recording pipeline resolves it."""
-        session = self.database.v2_get_session_by_id(str(take_id)) or {}
-        return self.resolve_acquisition_principal(
-            str(session.get("owner_principal_id") or ""),
-            user_id=str(session.get("user_id") or "") or None,
-            recording_id=str(session.get("recording_id") or "") or None,
-        )
-
-    def take_speaker_principal(self, take_id: str) -> str:
-        """The person behind a Take, as their own Data & consent page reads them.
-
-        A choice is the person's, so it is read where they change it: for a
-        Take of an account, that account's acquirer now (the principal
-        `user_acquisition_principal` gives, read here without creating one);
-        for a guest Take, the Take's own acquirer. The acquirer of one older
-        recording can be an earlier principal of the same person, a guest
-        later claimed into the account, whose only receipt is of an earlier
-        policy. Asked of that one, a speaker who had accepted the policy in
-        force read as "turned practice off" on the coach panel (2026-10-20).
-        """
-        session = self.database.v2_get_session_by_id(str(take_id)) or {}
-        user_id = str(session.get("user_id") or "")
-        owner = (self.database.get_owner_principal_for_user(user_id)
-                 if user_id else None)
-        if owner and owner.get("id"):
-            return self.resolve_acquisition_principal(
-                str(owner["id"]), user_id=user_id)
-        return self.take_acquisition_principal(str(take_id))
-
-    @_clears_gate_cache
-    def accept(self, acquisition_principal_id: str, payload: Mapping[str, Any]) -> dict:
-        if payload.get("explicit_action") != "agree_and_continue":
-            raise ProcessingAuthorizationError(
-                "EXPLICIT_ACCEPTANCE_REQUIRED",
-                "Choose Agree and continue to accept the current policy.", 422,
-            )
-        if payload.get("age_18_attested") is not True:
-            raise ProcessingAuthorizationError(
-                "AGE_ATTESTATION_REQUIRED", "You must confirm that you are 18+.", 422,
-            )
-        accepted_at = str(payload.get("accepted_at") or "")
-        if not accepted_at:
-            accepted_at = datetime.now(timezone.utc).isoformat()
-        args = {
-            "p_acquisition_principal_id": str(acquisition_principal_id),
-            "p_policy_version": str(payload.get("policy_version") or ""),
-            "p_terms_copy_sha256": str(payload.get("terms_copy_sha256") or ""),
-            "p_privacy_copy_sha256": str(payload.get("privacy_copy_sha256") or ""),
-            "p_ai_notice_copy_sha256": str(payload.get("ai_notice_copy_sha256") or ""),
-            "p_agreement_copy_sha256": str(payload.get("agreement_copy_sha256") or ""),
-            "p_explicit_action": "agree_and_continue",
-            # Proven True by the guard above, which raises
-            # AGE_ATTESTATION_REQUIRED on anything else. The literal was
-            # not a hole -- no caller can reach here without having sent
-            # it -- but it READ like the payload was ignored, and that
-            # misreading has already cost one wrong finding. Pass the
-            # value that was checked, so the code says what it does.
-            "p_age_18_attested": bool(payload["age_18_attested"]),
-            "p_country_of_residence": str(payload.get("country_of_residence") or ""),
-            "p_locale": str(payload.get("locale") or ""),
-            "p_client_version": str(payload.get("client_version") or ""),
-            "p_accepted_at": accepted_at,
-            "p_idempotency_key": str(payload.get("idempotency_key") or ""),
-            # ONLY what the person affirmatively ticked. An empty list is the
-            # recorded "no", and v2 behaves exactly as v1 does for it — an
-            # absent field could not tell a refusal from never having asked.
-            # Shape is checked here; whether a purpose is IN the policy, and
-            # whether it is one that may be optional at all, is the RPC's to
-            # decide (PROCESSING_OPTIONAL_PURPOSE_INVALID). Validating it in
-            # two places is how the two drift apart.
-            "p_optional_purposes": _optional_purposes(payload),
-        }
-        if not args["p_idempotency_key"]:
-            raise ProcessingAuthorizationError(
-                "IDEMPOTENCY_KEY_REQUIRED", "An acceptance idempotency key is required.", 422,
-            )
+    def _write_acceptance(self, args: Mapping[str, Any]) -> dict:
         try:
             result = self.client.rpc(
                 "accept_phase1_processing_authorization_v2", args
@@ -875,6 +843,7 @@ class ProcessingAuthorizationService:
             row = _one(result.data)
             if not row:
                 raise RuntimeError("empty authorization receipt")
+            return row
         except ProcessingAuthorizationError:
             raise
         except Exception as error:
@@ -883,6 +852,16 @@ class ProcessingAuthorizationService:
             raise ProcessingAuthorizationError(
                 code, "The processing agreement could not be recorded.", status
             ) from error
+
+    @_clears_gate_cache
+    def accept(self, acquisition_principal_id: str, payload: Mapping[str, Any]) -> dict:
+        _require_acceptance(payload)
+        args = _acceptance_args(acquisition_principal_id, payload)
+        if not args["p_idempotency_key"]:
+            raise ProcessingAuthorizationError(
+                "IDEMPOTENCY_KEY_REQUIRED", "An acceptance idempotency key is required.", 422,
+            )
+        row = self._write_acceptance(args)
         # The account country is known from here on: the person's `region`
         # attribute for ring rules follows it (rings, 0394). Best effort and
         # after the receipt is safe; it never decides anything about consent.
@@ -895,83 +874,6 @@ class ProcessingAuthorizationService:
             database=self.database,
         )
         return row
-
-    def finalize_recording(
-        self, *, attempt_id: str, acquisition_principal_id: str,
-        project_id: str, recording_id: str, upload_idempotency_key: str,
-        storage_provider: str, bucket: str, object_key: str,
-        byte_size: int, content_type: str, exact_bytes_sha256: str,
-        verification_method: str,
-    ) -> dict | None:
-        if not self.enforced:
-            return None
-        self.require_current(acquisition_principal_id, operation="recording")
-        try:
-            result = self.client.rpc("finalize_phase1_recording_intake_v1", {
-                "p_attempt_id": attempt_id,
-                "p_acquisition_principal_id": acquisition_principal_id,
-                "p_project_id": project_id,
-                "p_recording_id": recording_id,
-                "p_upload_idempotency_key": upload_idempotency_key,
-                "p_storage_provider": storage_provider,
-                "p_bucket": bucket,
-                "p_object_key": object_key,
-                "p_byte_size": int(byte_size),
-                "p_content_type": content_type,
-                "p_exact_bytes_sha256": exact_bytes_sha256,
-                "p_verification_method": verification_method,
-            }).execute()
-            row = _one(result.data)
-            if not row or row.get("pooled_learning_eligible") is not False:
-                raise RuntimeError("invalid Phase-1 intake result")
-            return row
-        except Exception as error:
-            code = _domain_code(error, "PROCESSING_INTAKE_FAILED")
-            raise ProcessingAuthorizationError(
-                code, "The authorized recording boundary could not be created.", 503
-            ) from error
-
-    def queue_orphan(
-        self, *, acquisition_principal_id: str, storage_provider: str,
-        bucket: str, object_key: str, exact_bytes_sha256: str, reason_code: str,
-    ) -> None:
-        if not self.enforced:
-            return
-        self.client.rpc("queue_phase1_orphan_audio_v1", {
-            "p_acquisition_principal_id": acquisition_principal_id,
-            "p_storage_provider": storage_provider,
-            "p_bucket": bucket, "p_object_key": object_key,
-            "p_exact_bytes_sha256": exact_bytes_sha256,
-            "p_reason_code": reason_code,
-        }).execute()
-
-    def sync_processing_job(
-        self, *, attempt_id: str, runtime_job_id: str | None,
-        status: str, attempts: int, error_code: str | None = None,
-    ) -> dict | None:
-        """Advance the durable Phase-1 job alongside the runtime worker row."""
-        if not self.enforced:
-            return None
-        try:
-            result = self.client.rpc("sync_phase1_processing_job_v1", {
-                "p_attempt_id": str(attempt_id),
-                "p_runtime_job_id": (
-                    str(runtime_job_id) if runtime_job_id else None
-                ),
-                "p_status": str(status),
-                "p_attempts": max(0, int(attempts)),
-                "p_error_code": str(error_code)[:160] if error_code else None,
-            }).execute()
-            row = _one(result.data)
-            if not row:
-                raise RuntimeError("empty processing-job transition")
-            return row
-        except Exception as error:
-            raise ProcessingAuthorizationError(
-                "PROCESSING_JOB_SYNC_FAILED",
-                "The durable processing state could not be synchronized.",
-                503,
-            ) from error
 
     def issue_provider_permit(
         self, *, acquisition_principal_id: str, take_id: str | None,
@@ -1018,24 +920,7 @@ class ProcessingAuthorizationService:
             if not row:
                 raise RuntimeError("empty provider permit")
         except Exception as error:
-            if _transient_infrastructure(error):
-                # Still no answer after the resends: the authority could
-                # not be reached. Not a refusal, and said so (503), so the
-                # job's retry runs it again instead of reading a denial.
-                code, status = "PROVIDER_PERMIT_UNAVAILABLE", 503
-                message = "The processing authority could not be reached."
-            else:
-                code, status = _domain_code(error, "PROVIDER_PERMIT_DENIED"), 403
-                message = "Provider processing is not authorized."
-            # The one line that says WHICH check failed (founder 2026-10-15:
-            # a first attempt failed on "not authorized" and the second
-            # passed, and nothing in the log said why).
-            logger.warning(
-                "provider permit refused: code=%s operation=%s provider=%s "
-                "take=%s error=%s", code, operation_kind, provider,
-                take_id or "-", _error_summary(error),
-            )
-            raise ProcessingAuthorizationError(code, message, status) from error
+            raise _permit_refusal(error, operation_kind, provider, take_id) from error
         if not _reissued and _permit_expired(row):
             return self.issue_provider_permit(
                 acquisition_principal_id=acquisition_principal_id,
@@ -1358,12 +1243,6 @@ CORPUS_IMPORT_SOURCE = "training_import"
 CORPUS_BASIS_DECISION = "N58"
 
 
-def is_corpus_import_session(session: Any) -> bool:
-    """A training import by its session source. Only ROUTES a call to the
-    corpus permit writer; the database decides whether it is one."""
-    return (isinstance(session, Mapping)
-            and session.get("source") == CORPUS_IMPORT_SOURCE)
-
 
 class CorpusImportAuthorization(ProcessingAuthorizationService):
     """The canonical boundary for a corpus import's provider calls.
@@ -1469,44 +1348,4 @@ def _corpus_code(error: Exception, fallback: str) -> str:
     return next((code for code in _CORPUS_CODES if code in text), fallback)
 
 
-def register_corpus_import(
-    database: Any, *, session_id: str, recording_id: str | None,
-) -> dict | None:
-    """Record that the coach import route created this import, under the
-    corpus basis (``register_corpus_import_v1``). Called by that route and
-    nothing else; an import without it is never permitted.
 
-    Enforcing, a refusal raises (the import cannot be analysed, so it should
-    not start). Off, it is recorded where it can be and a failure is logged:
-    nothing is permitted while the gate is off, and an import must not stop
-    working for the state it was off for.
-    """
-    enforced = _gate_mode() in _ENFORCED_VALUES
-    try:
-        if not recording_id:
-            raise RuntimeError("CORPUS_IMPORT_UNREGISTERED: no recording")
-        result = database.client.rpc("register_corpus_import_v1", {
-            "p_session_id": str(session_id),
-            "p_recording_id": str(recording_id),
-        }).execute()
-        row = _one(result.data)
-        if not row:
-            raise RuntimeError("empty corpus registration")
-        return row
-    except Exception as error:
-        if not enforced:
-            logger.warning("corpus import registration failed sid=%s: %s",
-                           session_id, error)
-            return None
-        code = _corpus_code(error, "")
-        raise ProcessingAuthorizationError(
-            code or "CORPUS_IMPORT_UNREGISTERED",
-            "The import could not be registered for processing.",
-            403 if code else 503,
-        ) from error
-
-
-def evidence_sha256(value: Mapping[str, Any]) -> str:
-    """Deterministic hash for non-content orchestration evidence."""
-    encoded = json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
-    return hashlib.sha256(encoded).hexdigest()

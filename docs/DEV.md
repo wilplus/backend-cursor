@@ -19,7 +19,7 @@ Evidence is a path. LIVE means a person can open it on main. HIDDEN means a flag
 
 ## Layout
 
-Backend (`wilplus/backend-cursor`): `app.py` builds the Flask app. `routes/` is HTTP. `services/` is the work. `worker.py` runs the queue. `migrations/` is SQL. `tests/` is pytest. `scripts/` is the guards and `local_ci.sh`. `docs/` is this page, `BUSINESS.md`, the decisions log, and `archive/`. `legal/` and `docs/legal/` are the legal pack.
+Backend (`wilplus/backend-cursor`): `app.py` builds the Flask app. `routes/` is HTTP. `services/` is the work. `migrations/` is SQL. `tests/` is pytest. `scripts/` is the guards and `local_ci.sh`. `docs/` is this page, `BUSINESS.md`, and the decisions log. `legal/` and `docs/legal/` are the legal pack. The queue worker is gone.
 
 Frontend (`wilplus/frontend-cursor`): `src/app/` is pages. `src/components/` is the screens. `src/app/api/v2/` is the BFF to this backend. `src/lib/` is shared logic. `scripts/` is the guards and `local_ci.sh`.
 
@@ -48,8 +48,6 @@ These stay as they are. A visible change needs the founder's OK. The files are l
 - `legal/` and `docs/legal/`.
 - `docs/SIGNED-line-bank-2026-10-06.md`, read by `tests/test_line_bank.py`.
 - `docs/APP-MODEL-TO-DO.md`, `docs/TEST-STORIES.md`, `docs/TEST-STORIES.csv`, read by `scripts/app_model_stories.py` and `scripts/stories_csv.py`.
-- Everything moved to `docs/archive/` is unchanged.
-
 ## In flight, not on main
 
 Backend: #2293 a student belongs to one tutor. #2290 stop serving the admin AI page. Older open requests remain listed on GitHub.

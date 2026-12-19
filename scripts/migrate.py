@@ -172,6 +172,74 @@ def destructive_statements(sql: str) -> list[str]:
 _DOLLAR_TAG = re.compile(r"\$([A-Za-z_][A-Za-z0-9_]*)?\$")
 
 
+def _skip_quoted_region(sql: str, i: int, line: int):
+    n = len(sql)
+    if sql.startswith("--", i):
+        j = sql.find("\n", i)
+        return (n if j < 0 else j), line
+    if sql.startswith("/*", i):
+        return _skip_block_comment(sql, i, line)
+    if sql[i] in "'\"":
+        return _skip_quote(sql, i, line)
+    return None
+
+
+def _skip_block_comment(sql: str, i: int, line: int):
+    n = len(sql)
+    nest, i = 1, i + 2
+    while i < n and nest:
+        if sql.startswith("/*", i):
+            nest, i = nest + 1, i + 2
+        elif sql.startswith("*/", i):
+            nest, i = nest - 1, i + 2
+        else:
+            line += sql[i] == "\n"
+            i += 1
+    return i, line
+
+
+def _skip_quote(sql: str, i: int, line: int):
+    n = len(sql)
+    quote, i = sql[i], i + 1
+    while i < n:
+        if sql[i] == quote:
+            if i + 1 < n and sql[i + 1] == quote:
+                i += 2
+                continue
+            return i + 1, line
+        line += sql[i] == "\n"
+        i += 1
+    return i, line
+
+
+def _skip_dollar(sql: str, i: int, line: int):
+    match = _DOLLAR_TAG.match(sql, i)
+    if not match:
+        return None, None
+    tag = match.group(0)
+    end = sql.find(tag, match.end())
+    if end < 0:
+        return None, f"line {line}: dollar quote {tag} is never closed"
+    line += sql.count("\n", i, end + len(tag))
+    return (end + len(tag), line), None
+
+
+def _paren_step(ch: str, depth: int, line: int, opened: list[int]):
+    if ch == "(":
+        opened.append(line)
+        return depth + 1, None
+    if ch == ")":
+        if depth - 1 < 0:
+            return depth, f"line {line}: unmatched ')'"
+        opened.pop()
+        return depth - 1, None
+    if ch == ";" and depth != 0:
+        return depth, (
+            f"line {line}: statement ends here with {depth} '(' still "
+            f"open, from line {opened[0]}")
+    return depth, None
+
+
 def unbalanced_delimiters(sql: str) -> list[str]:
     """Statement boundaries reached with parentheses still open.
 
@@ -208,60 +276,21 @@ def unbalanced_delimiters(sql: str) -> list[str]:
             line += 1
             i += 1
             continue
-        if sql.startswith("--", i):
-            j = sql.find("\n", i)
-            i = n if j < 0 else j
-            continue
-        if sql.startswith("/*", i):
-            # PostgreSQL block comments nest, unlike C's.
-            nest, i = 1, i + 2
-            while i < n and nest:
-                if sql.startswith("/*", i):
-                    nest, i = nest + 1, i + 2
-                elif sql.startswith("*/", i):
-                    nest, i = nest - 1, i + 2
-                else:
-                    line += sql[i] == "\n"
-                    i += 1
-            continue
-        if ch in "'\"":
-            # '' and "" are escaped quotes, not a close followed by an open.
-            quote, i = ch, i + 1
-            while i < n:
-                if sql[i] == quote:
-                    if i + 1 < n and sql[i + 1] == quote:
-                        i += 2
-                        continue
-                    i += 1
-                    break
-                line += sql[i] == "\n"
-                i += 1
+        skipped = _skip_quoted_region(sql, i, line)
+        if skipped is not None:
+            i, line = skipped
             continue
         if ch == "$":
-            match = _DOLLAR_TAG.match(sql, i)
-            if match:
-                tag = match.group(0)
-                end = sql.find(tag, match.end())
-                if end < 0:
-                    problems.append(
-                        f"line {line}: dollar quote {tag} is never closed")
-                    return problems
-                line += sql.count("\n", i, end + len(tag))
-                i = end + len(tag)
-                continue
-        if ch == "(":
-            depth += 1
-            opened.append(line)
-        elif ch == ")":
-            depth -= 1
-            if depth < 0:
-                problems.append(f"line {line}: unmatched ')'")
+            skipped, problem = _skip_dollar(sql, i, line)
+            if problem:
+                problems.append(problem)
                 return problems
-            opened.pop()
-        elif ch == ";" and depth != 0:
-            problems.append(
-                f"line {line}: statement ends here with {depth} '(' still "
-                f"open, from line {opened[0]}")
+            if skipped is not None:
+                i, line = skipped
+                continue
+        depth, problem = _paren_step(ch, depth, line, opened)
+        if problem:
+            problems.append(problem)
             return problems
         i += 1
     if depth != 0:
@@ -587,6 +616,55 @@ class _AdvisoryLock:
 # verify — hermetic; this is the CI gate
 # --------------------------------------------------------------------------
 
+def _inspect_migrations(migrations, on_disk, problems, warnings):
+    destructive: list[tuple[str, str, list[str]]] = []
+    non_idempotent: list[str] = []
+    for migration in migrations:
+        if migration.filename not in on_disk:
+            continue
+        try:
+            sql = migration.read()
+        except OSError as exc:
+            problems.append(f"{migration.filename}: unreadable ({exc})")
+            continue
+        if not sql.strip():
+            warnings.append(f"{migration.filename}: file is empty")
+        for damage in unbalanced_delimiters(sql):
+            problems.append(f"{migration.filename}: {damage}")
+        kinds = destructive_statements(sql)
+        if kinds:
+            destructive.append((migration.version, migration.filename, kinds))
+        if not looks_idempotent(sql):
+            non_idempotent.append(f"{migration.version} {migration.filename}")
+    return destructive, non_idempotent
+
+
+def _verify_report(args, migrations, on_disk, destructive, non_idempotent, warnings, problems) -> int:
+    print(f"manifest : {len(migrations)} migrations, versions 0001..{migrations[-1].version if migrations else '----'}")
+    print(f"on disk  : {len(on_disk)} .sql files (excluding {LEDGER_SQL_PATH.name})")
+    print(f"guards   : {len(migrations) - len(non_idempotent)}/{len(migrations)} carry an "
+          f"IF [NOT] EXISTS / OR REPLACE guard")
+    print(f"destructive: {len(destructive)} file(s) need --allow-destructive to apply")
+    if args.verbose and destructive:
+        print("\n  destructive files:")
+        for version, filename, kinds in destructive:
+            print(f"    {version} {filename}  [{', '.join(kinds)}]")
+    if args.verbose and non_idempotent:
+        print("\n  no re-run guard detected (review, not a failure):")
+        for entry in non_idempotent:
+            print(f"    {entry}")
+    for warning in warnings:
+        print(f"WARN  {warning}")
+    if problems:
+        print()
+        for problem in problems:
+            print(f"FAIL  {problem}")
+        print(f"\nverify FAILED — {len(problems)} problem(s)")
+        return EXIT_FAILURE
+    print("\nverify OK")
+    return EXIT_OK
+
+
 def cmd_verify(args) -> int:
     try:
         migrations = load_manifest()
@@ -620,65 +698,35 @@ def cmd_verify(args) -> int:
             )
             break
 
-    destructive: list[tuple[str, str, list[str]]] = []
-    non_idempotent: list[str] = []
-    for migration in migrations:
-        if migration.filename not in on_disk:
-            continue
-        try:
-            sql = migration.read()
-        except OSError as exc:
-            problems.append(f"{migration.filename}: unreadable ({exc})")
-            continue
-        if not sql.strip():
-            warnings.append(f"{migration.filename}: file is empty")
-        # A problem, not a warning: this file cannot be applied, and because
-        # the runner stops at the first failure it blocks every migration
-        # behind it too.
-        for damage in unbalanced_delimiters(sql):
-            problems.append(f"{migration.filename}: {damage}")
-        kinds = destructive_statements(sql)
-        if kinds:
-            destructive.append((migration.version, migration.filename, kinds))
-        if not looks_idempotent(sql):
-            non_idempotent.append(f"{migration.version} {migration.filename}")
+    destructive, non_idempotent = _inspect_migrations(
+        migrations, on_disk, problems, warnings)
 
     if not LEDGER_SQL_PATH.exists():
         problems.append(f"missing ledger bootstrap: {LEDGER_SQL_PATH.name}")
 
-    print(f"manifest : {len(migrations)} migrations, versions 0001..{migrations[-1].version if migrations else '----'}")
-    print(f"on disk  : {len(on_disk)} .sql files (excluding {LEDGER_SQL_PATH.name})")
-    print(f"guards   : {len(migrations) - len(non_idempotent)}/{len(migrations)} carry an "
-          f"IF [NOT] EXISTS / OR REPLACE guard")
-    print(f"destructive: {len(destructive)} file(s) need --allow-destructive to apply")
-
-    if args.verbose:
-        if destructive:
-            print("\n  destructive files:")
-            for version, filename, kinds in destructive:
-                print(f"    {version} {filename}  [{', '.join(kinds)}]")
-        if non_idempotent:
-            print("\n  no re-run guard detected (review, not a failure):")
-            for entry in non_idempotent:
-                print(f"    {entry}")
-
-    for warning in warnings:
-        print(f"WARN  {warning}")
-
-    if problems:
-        print()
-        for problem in problems:
-            print(f"FAIL  {problem}")
-        print(f"\nverify FAILED — {len(problems)} problem(s)")
-        return EXIT_FAILURE
-
-    print("\nverify OK")
-    return EXIT_OK
+    return _verify_report(
+        args, migrations, on_disk, destructive, non_idempotent, warnings, problems)
 
 
 # --------------------------------------------------------------------------
 # status
 # --------------------------------------------------------------------------
+
+def _status_buckets(migrations, applied):
+    pending: list[Migration] = []
+    drifted: list[tuple[Migration, dict]] = []
+    baselined = 0
+    for migration in migrations:
+        row = applied.get(migration.version)
+        if row is None:
+            pending.append(migration)
+            continue
+        if row["baselined"]:
+            baselined += 1
+        if migration.path.exists() and not row["baselined"] and row["checksum"] != checksum(migration.read()):
+            drifted.append((migration, row))
+    return pending, drifted, baselined
+
 
 def cmd_status(args) -> int:
     migrations = load_manifest()
@@ -689,25 +737,7 @@ def cmd_status(args) -> int:
     finally:
         conn.close()
 
-    pending: list[Migration] = []
-    drifted: list[tuple[Migration, dict]] = []
-    baselined = 0
-
-    for migration in migrations:
-        row = applied.get(migration.version)
-        if row is None:
-            pending.append(migration)
-            continue
-        if row["baselined"]:
-            baselined += 1
-        if not migration.path.exists():
-            continue
-        # Checksum drift on a baselined row is expected and harmless: nobody
-        # ran the file, so the recorded hash only pins what the file looked
-        # like at baseline time. Drift on a REAL apply is the dangerous case —
-        # the DB was built from different SQL than the repo now contains.
-        if not row["baselined"] and row["checksum"] != checksum(migration.read()):
-            drifted.append((migration, row))
+    pending, drifted, baselined = _status_buckets(migrations, applied)
 
     unknown = sorted(set(applied) - {m.version for m in migrations})
 
@@ -1101,6 +1131,29 @@ _DOCTOR_PREDICATE = (
 )
 
 
+def _missing_claimed(conn, suspect) -> list[tuple]:
+    missing: list[tuple] = []
+    with conn.cursor() as cur:
+        for version, filename, kind, obj in suspect:
+            if _claim_present(cur, kind, obj):
+                continue
+            missing.append((version, filename, kind, obj))
+    return missing
+
+
+def _claim_present(cur, kind: str, obj: str) -> bool:
+    if kind == "function":
+        cur.execute(
+            "SELECT 1 FROM pg_proc p JOIN pg_namespace n "
+            "ON n.oid = p.pronamespace WHERE n.nspname = %s "
+            "AND p.proname = %s LIMIT 1",
+            (obj.split(".", 1)[0], obj.split(".", 1)[1]))
+        return cur.fetchone() is not None
+    cur.execute("SELECT to_regclass(%s)", (obj,))
+    row = cur.fetchone()
+    return bool(row and row[0] is not None)
+
+
 def cmd_doctor(args) -> int:
     """Does the DATABASE actually have what the ledger says it has?
 
@@ -1175,24 +1228,7 @@ def cmd_doctor(args) -> int:
             print("no baselined migrations — nothing here rests on an "
                   "assumption.")
             return EXIT_OK
-        missing: list[tuple] = []
-        with conn.cursor() as cur:
-            for version, filename, kind, obj in suspect:
-                if kind == "function":
-                    cur.execute(
-                        "SELECT 1 FROM pg_proc p JOIN pg_namespace n "
-                        "ON n.oid = p.pronamespace WHERE n.nspname = %s "
-                        "AND p.proname = %s LIMIT 1",
-                        (obj.split(".", 1)[0], obj.split(".", 1)[1]))
-                else:
-                    cur.execute("SELECT to_regclass(%s)", (obj,))
-                    row = cur.fetchone()
-                    if row and row[0] is not None:
-                        continue
-                    missing.append((version, filename, kind, obj))
-                    continue
-                if cur.fetchone() is None:
-                    missing.append((version, filename, kind, obj))
+        missing = _missing_claimed(conn, suspect)
 
         print(f"checked  : {len(suspect)} object(s) claimed by "
               f"{len({r[0] for r in suspect})} baselined migration(s)")

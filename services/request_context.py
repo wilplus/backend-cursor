@@ -53,16 +53,6 @@ def bind_request_id(value: Optional[str]) -> str:
     return rid
 
 
-def job_meta() -> dict[str, Any]:
-    """What a queued job carries so the worker can bind the same id."""
-    rid = current_request_id()
-    return {} if rid == NO_REQUEST else {"request_id": rid}
-
-
-def bind_from_job_meta(meta: Any) -> str:
-    """Bind the id a job was queued with (a fresh one when it has none)."""
-    value = meta.get("request_id") if isinstance(meta, dict) else None
-    return bind_request_id(value)
 
 
 def install_log_record_factory() -> None:
@@ -146,6 +136,42 @@ def add_db_time(ms: float) -> None:
         box.append(ms)
 
 
+def _timing_header(ms: float, calls: int) -> str:
+    timing = f"app;dur={ms:.0f}, db;desc=\"calls\";dur={calls}"
+    for step in _TIMINGS.get() or []:
+        timing += f", {step}"
+    waits = _DB_MS.get() or []
+    if waits:
+        timing += (f", db_wait;desc=\"db time, summed\";dur={sum(waits):.0f}"
+                   f", db_slowest;desc=\"slowest db call\";dur={max(waits):.0f}")
+    return timing
+
+
+def _write_timing(response: Any) -> None:
+    from flask import g
+    started = g.get("started_perf")
+    if started is None:
+        return
+    box = _DB_CALLS.get()
+    ms = (time.perf_counter() - started) * 1000.0
+    calls = box[0] if box else 0
+    timing = _timing_header(ms, calls)
+    existing = response.headers.get("Server-Timing")
+    response.headers["Server-Timing"] = f"{existing}, {timing}" if existing else timing
+    _log_slow_status(response, ms, calls)
+
+
+def _log_slow_status(response: Any, ms: float, calls: int) -> None:
+    from flask import request
+    if ms < SLOW_REQUEST_MS:
+        return
+    laps = _LAPS.get() or []
+    logging.getLogger("request_timing").info(
+        "slow request %s %s status=%s ms=%.0f db_calls=%d%s",
+        request.method, request.path, response.status_code, ms, calls,
+        f" parts={','.join(laps)}" if laps else "")
+
+
 def install_request_id(app: Any) -> None:
     """Bind the incoming id for each Flask request and echo it back."""
     from flask import g, request
@@ -166,28 +192,7 @@ def install_request_id(app: Any) -> None:
     def _echo_request_id(response: Any) -> Any:
         response.headers[HEADER] = current_request_id()
         try:
-            started = g.get("started_perf")
-            box = _DB_CALLS.get()
-            if started is not None:
-                ms = (time.perf_counter() - started) * 1000.0
-                calls = box[0] if box else 0
-                timing = f"app;dur={ms:.0f}, db;desc=\"calls\";dur={calls}"
-                for step in _TIMINGS.get() or []:
-                    timing += f", {step}"
-                # The calls' own time: summed (parallel calls overlap, so it
-                # can pass `app`) and the slowest one.
-                waits = _DB_MS.get() or []
-                if waits:
-                    timing += (f", db_wait;desc=\"db time, summed\";dur={sum(waits):.0f}"
-                               f", db_slowest;desc=\"slowest db call\";dur={max(waits):.0f}")
-                existing = response.headers.get("Server-Timing")
-                response.headers["Server-Timing"] = f"{existing}, {timing}" if existing else timing
-                if ms >= SLOW_REQUEST_MS:
-                    laps = _LAPS.get() or []
-                    logging.getLogger("request_timing").info(
-                        "slow request %s %s status=%s ms=%.0f db_calls=%d%s",
-                        request.method, request.path, response.status_code, ms, calls,
-                        f" parts={','.join(laps)}" if laps else "")
+            _write_timing(response)
         except Exception:  # noqa: BLE001 -- the stopwatch never breaks a response
             logging.getLogger("request_timing").warning("timing failed", exc_info=True)
         return response

@@ -134,24 +134,15 @@ STORAGE_OPTIONS = {
 }
 
 
-def whisper_limit_value() -> str:
-    return _limit_string("RATE_LIMIT_WHISPER", DEFAULT_WHISPER_LIMIT)
-
 
 def llm_limit_value() -> str:
     return _limit_string("RATE_LIMIT_LLM", DEFAULT_LLM_LIMIT)
 
 
-def heavy_limit_value() -> str:
-    return _limit_string("RATE_LIMIT_HEAVY", DEFAULT_HEAVY_LIMIT)
-
 
 def poll_limit_value() -> str:
     return _limit_string("RATE_LIMIT_POLL", DEFAULT_POLL_LIMIT)
 
-
-def live_note_limit_value() -> str:
-    return _limit_string("RATE_LIMIT_LIVE_NOTE", DEFAULT_LIVE_NOTE_LIMIT)
 
 
 def guest_identity_limit_value() -> str:
@@ -198,25 +189,6 @@ def identity_key() -> str:
     return f"u:{sub}" if sub else f"ip:{client_ip()}"
 
 
-def view_arg_key(name: str) -> Callable[[], str]:
-    """A bucket per URL path segment — e.g. one per ``<session_id>``."""
-    def key() -> str:
-        try:
-            value = (request.view_args or {}).get(name)
-            return f"{name}:{value}" if value else f"{name}:unknown"
-        except Exception:
-            return f"{name}:unknown"
-    return key
-
-
-def _forced() -> bool:
-    """``{"force": true}`` in the JSON body — an explicit override of a
-    double-click guard. Flask caches the parsed body, so reading it here
-    (in before_request) does not consume it from the view."""
-    try:
-        return (request.get_json(silent=True) or {}).get("force") is True
-    except Exception:
-        return False
 
 
 # ── the limiter ──────────────────────────────────────────────────────────
@@ -231,9 +203,6 @@ class _NullLimiter:
         def decorator(fn):
             return fn
         return decorator
-
-    def exempt(self, fn):
-        return fn
 
     def request_filter(self, fn):
         return fn
@@ -428,12 +397,6 @@ def _transparent(decorated, original):
     return decorated
 
 
-def whisper_limit(fn):
-    """Audio upload -> Whisper transcription."""
-    return _transparent(
-        limiter.limit(whisper_limit_value, key_func=identity_key,
-                      scope="whisper")(fn), fn)
-
 
 def llm_limit(fn):
     """One interactive LLM call — chat, coaching turn, suggestion."""
@@ -441,12 +404,6 @@ def llm_limit(fn):
         limiter.limit(llm_limit_value, key_func=identity_key,
                       scope="llm")(fn), fn)
 
-
-def heavy_limit(fn):
-    """Multi-call generation, media processing, model training."""
-    return _transparent(
-        limiter.limit(heavy_limit_value, key_func=identity_key,
-                      scope="heavy")(fn), fn)
 
 
 def _not_answering() -> bool:
@@ -478,12 +435,6 @@ def answering_llm_limit(fn):
                       exempt_when=_not_answering)(fn), fn)
 
 
-def live_note_limit(fn):
-    """The live words of a voice note being said (N194)."""
-    return _transparent(
-        limiter.limit(live_note_limit_value, key_func=identity_key,
-                      scope="live_note")(fn), fn)
-
 
 def guest_identity_limit(fn):
     """Minting a guest identity or a guest's project (Phase 0.6). Keyed like
@@ -497,23 +448,6 @@ REGENERATE_MESSAGE = ("Regenerate is rate-limited. Try again shortly, or pass "
                       "force=true.")
 
 
-def regenerate_limit_value() -> str:
-    return _limit_string("RATE_LIMIT_REGENERATE", "1 per minute")
-
-
-def regenerate_limit(fn):
-    """One regenerate per ``<session_id>`` per minute unless ``force=true``.
-
-    Replaces the second in-process dict (the icebreaker regenerate map):
-    same 60s window, same force bypass, but shared across workers, so an
-    admin double-click can no longer buy a second LLM call just by landing
-    on a different worker. Stacks with the caller's ``llm_limit``.
-    """
-    return _transparent(
-        limiter.limit(regenerate_limit_value,
-                      key_func=view_arg_key("session_id"),
-                      scope="regenerate", error_message=REGENERATE_MESSAGE,
-                      exempt_when=_forced)(fn), fn)
 
 
 # ── 429 payload ──────────────────────────────────────────────────────────

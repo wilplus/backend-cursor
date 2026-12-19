@@ -7,7 +7,8 @@ from flask import jsonify, request
 import auth
 from auth import optional_auth
 from routes.v2.blueprint import v2_bp
-from services.create_take import CreateTakeError, resolve_owner_principal
+from services.project_ownership import OwnerLookupError as CreateTakeError
+from services.project_ownership import resolve_owner_principal
 from services.db import db
 from services.rate_limits import guest_identity_limit
 from services.processing_authorization import (
@@ -137,110 +138,6 @@ def phase1_provider_route(function):
     wrapped.__wrapped__ = raw
     return wrapped
 
-
-def user_provider_scope(user_id: str, *, operation: str, prefix: str):
-    """The same authority ``phase1_provider_route`` binds, for a person the
-    request names some other way than a sign-in: a model's API key names its
-    buyer (N583). Their membership, their current processing agreement and a
-    permit for every provider call, exactly as for their own requests.
-
-    A context manager. Raises ProcessingAuthorizationError (or a membership
-    refusal as one) when the person may not be processed for; inert while
-    the gate is off, as the route decorator is."""
-    from contextlib import contextmanager
-
-    @contextmanager
-    def scope():
-        from services.membership import refusal
-        refused = refusal(db, user_id)
-        if refused is not None:
-            raise ProcessingAuthorizationError(
-                str(refused[0].get("code") or "WAITLIST"), str(refused[0].get("error") or ""),
-                int(refused[1]))
-        service = ProcessingAuthorizationService(db)
-        if not service.enforced:
-            yield
-            return
-        try:
-            principal = resolve_owner_principal(ProjectRepository(db), user_id=user_id,
-                                                guest_token=None)
-            principal_id = service.resolve_acquisition_principal(principal.id, user_id=user_id)
-        except (CreateTakeError, ProjectOwnershipError) as error:
-            raise ProcessingAuthorizationError(
-                "OWNER_REQUIRED", "A verified owner is required.", 403) from error
-        service.require_current(principal_id, operation=operation)
-        from services.authorized_provider import (
-            AuthorizedProviderAdapter,
-            ProviderCoordinates,
-            protected_provider_scope,
-        )
-        import uuid
-        adapter = AuthorizedProviderAdapter(
-            db, ProviderCoordinates(principal_id, None, None), authorization=service)
-        with protected_provider_scope(adapter, idempotency_prefix=f"{prefix}:{uuid.uuid4()}"):
-            yield
-    return scope()
-
-
-def speaker_provider_route(function):
-    """Bind a coach's AI draft to the SPEAKER's current authority.
-
-    Second plan, Phase 1 (founder "go", 2026-10-05). The coach's drafts (a
-    request answer, the Take word, a moment line) send the speaker's own
-    transcript to the provider. Those routes live under /v2/coach/, outside
-    the core gate, so the call went out with no permit, no snapshot and no
-    provider record even in enforce mode. The permit is the speaker's: it is
-    their words, their Take, their acceptance. A speaker without current
-    authority gets no draft; the coach writes by hand.
-
-    Wraps a view taking ``session_id`` (the speaker's Take). Inert while the
-    gate is off, exactly as ``phase1_provider_route``.
-    """
-    @wraps(function)
-    def wrapped(*args, **kwargs):
-        service = ProcessingAuthorizationService(db)
-        if not service.enforced:
-            return function(*args, **kwargs)
-        session_id = str(kwargs.get("session_id") or "")
-        session = db.v2_get_session_by_id(session_id) or {}
-        principal_id = service.resolve_acquisition_principal(
-            str(session.get("owner_principal_id") or ""),
-            user_id=str(session.get("user_id") or "") or None,
-        )
-        if not principal_id:
-            return jsonify({
-                "code": "PROCESSING_PRINCIPAL_UNRESOLVED",
-                "error": "The speaker of this Take could not be resolved.",
-            }), 403
-        from services.authorized_provider import (
-            AuthorizedProviderAdapter,
-            ProviderCoordinates,
-            protected_provider_scope,
-        )
-        import uuid
-
-        try:
-            service.require_current(principal_id, operation="coach_draft")
-        except ProcessingAuthorizationError as error:
-            return jsonify({"code": error.code, "error": error.message}), error.status
-        adapter = AuthorizedProviderAdapter(
-            db,
-            ProviderCoordinates(principal_id, session_id or None, None),
-            authorization=service,
-        )
-        try:
-            with protected_provider_scope(
-                adapter,
-                idempotency_prefix=f"coach-draft:{session_id}:{uuid.uuid4()}",
-            ):
-                return function(*args, **kwargs)
-        except ProcessingAuthorizationError as error:
-            return jsonify({"code": error.code, "error": error.message}), error.status
-    raw = function
-    while getattr(raw, "__wrapped__", None) is not None:
-        raw = raw.__wrapped__
-    wrapped.__wrapped__ = raw
-    return wrapped
 
 
 @v2_bp.before_request
@@ -560,6 +457,23 @@ def v2_processing_data_export():
                         "error": "The data export could not be prepared"}), 503
 
 
+def _data_right_fields(payload: dict):
+    key = str(payload.get("idempotency_key") or "")
+    if not key:
+        return "", {}, (jsonify({"code": "IDEMPOTENCY_KEY_REQUIRED",
+                                 "error": "A request idempotency key is required"}), 422)
+    subject = payload.get("subject") or {}
+    if not isinstance(subject, dict):
+        return "", {}, (jsonify({"code": "INVALID_INPUT",
+                                 "error": "The request subject must be an object"}), 422)
+    safe_subject = {
+        str(name)[:80]: str(value)[:2000]
+        for name, value in subject.items()
+        if value is not None
+    }
+    return key, safe_subject, None
+
+
 @v2_bp.route("/processing-authorization/data-rights", methods=["POST"])
 @optional_auth
 def v2_processing_data_rights():
@@ -573,20 +487,9 @@ def v2_processing_data_rights():
     if kind not in allowed:
         return jsonify({"code": "INVALID_INPUT",
                         "error": "Unsupported data-rights request"}), 422
-    key = str(payload.get("idempotency_key") or "")
-    if not key:
-        return jsonify({"code": "IDEMPOTENCY_KEY_REQUIRED",
-                        "error": "A request idempotency key is required"}), 422
-    subject = payload.get("subject") or {}
-    if not isinstance(subject, dict):
-        return jsonify({"code": "INVALID_INPUT",
-                        "error": "The request subject must be an object"}), 422
-    # Raw user text is bounded before it reaches immutable orchestration.
-    safe_subject = {
-        str(name)[:80]: str(value)[:2000]
-        for name, value in subject.items()
-        if value is not None
-    }
+    key, safe_subject, refusal = _data_right_fields(payload)
+    if refusal is not None:
+        return refusal
     try:
         row = ProcessingAuthorizationService(db).request_data_right(
             acquisition_principal_id=principal_id,
@@ -617,17 +520,6 @@ def v2_processing_terminate():
                         "error": "A request idempotency key is required"}), 422
     service = ProcessingAuthorizationService(db)
     reason = str(payload.get("reason_code") or trigger.upper())
-    # The AI version of your voice goes now, at ElevenLabs too (N71), and
-    # FIRST: once the request below blocks the principal, the provider
-    # permit for the delete would be refused and the voice would stay.
-    from services.ai_voice_clone import erase_on_termination
-    erase_on_termination(db, getattr(request, "user_id", None), principal_id)
-    # The coach's answer videos kept for this speaker go with the account
-    # (Privacy 3.6 §7; founder 2026-10-15, fix 5).
-    from services.coach_answer_video import erase_for_user
-    erase_for_user(getattr(request, "user_id", None))
-    from services.booking import erase_for_user as erase_bookings
-    erase_bookings(getattr(request, "user_id", None))
     try:
         if trigger == "account_deletion":
             # N48.4 Q14 A: blocked now, deleted after seven days unless the

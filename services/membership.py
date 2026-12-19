@@ -161,24 +161,32 @@ def is_member(database: Any, user_id: Any, *, account_made: Any = None) -> bool:
         if _not_yet.get(uid, 0.0) > time.monotonic():
             return False
     try:
-        made = _at(account_made)
-        if made is None:
-            made = _at(getattr(_auth_user(uid), "created_at", None))
-        member = bool(
-            (made is not None and made < moment)
-            or _staff(uid)
-            or joined_through_a_link(database, uid)
-            or _take_before(database, uid, moment))
+        member = _qualifies(database, uid, account_made, moment)
     except Exception:  # noqa: BLE001 -- an outage never breaks the loop
         logger.warning("membership: could not read %s; letting them through", uid, exc_info=True)
         return True
+    _remember_member(uid, member)
+    return member
+
+
+def _qualifies(database: Any, uid: str, account_made: Any, moment: datetime) -> bool:
+    made = _at(account_made)
+    if made is None:
+        made = _at(getattr(_auth_user(uid), "created_at", None))
+    return bool(
+        (made is not None and made < moment)
+        or _staff(uid)
+        or joined_through_a_link(database, uid)
+        or _take_before(database, uid, moment))
+
+
+def _remember_member(uid: str, member: bool) -> None:
     with _lock:
         if member:
             _members.add(uid)
             _not_yet.pop(uid, None)
         else:
             _not_yet[uid] = time.monotonic() + _NO_TTL_S
-    return member
 
 
 def admitted(user_id: Any) -> None:

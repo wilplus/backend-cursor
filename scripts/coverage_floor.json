@@ -1,18 +1,7 @@
 {
-  "services/analysis_worker.py": 58.5,
-  "services/feedback_data_contract.py": 90.1,
-  "services/ideal_text_block.py": 71.1,
-  "services/ideal_text_changes.py": 14.8,
-  "services/ideal_text_core_snapshot.py": 53.0,
-  "services/ideal_text_parts.py": 67.3,
-  "services/intervention_candidates.py": 90.9,
-  "services/lab_recording.py": 84.2,
-  "services/manager_engine.py": 94.3,
-  "services/openai_service.py": 91.7,
-  "services/pipeline_jobs.py": 68.6,
-  "services/slide_word_split.py": 94.8,
-  "services/take_feedback_candidates.py": 92.3,
-  "services/take_feedback_policy_v3.py": 90.6,
-  "services/tracked_changes.py": 68.5,
-  "services/transcript_document.py": 70.8
+  "routes/v2/coaching.py": 50.0,
+  "routes/v2/mvp_recording.py": 50.0,
+  "services/processing_authorization.py": 40.0,
+  "services/lab_audio_storage.py": 19.2,
+  "services/account_deletion.py": 30.0
 }

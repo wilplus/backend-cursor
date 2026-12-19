@@ -103,11 +103,14 @@ def pooler_url() -> Optional[str]:
         return None
     if port == 6543:
         return base
-    netloc = parts.netloc.rsplit("@", 1)
-    hostport = netloc[-1]
+    return urlunsplit((parts.scheme, _pooler_netloc(parts.netloc), parts.path, parts.query, parts.fragment))
+
+
+def _pooler_netloc(netloc: str) -> str:
+    parts = netloc.rsplit("@", 1)
+    hostport = parts[-1]
     hostport = hostport.rsplit(":", 1)[0] if ":" in hostport else hostport
-    new_netloc = (netloc[0] + "@" if len(netloc) == 2 else "") + f"{hostport}:6543"
-    return urlunsplit((parts.scheme, new_netloc, parts.path, parts.query, parts.fragment))
+    return (parts[0] + "@" if len(parts) == 2 else "") + f"{hostport}:6543"
 
 
 def _env_int(name: str, default: int, floor: int) -> int:
@@ -236,27 +239,6 @@ class _Pool:
                 self._idle.append(conn)
             self._cond.notify()
 
-    def open_idle(self, count: int) -> int:
-        """Open up to ``count`` idle connections now (no query is sent)."""
-        opened: list[Any] = []
-        try:
-            for _ in range(count):
-                with self._cond:
-                    if self._open >= self._size or len(self._idle) + len(opened) >= count:
-                        break
-                    self._open += 1
-                try:
-                    opened.append(self._connect())
-                except Exception:
-                    with self._cond:
-                        self._open -= 1
-                    raise
-        finally:
-            with self._cond:
-                self._idle.extend(opened)
-                self._cond.notify_all()
-        return len(opened)
-
 
 def _close_quietly(conn: Any) -> None:
     try:
@@ -302,17 +284,6 @@ def available() -> bool:
     return time.monotonic() >= _broken_until.get(pid, 0.0)
 
 
-def open_connections(count: int) -> int:
-    """Open ``count`` connections ahead of a burst (a Take's job, a web
-    worker's first requests). Never raises; returns how many opened."""
-    if not available() or count <= 0:
-        return 0
-    try:
-        return _pool().open_idle(count)
-    except Exception as err:  # noqa: BLE001 -- only colder
-        logger.warning("db_postgres: connections not opened ahead (%s)", err)
-        return 0
-
 
 # ── Running one statement ──────────────────────────────────────────────────
 
@@ -322,6 +293,40 @@ def _prelude() -> str:
     return ("SET LOCAL ROLE service_role; "
             "SET LOCAL search_path TO public, extensions; "
             f"SET LOCAL statement_timeout = {statement_timeout_ms()}; ")
+
+
+def _note_no_connection(err: _NoConnection) -> None:
+    if err.unreachable:
+        _broken_until[os.getpid()] = time.monotonic() + BREAKER_S
+        _log_once(f"down-{int(time.monotonic() // 60)}", logging.ERROR,
+                  "db_postgres: the pooler cannot be reached (%s); REST API for %ds",
+                  " ".join(str(err).split())[:200], int(BREAKER_S))
+        return
+    _log_once(f"full-{int(time.monotonic() // 60)}", logging.WARNING,
+              "db_postgres: every connection busy for %ds; this call via REST",
+              int(ACQUIRE_TIMEOUT_S))
+
+
+def _after_statement_error(err, pool, conn, read: bool, attempt: int, label: str, context) -> int:
+    if err.pgcode is None:
+        pool.release(conn, broken=True)
+        if read and attempt < len(_READ_PAUSES_S):
+            logger.warning("db_postgres: %s dropped (%s), resending (try %d)",
+                           label, " ".join(str(err).split())[:200], attempt + 2)
+            time.sleep(_READ_PAUSES_S[attempt])
+            return attempt + 1
+        import httpx
+        raise httpx.RemoteProtocolError(
+            "Server disconnected: the database connection was lost ("
+            + " ".join(str(err).split())[:200] + ")") from err
+    pool.release(conn)
+    if err.pgcode == "42501" and "to set role" in str(err):
+        _role_refused.add(os.getpid())
+        _log_once("role", logging.ERROR,
+                  "db_postgres: the pooler's user cannot act as service_role "
+                  "(GRANT service_role TO postgres); staying on the REST API")
+        raise _NoConnection("service_role refused") from err
+    raise context.api_error(err) from err
 
 
 def _run(sql: str, params: list[Any], *, read: bool, label: str,
@@ -341,46 +346,15 @@ def _run(sql: str, params: list[Any], *, read: bool, label: str,
             try:
                 conn = pool.acquire()
             except _NoConnection as err:
-                if err.unreachable:
-                    _broken_until[os.getpid()] = time.monotonic() + BREAKER_S
-                    _log_once(f"down-{int(time.monotonic() // 60)}", logging.ERROR,
-                              "db_postgres: the pooler cannot be reached (%s); REST API for %ds",
-                              " ".join(str(err).split())[:200], int(BREAKER_S))
-                else:
-                    _log_once(f"full-{int(time.monotonic() // 60)}", logging.WARNING,
-                              "db_postgres: every connection busy for %ds; this call via REST",
-                              int(ACQUIRE_TIMEOUT_S))
+                _note_no_connection(err)
                 raise
             try:
                 with lap(label), conn.cursor() as cur:
                     cur.execute(_prelude() + sql, params)
                     row = cur.fetchone() if cur.description else None
             except psycopg2.Error as err:
-                if err.pgcode is None:
-                    # The connection itself failed. A read is sent again on
-                    # a fresh one; a write is never resent.
-                    pool.release(conn, broken=True)
-                    if read and attempt < len(_READ_PAUSES_S):
-                        logger.warning("db_postgres: %s dropped (%s), resending (try %d)",
-                                       label, " ".join(str(err).split())[:200], attempt + 2)
-                        time.sleep(_READ_PAUSES_S[attempt])
-                        attempt += 1
-                        continue
-                    # Raised as the REST client raises a dropped connection
-                    # ("Server disconnected"), so every caller that already
-                    # handles one (resending, or giving up) does the same.
-                    import httpx
-                    raise httpx.RemoteProtocolError(
-                        "Server disconnected: the database connection was lost ("
-                        + " ".join(str(err).split())[:200] + ")") from err
-                pool.release(conn)
-                if err.pgcode == "42501" and "to set role" in str(err):
-                    _role_refused.add(os.getpid())
-                    _log_once("role", logging.ERROR,
-                              "db_postgres: the pooler's user cannot act as service_role "
-                              "(GRANT service_role TO postgres); staying on the REST API")
-                    raise _NoConnection("service_role refused") from err
-                raise context.api_error(err) from err
+                attempt = _after_statement_error(
+                    err, pool, conn, read, attempt, label, context)
             except BaseException:
                 pool.release(conn, broken=True)
                 raise
@@ -432,6 +406,31 @@ def _q(name: str) -> str:
     return f'"{name}"'
 
 
+def _quoted_step(ch: str, escaped: bool) -> tuple[bool, bool]:
+    if escaped:
+        return True, False
+    if ch == "\\":
+        return True, True
+    if ch == '"':
+        return False, False
+    return True, False
+
+
+def _split_char(ch: str, depth: int) -> tuple[int, str, bool]:
+    if ch == '"':
+        return depth, ch, False
+    if ch == "(":
+        return depth + 1, ch, False
+    if ch == ")":
+        depth -= 1
+        if depth < 0:
+            raise Unsupported("unbalanced parentheses")
+        return depth, ch, False
+    if ch == "," and depth == 0:
+        return depth, "", True
+    return depth, ch, False
+
+
 def _split_top(text: str) -> list[str]:
     """Split on commas outside parentheses and double quotes."""
     out: list[str] = []
@@ -442,26 +441,18 @@ def _split_top(text: str) -> list[str]:
     for ch in text:
         if quoted:
             current += ch
-            if escaped:
-                escaped = False
-            elif ch == "\\":
-                escaped = True
-            elif ch == '"':
-                quoted = False
+            quoted, escaped = _quoted_step(ch, escaped)
             continue
         if ch == '"':
             quoted = True
-        elif ch == "(":
-            depth += 1
-        elif ch == ")":
-            depth -= 1
-            if depth < 0:
-                raise Unsupported("unbalanced parentheses")
-        elif ch == "," and depth == 0:
+            current += ch
+            continue
+        depth, piece, finished = _split_char(ch, depth)
+        if finished:
             out.append(current)
             current = ""
             continue
-        current += ch
+        current += piece
     if quoted or depth:
         raise Unsupported("unbalanced filter")
     out.append(current)
@@ -497,36 +488,52 @@ def _field(text: str, prefix: str) -> tuple[str, list[Any], str]:
     return sql, params, name
 
 
+def _select_parts(item: str) -> tuple[str, str | None, str | None]:
+    cast = None
+    if "::" in item:
+        item, cast = item.rsplit("::", 1)
+        if not _IDENT.match(cast):
+            raise Unsupported(f"cast {cast!r}")
+    alias = None
+    if ":" in item:
+        alias, item = item.split(":", 1)
+        if not _IDENT.match(alias):
+            raise Unsupported(f"alias {alias!r}")
+    return item, cast, alias
+
+
+def _select_item(item: str, prefix: str) -> tuple[str, list[Any]]:
+    if not item or "(" in item or "!" in item or item.startswith("..."):
+        raise Unsupported("select embeds another table")
+    item, cast, alias = _select_parts(item)
+    if item == "*":
+        return _star_select(prefix, alias, cast)
+    sql, field_params, name = _field(item, prefix)
+    if cast:
+        sql = f"({sql})::{cast}"
+    return _named_select(sql, alias or name), field_params
+
+
+def _star_select(prefix: str, alias, cast) -> tuple[str, list[Any]]:
+    if alias or cast:
+        raise Unsupported("aliased star")
+    return prefix + "*", []
+
+
+def _named_select(sql: str, out_name: str) -> str:
+    if '"' in out_name or "%" in out_name:
+        raise Unsupported(f"output name {out_name!r}")
+    return f'{sql} AS "{out_name}"'
+
+
 def _select_list(columns: str, prefix: str) -> tuple[str, list[Any]]:
     if columns in ("", "*"):
         return prefix + "*", []
     items: list[str] = []
     params: list[Any] = []
     for item in _split_top(columns):
-        if not item or "(" in item or "!" in item or item.startswith("..."):
-            raise Unsupported("select embeds another table")
-        cast = None
-        if "::" in item:
-            item, cast = item.rsplit("::", 1)
-            if not _IDENT.match(cast):
-                raise Unsupported(f"cast {cast!r}")
-        alias = None
-        if ":" in item:
-            alias, item = item.split(":", 1)
-            if not _IDENT.match(alias):
-                raise Unsupported(f"alias {alias!r}")
-        if item == "*":
-            if alias or cast:
-                raise Unsupported("aliased star")
-            items.append(prefix + "*")
-            continue
-        sql, field_params, name = _field(item, prefix)
-        if cast:
-            sql = f"({sql})::{cast}"
-        out_name = alias or name
-        if '"' in out_name or "%" in out_name:
-            raise Unsupported(f"output name {out_name!r}")
-        items.append(f'{sql} AS "{out_name}"')
+        sql, field_params = _select_item(item, prefix)
+        items.append(sql)
         params.extend(field_params)
     return ", ".join(items), params
 
@@ -922,21 +929,20 @@ class _TableQuery:
             raise APIError({"code": "21000", "details": None, "hint": None,
                             "message": f"{verb.upper()} requires a WHERE clause"})
         returning = f" RETURNING {self._prefix}*" if self._returning else ""
-        if verb == "delete":
-            stmt = f"DELETE FROM {table}{where}{returning}"
-            stmt_params = where_params
-            context = _ErrorContext(self._table)
-        else:
-            body = self._body
-            if not isinstance(body, dict) or not body:
-                raise Unsupported("update body")
-            columns = [str(c) for c in body]
-            sets = ", ".join(f"{_q(c)} = _pg_v.{_q(c)}" for c in columns)
-            stmt = (f"UPDATE {table} SET {sets} FROM "
-                    f"json_populate_record(NULL::{table}, %s::json) AS _pg_v{where}{returning}")
-            stmt_params = [json.dumps(body)] + where_params
-            context = _ErrorContext(self._table, columns)
+        stmt, stmt_params, context = self._compile_change(verb, table, where, where_params, returning)
         return self._wrap_write(stmt, stmt_params, context)
+
+    def _compile_change(self, verb: str, table: str, where: str, where_params: list, returning: str):
+        if verb == "delete":
+            return f"DELETE FROM {table}{where}{returning}", where_params, _ErrorContext(self._table)
+        body = self._body
+        if not isinstance(body, dict) or not body:
+            raise Unsupported("update body")
+        columns = [str(c) for c in body]
+        sets = ", ".join(f"{_q(c)} = _pg_v.{_q(c)}" for c in columns)
+        stmt = (f"UPDATE {table} SET {sets} FROM "
+                f"json_populate_record(NULL::{table}, %s::json) AS _pg_v{where}{returning}")
+        return stmt, [json.dumps(body)] + where_params, _ErrorContext(self._table, columns)
 
     def _wrap_write(self, stmt: str, params: list[Any],
                     context: _ErrorContext) -> tuple[str, list[Any], str, _ErrorContext]:
@@ -968,37 +974,46 @@ class _TableQuery:
         return sql, params + where_params, "rows+count", context
 
     def _compile_insert(self, table: str) -> tuple[str, list[Any], str, _ErrorContext]:
-        body = self._body
-        if isinstance(body, dict):
-            rows = [body]
-            columns = [str(c) for c in body]
-        elif isinstance(body, list) and body and all(isinstance(r, dict) for r in body):
-            rows = body
-            columns = sorted({str(k) for r in body for k in r})
-        else:
-            raise Unsupported("insert body")
+        rows, columns = _insert_rows(self._body)
         context = _ErrorContext(self._table, columns)
         if not columns:
-            if len(rows) != 1 or self._verb == "upsert":
-                raise Unsupported("insert of empty rows")
-            return self._wrap_write(f"INSERT INTO {table} DEFAULT VALUES"
-                                    + (f" RETURNING {self._prefix}*" if self._returning else ""),
-                                    [], context)
-        names = ", ".join(_q(c) for c in columns)
-        stmt = (f"INSERT INTO {table} ({names}) SELECT {names} FROM "
-                f"json_populate_recordset(NULL::{table}, %s::json)")
+            return self._empty_insert(table, rows, context)
+        stmt = _insert_sql(table, columns)
         if self._verb == "upsert":
-            target = [c.strip() for c in self._on_conflict.split(",") if c.strip()]
-            if not target:
-                target = _primary_key(self._table, context)
-            if self._ignore_duplicates:
-                stmt += f" ON CONFLICT ({', '.join(_q(c) for c in target)}) DO NOTHING"
-            else:
-                sets = ", ".join(f"{_q(c)} = EXCLUDED.{_q(c)}" for c in columns)
-                stmt += f" ON CONFLICT ({', '.join(_q(c) for c in target)}) DO UPDATE SET {sets}"
+            stmt += self._upsert_clause(columns, context)
         if self._returning:
             stmt += f" RETURNING {self._prefix}*"
         return self._wrap_write(stmt, [json.dumps(rows)], context)
+
+    def _empty_insert(self, table: str, rows: list, context: _ErrorContext):
+        if len(rows) != 1 or self._verb == "upsert":
+            raise Unsupported("insert of empty rows")
+        returning = f" RETURNING {self._prefix}*" if self._returning else ""
+        return self._wrap_write(f"INSERT INTO {table} DEFAULT VALUES{returning}", [], context)
+
+    def _upsert_clause(self, columns: list[str], context: _ErrorContext) -> str:
+        target = [c.strip() for c in self._on_conflict.split(",") if c.strip()]
+        if not target:
+            target = _primary_key(self._table, context)
+        names = ", ".join(_q(c) for c in target)
+        if self._ignore_duplicates:
+            return f" ON CONFLICT ({names}) DO NOTHING"
+        sets = ", ".join(f"{_q(c)} = EXCLUDED.{_q(c)}" for c in columns)
+        return f" ON CONFLICT ({names}) DO UPDATE SET {sets}"
+
+
+def _insert_rows(body: Any) -> tuple[list, list[str]]:
+    if isinstance(body, dict):
+        return [body], [str(c) for c in body]
+    if isinstance(body, list) and body and all(isinstance(r, dict) for r in body):
+        return body, sorted({str(k) for r in body for k in r})
+    raise Unsupported("insert body")
+
+
+def _insert_sql(table: str, columns: list[str]) -> str:
+    names = ", ".join(_q(c) for c in columns)
+    return (f"INSERT INTO {table} ({names}) SELECT {names} FROM "
+            f"json_populate_recordset(NULL::{table}, %s::json)")
 
 
 # ── Schema facts, cached per process ───────────────────────────────────────
@@ -1025,17 +1040,19 @@ def _primary_key(table: str, context: _ErrorContext) -> list[str]:
     return columns
 
 
+def _function_args(row: dict) -> list:
+    modes = row["modes"] or ["i"] * len(row["types"])
+    return [
+        (n or "", t, m) for n, t, m in zip(
+            (row["names"] or [""] * len(row["types"])), row["types"], modes)
+    ]
+
+
 class _Function:
     def __init__(self, row: dict) -> None:
         self.name: str = row["name"]
-        modes = row["modes"] or ["i"] * len(row["types"])
-        self.args = [
-            (n or "", t, m) for n, t, m in zip(
-                (row["names"] or [""] * len(row["types"])), row["types"], modes)
-        ]
+        self.args = _function_args(row)
         self.in_args = [(n, t) for n, t, m in self.args if m in ("i", "b", "v")]
-        # OUT, INOUT and TABLE columns: PostgREST answers with objects even
-        # for one column ({"only_out": 12}, [{"only_col": 1}]).
         self.out_args = [n for n, _, m in self.args if m in ("o", "b", "t")]
         self.variadic = any(m == "v" for _, _, m in self.args)
         self.n_defaults: int = row["n_defaults"]
@@ -1085,16 +1102,6 @@ def _load_functions(name: Optional[str], context: _ErrorContext) -> None:
             _functions[key] = (now, overloads)
 
 
-def prewarm() -> None:
-    """Read every public function's shape once (a process that forks
-    workers, so each child starts with them). Never raises."""
-    if not available():
-        return
-    try:
-        _load_functions(None, _ErrorContext())
-    except Exception as err:  # noqa: BLE001 -- each child reads its own
-        logger.warning("db_postgres: function shapes not read ahead (%s)", err)
-
 
 def _resolve(name: str, keys: list[str], context: _ErrorContext,
              fresh: bool = False) -> _Function:
@@ -1121,25 +1128,45 @@ def _resolve(name: str, keys: list[str], context: _ErrorContext,
     return chosen
 
 
-def _choose(overloads: list[_Function], keys: list[str]) -> Optional[_Function]:
-    given = set(keys)
-    named = [f for f in overloads
-             if not f.single_json_body
-             and all(n for n, _ in f.in_args)
-             and given <= {n for n, _ in f.in_args} and f.required <= given]
+def _named_match(func: _Function, given: set[str]) -> bool:
+    if func.single_json_body or not all(n for n, _ in func.in_args):
+        return False
+    names = {n for n, _ in func.in_args}
+    return given <= names and func.required <= given
+
+
+def _named_overloads(overloads: list[_Function], given: set[str]) -> list[_Function]:
+    return [f for f in overloads if _named_match(f, given)]
+
+
+def _one_named(named: list[_Function], given: set[str]) -> Optional[_Function]:
     if len(named) == 1:
         return named[0]
-    if len(named) > 1:
-        exact = [f for f in named if len(f.in_args) == len(given)]
-        if len(exact) == 1:
-            return exact[0]
-        raise Unsupported("overloaded function")
+    if len(named) <= 1:
+        return None
+    exact = [f for f in named if len(f.in_args) == len(given)]
+    if len(exact) == 1:
+        return exact[0]
+    raise Unsupported("overloaded function")
+
+
+def _choose(overloads: list[_Function], keys: list[str]) -> Optional[_Function]:
+    given = set(keys)
+    named = _named_overloads(overloads, given)
+    chosen = _one_named(named, given)
+    if chosen is not None or len(named) > 1:
+        return chosen
     body = [f for f in overloads if f.single_json_body]
     if len(body) == 1 and given:
         return body[0]
-    if overloads and not named and not body and any(not n for f in overloads for n, _ in f.in_args):
-        raise Unsupported("unnamed parameters")
+    _refuse_unnamed(overloads, named, body)
     return None
+
+
+def _refuse_unnamed(overloads, named, body) -> None:
+    unnamed = any(not n for f in overloads for n, _ in f.in_args)
+    if overloads and not named and not body and unnamed:
+        raise Unsupported("unnamed parameters")
 
 
 class _RpcQuery:
@@ -1236,34 +1263,42 @@ class _RpcQuery:
             call = f"{name}()"
         cap = max_rows()
         limit = f" LIMIT {cap}" if cap else ""
-        alias = "_pg_r"
-        if fn.kind == "scalar" and fn.out_args:
-            # One OUT or TABLE column: name it, so the row reads as an object.
-            if len(fn.out_args) != 1 or not fn.out_args[0]:
-                raise Unsupported("unnamed OUT column")
-            alias = f"_pg_r({_q(fn.out_args[0])})"
-        if fn.kind == "void":
-            sql = f"SELECT NULL::text FROM {source}{call} AS _pg_r"
-        elif fn.kind == "record" and not fn.out_args:
-            raise Unsupported("function returns record")
-        elif fn.kind == "scalar" and not fn.out_args:
-            if fn.returns_set:
-                sql = (f"SELECT coalesce(json_agg(_pg_s.v), '[]')::text FROM "
-                       f"(SELECT _pg_r.v FROM {source}{call} AS _pg_r(v){limit}) AS _pg_s")
-            else:
-                sql = (f"SELECT coalesce((json_agg(_pg_r.v) -> 0)::text, 'null') "
-                       f"FROM {source}{call} AS _pg_r(v)")
-        else:
-            if fn.returns_set:
-                sql = (f"SELECT coalesce(json_agg(_pg_s), '[]')::text FROM "
-                       f"(SELECT _pg_r.* FROM {source}{call} AS {alias}{limit}) AS _pg_s")
-            else:
-                sql = (f"SELECT coalesce((json_agg(_pg_s) -> 0)::text, 'null') FROM "
-                       f"(SELECT _pg_r.* FROM {source}{call} AS {alias}) AS _pg_s")
+        sql = _function_sql(fn, source, call, limit)
         row = _run(sql, params, read=False, label=f"db:POST {self._name}", context=context)
         if fn.kind == "void":
             return []  # PostgREST answers 204 with no body, read as []
         return json.loads(row[0]) if row else None
+
+
+def _function_sql(fn: _Function, source: str, call: str, limit: str) -> str:
+    alias = _function_alias(fn)
+    if fn.kind == "void":
+        return f"SELECT NULL::text FROM {source}{call} AS _pg_r"
+    if fn.kind == "record" and not fn.out_args:
+        raise Unsupported("function returns record")
+    if fn.kind == "scalar" and not fn.out_args:
+        return _scalar_function_sql(fn, source, call, limit)
+    if fn.returns_set:
+        return (f"SELECT coalesce(json_agg(_pg_s), '[]')::text FROM "
+                f"(SELECT _pg_r.* FROM {source}{call} AS {alias}{limit}) AS _pg_s")
+    return (f"SELECT coalesce((json_agg(_pg_s) -> 0)::text, 'null') FROM "
+            f"(SELECT _pg_r.* FROM {source}{call} AS {alias}) AS _pg_s")
+
+
+def _function_alias(fn: _Function) -> str:
+    if fn.kind == "scalar" and fn.out_args:
+        if len(fn.out_args) != 1 or not fn.out_args[0]:
+            raise Unsupported("unnamed OUT column")
+        return f"_pg_r({_q(fn.out_args[0])})"
+    return "_pg_r"
+
+
+def _scalar_function_sql(fn: _Function, source: str, call: str, limit: str) -> str:
+    if fn.returns_set:
+        return (f"SELECT coalesce(json_agg(_pg_s.v), '[]')::text FROM "
+                f"(SELECT _pg_r.v FROM {source}{call} AS _pg_r(v){limit}) AS _pg_s")
+    return (f"SELECT coalesce((json_agg(_pg_r.v) -> 0)::text, 'null') "
+            f"FROM {source}{call} AS _pg_r(v)")
 
 
 # ── The client ─────────────────────────────────────────────────────────────

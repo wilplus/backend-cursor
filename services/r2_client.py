@@ -28,5 +28,3 @@ def build_r2_client(config: Any) -> Any:
     )
 
 
-def clamp_ttl(expires_in: int) -> int:
-    return max(60, min(int(expires_in), 604800))

@@ -55,23 +55,6 @@ from services.secrets import enforce_at_boot  # noqa: E402
 
 enforce_at_boot()
 
-# Provenance boot check (SPEC-immutable-provenance §5, founder decision
-# 2026-08-10): hash the live detector definitions against detector_version.
-# A mismatch logs CRITICAL and marks new rows suspect — it NEVER stops the
-# boot (LIVE LOOP). Never raises; the worker is covered lazily on first write.
-from services.provenance_check import check_at_boot  # noqa: E402
-
-check_at_boot()
-
-# Which snippet table this process resolved, and whether it can read it.
-# Logs the name unconditionally so a cutover is VISIBLE, and CRITICAL if the
-# table is unreachable — snippet writers swallow their exceptions, so without
-# this a wrong name is a silent, total write failure (incident 2026-08-10).
-# Never raises; an unreachable table is a reason to shout, not to refuse boot.
-from services.snippet_tables import check_at_boot as snippets_check  # noqa: E402
-
-snippets_check()
-
 app = Flask(__name__)
 # Global request cap: must allow both recording uploads and larger admin reference video uploads.
 app.config["MAX_CONTENT_LENGTH"] = max(
@@ -251,35 +234,6 @@ def _startup_cleanup():
     """One-time housekeeping on first request: recover stale upload jobs left by prior restarts."""
     import logging
     _logger = logging.getLogger(__name__)
-    try:
-        from services.db import db
-        n = db.mark_stale_upload_jobs_failed(stale_minutes=30)
-        if n:
-            _logger.info("Startup: marked %d stale upload job(s) as failed", n)
-    except Exception as exc:
-        _logger.warning("Startup cleanup skipped: %s", exc)
-    # Durable pipeline jobs (async-queue work): re-enqueue orphans / fail
-    # exhausted ones so a web redeploy also doubles as a recovery pass.
-    # No-op (cheap SELECT) when the queue is off or nothing is stale.
-    try:
-        from services.job_queue import queue_configured
-        if queue_configured():
-            from services.pipeline_jobs import sweep_stale_jobs
-            counts = sweep_stale_jobs()
-            if counts.get("requeued") or counts.get("failed"):
-                _logger.info("Startup: pipeline job sweep %s", counts)
-    except Exception as exc:
-        _logger.warning("Startup pipeline-job sweep skipped: %s", exc)
-    # CONFIG-FIRST (docs/MIGRATIONS.md): the panel shows what was typed, the
-    # log shows what the process READ. The stored bookmark set is per-service
-    # and its absence is invisible from the outside — a web container with it
-    # on and a worker with it off looks healthy and silently stores nothing.
-    try:
-        from services.ideal_text_feedback_bake import _bake_enabled
-        _logger.info("stored bookmark set is %s",
-                     "ON" if _bake_enabled() else "OFF")
-    except Exception as exc:
-        _logger.warning("stored bookmark set unreadable: %s", exc)
     # CONFIG-FIRST for the gate flags (J1-4/B-1, audit 2026-09-22). Same
     # rule as the stored bookmark set above and deliberately the same
     # words, so ONE log filter across both services answers the question

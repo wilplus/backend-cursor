@@ -42,6 +42,20 @@ def step(database: Any, name: str) -> bool:
     return True
 
 
+def _steps_by_day(rows, signup_days) -> dict[str, dict[str, int]]:
+    per_day: dict[str, dict[str, int]] = {}
+    for row in rows:
+        name = str(row.get("step") or "")
+        if name in STEPS:
+            day = per_day.setdefault(str(row["day"]), {})
+            day[name] = day.get(name, 0) + int(row.get("n") or 0)
+    for day in signup_days:
+        steps = per_day.setdefault(day["day"], {})
+        steps["signup_seen"] = day["seen"]
+        steps["account_made"] = day["made"]
+    return per_day
+
+
 def counts(database: Any, *, days: int = 30, today: Optional[date] = None) -> dict:
     """The last ``days`` days (UTC, today included): every step of the path
     in all (``path``) and per day (``days``, newest first), and the accounts
@@ -51,16 +65,7 @@ def counts(database: Any, *, days: int = 30, today: Optional[date] = None) -> di
     since = today - timedelta(days=days - 1)
     rows = database.client.rpc("first_visit_counts_v1", {"p_since": since.isoformat()}).execute().data or []
     signup = signup_count.counts(database, days=days, today=today)
-    per_day: dict[str, dict[str, int]] = {}
-    for row in rows:
-        name = str(row.get("step") or "")
-        if name in STEPS:
-            day = per_day.setdefault(str(row["day"]), {})
-            day[name] = day.get(name, 0) + int(row.get("n") or 0)
-    for day in signup["days"]:
-        steps = per_day.setdefault(day["day"], {})
-        steps["signup_seen"] = day["seen"]
-        steps["account_made"] = day["made"]
+    per_day = _steps_by_day(rows, signup["days"])
     total = {name: sum(day.get(name, 0) for day in per_day.values()) for name in PATH}
     return {
         "since": since.isoformat(),
