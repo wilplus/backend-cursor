@@ -4,7 +4,7 @@ WillpowerLab. Read [BUSINESS.md](https://github.com/wilplus/backend-cursor/blob/
 
 ## Never
 
-1. The trembling number is the one number shown to a speaker, in a normal chat bubble (N832). No other scores, numbers or verdicts. Their own 1 to 10 answers are never shown back.
+1. The trembling number is the one number shown to a speaker, in a normal chat bubble. No other scores, numbers or verdicts. Their own 1 to 10 answers are never shown back.
 2. No coach sees the machine's guess before answering.
 3. Never break record, the trembling number, the next recording. The microphone stays in the chat.
 4. No new words on screen without the founder's OK.
