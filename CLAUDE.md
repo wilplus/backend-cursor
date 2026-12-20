@@ -4,9 +4,9 @@ WillpowerLab. Read [BUSINESS.md](https://github.com/wilplus/backend-cursor/blob/
 
 ## Never
 
-1. The trembling number is the one number a speaker sees, in a normal grey chat bubble. Until the model returns a number, the bubble has no number.
+1. After a recording, the speaker sees the bubble and the generated clip only when the AI app returns them.
 2. No coach sees the machine's guess before answering.
-3. Never break record, the trembling result, and the next recording. Inside the chat, the person only records and then sees the trembling result.
+3. Never break record, the bubble and the generated clip, and the next recording.
 4. No new words on screen without the founder's OK.
 5. Privacy and terms stay as they are. The app sends no mail.
 
@@ -16,7 +16,7 @@ Branch from main, open a pull request, and squash-merge when the checks are gree
 
 ## How to test
 
-Test what a speaker, coach or the founder cares about: public routes, service contracts and outcomes. Do not test libraries, the database driver or the framework. No coverage target. Cover login, the recording, the trembling result, consent, and deletion.
+Test what a speaker, coach or the founder cares about: public routes, service contracts and outcomes. Do not test libraries, the database driver or the framework. No coverage target. Cover login, the recording, the bubble and the generated clip, consent, and deletion.
 
 ## Security
 

@@ -275,14 +275,15 @@ golden eval set. Do not edit by hand: change the test or the eval, then run the 
 
 *Why:* CLAUDE.md: merging a migration runs it in production (stdlib only: CI installs nothing).
 
-### As a signed-in person, I want my chat recording stored, and no trembling number until the model returns one.
+### As a signed-in person, I want my chat recording stored, and the bubble and generated clip only when the AI app returns them.
 
 `tests/test_mvp_recording.py` · Story
 
-- **O1** A signed-in recording is stored through the processing-authorization path and the answer has no trembling number.
+- **O1** A signed-in recording is stored through the processing-authorization path. With no AI app connected, the answer has no bubble and no clip.
 - **O2** Without a sign-in the recording is refused.
+- **O3** When the AI app returns a bubble and a clip, the answer carries both.
 
-*Why:* Founder 2026-12-19: the person records, and the number comes only from the connected model. No number is invented.
+*Why:* Founder 2026-12-20: speech generation comes first. This app stores the recording and shows only what the AI app returns.
 
 ### As a speaker, I want every stored recording of my voice served only through a fresh signed link, so that my voice is never reachable on a permanent public URL.
 

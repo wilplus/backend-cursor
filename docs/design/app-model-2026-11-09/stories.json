@@ -22,7 +22,7 @@
   {
     "id": "MVP-02",
     "area": "The chat",
-    "title": "A recording is stored, and no trembling number is invented",
+    "title": "A recording is stored, and the bubble and clip come only from the AI app",
     "status": "built",
     "screen": "chat",
     "prototype": null,
@@ -30,11 +30,11 @@
     "when": "they record with the microphone",
     "then": [
       "the audio is stored through the processing-authorization path",
-      "the answer has no trembling number until the model returns one"
+      "the answer has no bubble and no clip until the AI app returns them"
     ],
     "rules": ["N832"],
     "code": [
-      "be:routes/v2/mvp_recording.py::tremble_score"
+      "be:routes/v2/mvp_recording.py::ask_ai_app"
     ],
     "tests": ["tests/test_mvp_recording.py"],
     "evals": []

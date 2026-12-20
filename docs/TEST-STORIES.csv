@@ -308,10 +308,12 @@ LedgerSqlTests::test_is_idempotent,
 BaselineSqlTests::test_is_idempotent_and_cannot_clobber_a_real_apply
 O5 -> TransactionPoolerWarningTests::test_warns_on_transaction_pooler,
 TransactionPoolerWarningTests::test_never_echoes_the_url",CLAUDE.md: merging a migration runs it in production (stdlib only: CI installs nothing).
-tests/test_mvp_recording.py,Story,"As a signed-in person, I want my chat recording stored, and no trembling number until the model returns one.","O1  A signed-in recording is stored through the processing-authorization
-path and the answer has no trembling number.
-O2  Without a sign-in the recording is refused.","O1 -> test_a_recording_is_stored_with_no_trembling_number
-O2 -> test_a_recording_without_a_sign_in_is_refused","Founder 2026-12-19: the person records, and the number comes only from the connected model. No number is invented."
+tests/test_mvp_recording.py,Story,"As a signed-in person, I want my chat recording stored, and the bubble and generated clip only when the AI app returns them.","O1  A signed-in recording is stored through the processing-authorization
+path. With no AI app connected, the answer has no bubble and no clip.
+O2  Without a sign-in the recording is refused.
+O3  When the AI app returns a bubble and a clip, the answer carries both.","O1 -> test_a_recording_is_stored_with_no_trembling_number
+O2 -> test_a_recording_without_a_sign_in_is_refused
+O3 -> test_a_recording_returns_the_bubble_and_clip_from_the_ai_app",Founder 2026-12-20: speech generation comes first. This app stores the recording and shows only what the AI app returns.
 tests/test_object_key_prefixes_are_classified.py,Story,"As a speaker, I want every stored recording of my voice served only through a fresh signed link, so that my voice is never reachable on a permanent public URL.","O1  Every object-key prefix the services and routes write is classified,
 as user content or deliberately not.","O1 -> test_every_written_prefix_is_classified,
 test_the_chat_recording_prefix_signs","P1 / DPIA RISK-11: casual_voice/ sat outside the list and got permanent public URLs. O1 reads SOURCE TEXT: it finds key prefixes as written in f-strings (f""prefix/{...}"") and prefix constants."

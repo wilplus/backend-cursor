@@ -2,7 +2,9 @@
 
 The speaker records in the chat. This route keeps the audio through the
 processing-authorization path and does not transcribe, write Ideal Text, or
-call a model. ``tremble_score`` stays empty until the model is connected.
+call a model. After the audio is stored, ``ask_ai_app`` asks the separate
+AI app for the bubble and the generated clip. Until ``AI_APP_URL`` is set,
+both stay empty. ``tremble_score`` stays empty.
 """
 import uuid
 
@@ -10,6 +12,7 @@ from flask import jsonify, request
 
 from auth import require_auth
 from routes.v2.blueprint import v2_bp
+from services.ai_app import ask_ai_app
 from services.db import db
 from services.lab_audio_storage import put_lab_audio_bytes
 from services.membership import refusal
@@ -54,8 +57,12 @@ def v2_mvp_store_recording():
     recording_id = str(uuid.uuid4())
     key = f"mvp/{user_id}/{recording_id}"
     bucket = put_lab_audio_bytes(key, body, content_type)
+    drill = ask_ai_app(body, content_type, user_id)
     return jsonify({
         "recording_id": recording_id,
         "bucket": bucket,
         "tremble_score": None,
+        "bubble": drill["bubble"],
+        "clip_base64": drill["clip_base64"],
+        "clip_type": drill["clip_type"],
     }), 201

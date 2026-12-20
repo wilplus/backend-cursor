@@ -8,7 +8,7 @@ This page describes this branch. A path is the evidence.
 - iPhone app, for invited people. User agent `WillpowerLabApp`. `src/lib/nativeAppAgent.ts`.
 - Invite. `/c/<token>`. The backend join is under `routes/v2/chats.py`.
 - Sign-in. `/login`, `/signup`, `/auth/*`. Backend `routes/auth.py` and `routes/v2/login_code.py`. Password reset stays with sign-in. WhatsApp sign-in stays when it is on.
-- Chat, for a signed-in person. The frame stays. The person only records, then sees how trembling the voice was. The number comes only from the connected model. Connecting that model is a separate step. `POST /v2/mvp/recordings` stores the audio and returns no trembling number until the model is connected. `src/app/chat/`, `routes/v2/mvp_recording.py`.
+- Chat, for a signed-in person. The frame stays. The person records. `POST /v2/mvp/recordings` stores the audio, then asks the separate AI app at `AI_APP_URL` for `bubble` and `clip_base64`. Until that address is set, both stay empty. `src/app/chat/`, `routes/v2/mvp_recording.py`, `services/ai_app.py`.
 - Privacy and terms. `src/app/privacy/page.tsx`, `src/app/terms/page.tsx`.
 - Tutor panel, on dev.willpowerlab.com. Setup, Students, Money and You. The founder keeps Rings and Project deletions.
 - Health. `GET /health` in `app.py`.
@@ -28,7 +28,7 @@ Branch from `main`, open a pull request, squash-merge when the checks are green.
 
 ## Rules
 
-The trembling number is the one number a speaker sees, and only when the model returns one. The loop is record, the trembling result, and the next recording. The app sends no mail. Password reset stays with sign-in. No new words on screen without the founder's OK. Every recording goes through the processing-authorization path (`routes/v2/processing_authorization.py`).
+The loop is record, the bubble and the generated clip, and the next recording. The bubble and the clip appear only when the AI app returns them. The app sends no mail. Password reset stays with sign-in. No new words on screen without the founder's OK. Every recording goes through the processing-authorization path (`routes/v2/processing_authorization.py`).
 
 ## Locked screens
 
