@@ -8,7 +8,7 @@
 
 These were already in the app, and they stay.
 
-- **Chat.** A signed-in person uses the chat frame. Inside it, the person only records, then sees how trembling the voice was. The number comes only from the connected model. Connecting that model is a separate step.
+- **Chat.** A signed-in person uses the chat frame. Inside it, the person records, then sees a simple bubble and plays the generated speech. Speech generation lives in a separate AI app. This app stores the recording and shows what that app returns.
 - **Signup.** A person can sign up and sign in, including password reset. WhatsApp sign-in stays when it is on.
 - **Server and Supabase.** The Flask server, Railway, and Supabase stay the setup that runs the app and holds the accounts.
 - **Coach page.** The tutor panel stays: setup, Students, Money and You.
@@ -17,7 +17,7 @@ These were already in the app, and they stay.
 
 These were not in the short list. The app still uses them.
 
-- Recording. The microphone stores the audio. The trembling number is shown only when the model returns one.
+- Recording. The microphone stores the audio. The bubble and the generated clip are shown only when the AI app returns them.
 - Privacy and terms.
 - Settings: sign-in, delete account, and recording consent.
 - The invite link.
@@ -27,7 +27,9 @@ These were not in the short list. The app still uses them.
 
 ## Today
 
-- The chat has no list, no New chat, and no typed reply. The person records, then sees the trembling result.
+- The chat has no list, no New chat, and no typed reply. The person records, then sees the bubble and plays the generated clip.
+- All AI and algorithms live in a separate app: speech generation, the writer, evaluation, the moment picker, the intervention picker, labeling, and tuning. This app calls that app and shows what it returns.
+- The first step is speech generation, shown with a simple bubble. The bubble words need the founder's OK. Copying the clip, voice feedback, and the coach video wait.
 - The app sends no mail. Password reset stays with sign-in.
 - Transcript, Ideal Text, written feedback, Practise, tokens, About, Blog, bookings, and the unused archives are gone.
 - No remaining function stays over cyclomatic complexity 10.
