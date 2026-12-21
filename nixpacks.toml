@@ -19,6 +19,3 @@
 [phases.setup]
 nixPkgs = ["ffmpeg", "curl", "bzip2"]
 aptPkgs = ["ffmpeg", "curl", "bzip2"]
-
-[phases.build]
-cmds = ["sh bin/install-mfa.sh"]

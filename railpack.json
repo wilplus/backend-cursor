@@ -1,29 +1,11 @@
 {
   "$schema": "https://schema.railpack.com",
-  "buildAptPackages": ["curl", "bzip2", "ca-certificates"],
-  "steps": {
-    "mfa": {
-      "inputs": ["..."],
-      "commands": ["sh bin/install-mfa.sh"],
-      "deployOutputs": ["/opt/mfa"]
-    }
-  },
   "deploy": {
     "aptPackages": [
       "...",
       "ffmpeg",
       "curl",
       "bzip2"
-    ],
-    "inputs": [
-      {
-        "step": "mfa",
-        "include": ["/opt/mfa"]
-      }
-    ],
-    "paths": ["/opt/mfa/bin"],
-    "variables": {
-      "MFA_ROOT_DIR": "/opt/mfa/models"
-    }
+    ]
   }
 }
