@@ -28,6 +28,7 @@ These were not in the short list. The app still uses them.
 ## 21 December 2026
 
 - Release the voice chat to the founder only. OpenVoice V2 replaces ElevenLabs in that chat. The consent screen is a placeholder: audio is processed only on our servers. Allowlisted emails may see draft sentences. Everyone else keeps today's chat. No rules page.
+- The voice chat looks like a Grok bot: a plain speaking screen, with the coding look dropped. The 6 enrollment sentences stay on one screen. No rules page.
 
 ## Today
 
