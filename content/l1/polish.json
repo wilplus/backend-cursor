@@ -1,12 +1,158 @@
 {
-  "errors": [
-    {"id": "word_stress", "description": "TODO(founder)", "detector": "word_stress", "steer": "word_stress", "priority": 0.9, "active": true},
-    {"id": "focus_words", "description": "TODO(founder)", "detector": "focus_words", "steer": "focus_words", "priority": 0.7, "active": true},
-    {"id": "final_fall", "description": "TODO(founder)", "detector": "final_fall", "steer": "final_fall", "priority": 0.6, "active": true},
-    {"id": "vowel_reduction", "description": "TODO(founder)", "detector": "vowel_reduction", "steer": "vowel_reduction", "priority": 0.5, "active": true},
-    {"id": "th", "description": "TODO(founder)", "detector": "th", "steer": "none", "priority": 0.1, "active": false},
-    {"id": "v_w", "description": "TODO(founder)", "detector": "v_w", "steer": "none", "priority": 0.1, "active": false},
-    {"id": "vowel_length", "description": "TODO(founder)", "detector": "vowel_length", "steer": "none", "priority": 0.1, "active": false},
-    {"id": "final_devoicing", "description": "TODO(founder)", "detector": "final_devoicing", "steer": "none", "priority": 0.1, "active": false}
+  "version": "2026-12-21-draft-1",
+  "l1": "polish",
+  "note": "Typical Polish-speaker problems in English. Active entries are what the MVP detects and fixes (prosody). Inactive entries are listed for later (sound-level fixes need neural features and a renderer).",
+  "problems": [
+    {
+      "id": "word_stress",
+      "active": true,
+      "priority": 0.9,
+      "layer": "prosody",
+      "description": "Stress on the wrong syllable, usually the second-to-last, because Polish almost always stresses the second-to-last syllable.",
+      "examples": [
+        "ana-LY-sis instead of a-NAL-y-sis",
+        "deve-LOP-ment instead of de-VEL-op-ment",
+        "cus-TO-mer instead of CUS-to-mer"
+      ],
+      "how_it_shows": "The most prominent syllable (pitch peak, length, loudness) is not the dictionary's primary-stress syllable. Only words of 3 or more syllables.",
+      "detector": "word_stress",
+      "steer": "promote the expected syllable, demote the wrongly stressed one"
+    },
+    {
+      "id": "focus_words",
+      "active": true,
+      "priority": 0.7,
+      "layer": "prosody",
+      "description": "Every word gets similar weight, so the key word of the sentence does not stand out and the sentence sounds flat.",
+      "examples": [
+        "Our customer analysis shows a DIFFERENT STRATEGY, said with the same weight on every word"
+      ],
+      "how_it_shows": "The stressed syllable of the focus word is not clearly higher, longer or louder than its neighbours, compared with the reference.",
+      "detector": "focus_words",
+      "steer": "raise the pitch peak and lengthen the stressed syllable of the focus word"
+    },
+    {
+      "id": "final_fall",
+      "active": true,
+      "priority": 0.6,
+      "layer": "prosody",
+      "description": "Statements end level or rising instead of falling, which sounds unsure or unfinished.",
+      "examples": [
+        "...a different strategy, ending flat or going up"
+      ],
+      "how_it_shows": "On a statement, pitch at the end is not at least 3 semitones below the speaker's median.",
+      "detector": "final_fall",
+      "steer": "lower the pitch from the last stressed syllable to the end"
+    },
+    {
+      "id": "vowel_reduction",
+      "active": true,
+      "priority": 0.5,
+      "layer": "prosody",
+      "description": "Small unstressed words (to, for, of, and, the, a) are said fully and slowly, so the rhythm sounds heavy and even.",
+      "examples": [
+        "the HIS-to-ry OF THIS CAT-e-go-ry, with 'of' as strong as the content words"
+      ],
+      "how_it_shows": "Unstressed function words are not clearly shorter than stressed syllables.",
+      "detector": "vowel_reduction",
+      "steer": "shorten unstressed function words"
+    },
+    {
+      "id": "th",
+      "active": false,
+      "priority": 0.8,
+      "layer": "sound",
+      "description": "'th' said as t, d, f or s.",
+      "examples": [
+        "think as tink or fink",
+        "this as dis"
+      ]
+    },
+    {
+      "id": "vowel_length",
+      "active": false,
+      "priority": 0.7,
+      "layer": "sound",
+      "description": "Long and short vowels not distinguished.",
+      "examples": [
+        "ship and sheep sound the same",
+        "full and fool sound the same"
+      ]
+    },
+    {
+      "id": "ae_e",
+      "active": false,
+      "priority": 0.6,
+      "layer": "sound",
+      "description": "The vowels in bed and bad merged.",
+      "examples": [
+        "bad sounds like bed",
+        "man sounds like men"
+      ]
+    },
+    {
+      "id": "final_devoicing",
+      "active": false,
+      "priority": 0.6,
+      "layer": "sound",
+      "description": "Voiced consonants at the end of words become voiceless.",
+      "examples": [
+        "bad sounds like bat",
+        "dog sounds like dock",
+        "his sounds like hiss"
+      ]
+    },
+    {
+      "id": "v_w",
+      "active": false,
+      "priority": 0.5,
+      "layer": "sound",
+      "description": "w and v confused, often from Polish spelling where w is pronounced v.",
+      "examples": [
+        "west sounds like vest",
+        "we sounds like ve"
+      ]
+    },
+    {
+      "id": "aspiration",
+      "active": false,
+      "priority": 0.4,
+      "layer": "sound",
+      "description": "No puff of air after p, t, k at the start of stressed syllables.",
+      "examples": [
+        "pin sounds like bin to English listeners"
+      ]
+    },
+    {
+      "id": "ng",
+      "active": false,
+      "priority": 0.3,
+      "layer": "sound",
+      "description": "Extra g after ng.",
+      "examples": [
+        "singing as sing-ging"
+      ]
+    },
+    {
+      "id": "h",
+      "active": false,
+      "priority": 0.3,
+      "layer": "sound",
+      "description": "h said too harshly, like the Polish ch.",
+      "examples": [
+        "house with a rough h"
+      ]
+    },
+    {
+      "id": "dark_l_r",
+      "active": false,
+      "priority": 0.3,
+      "layer": "sound",
+      "description": "Rolled or tapped r, and a light l at the end of words.",
+      "examples": [
+        "very with a rolled r",
+        "feel with a clear l"
+      ]
+    }
   ]
 }

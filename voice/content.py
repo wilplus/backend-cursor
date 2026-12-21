@@ -29,16 +29,22 @@ def approved_enrollment() -> list[dict]:
     data = _read("enrollment.json")
     if data.get("status") != "approved":
         return []
-    return [
-        row for row in data.get("sentences") or [] if row.get("status") == "approved"
-    ]
+    rows = []
+    for index, row in enumerate(data.get("sentences") or [], start=1):
+        if isinstance(row, str) and row.strip():
+            rows.append({"id": f"en_{index:02d}", "text": row, "status": "approved"})
+        elif isinstance(row, dict) and row.get("status") == "approved" and row.get("text"):
+            rows.append(row)
+    return rows
 
 
 def tip_text(pattern: str, level: int) -> str | None:
     data = _read("tips.json")
     if data.get("status") != "approved":
         return None
-    text = (data.get(pattern) or {}).get(str(level))
+    nested = data.get("tips")
+    tips = nested if isinstance(nested, dict) else data
+    text = (tips.get(pattern) or {}).get(str(level))
     if not isinstance(text, str) or text.startswith("TODO"):
         return None
     return text

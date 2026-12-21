@@ -1,13 +1,797 @@
 {
+  "version": "2026-12-21-draft-1",
+  "note": "Drafts generated for founder review. Set status to approved only after reading each sentence aloud. All targets checked against the CMU dictionary: 3+ syllables, primary stress not on the second-to-last syllable.",
   "sentences": [
     {
       "id": "ws_01",
-      "text": "TODO(founder)",
-      "targets": [],
-      "focus_words": [],
+      "text": "Our customer analysis shows a different strategy.",
+      "targets": [
+        "customer",
+        "analysis",
+        "different",
+        "strategy"
+      ],
+      "stress_hints": {
+        "customer": {
+          "stressed": "CUS",
+          "hint": "CUS-to-mer"
+        },
+        "analysis": {
+          "stressed": "NAL",
+          "hint": "a-NAL-y-sis"
+        },
+        "different": {
+          "stressed": "DIF",
+          "hint": "DIF-fer-ent"
+        },
+        "strategy": {
+          "stressed": "STRAT",
+          "hint": "STRAT-e-gy"
+        }
+      },
+      "focus_words": [
+        "analysis",
+        "strategy"
+      ],
       "statement": true,
       "probe": false,
       "status": "draft"
+    },
+    {
+      "id": "ws_02",
+      "text": "The company is investing in new technology this year.",
+      "targets": [
+        "company",
+        "technology"
+      ],
+      "stress_hints": {
+        "company": {
+          "stressed": "COM",
+          "hint": "COM-pa-ny"
+        },
+        "technology": {
+          "stressed": "NOL",
+          "hint": "tech-NOL-o-gy"
+        }
+      },
+      "focus_words": [
+        "technology",
+        "year"
+      ],
+      "statement": true,
+      "probe": false,
+      "status": "draft"
+    },
+    {
+      "id": "ws_03",
+      "text": "Our main competitor has a better quality product.",
+      "targets": [
+        "competitor",
+        "quality"
+      ],
+      "stress_hints": {
+        "competitor": {
+          "stressed": "PET",
+          "hint": "com-PET-i-tor"
+        },
+        "quality": {
+          "stressed": "QUAL",
+          "hint": "QUAL-i-ty"
+        }
+      },
+      "focus_words": [
+        "competitor",
+        "quality"
+      ],
+      "statement": true,
+      "probe": false,
+      "status": "draft"
+    },
+    {
+      "id": "ws_04",
+      "text": "This opportunity could change the economy of the region.",
+      "targets": [
+        "opportunity",
+        "economy"
+      ],
+      "stress_hints": {
+        "opportunity": {
+          "stressed": "TU",
+          "hint": "op-por-TU-ni-ty"
+        },
+        "economy": {
+          "stressed": "CON",
+          "hint": "e-CON-o-my"
+        }
+      },
+      "focus_words": [
+        "opportunity",
+        "region"
+      ],
+      "statement": true,
+      "probe": false,
+      "status": "draft"
+    },
+    {
+      "id": "ws_05",
+      "text": "The manager presented the development plan on Monday.",
+      "targets": [
+        "manager",
+        "development"
+      ],
+      "stress_hints": {
+        "manager": {
+          "stressed": "MAN",
+          "hint": "MAN-a-ger"
+        },
+        "development": {
+          "stressed": "VEL",
+          "hint": "de-VEL-op-ment"
+        }
+      },
+      "focus_words": [
+        "development",
+        "Monday"
+      ],
+      "statement": true,
+      "probe": false,
+      "status": "draft"
+    },
+    {
+      "id": "ws_06",
+      "text": "Revenue grew faster than the industry average.",
+      "targets": [
+        "revenue",
+        "industry",
+        "average"
+      ],
+      "stress_hints": {
+        "revenue": {
+          "stressed": "REV",
+          "hint": "REV-e-nue"
+        },
+        "industry": {
+          "stressed": "IN",
+          "hint": "IN-dus-try"
+        },
+        "average": {
+          "stressed": "AV",
+          "hint": "AV-er-age"
+        }
+      },
+      "focus_words": [
+        "revenue",
+        "average"
+      ],
+      "statement": true,
+      "probe": false,
+      "status": "draft"
+    },
+    {
+      "id": "ws_07",
+      "text": "We need to communicate the benefits more clearly.",
+      "targets": [
+        "communicate",
+        "benefits"
+      ],
+      "stress_hints": {
+        "communicate": {
+          "stressed": "MU",
+          "hint": "com-MU-ni-cate"
+        },
+        "benefits": {
+          "stressed": "BEN",
+          "hint": "BEN-e-fits"
+        }
+      },
+      "focus_words": [
+        "benefits",
+        "clearly"
+      ],
+      "statement": true,
+      "probe": false,
+      "status": "draft"
+    },
+    {
+      "id": "ws_08",
+      "text": "Customer satisfaction is our top priority.",
+      "targets": [
+        "customer",
+        "priority"
+      ],
+      "stress_hints": {
+        "customer": {
+          "stressed": "CUS",
+          "hint": "CUS-to-mer"
+        },
+        "priority": {
+          "stressed": "OR",
+          "hint": "pri-OR-i-ty"
+        }
+      },
+      "focus_words": [
+        "satisfaction",
+        "priority"
+      ],
+      "statement": true,
+      "probe": false,
+      "status": "draft"
+    },
+    {
+      "id": "ws_09",
+      "text": "Let me show you the history of this category.",
+      "targets": [
+        "history",
+        "category"
+      ],
+      "stress_hints": {
+        "history": {
+          "stressed": "HIS",
+          "hint": "HIS-to-ry"
+        },
+        "category": {
+          "stressed": "CAT",
+          "hint": "CAT-e-go-ry"
+        }
+      },
+      "focus_words": [
+        "history",
+        "category"
+      ],
+      "statement": true,
+      "probe": false,
+      "status": "draft"
+    },
+    {
+      "id": "ws_10",
+      "text": "The majority of our clients want more flexibility.",
+      "targets": [
+        "majority",
+        "flexibility"
+      ],
+      "stress_hints": {
+        "majority": {
+          "stressed": "JOR",
+          "hint": "ma-JOR-i-ty"
+        },
+        "flexibility": {
+          "stressed": "BIL",
+          "hint": "flex-i-BIL-i-ty"
+        }
+      },
+      "focus_words": [
+        "majority",
+        "flexibility"
+      ],
+      "statement": true,
+      "probe": false,
+      "status": "draft"
+    },
+    {
+      "id": "ws_11",
+      "text": "Please check the document before we negotiate the price.",
+      "targets": [
+        "document",
+        "negotiate"
+      ],
+      "stress_hints": {
+        "document": {
+          "stressed": "DOC",
+          "hint": "DOC-u-ment"
+        },
+        "negotiate": {
+          "stressed": "GO",
+          "hint": "ne-GO-ti-ate"
+        }
+      },
+      "focus_words": [
+        "document",
+        "price"
+      ],
+      "statement": true,
+      "probe": false,
+      "status": "draft"
+    },
+    {
+      "id": "ws_12",
+      "text": "Our analysts expect a minimum of ten percent growth.",
+      "targets": [
+        "analysts",
+        "minimum"
+      ],
+      "stress_hints": {
+        "analysts": {
+          "stressed": "AN",
+          "hint": "AN-a-lysts"
+        },
+        "minimum": {
+          "stressed": "MIN",
+          "hint": "MIN-i-mum"
+        }
+      },
+      "focus_words": [
+        "minimum",
+        "growth"
+      ],
+      "statement": true,
+      "probe": false,
+      "status": "draft"
+    },
+    {
+      "id": "ws_13",
+      "text": "The architecture of the platform is very flexible.",
+      "targets": [
+        "architecture",
+        "flexible"
+      ],
+      "stress_hints": {
+        "architecture": {
+          "stressed": "AR",
+          "hint": "AR-chi-tec-ture"
+        },
+        "flexible": {
+          "stressed": "FLEX",
+          "hint": "FLEX-i-ble"
+        }
+      },
+      "focus_words": [
+        "architecture",
+        "flexible"
+      ],
+      "statement": true,
+      "probe": false,
+      "status": "draft"
+    },
+    {
+      "id": "ws_14",
+      "text": "I added the meeting to the team calendar.",
+      "targets": [
+        "calendar"
+      ],
+      "stress_hints": {
+        "calendar": {
+          "stressed": "CAL",
+          "hint": "CAL-en-dar"
+        }
+      },
+      "focus_words": [
+        "meeting",
+        "calendar"
+      ],
+      "statement": true,
+      "probe": false,
+      "status": "draft"
+    },
+    {
+      "id": "ws_15",
+      "text": "This material is more comfortable for our customers.",
+      "targets": [
+        "material",
+        "comfortable",
+        "customers"
+      ],
+      "stress_hints": {
+        "material": {
+          "stressed": "TE",
+          "hint": "ma-TE-ri-al"
+        },
+        "comfortable": {
+          "stressed": "COM",
+          "hint": "COM-for-ta-ble"
+        },
+        "customers": {
+          "stressed": "CUS",
+          "hint": "CUS-to-mers"
+        }
+      },
+      "focus_words": [
+        "material",
+        "comfortable"
+      ],
+      "statement": true,
+      "probe": false,
+      "status": "draft"
+    },
+    {
+      "id": "ws_16",
+      "text": "We have the ability to deliver it tomorrow.",
+      "targets": [
+        "ability"
+      ],
+      "stress_hints": {
+        "ability": {
+          "stressed": "BIL",
+          "hint": "a-BIL-i-ty"
+        }
+      },
+      "focus_words": [
+        "ability",
+        "tomorrow"
+      ],
+      "statement": true,
+      "probe": false,
+      "status": "draft"
+    },
+    {
+      "id": "ws_17",
+      "text": "The photographer sent us an interesting proposal.",
+      "targets": [
+        "photographer",
+        "interesting"
+      ],
+      "stress_hints": {
+        "photographer": {
+          "stressed": "TOG",
+          "hint": "pho-TOG-ra-pher"
+        },
+        "interesting": {
+          "stressed": "IN",
+          "hint": "IN-ter-est-ing"
+        }
+      },
+      "focus_words": [
+        "photographer",
+        "proposal"
+      ],
+      "statement": true,
+      "probe": false,
+      "status": "draft"
+    },
+    {
+      "id": "ws_18",
+      "text": "Our strategy focuses on quality, not quantity.",
+      "targets": [
+        "strategy",
+        "quality",
+        "quantity"
+      ],
+      "stress_hints": {
+        "strategy": {
+          "stressed": "STRAT",
+          "hint": "STRAT-e-gy"
+        },
+        "quality": {
+          "stressed": "QUAL",
+          "hint": "QUAL-i-ty"
+        },
+        "quantity": {
+          "stressed": "QUAN",
+          "hint": "QUAN-ti-ty"
+        }
+      },
+      "focus_words": [
+        "quality",
+        "quantity"
+      ],
+      "statement": true,
+      "probe": false,
+      "status": "draft"
+    },
+    {
+      "id": "ws_19",
+      "text": "The economy is recovering faster than expected.",
+      "targets": [
+        "economy",
+        "recovering"
+      ],
+      "stress_hints": {
+        "economy": {
+          "stressed": "CON",
+          "hint": "e-CON-o-my"
+        },
+        "recovering": {
+          "stressed": "COV",
+          "hint": "re-COV-er-ing"
+        }
+      },
+      "focus_words": [
+        "economy",
+        "faster"
+      ],
+      "statement": true,
+      "probe": false,
+      "status": "draft"
+    },
+    {
+      "id": "ws_20",
+      "text": "Every manager should understand the benefits of technology.",
+      "targets": [
+        "manager",
+        "understand",
+        "technology"
+      ],
+      "stress_hints": {
+        "manager": {
+          "stressed": "MAN",
+          "hint": "MAN-a-ger"
+        },
+        "understand": {
+          "stressed": "STAND",
+          "hint": "un-der-STAND"
+        },
+        "technology": {
+          "stressed": "NOL",
+          "hint": "tech-NOL-o-gy"
+        }
+      },
+      "focus_words": [
+        "understand",
+        "technology"
+      ],
+      "statement": true,
+      "probe": false,
+      "status": "draft"
+    },
+    {
+      "id": "ws_21",
+      "text": "Our company has a different priority this quarter.",
+      "targets": [
+        "company",
+        "different",
+        "priority"
+      ],
+      "stress_hints": {
+        "company": {
+          "stressed": "COM",
+          "hint": "COM-pa-ny"
+        },
+        "different": {
+          "stressed": "DIF",
+          "hint": "DIF-fer-ent"
+        },
+        "priority": {
+          "stressed": "OR",
+          "hint": "pri-OR-i-ty"
+        }
+      },
+      "focus_words": [
+        "different",
+        "quarter"
+      ],
+      "statement": true,
+      "probe": false,
+      "status": "draft"
+    },
+    {
+      "id": "ws_22",
+      "text": "The analysis helps us understand our customers.",
+      "targets": [
+        "analysis",
+        "understand",
+        "customers"
+      ],
+      "stress_hints": {
+        "analysis": {
+          "stressed": "NAL",
+          "hint": "a-NAL-y-sis"
+        },
+        "understand": {
+          "stressed": "STAND",
+          "hint": "un-der-STAND"
+        },
+        "customers": {
+          "stressed": "CUS",
+          "hint": "CUS-to-mers"
+        }
+      },
+      "focus_words": [
+        "analysis",
+        "customers"
+      ],
+      "statement": true,
+      "probe": false,
+      "status": "draft"
+    },
+    {
+      "id": "ws_23",
+      "text": "We can negotiate a better average price.",
+      "targets": [
+        "negotiate",
+        "average"
+      ],
+      "stress_hints": {
+        "negotiate": {
+          "stressed": "GO",
+          "hint": "ne-GO-ti-ate"
+        },
+        "average": {
+          "stressed": "AV",
+          "hint": "AV-er-age"
+        }
+      },
+      "focus_words": [
+        "better",
+        "price"
+      ],
+      "statement": true,
+      "probe": false,
+      "status": "draft"
+    },
+    {
+      "id": "ws_24",
+      "text": "The development team has the ability to grow.",
+      "targets": [
+        "development",
+        "ability"
+      ],
+      "stress_hints": {
+        "development": {
+          "stressed": "VEL",
+          "hint": "de-VEL-op-ment"
+        },
+        "ability": {
+          "stressed": "BIL",
+          "hint": "a-BIL-i-ty"
+        }
+      },
+      "focus_words": [
+        "development",
+        "grow"
+      ],
+      "statement": true,
+      "probe": false,
+      "status": "draft"
+    },
+    {
+      "id": "probe_01",
+      "text": "Our analysis of the industry is almost finished.",
+      "targets": [
+        "analysis",
+        "industry"
+      ],
+      "stress_hints": {
+        "analysis": {
+          "stressed": "NAL",
+          "hint": "a-NAL-y-sis"
+        },
+        "industry": {
+          "stressed": "IN",
+          "hint": "IN-dus-try"
+        }
+      },
+      "focus_words": [
+        "industry",
+        "finished"
+      ],
+      "statement": true,
+      "probe": true,
+      "status": "draft",
+      "probe_type": "retention"
+    },
+    {
+      "id": "probe_02",
+      "text": "Technology helps us understand our customers better.",
+      "targets": [
+        "technology",
+        "understand",
+        "customers"
+      ],
+      "stress_hints": {
+        "technology": {
+          "stressed": "NOL",
+          "hint": "tech-NOL-o-gy"
+        },
+        "understand": {
+          "stressed": "STAND",
+          "hint": "un-der-STAND"
+        },
+        "customers": {
+          "stressed": "CUS",
+          "hint": "CUS-to-mers"
+        }
+      },
+      "focus_words": [
+        "customers",
+        "better"
+      ],
+      "statement": true,
+      "probe": true,
+      "status": "draft",
+      "probe_type": "retention"
+    },
+    {
+      "id": "probe_03",
+      "text": "The development of the platform took longer than planned.",
+      "targets": [
+        "development"
+      ],
+      "stress_hints": {
+        "development": {
+          "stressed": "VEL",
+          "hint": "de-VEL-op-ment"
+        }
+      },
+      "focus_words": [
+        "development",
+        "planned"
+      ],
+      "statement": true,
+      "probe": true,
+      "status": "draft",
+      "probe_type": "retention"
+    },
+    {
+      "id": "probe_04",
+      "text": "Quality is our main priority this quarter.",
+      "targets": [
+        "quality",
+        "priority"
+      ],
+      "stress_hints": {
+        "quality": {
+          "stressed": "QUAL",
+          "hint": "QUAL-i-ty"
+        },
+        "priority": {
+          "stressed": "OR",
+          "hint": "pri-OR-i-ty"
+        }
+      },
+      "focus_words": [
+        "quality",
+        "quarter"
+      ],
+      "statement": true,
+      "probe": true,
+      "status": "draft",
+      "probe_type": "retention"
+    },
+    {
+      "id": "probe_05",
+      "text": "The biology department hired a new photographer.",
+      "targets": [
+        "biology",
+        "photographer"
+      ],
+      "stress_hints": {
+        "biology": {
+          "stressed": "OL",
+          "hint": "bi-OL-o-gy"
+        },
+        "photographer": {
+          "stressed": "TOG",
+          "hint": "pho-TOG-ra-pher"
+        }
+      },
+      "focus_words": [
+        "biology",
+        "photographer"
+      ],
+      "statement": true,
+      "probe": true,
+      "status": "draft",
+      "probe_type": "transfer"
+    },
+    {
+      "id": "probe_06",
+      "text": "Our psychology team studied the competitors carefully.",
+      "targets": [
+        "psychology",
+        "competitors",
+        "carefully"
+      ],
+      "stress_hints": {
+        "psychology": {
+          "stressed": "CHOL",
+          "hint": "psy-CHOL-o-gy"
+        },
+        "competitors": {
+          "stressed": "PET",
+          "hint": "com-PET-i-tors"
+        },
+        "carefully": {
+          "stressed": "CARE",
+          "hint": "CARE-ful-ly"
+        }
+      },
+      "focus_words": [
+        "competitors",
+        "carefully"
+      ],
+      "statement": true,
+      "probe": true,
+      "status": "draft",
+      "probe_type": "transfer"
     }
   ]
 }

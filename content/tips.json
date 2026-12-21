@@ -1,23 +1,34 @@
 {
   "status": "draft",
-  "word_stress": {
-    "1": "TODO(founder)",
-    "2": "TODO(founder)",
-    "3": "TODO(founder)"
+  "version": "2026-12-21-draft-1",
+  "note": "Coach tip texts for founder approval. Placeholders: {word}, {stressed} (the stressed syllable), {hint} (the word with the stressed syllable in capitals), {last_word}. Level 1 normal, 2 stronger, 3 with the native model.",
+  "tips": {
+    "word_stress": {
+      "1": "In {word}, the stress goes on {stressed}. {hint}.",
+      "2": "Make {stressed} longer and a little higher. {hint}.",
+      "3": "Listen to {word} once more, then copy it. {hint}."
+    },
+    "focus_words": {
+      "1": "Let {word} stand out a little more.",
+      "2": "Give {word} more weight. Make it longer and higher.",
+      "3": "Listen to how {word} stands out, then copy it."
+    },
+    "final_fall": {
+      "1": "Let your voice go down at the end, on {last_word}.",
+      "2": "Finish lower. Let {last_word} fall clearly.",
+      "3": "Listen to the ending once more, then copy it."
+    },
+    "vowel_reduction": {
+      "1": "Keep the small words light and quick.",
+      "2": "Say the small words even faster and softer.",
+      "3": "Listen to the rhythm once more, then copy it."
+    }
   },
-  "focus_words": {
-    "1": "TODO(founder)",
-    "2": "TODO(founder)",
-    "3": "TODO(founder)"
-  },
-  "final_fall": {
-    "1": "TODO(founder)",
-    "2": "TODO(founder)",
-    "3": "TODO(founder)"
-  },
-  "vowel_reduction": {
-    "1": "TODO(founder)",
-    "2": "TODO(founder)",
-    "3": "TODO(founder)"
+  "other": {
+    "sounds_right": "That sounded right. Next sentence.",
+    "fixed": "Yes, that's it. Next sentence.",
+    "move_on": "Good effort. We'll come back to {word} later.",
+    "first_sentence": "Read this sentence out loud.",
+    "next_sentence": "Next one. Read this sentence out loud."
   }
 }
