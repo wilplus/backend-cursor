@@ -9,6 +9,7 @@ This page describes this branch. A path is the evidence.
 - Invite. `/c/<token>`. The backend join is under `routes/v2/chats.py`.
 - Sign-in. `/login`, `/signup`, `/auth/*`. Backend `routes/auth.py` and `routes/v2/login_code.py`. Password reset stays with sign-in. WhatsApp sign-in stays when it is on.
 - Chat, for a signed-in person. The frame stays. The person records. `POST /v2/mvp/recordings` stores the audio, then asks the separate AI app at `AI_APP_URL` for `bubble` and `clip_base64`. Until that address is set, both stay empty. `src/app/chat/`, `routes/v2/mvp_recording.py`, `services/ai_app.py`.
+- Voice loop, offline only until `VOICE_WORKER_ENABLED` is on. `python -m bench.run` cleans one recording, writes `analysis.json` and `clip.wav`. Sentences in `content/sentences.json` stay drafts, so none are shown. `voice/`, `bench/`, `content/`.
 - Privacy and terms. `src/app/privacy/page.tsx`, `src/app/terms/page.tsx`.
 - Tutor panel, on dev.willpowerlab.com. Setup, Students, Money and You. The founder keeps Rings and Project deletions.
 - Health. `GET /health` in `app.py`.
