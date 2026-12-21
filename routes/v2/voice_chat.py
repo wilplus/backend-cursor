@@ -89,8 +89,11 @@ def _recording_refusal(user_id: str):
         return blocked
     if not voice_practice.has_consent(user_id):
         return jsonify({"code": "CONSENT_REQUIRED"}), 403
-    if voice_practice.running_job(user_id):
-        return jsonify({"code": "JOB_RUNNING"}), 429
+    running = voice_practice.running_job_id(user_id)
+    if running:
+        # The chat follows this job. A bare refusal left the screen on
+        # "Making your clip" with no way to see the clip or the failure.
+        return jsonify({"code": "JOB_RUNNING", "job_id": running}), 429
     if voice_practice.turns_today(user_id) >= voice_practice.daily_cap():
         return jsonify({"code": "DAILY_CAP"}), 429
     if voice_practice.turns_this_minute(user_id) >= voice_practice.minute_cap():

@@ -28,7 +28,7 @@ def test_a_signed_in_take_is_authorized_as_the_account_owner(
 
     monkeypatch.setattr("routes.v2.voice_chat.voice_practice.email_allowed", lambda _email: True)
     monkeypatch.setattr("routes.v2.voice_chat.voice_practice.has_consent", lambda _user: True)
-    monkeypatch.setattr("routes.v2.voice_chat.voice_practice.running_job", lambda _user: False)
+    monkeypatch.setattr("routes.v2.voice_chat.voice_practice.running_job_id", lambda _user: None)
     monkeypatch.setattr("routes.v2.voice_chat.voice_practice.turns_today", lambda _user: 0)
     monkeypatch.setattr("routes.v2.voice_chat.voice_practice.turns_this_minute", lambda _user: 0)
     monkeypatch.setattr(
@@ -60,6 +60,35 @@ def test_a_signed_in_take_is_authorized_as_the_account_owner(
     assert response.status_code == 201
     assert response.get_json()["job_id"] == "job-1"
     assert seen["principal"] == "owner-9"
+
+
+def test_a_take_while_a_job_runs_names_that_job(
+        app_client, stub_verified_user, monkeypatch):
+    stub_verified_user("user-1", email="pilot@example.com")
+    monkeypatch.setattr("routes.v2.voice_chat.voice_practice.email_allowed", lambda _email: True)
+    monkeypatch.setattr("routes.v2.voice_chat.voice_practice.has_consent", lambda _user: True)
+    monkeypatch.setattr(
+        "routes.v2.voice_chat.voice_practice.running_job_id", lambda _user: "job-running"
+    )
+    monkeypatch.setattr(
+        "routes.v2.voice_chat.ProjectRepository.owner_for_user",
+        lambda self, user_id: type("Owner", (), {"id": "owner-9"})(),
+    )
+    monkeypatch.setattr(
+        "services.processing_authorization.ProcessingAuthorizationService.resolve_acquisition_principal",
+        lambda self, principal_id, **_kwargs: principal_id,
+    )
+    monkeypatch.setattr(
+        "services.processing_authorization.ProcessingAuthorizationService.require_current",
+        lambda self, principal, **_kwargs: {"authorized": True},
+    )
+    response = app_client.post(
+        "/v2/voice/recordings",
+        headers={"Authorization": "Bearer t"},
+        data={"audio": (BytesIO(b"voice-bytes"), "take.webm"), "kind": "first"},
+    )
+    assert response.status_code == 429
+    assert response.get_json()["job_id"] == "job-running"
 
 
 def test_only_approved_sentences_are_offered():
