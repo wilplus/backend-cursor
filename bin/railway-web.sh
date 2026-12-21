@@ -114,6 +114,9 @@ fi
 # a deploy can't eat the cold-start and 502 on Railway's 15s proxy
 # timeout. CLI flags below take precedence over the same keys in the file.
 GUNICORN_TIMEOUT="${GUNICORN_TIMEOUT:-1800}"
+# One claim loop beside the web process, so a queued take is not left waiting
+# when the worker service has not been given the new start command.
+python3 voice_worker.py &
 exec gunicorn app:app \
   --config gunicorn_conf.py \
   --bind "0.0.0.0:${PORT}" \

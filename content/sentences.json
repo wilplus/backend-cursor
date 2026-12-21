@@ -1,0 +1,13 @@
+{
+  "sentences": [
+    {
+      "id": "ws_01",
+      "text": "TODO(founder)",
+      "targets": [],
+      "focus_words": [],
+      "statement": true,
+      "probe": false,
+      "status": "draft"
+    }
+  ]
+}

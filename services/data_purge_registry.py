@@ -345,6 +345,24 @@ DEPENDENCIES: tuple[PurgeDependency, ...] = (
                     "user", "delete", "database_row", 60),
     PurgeDependency("voice_notebook_consent", "voice_notebook_consent", "user_id",
                     "user", "delete", "database_row", 60),
+    PurgeDependency("voice_consents", "voice_consents", "user_id",
+                    "user", "delete", "database_row", 58),
+    PurgeDependency("student_voice", "student_voice", "user_id",
+                    "user", "delete", "database_row", 58),
+    PurgeDependency("king_templates", "king_templates", "user_id",
+                    "user", "delete", "database_row", 58),
+    PurgeDependency("voice_sessions", "voice_sessions", "user_id",
+                    "user", "delete", "database_row", 58),
+    PurgeDependency("voice_recordings", "voice_recordings", "user_id",
+                    "user", "delete", "database_row", 57),
+    PurgeDependency("voice_jobs", "voice_jobs", "user_id",
+                    "user", "delete", "database_row", 58),
+    PurgeDependency("voice_clips", "voice_clips", "user_id",
+                    "user", "delete", "database_row", 57),
+    PurgeDependency("student_profile", "student_profile", "user_id",
+                    "user", "delete", "database_row", 58),
+    PurgeDependency("eleven_usage", "eleven_usage", "user_id",
+                    "user", "delete", "database_row", 58),
     # Life goals (Will learning plan, step 3, N172, migration 0492): a goal's
     # dated versions before the goal they point at, then the record of the
     # Lounge's ask.
@@ -1678,6 +1696,7 @@ NON_SUBJECT_RELATIONS: frozenset[str] = frozenset({
     # corpus audio, not an account's, and are purged on their own.
     "corpus_processing_bases", "corpus_import_registrations",
     "corpus_provider_permits", "corpus_provider_operations",
+    "pilot_allowlist",
     "admin_users", "coach_users", "admin_annotation_export_runs",
     "admin_notifications", "arc_invite_codes", "casual_voice_benchmarks",
     "chat_question_pool", "coach_video_assets",

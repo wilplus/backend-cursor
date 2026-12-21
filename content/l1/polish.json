@@ -1,0 +1,12 @@
+{
+  "errors": [
+    {"id": "word_stress", "description": "TODO(founder)", "detector": "word_stress", "steer": "word_stress", "priority": 0.9, "active": true},
+    {"id": "focus_words", "description": "TODO(founder)", "detector": "focus_words", "steer": "focus_words", "priority": 0.7, "active": true},
+    {"id": "final_fall", "description": "TODO(founder)", "detector": "final_fall", "steer": "final_fall", "priority": 0.6, "active": true},
+    {"id": "vowel_reduction", "description": "TODO(founder)", "detector": "vowel_reduction", "steer": "vowel_reduction", "priority": 0.5, "active": true},
+    {"id": "th", "description": "TODO(founder)", "detector": "th", "steer": "none", "priority": 0.1, "active": false},
+    {"id": "v_w", "description": "TODO(founder)", "detector": "v_w", "steer": "none", "priority": 0.1, "active": false},
+    {"id": "vowel_length", "description": "TODO(founder)", "detector": "vowel_length", "steer": "none", "priority": 0.1, "active": false},
+    {"id": "final_devoicing", "description": "TODO(founder)", "detector": "final_devoicing", "steer": "none", "priority": 0.1, "active": false}
+  ]
+}

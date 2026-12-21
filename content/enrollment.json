@@ -1,0 +1,11 @@
+{
+  "status": "draft",
+  "sentences": [
+    {"id": "en_01", "text": "TODO(founder)", "status": "draft"},
+    {"id": "en_02", "text": "TODO(founder)", "status": "draft"},
+    {"id": "en_03", "text": "TODO(founder)", "status": "draft"},
+    {"id": "en_04", "text": "TODO(founder)", "status": "draft"},
+    {"id": "en_05", "text": "TODO(founder)", "status": "draft"},
+    {"id": "en_06", "text": "TODO(founder)", "status": "draft"}
+  ]
+}

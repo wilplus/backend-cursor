@@ -16,6 +16,7 @@ DOMAIN_MODULES = (
     "login_code",
     "chats",
     "mvp_recording",
+    "voice_chat",
     "user_whatsapp",
 )
 

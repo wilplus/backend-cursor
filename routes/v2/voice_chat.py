@@ -1,0 +1,143 @@
+"""Voice chat API. Every call needs a signed-in student."""
+
+from __future__ import annotations
+
+import json
+import time
+
+from flask import Response, jsonify, request
+
+from auth import require_auth
+from routes.v2.blueprint import v2_bp
+from services import voice_practice
+from services.db import db
+from services.processing_authorization import (
+    ProcessingAuthorizationError,
+    ProcessingAuthorizationService,
+)
+from voice.content import consent, ui_copy
+from voice.settings import load
+
+MAX_AUDIO_BYTES = 25 * 1024 * 1024
+
+
+def _user_id() -> str:
+    return str(getattr(request, "user_id", "") or "")
+
+
+def _email() -> str:
+    payload = getattr(request, "token_payload", None) or {}
+    return str(payload.get("email") or "").lower()
+
+
+def _gate():
+    if not voice_practice.email_allowed(_email()):
+        return jsonify(
+            {"code": "NOT_ON_ALLOWLIST", "copy": ui_copy()["not_on_allowlist"]}
+        ), 403
+    return None
+
+
+def _authorize(user_id: str):
+    service = ProcessingAuthorizationService(db)
+    try:
+        principal = service.resolve_acquisition_principal(user_id, user_id=user_id)
+        service.require_current(principal, operation="recording")
+    except ProcessingAuthorizationError as exc:
+        return jsonify({"code": exc.code, "error": exc.message}), exc.status
+    return None
+
+
+@v2_bp.route("/voice/session", methods=["POST"])
+@require_auth
+def voice_session_start():
+    blocked = _gate()
+    if blocked:
+        return blocked
+    return jsonify(voice_practice.open_session(_user_id()))
+
+
+@v2_bp.route("/voice/consent", methods=["POST"])
+@require_auth
+def voice_consent():
+    blocked = _gate()
+    if blocked:
+        return blocked
+    body = request.get_json(silent=True) or {}
+    if not body.get("recording") or not body.get("voice_clone"):
+        return jsonify({"code": "CONSENT_REQUIRED", "consent": consent()}), 400
+    voice_practice.save_consent(_user_id())
+    voice_practice.speaker_ref(_user_id())
+    return jsonify({"ok": True, "version": consent()["version"]})
+
+
+@v2_bp.route("/voice/recordings", methods=["POST"])
+@require_auth
+def voice_store_recording():
+    blocked = _gate() or _authorize(_user_id())
+    if blocked:
+        return blocked
+    if not voice_practice.has_consent(_user_id()):
+        return jsonify({"code": "CONSENT_REQUIRED"}), 403
+    if voice_practice.running_job(_user_id()):
+        return jsonify({"code": "JOB_RUNNING"}), 429
+    if voice_practice.turns_today(_user_id()) >= voice_practice.daily_cap():
+        return jsonify({"code": "DAILY_CAP"}), 429
+    upload = request.files.get("audio")
+    if upload is None:
+        return jsonify({"code": "INVALID_INPUT"}), 400
+    audio = upload.read(MAX_AUDIO_BYTES + 1)
+    if not audio or len(audio) > MAX_AUDIO_BYTES:
+        return jsonify({"code": "INVALID_INPUT"}), 400
+    kind = request.form.get("kind") or "first"
+    saved = voice_practice.store_recording(
+        _user_id(),
+        audio,
+        upload.mimetype or "application/octet-stream",
+        kind,
+        request.form.get("session_id"),
+        request.form.get("sentence_id"),
+    )
+    return jsonify(saved), 201
+
+
+@v2_bp.route("/voice/jobs/<job_id>", methods=["GET"])
+@require_auth
+def voice_job(job_id: str):
+    job = voice_practice.read_job(_user_id(), job_id)
+    if job is None:
+        return jsonify({"code": "NOT_FOUND"}), 404
+    return jsonify(job)
+
+
+@v2_bp.route("/voice/jobs/<job_id>/events", methods=["GET"])
+@require_auth
+def voice_job_events(job_id: str):
+    user_id = _user_id()
+    limit = int(load()["limits"]["sse_seconds"])
+
+    def stream():
+        started = time.time()
+        last = None
+        while time.time() - started < limit:
+            job = voice_practice.read_job(user_id, job_id)
+            if job is None:
+                yield 'event: failed\ndata: {"code":"NOT_FOUND"}\n\n'
+                return
+            payload = json.dumps(
+                {"progress": job.get("progress_json") or [], "status": job["status"]}
+            )
+            if payload != last:
+                yield f"event: progress\ndata: {payload}\n\n"
+                last = payload
+            if job["status"] == "done":
+                done = json.dumps(job.get("result_json") or {})
+                yield f"event: done\ndata: {done}\n\n"
+                return
+            if job["status"] == "failed":
+                failed = json.dumps({"code": job.get("error")})
+                yield f"event: failed\ndata: {failed}\n\n"
+                return
+            time.sleep(1)
+
+    return Response(stream(), mimetype="text/event-stream")

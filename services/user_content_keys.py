@@ -125,6 +125,8 @@ USER_CONTENT_PREFIXES: tuple[str, ...] = (
     # The chat recording kept until the trembling detector is wired
     # (routes/v2/mvp_recording.py). The speaker's voice, so their content.
     "mvp/",
+    # The voice-chat recording. The speaker's voice, so their content.
+    "voice/",
 )
 
 #: Object-key prefixes this codebase writes that are deliberately NOT user

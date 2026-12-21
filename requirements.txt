@@ -25,3 +25,6 @@ psycopg2-binary==2.9.12
 flask-limiter==3.8.0
 limits==5.8.0
 redis==5.0.8
+numpy>=1.24.0
+praat-parselmouth==0.4.7
+PyYAML==6.0.2
