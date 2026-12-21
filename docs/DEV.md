@@ -30,7 +30,7 @@ Branch from `main`, open a pull request, squash-merge when the checks are green.
 
 ## Rules still in force for what is live
 
-No scores or verdicts shown to a speaker. A coach does not see the machine's guess first. The loop is record, process, Ideal Text, next Take, and the feelings check can be skipped. No new words on screen without the founder's OK. The Ideal Text is only what the speaker said in the latest Take. Every recording and every provider call goes through the processing-authorization path (`routes/v2/processing_authorization.py`).
+N832 is decided and not built yet. Until that code lands, the live chat still has Takes, Ideal Text and the feedback walk. When it lands, the speaker sees the trembling number in a normal chat bubble, and no other score. A coach does not see the machine's guess first. No new words on screen without the founder's OK. Every recording and every provider call goes through the processing-authorization path (`routes/v2/processing_authorization.py`).
 
 ## Locked screens
 
