@@ -165,6 +165,7 @@ def voice_job_events(job_id: str):
                 result = dict(job.get("result_json") or {})
                 if result.get("clip_path"):
                     result["clip_url"] = f"/api/v2/voice/jobs/{job_id}/clip"
+                    result["take_url"] = f"/api/v2/voice/jobs/{job_id}/take"
                 done = json.dumps(result)
                 yield f"event: done\ndata: {done}\n\n"
                 return
@@ -198,3 +199,40 @@ def voice_job_clip(job_id: str):
         storage_provider=storage_provider(),
     )
     return Response(audio, mimetype="audio/mpeg")
+
+
+@v2_bp.route("/voice/jobs/<job_id>/take", methods=["GET"])
+@require_auth
+def voice_job_take(job_id: str):
+    blocked = _gate()
+    if blocked:
+        return blocked
+    job = voice_practice.read_job(_user_id(), job_id)
+    if job is None or job.get("status") != "done":
+        return jsonify({"code": "NOT_FOUND"}), 404
+    recording = (
+        db.client.table("voice_recordings")
+        .select("path,bucket")
+        .eq("id", job.get("recording_id"))
+        .eq("user_id", _user_id())
+        .execute()
+    )
+    if not recording.data:
+        return jsonify({"code": "NOT_FOUND"}), 404
+    from services.lab_audio_storage import get_exact_storage_object_bytes, storage_provider
+
+    row = recording.data[0]
+    audio = get_exact_storage_object_bytes(
+        row["path"],
+        bucket=row["bucket"],
+        storage_provider=storage_provider(),
+    )
+    return Response(audio, mimetype=_take_type(audio))
+
+
+def _take_type(audio: bytes) -> str:
+    if audio[:4] == b"RIFF":
+        return "audio/wav"
+    if audio[4:8] == b"ftyp":
+        return "audio/mp4"
+    return "audio/webm"

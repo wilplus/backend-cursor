@@ -101,13 +101,7 @@ def _enrollment_count(user_id: str) -> int:
 
 
 def _has_voice(user_id: str) -> bool:
-    rows = (
-        db.client.table("student_voice")
-        .select("embedding_path")
-        .eq("user_id", user_id)
-        .execute()
-    )
-    return bool(rows.data and rows.data[0].get("embedding_path"))
+    return _enrollment_count(user_id) >= 6
 
 
 def running_job_id(user_id: str) -> str | None:
