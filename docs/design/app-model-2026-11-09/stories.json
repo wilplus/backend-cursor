@@ -96,24 +96,5 @@
     ],
     "tests": ["tests/test_deletion_window.py"],
     "evals": []
-  },
-  {
-    "id": "MVP-06",
-    "area": "The tutor panel",
-    "title": "The founder can see who is signed in to the panel",
-    "status": "built",
-    "screen": "admin",
-    "prototype": null,
-    "given": "the founder",
-    "when": "the panel asks who is signed in",
-    "then": [
-      "the whoami route answers"
-    ],
-    "rules": ["N831"],
-    "code": [
-      "be:routes/v2/admin_tokens.py::def admin_whoami"
-    ],
-    "tests": ["tests/test_rings_rule.py"],
-    "evals": []
   }
 ]

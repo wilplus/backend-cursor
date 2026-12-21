@@ -10,7 +10,7 @@ Someone with an invite opens `/c/<token>` (`src/app/c/[token]/page.tsx`). Sign-i
 
 A signed-in person opens `/chat`. The chat frame stays. Inside it, the person records. This app stores the recording and asks the separate AI app for a simple bubble and the generated speech. The chat shows the bubble and plays the clip only when the AI app returns them. The menu keeps the name, the email, Settings, Privacy in the iPhone app, and Sign out. Settings keeps sign-in, delete account, and recording consent.
 
-The founder opens dev.willpowerlab.com. The tutor panel is setup, Students, Money and You. The founder keeps Rings and Project deletions.
+The tutor panel, Rings and Project deletions are gone.
 
 ## What is charged today, and where
 
@@ -22,7 +22,7 @@ The separate AI app is connected later, at `AI_APP_URL`. Until it returns a bubb
 
 ## Hidden
 
-Rings are rows the founder turns on (`services/rings.py`, `/admin/rings`).
+Nothing from the old panel is shown.
 
 ## Gone
 
