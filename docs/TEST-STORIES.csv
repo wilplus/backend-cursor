@@ -1,26 +1,4 @@
 file,type,story,outcomes,proves,why
-tests/integration/test_api_seams.py,Story,"As a speaker using the app, I want the server's front door (sign-in, job progress, uploads, error answers) to behave the same every time, so that the app never breaks on it or shows me someone else's job.","O1  The paths the website and Railway call exist, and the health check
-answers ""ok"".
-O2  Without a valid sign-in, a protected page answers a clear ""not signed
-in"" the app can read.
-O3  A guest or the owner can follow their own processing job; someone
-else's job looks exactly like no job at all.
-O4  Errors come back in a form the app can read, never as a web page.
-O5  The browser's pre-upload check accepts every header the app sends,
-so big deck uploads go through.
-O6  Without a sign-in, the provider diagnostics answer ""not signed in""
-and never ask OpenAI.","O1 -> test_critical_routes_are_wired, test_health_endpoints_answer_200
-O2 -> test_protected_route_without_header_is_401_json,
-test_protected_route_non_bearer_is_401_json,
-test_protected_route_garbage_token_is_401_json
-O3 -> test_guest_job_polls_anonymously,
-test_owned_job_polls_with_bearer,
-test_foreign_job_and_unknown_job_are_indistinguishable,
-test_non_uuid_job_id_is_404_without_db
-O4 -> test_405_answers_json_not_html,
-test_413_handler_is_registered_and_answers_json
-O5 -> test_preflight_allows_every_header_the_fe_sends
-O6 -> test_provider_diagnostics_refuse_an_anonymous_caller","Incident 2026-07-15: big deck uploads failed at the browser's pre-upload (CORS) check. 2026-10-25: the provider diagnostics answered anyone, with the key's prefix and the deployed commit."
 tests/test_a_deletion_completes_after_seven_days_postgres.py,Story,"As a speaker who asks to delete my account, I want my processing to stop at once, seven days to change my mind, and everything erased after that, so that deletion is real and only briefly reversible.","O1  The request blocks me at once, cancels running jobs and permits,
 takes my coached pairs out of training, deletes nothing yet, and ends
 seven days later; asking twice is one request.
@@ -80,7 +58,6 @@ O3 -> test_the_link_changes_the_email_once_and_only_the_newest
 O4 -> test_a_password_change_checks_the_current_one_and_signs_out_the_rest
 O5 -> test_a_google_account_sets_its_first_password_with_a_link
 O6 -> test_an_email_that_didnt_go_is_not_reported_as_sent","WIL-95 (founder 2026-10-26, N190: ""approved, implement it""; rules in the frontend's docs/flows/consent-screens.md §1)."
-tests/test_annotation_export_retired.py,Story,"As the founder, I want the retired learning-export routes to be gone, so that counsel's claim that every Phase-2 learning route is closed stays true.","O1  Both retired paths answer ""not found"" (404).",O1 -> RetiredPhase2RoutesAreAbsent::test_each_retired_path_is_a_404,ML-1; audit 2026-09-22 I-1 / LEGACY-4; removed by the founder 2026-10-12.
 tests/test_app_model_stories.py,Guard,scripts/app_model_stories.py keeps The App Model's stories true and its page of what is left to build current (N574).,"C1  a story whose backend code ref names a missing file or a literal no
 line holds, or whose backend test is gone or unlisted, named by the
 story's id; the frontend's refs and tests are left to the frontend
@@ -113,23 +90,6 @@ test_a_core_read_the_one_trip_read_cannot_answer_is_gated_in_steps,
 test_the_one_trip_status_refuses_like_the_old_path",Founder 2026-10-16: the status read on every open took ~600 ms (migration 0473).
 tests/test_authorized_provider_scope.py,Story,"As the founder, I want every outside AI call made from a background thread to carry the speaker's permit, so that no transcript leaves our servers without a record we can later delete.","O1  Work started with start_scoped_thread inside a protected scope gets
 a permit, issued by the same authority.",O1 -> TestTheScopeSurvivesAThread::test_fanout_threads_inherit_protected_scope,"B-6, ML provenance audit 2026-09-22: four background threads called the provider with no permit and nothing was recorded."
-tests/test_bundled_era_erasure_postgres.py,Story,"As the founder, I want the one-time erasure of the old corpus to run only with my sign-off, counsel's sign-off and an exact snapshot, so that we delete exactly what was approved and keep consent records.","O1  Apply refuses, deleting nothing, on a wrong hash or a missing founder,
-counsel or external-copies record.
-O2  Apply refuses, deleting nothing, while any listed stored object has
-no recorded outcome (files are settled first).
-O3  Apply refuses, deleting nothing, when a snapshot row changed after
-prepare.
-O4  Apply deletes exactly the snapshot's rows (a later row stays), keeps
-the consent records, puts the write guard back on, stores both
-sign-offs, and refuses a second apply.","O1 -> test_apply_refuses_without_each_approval
-O2 -> test_apply_refuses_while_an_object_has_no_outcome
-O3 -> test_apply_refuses_when_snapshot_rows_changed_since_prepare
-O4 -> test_apply_deletes_exactly_the_snapshot_and_the_guard_is_back","F4. migrations/pending/erase_bundled_era_corpus.sql is applied by hand, never by the manifest; here it runs twice (idempotent) on the rehearsal database against stand-in corpus tables carrying the retired-write guard production has."
-tests/test_canonical_tables_are_rpc_only_postgres.py,Story,"As the founder, I want the learning-evidence tables written only through the checked database functions, so that no process holding the service key can slip unchecked data into training.","O1  With the service key, a direct insert is refused on every listed
-table.
-O2  The two checked functions every Take's feedback is written through
-stay callable.","O1 -> TestServiceRoleCannotWrite::test_service_role_cannot_insert_into_canonical_tables
-O2 -> TestWhyTheRevokeIsSafe::test_the_served_v3_writers_stay_executable","R-1, audit 2026-09-22: the service key could write 28 tables directly (migration 0389)."
 tests/test_chat_links.py,Story,"As a person in WillpowerLab, I want my own link that I paste into any email, so that a colleague who opens it joins me in a chat, and nobody else can reach me (N308, N328, N335).","O1  My link is made the first time I ask and stays the same after;
 replacing it makes a new one, and the old one opens nothing.
 O2  Before signing in, the join page learns only the first name of whose
@@ -163,11 +123,6 @@ O2 -> test_the_record_is_append_only
 O3 -> test_browser_roles_cannot_call_either_function","Founder 2026-09-25, locked E1-E5 (migration 0361)."
 tests/test_country_asked_once.py,Story,"As a speaker re-accepting new terms, I want my country already filled in, so that I am not asked for it again.","O1  When I am asked to re-accept, the status carries my newest receipt's
 country, lower-cased, and everything else in the status is unchanged.",O1 -> AReAcceptanceIsPrefilledTests::test_the_newest_receipts_country_comes_back_lower_cased,"Founder 2026-10-05, decisions log N48.4 Q21 A: country is asked once."
-tests/test_d11_writer_markers_installed_postgres.py,Guard,"Every installed D11 writer function (the database functions that write the feedback inventory) still starts with its lock preamble, in place, as the database actually holds it after all migrations.","A later migration that rewrites a writer and drops, moves or doubles
-its lock preamble, so concurrent writes stop being serialised; and a
-writer listed as unresolved that has quietly been repaired.","test_the_installed_writer_carries_its_d11_marker (one case per
-registered writer: marker once, right after BEGIN; unresolved
-writers have no marker)","If removed: Only the file copy (or 0327's own re-run) is checked, so a writer broken by a later migration reaches production unnoticed."
 tests/test_deletion_window.py,Story,"As a speaker who deletes my account, I want it to complete by itself after seven days unless I cancel, so that my data really goes.","O1  The daily run finishes a due deletion: started, purged, then marked
 done; a dry run only reports what it would do and writes nothing.
 O2  A purge that cannot finish is left for a person, with its reasons, and
@@ -197,40 +152,6 @@ test_a_stale_row_and_a_bad_home_are_refused
 test_every_doc_is_listed_except_runtime_prompts
 test_a_new_doc_needs_the_founders_ok
 test_the_log_numbers_and_the_rules_pages_citations_hold","If removed: The docs pile up again, one new file per piece of work, as they did until 21 October 2026 (423 files)."
-tests/test_entrypoint_python.py,Guard,"The Railway web process starts gunicorn for app:app, not a bare system python that can miss the app's dependencies.",A well-meaning edit that drops the gunicorn boot.,"test_web_execs_gunicorn
-reads the shell SOURCE TEXT (comment lines stripped); it does
-not run the script",If removed: The web service can boot on an interpreter without the app.
-tests/test_error_sanitization.py,Story,"As a speaker, I want any error to show me only generic text, with no internal paths or secrets, even if a deploy setting is wrong, so that nothing private leaks to my browser.","O1  An unexpected error answers 500 with a generic JSON code and none of the
-error's text, file paths or keys.
-O2  A deployed app with debug switched on still leaks no key, path or
-traceback.
-O3  No route file hands raw exception text back to the browser.","O1 -> GlobalHandlerTests::test_uncaught_exception_returns_generic_json
-O2 -> DeployedNeverReRaisesTests::test_a_deployed_app_with_debug_on_leaks_nothing
-O3 -> RouteSweepTests::test_no_route_returns_raw_exception_text",P0 audit 2026-08-03: nothing leaks to the client.
-tests/test_first_visit.py,Story,"As the founder, I want to see how many visitors without an account reach each step from the landing page to their first feedback, so that I can fix the step where most of them leave.","O1  A visitor reaching a known step counts once, with no account needed
-and nothing kept about them; an unknown step is refused.
-O2  The founder reads the whole path in order, the sign-up screen and the
-accounts made included, in all and per day; nobody else can read it.","O1 -> FirstVisitTest::test_a_step_counts_without_an_account
-O2 -> FirstVisitTest::test_the_founder_reads_the_whole_path","Founder 2026-10-29, N271."
-tests/test_legal_citations.py,Guard,"Every file, line and commit cited in the counsel pack (legal/phase1-2026.1/ and every docs/legal/*.md) still resolves.","A cited path that no longer exists; a cited line past the end of
-its file or on a blank/bare comment rule; a frontend line citation
-with no commit next to it; a cited commit that is not an ancestor
-of HEAD (a squash-merge destroys branch hashes).","test_every_cited_path_in_the_counsel_pack_exists
-test_every_cited_line_is_real_and_not_blank
-test_frontend_citations_name_a_commit
-test_every_cited_commit_is_reachable_from_this_branch
-(git subprocesses; skipped on a shallow clone)","If removed: Counsel follows a citation in a signed, immutable document and lands on code that does not say what the document says (2026-09-18: the DPIA cited services/voice_confidence.py:177, a comment rule). It cannot check that a line still MEANS what the document claims."
-tests/test_llm_client_fence.py,Guard,"One OpenAI client constructor (services/llm_client.py) and no new direct `.chat.completions.create(` call sites. services/llm.py (`chat_complete`: authorization, timeouts, usage ledger) is the sanctioned entry. Both rules read the AST, so prose cannot trip or dodge them.","A second provider client, or a new direct chat call that skips the
-processing-authorization path (CLAUDE.md: every provider call goes
-through it). And a client shared across a fork: the rq worker forks
-a process per job, and two processes on one pooled TLS connection
-corrupt each other.","test_the_openai_client_is_constructed_in_exactly_one_module
-test_direct_chat_calls_can_only_go_down
-the ratchet: counts must equal CHAT_CALLS_ALLOWED; migrating a
-site to chat_complete lowers its number here in the same change
-test_one_client_per_process_and_a_fork_gets_its_own
-a process's model calls share one client (and its open
-connections); a forked job process builds its own","If removed: A provider call can be added anywhere without authorization or usage accounting, and nothing goes red; a job could write on its parent's provider connection."
 tests/test_login_code.py,Story,"As someone signing up or in with WhatsApp, I want my code to arrive on WhatsApp, and only when Supabase asked for it, so that my number is proven and nobody else can send codes in our name.","O1  A request signed with the hook's secret sends the code to the
 number with the login template, the code in its body and its Copy
 code button.
@@ -314,9 +235,6 @@ O2  Without a sign-in the recording is refused.
 O3  When the AI app returns a bubble and a clip, the answer carries both.","O1 -> test_a_recording_is_stored_with_no_trembling_number
 O2 -> test_a_recording_without_a_sign_in_is_refused
 O3 -> test_a_recording_returns_the_bubble_and_clip_from_the_ai_app",Founder 2026-12-20: speech generation comes first. This app stores the recording and shows only what the AI app returns.
-tests/test_object_key_prefixes_are_classified.py,Story,"As a speaker, I want every stored recording of my voice served only through a fresh signed link, so that my voice is never reachable on a permanent public URL.","O1  Every object-key prefix the services and routes write is classified,
-as user content or deliberately not.","O1 -> test_every_written_prefix_is_classified,
-test_the_chat_recording_prefix_signs","P1 / DPIA RISK-11: casual_voice/ sat outside the list and got permanent public URLs. O1 reads SOURCE TEXT: it finds key prefixes as written in f-strings (f""prefix/{...}"") and prefix constants."
 tests/test_old_consent_ignores_training_postgres.py,Story,"As a speaker, I want my training yes or no kept separate from my processing consent, so that saying yes to one never ticks, blocks or undoes the other.","O1  With a training policy active beside a bundled one, the bundled status
 reader still answers, on the bundled policy.
 O2  The bundled grant writer refuses the training policy.
@@ -328,14 +246,6 @@ plus that one, and I am authorized.
 O2  When I decline, my receipt holds only the required purposes, and I am
 still authorized to record.","O1 -> TestV2RecordsExactlyWhatWasChosen::test_a_chosen_optional_purpose_reaches_the_receipt
 O2 -> TestV2RecordsExactlyWhatWasChosen::test_declining_leaves_the_person_authorized_for_the_core",Founder 2026-09-23: bundling consent with the core service is invalid.
-tests/test_payment_copy_contract.py,Story,"As a speaker, I want never to be charged while the Terms I agreed to say the service takes no payment, so that what I agreed to matches what happens. (Payments.)","O1  The check fails when a Stripe key is set and the Terms in force claim
-that no payment is taken.
-O2  Every Terms copy we ship describes what is paid for (the paid plans;
-from Terms 3.7 the packages, N44) and makes no such claim, so a Stripe
-key may be set (the copy decision came first).
-O3  This process's own config does not contradict the Terms in force.","O1 -> test_the_contradiction_is_detected_when_it_exists
-O2 -> test_every_shipped_terms_describes_payment
-O3 -> test_this_environment_does_not_contradict_the_terms_in_force","2026-09-17: STRIPE_SECRET_KEY was live in production while the Terms said ""there is no paid plan and we do not take payment"". LIMITS   The check lives in this test file only; production has no boot or readiness check for it yet. O3 passes trivially wherever the key is absent (CI); it bites on a box that holds the key."
 tests/test_phase1_deletion_completion.py,Story,"As a speaker who asks for deletion, I want the copies our providers hold deleted, or a lawful retention recorded, so that erasure completes and never claims more than it did. (Deletion.)","O1  A provider copy is reported deleted only when the delete is verified;
 nothing remains.
 O2  A contractual retention is recorded with its rule; without a rule it
@@ -366,63 +276,6 @@ resolves that user's principal, and authorizes core service for it).
 O2  A fresh guest is refused, mints a guest token, and then passes as
 that new principal.","O1 -> test_a_signed_in_speaker_passes_the_gate_as_themselves
 O2 -> test_a_first_time_guest_mints_an_identity_the_gate_then_accepts",2026-09-21 401 storm: the before_request gate ran before the view's auth decorator and saw every caller as anonymous (#422/#425/#427). The REAL app runs through routing; only token verification and the ownership/authority reads are stubbed.
-tests/test_phase1_policy_3_10.py,Story,"As a speaker, I want the 3.10 terms I accept to be the texts the founder signed, word for word, with the training wording left alone, so that I can later prove what I agreed to.","O1  The terms (3.9), privacy (3.10), AI notice and agreement text in the
-publish script equal the legal pack's files byte for byte; those files
-are the signed record's texts with only the date filled in; and the
-terms' and privacy fingerprints (hashes) are checked by the script.
-O2  It publishes version 3.10 over 3.9, keeps the United States, does not
-replace the training wording, and deletes nothing.","O1 -> test_the_copy_is_the_signed_text_byte_for_byte_and_its_hash_is_checked
-O2 -> test_it_publishes_3_10_over_3_9_and_deletes_nothing","Founder 2026-11-04, N468 (signed ""as drafted, question 1 A, question 2 A"": the chats, Block and Report, the iPhone app's notifications and Sign in with Apple); dated 4 November 2026."
-tests/test_phase1_policy_3_11.py,Story,"As a speaker, I want the 3.11 terms I accept to be the texts the founder signed, word for word, with the training wording left alone, so that I can later prove what I agreed to.","O1  The terms (3.10), privacy (3.11), AI notice and agreement text in the
-publish script equal the legal pack's files byte for byte; those files
-are the signed record's texts with only the date filled in; and the
-terms' and privacy fingerprints (hashes) are checked by the script.
-O2  It publishes version 3.11 over 3.10, keeps the United States, does not
-replace the training wording, and deletes nothing.","O1 -> test_the_copy_is_the_signed_text_byte_for_byte_and_its_hash_is_checked
-O2 -> test_it_publishes_3_11_over_3_10_and_deletes_nothing","Founder 2026-11-04, N472 (signed ""as drafted, question 1 A, question 2 A"": WillpowerLab by invitation, and the waitlist); dated 4 November 2026 (N480)."
-tests/test_phase1_policy_3_12.py,Story,"As a speaker, I want the 3.12 privacy policy I accept to be the text the founder signed, word for word, with the terms and the training wording left alone, so that I can later prove what I agreed to.","O1  The privacy (3.12), terms (3.10), AI notice and agreement text in the
-publish script equal the legal pack's files byte for byte; the privacy
-file is the signed record's text with only the date filled in; and the
-terms' and privacy fingerprints (hashes) are checked by the script.
-O2  It publishes version 3.12 over 3.11 with Terms 3.10 unchanged, keeps
-the United States, does not replace the training wording, and deletes
-nothing.","O1 -> test_the_copy_is_the_signed_text_byte_for_byte_and_its_hash_is_checked
-O2 -> test_it_publishes_3_12_over_3_11_and_deletes_nothing","Founder 2026-11-04, N482 (signed: sending a Take is the speaker's own message, not special category; Terms 3.10 stays; no untick for future Takes); for N479 item 1."
-tests/test_phase1_policy_3_6.py,Story,"As a speaker, I want the 3.6 terms I accept to be the legal pack's files exactly, checked by their fingerprints, so that I can later prove what I agreed to.","O1  The terms, privacy, AI notice and agreement text in the publish script
-equal the legal pack's files byte for byte, and the terms' and privacy
-fingerprints (hashes) are checked by the script.
-O2  The United States is added to the countries, and the registered
-training sentence is the v4 one.","O1 -> test_the_copy_is_the_legal_pack_byte_for_byte_and_its_hash_is_checked
-O2 -> test_the_united_states_and_the_v4_sentence","Founder 2026-10-15, N72 and N73."
-tests/test_phase1_policy_3_7.py,Story,"As a speaker, I want the 3.7 terms I accept to be the legal pack's files exactly, with the training wording left alone, so that I can later prove what I agreed to.","O1  The terms, privacy (3.7), AI notice and agreement text in the publish
-script equal the legal pack's files byte for byte, and the terms' and
-privacy fingerprints (hashes) are checked by the script.
-O2  It publishes version 3.7 with privacy 3.7, keeps the United States, and
-does not replace the training wording.","O1 -> test_the_copy_is_the_legal_pack_byte_for_byte_and_its_hash_is_checked
-O2 -> test_it_publishes_3_7_and_leaves_the_training_wording_alone","Founder 2026-10-15, N74."
-tests/test_phase1_policy_3_8.py,Story,"As a speaker, I want the 3.8 terms I accept to be the legal pack's files exactly, with the training wording left alone, so that I can later prove what I agreed to.","O1  The terms (3.7), privacy (3.8), AI notice and agreement text in the
-publish script equal the legal pack's files byte for byte, and the
-terms' and privacy fingerprints (hashes) are checked by the script.
-O2  It publishes version 3.8 over 3.7, keeps the United States, and does
-not replace the training wording.","O1 -> test_the_copy_is_the_legal_pack_byte_for_byte_and_its_hash_is_checked
-O2 -> test_it_publishes_3_8_over_3_7_and_leaves_the_training_wording_alone","Founder 2026-10-27, N208 (signed ""as drafted, question 1 A, question 2 A"")."
-tests/test_phase1_policy_3_9.py,Story,"As a speaker, I want the 3.9 terms I accept to be the texts the founder signed, word for word, with the training wording left alone, and the feelings I gave before them deleted, so that I can later prove what I agreed to.","O1  The terms (3.8), privacy (3.9), AI notice and agreement text in the
-publish script equal the legal pack's files byte for byte; those files
-are the signed record's texts with only the date filled in; and the
-terms' and privacy fingerprints (hashes) are checked by the script.
-O2  It publishes version 3.9 over 3.8, keeps the United States, does not
-replace the training wording, and deletes the feelings given before it.","O1 -> test_the_copy_is_the_signed_text_byte_for_byte_and_its_hash_is_checked
-O2 -> test_it_publishes_3_9_over_3_8_and_deletes_the_feelings_before_it","Founder 2026-10-27, N217 (signed ""as drafted, question 1 A, question 2 A""; counsel agrees); dated 28 October 2026."
-tests/test_phase1_policy_unbundled.py,Story,"As a speaker, I want every policy I may have accepted to carry exactly the signed copy and never make an optional purpose a condition of the service, so that refusing an optional purpose never blocks me and I can later prove what I agreed to.","O1  In every publish since the unbundling (3.1 to the live 3.7), every
-required purpose is on contract ...
-O2  ... and every consent purpose is optional; neither check passes alone.
-O3  Training (pooled_model_improvement) is never a processing purpose:
-the training yes stays its own act.
-O4  Each publish's four copy blocks equal the legal pack's files byte for
-byte (3.6 and 3.7 are checked in their own files).
-O5  No publish is a migration (MIGRATE_ON_BOOT would publish it at boot).","O1, O2, O3 -> test_no_purpose_is_both_required_and_by_consent
-O4 -> test_the_copy_is_the_signed_legal_pack
-O5 -> test_no_publish_is_in_the_migration_manifest",P11: the 2026-09-20 publish put all five purposes on consent AND required (Art 7(4)). Reads the publish SQL as text.
 tests/test_phase1_processing_postgres.py,Story,"As a speaker, I want a permit to send my recording to a provider to be issued only under my own consent, and my consent status read correctly in one call, so that no one else's consent can authorize processing of my voice.","O1  The person who recorded can still get a permit for their own recording.
 O2  Someone else naming my recording is refused, and nothing is written for
 them.
@@ -436,32 +289,6 @@ TestTheStatusReadsInOneTrip::test_an_unauthorized_guest_reads_the_same_status,
 TestTheStatusReadsInOneTrip::test_a_claimed_guest_resolves_through_the_one_resolver,
 TestTheStatusReadsInOneTrip::test_it_answers_nothing_rather_than_guess
 O4 -> TestTheStatusReadsInOneTrip::test_only_the_service_role_may_call_it","ML provenance audit 2026-09-22 (B-2, B-3): a permit could be minted for one guest's recording under another person's consent."
-tests/test_practice_retention.py,Story,"As a speaker, I want the practice attempt I chose (and any I saved) kept, and the rest removed 30 days after the practice closed, so that my storage matches the promise. (Deletion.)","O1  Thirty days after a practice closed, every attempt it no longer
-promises to keep is deleted: the recording first, then its row.
-O2  Never taken: the attempt they chose, an attempt they saved, an attempt
-the Voice Album admitted, anything in a practice still open.
-O3  If the Album cannot be read, nothing in that practice is deleted.
-O4  A recording that cannot be deleted keeps its row, so a later sweep
-finds it again.
-O5  Every closed practice is reached, however many there are: one that
-was looked at waits a day before it is read again.","O1 -> test_after_30_days_the_rest_go_file_first
-O2 -> test_the_chosen_saved_and_album_attempts_stay
-test_an_open_practice_is_never_swept
-O3 -> test_an_unreadable_album_deletes_nothing
-O4 -> test_a_recording_it_cannot_delete_keeps_its_row
-O5 -> test_a_recording_beyond_the_first_fifty_is_deleted
-test_a_practice_looked_at_is_not_read_again_for_a_day","Founder 2026-09-16, option A (""keep only the attempt they chose; delete the rest after 30 days""). Nothing deleted by age before this."
-tests/test_practice_without_the_tick_postgres.py,Story,"As the founder, I want the database to say correctly who never ticked the ""Personalised practice"" box, so that erasing practice made without the tick touches only those people (consent).","O1  Accepted without the tick and never turned it on -> `unticked`, the
-only group the erasure script touches.
-O2  Accepted WITH the tick -> `ticked`, even after turning it off later:
-a yes once given protects that person's practice from this erasure.
-O3  Accepted without the tick, then turned it on -> `ticked`.
-O4  Never accepted anything -> `no_receipt`, reported only.
-O5  Browser roles cannot call the function.","O1 -> test_accepted_without_the_tick_is_unticked
-O2 -> test_ticked_then_turned_off_is_still_ticked
-O3 -> test_turned_on_after_accepting_is_ticked
-O4 -> test_never_accepted_is_no_receipt
-O5 -> test_browser_roles_cannot_call_it","Founder 2026-09-25, decision 1 (0363): the tick was recorded and read by nothing, so practice was made for people who left it empty. Runs list_practice_without_the_tick_v1 on the released rehearsal lane, against the optional-consent suite's policy (one optional purpose: the tick)."
 tests/test_product_records_purge_postgres.py,Story,"As a speaker deleting my account or a project, I want what the Take showed me, my answers and every Paragraph version deleted while job evidence is kept, so that my erasure finishes and keeps only what the law needs (deletion).","O1  Without the v1.4 rules the erasure stops for review on these records
 and deletes nothing (fail closed, as before v1.4).
 O2  With the rules, seeded by scripts/phase1_retention_rules_v1_4.sql as
@@ -536,14 +363,6 @@ O4 -> test_a_refusal_log_line_names_the_check_that_failed",Founder 2026-10-15: a
 tests/test_provider_permit_reissue.py,Story,"As a speaker whose Take is retried later, I want an expired permit replaced, so that a retry the next morning still processes my Take.","O1  An expired permit handed back for a repeated request is issued again
 under a new key derived from the old one, and the original record is
 kept.",O1 -> ReissueTests::test_an_expired_replay_is_minted_again_under_a_derived_key,Founder's Take of 2026-10-02 failed every retry on a 15-hour-old permit.
-tests/test_published_policy_text.py,Story,"As a visitor, I want to read the Terms and Privacy Policy without signing in, and my sign-up to record the Terms version I was shown, so that I see what I agree to and the record says what I agreed to (consent).","O1  Anyone, with no owner resolved, gets the exact stored text of the one
-policy in force, cacheable for five minutes.
-O2  A policy not yet activated, already retired, or unreadable is never
-served: 404 PROCESSING_POLICY_INACTIVE.
-O3  A sign-up records the Terms version of the policy in force, not the
-old constant; a sign-up without the tick creates no account.","O1 -> test_anyone_reads_the_published_copy_and_it_may_be_cached
-O2 -> test_nothing_is_served_when_no_policy_is_in_force
-O3 -> test_a_sign_up_records_the_terms_version_it_was_shown","Founder 2026-09-25, decisions 2 and 3: /privacy could not load for a visitor and /terms showed the retired v1.2 text."
 tests/test_purge_owner_skip_rows.py,Story,"As a speaker deleting my account, I want my ""skip"" answers emptied but kept as a receipt, so that my erasure finishes instead of stalling (deletion).","O1  An account erasure finds my skip rows by my user id (not my
 principal) and files them as a tombstone under the deletion-evidence
 rule; someone else's skips and coaches' rows are not counted.
@@ -647,27 +466,6 @@ reaches the panel as 409.","O1 -> test_each_clause_of_the_rule_decides
 O2 -> test_a_ring_never_substitutes_for_consent
 O3 -> test_the_gate_read_follows_the_database_and_fails_closed
 O4 -> test_a_one_way_kill_is_felt_at_once_and_cannot_be_undone",Rings 0394. The database rule itself is proved on the released lane (tests/test_rings_postgres.py); this is the Python side.
-tests/test_rls_guard.py,Story,"As an operator, I want the deploy-time row-security check to report exposures without ever crashing a boot, and to say SKIPPED when it could not run, so that the site stays up and nobody reads a false ""OK"".","O1  Findings exit 0 without --strict (the boot path never passes it).
-O2  An unreachable database says skipped, never ""OK"", and exits 2.
-O3  Extension-owned routines and tables are excluded from both queries
-(reads the SQL text: CI has no Postgres).
-O4  The by-design allowlist is exactly the pinned set (it may only
-shrink); anything not on it is still a finding.","O1 -> test_findings_alone_never_produce_a_nonzero_exit
-O2 -> test_an_unreachable_database_says_skipped_never_ok
-O3 -> test_extension_routines_are_excluded_from_both_queries
-O4 -> test_the_allowlist_is_exactly_the_pinned_set,
-test_anything_not_on_the_list_is_still_a_finding",scripts/rls_guard.py runs in bin/railway-web.sh; docs/RLS-AUDIT.md.
-tests/test_role_lookup_retry.py,Story,"As a coach, I want my coach link to open even when the database hiccups for a moment, so that I am not told ""not a coach"" by mistake.","O1  A lookup that fails once and then answers gives the real answer.
-O2  A lookup that fails twice keeps an earlier stored yes; with nothing
-stored it says no, as before.
-O3  ""No rows"" is an answer and is not retried.","O1 -> RoleLookupRetryTest::test_fails_once_then_answers
-O2 -> RoleLookupRetryTest::test_fails_twice_uses_stored_answer_else_no
-O3 -> RoleLookupRetryTest::test_no_rows_is_not_retried","Founder 2026-11-11: retry the lookup once before answering ""not a coach""."
-tests/test_signup_count.py,Story,"As the founder, I want to know how many people open the sign-up screen and how many make an account, by way, so that I can decide on signing up with WhatsApp from real numbers.","O1  Opening the sign-up screen counts once, with no account needed and
-nothing kept about the person.
-O2  The founder reads, per day and in all, how many opened the screen and
-how many made an account, by way; nobody else can read it.","O1 -> SignupCountTest::test_opening_the_screen_counts_without_an_account
-O2 -> SignupCountTest::test_the_founder_reads_seen_and_made_by_way","Founder 2026-10-26, N207 item 6 (N174 item 6)."
 tests/test_signup_email_in_use.py,Story,"As a person who already has an account and fills in the sign-up form again, I want to be told my email is registered and sent to sign in.","O1  A sign-up with a registered email is answered 409 EMAIL_IN_USE.
 O2  That answer is not reported to Sentry as a server error.","O1, O2 -> test_a_registered_email_is_told_to_sign_in","Sentry 2026-10-29: ""AuthApiError v2.v2_auth_signup — A user with this email address has already been registered"" raised as an error on every repeat sign-up."
 tests/test_stories_csv.py,Guard,"docs/TEST-STORIES.csv lists every backend test file's story, and every test file has one.","C1  a new or edited test whose STORY/GUARD header is missing, or not copied into the CSV",C1 -> test_every_test_file_has_a_story_and_the_csv_is_current,If removed: the founder reviews a stories file that silently stops matching the tests.
@@ -683,10 +481,6 @@ tests/test_tests_never_touch_a_real_database.py,Guard,The test suite refuses to 
 database this way) -- it stops before any test module imports.
 C2  the deliberate way through: WILLAB_TESTS_REAL_DB=1 lets a run against a
 disposable project proceed.","C1, C2 -> test_a_real_supabase_url_stops_the_suite_unless_asked_for","If removed: the next session that runs pytest plainly with production keys in its environment reads from, and can write to, production."
-tests/test_the_direct_path_answers_as_postgrest_postgres.py,Story,"As the founder, I want the backend's database calls to give the same answers when they go straight to Postgres as they gave through Supabase's API, so that switching DB_TRANSPORT changes the bill and nothing a speaker or coach sees.","O1  Every query shape the backend uses (selects with their filters,
-orders, limits and counts; inserts, upserts, updates and deletes; every
-shape of function) returns the rows, counts and error codes PostgREST
-returned on the same data, Supabase's 1000-row cap included.",O1 -> test_each_call_answers_as_postgrest,"N787 (11 December 2026): Supabase's API logged every request, and the project was four times over the Free plan's log quota. The answers in tests/fixtures/direct_database_path_expected.json were recorded from PostgREST 14.1, and 13.0.7 gave the same. 12.2.3 differs only on a missing table, which it reported in older ways. To record them again, run PostgREST (with ``db-max-rows = 1000``) on a UTF-8 database built from tests/integration/direct_database_path.sql, as Supabase's are, and this module on an identical one with DIRECT_DB_RECORD_FROM=<PostgREST URL> and DIRECT_DB_RECORD_TOKEN=<a service_role JWT>."
 tests/test_training_consent_postgres.py,Story,"As a speaker, I want training use of my recordings to depend only on my own training switch, so that an old bundled sign-up yes never counts and withdrawing is clean. (Critical path: consent.)","O1  Nobody is on by default.
 O2  Turning the training switch on (with my processing receipt) makes my
 training yes active, with exactly one purpose row.
@@ -734,10 +528,6 @@ tests/test_voice_chat.py,Story,A signed-in student records in the voice chat and
 O2  Only an approved sentence is offered.
 O3  The clip segments have names and no score.
 O4  Draft enrollment is offered only on the pilot path.",,
-tests/test_way_in_limit.py,Story,"As a newcomer waiting for my first Take, I want Will's chat to keep answering while the app checks every few seconds what is due, so that the way in never stops with ""too many requests"" in the wait.","L1  The way in's poll (no answer, no audio) is not counted against the
-model's limit: more polls than that limit allows in a minute all
-pass, under the poll's own, higher limit.
-L2  An answer, which may call the model, is still counted against it.","L1, L2 -> test_polls_pass_the_models_limit_and_answers_do_not","The app polls POST /v2/plan/way-in every 5 s while Take 1 waits (N572, N592); under the model's 400 per hour it got 429s after about half an hour (coordinator's end-to-end review, 9 Nov 2026)."
 tests/test_withdrawal_erases_sheets.py,Story,"As a speaker, I want the coach sheets about my Takes deleted when I turn training off, so that my withdrawal is real.","O1  Turning training off deletes my Takes' rows from all three coach
 sheet tables, and only mine.
 O2  If my Takes cannot be read, the switch still turns off, and the

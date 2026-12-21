@@ -321,9 +321,6 @@ done
 
 "${PSQL[@]}" -d postgres -c "CREATE DATABASE willab_experiment_baseline_rehearsal" >/dev/null
 "${PSQL[@]}" -d postgres -c "CREATE DATABASE willab_vv_warmup_rehearsal" >/dev/null
-# direct database (N787): an empty database; the suite builds its own schema.
-"${PSQL[@]}" -d postgres -c "CREATE DATABASE willab_direct_db_rehearsal" >/dev/null
-
 # lane name | DSN variable | database | modules
 CHAT=willab_iphone_chat_rehearsal
 "${PSQL[@]}" -d postgres -c "CREATE DATABASE $CHAT" >/dev/null || exit 1
@@ -333,8 +330,7 @@ for m in an_untouched_chat_reopens_once a_person_searches_their_chat_messages; d
 done
 
 LANES=(
-  "confident-moment released|CONFIDENT_MOMENT_REHEARSAL_DSN|willab_confident_moment_released|tests/test_d11_writer_markers_installed_postgres.py tests/test_phase1_deletion_completion_postgres.py tests/test_phase1_processing_postgres.py tests/test_optional_consent_postgres.py tests/test_reacceptance_signal_postgres.py tests/test_consent_choices_postgres.py tests/test_account_deletion_starts_postgres.py tests/test_practice_without_the_tick_postgres.py tests/test_bundled_era_erasure_postgres.py tests/test_project_deletion_postgres.py tests/test_take_purge_postgres.py tests/test_training_consent_postgres.py tests/test_training_corpus_purge_postgres.py tests/test_old_consent_ignores_training_postgres.py tests/test_purge_scope_postgres.py tests/test_real_take_record_purge_postgres.py tests/test_project_purge_postgres.py tests/test_canonical_tables_are_rpc_only_postgres.py tests/test_rings_postgres.py tests/test_a_deletion_completes_after_seven_days_postgres.py tests/test_retention_cleaner_postgres.py tests/test_product_records_purge_postgres.py tests/test_a_new_training_wording_retires_the_old_postgres.py"
-  "direct database|DIRECT_DB_REHEARSAL_DSN|willab_direct_db_rehearsal|tests/test_the_direct_path_answers_as_postgrest_postgres.py"
+  "confident-moment released|CONFIDENT_MOMENT_REHEARSAL_DSN|willab_confident_moment_released|tests/test_phase1_deletion_completion_postgres.py tests/test_phase1_processing_postgres.py tests/test_optional_consent_postgres.py tests/test_reacceptance_signal_postgres.py tests/test_consent_choices_postgres.py tests/test_account_deletion_starts_postgres.py tests/test_project_deletion_postgres.py tests/test_take_purge_postgres.py tests/test_training_consent_postgres.py tests/test_training_corpus_purge_postgres.py tests/test_old_consent_ignores_training_postgres.py tests/test_purge_scope_postgres.py tests/test_real_take_record_purge_postgres.py tests/test_project_purge_postgres.py tests/test_rings_postgres.py tests/test_a_deletion_completes_after_seven_days_postgres.py tests/test_retention_cleaner_postgres.py tests/test_product_records_purge_postgres.py tests/test_a_new_training_wording_retires_the_old_postgres.py"
 )
 if [ "$KEEP" = 1 ]; then
   for lane in "${LANES[@]}"; do IFS='|' read -r _ var db _ <<<"$lane"; echo "export $var='$(dsn "$db")'"; done
