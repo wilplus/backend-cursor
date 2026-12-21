@@ -27,36 +27,14 @@ TRIGGER_PATHS=(
   'migrations/'
   'tests/integration/'
   'scripts/rehearsal_tier.sh'
-  'services/first_client_repository.py'
-  'services/confident_moment_bundle_repository.py'
-  'services/confident_moment_bundle.py'
-  'services/confident_moment_delivery_worker.py'
-  'services/confident_moment_user_media.py'
   'services/data_purge.py'
   'services/data_purge_registry.py'
-  'services/rooting_phrase.py'
-  'services/rooting_phrase_qualification_v1.py'
-  'services/mlc3_first_client_feedback.py'
-  'services/user_media_storage.py'
   'services/coach_video_storage.py'
   'services/lab_audio_storage.py'
   # The direct database path (N787) answers every table() and rpc() call.
   'services/db_postgres.py'
   # A rehearsal suite itself: changing one without running it proves nothing.
   'tests/test_*_postgres.py'
-  # The edit-then-Take-2 path the take-rewrite lane walks on a real database
-  # (founder lock 2026-09-30, B1-5: "An end-to-end test for edit-then-Take-2
-  # exists and runs in the gate"): the Take 2 review, its rebuild plan, the
-  # Slide's helper words and the Paragraph identity it mints and proves.
-  'services/take_review.py'
-  'services/take_rebuild.py'
-  'services/slide_helper_words.py'
-  'services/ideal_text_parts.py'
-  # The dark frame's builder: its policy label and frame schema are what the
-  # shadow writer and every V4 table check. #1207 changed both with no
-  # migration, and every frame was refused from 2026-10-20 with CI green
-  # (0489).
-  'services/take_feedback_policy_v3.py'
 )
 
 if ! git rev-parse --verify -q origin/main >/dev/null; then

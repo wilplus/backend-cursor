@@ -66,7 +66,12 @@ def _production_columns(db) -> None:
     PURGE_COUNT_SELECTOR_INVALID on the relation, which is a fixture gap, not
     a finding. Additive, and only in this database."""
     with db.cursor() as cur:
+        # The released lane drops training_labels. The purge still counts it
+        # when the table is there, so the stand-in is laid down here.
         cur.execute("""
+            CREATE TABLE IF NOT EXISTS public.training_labels (
+                id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                audio_path TEXT, label_key TEXT);
             ALTER TABLE public.recordings
                 ADD COLUMN IF NOT EXISTS session_v2_id UUID,
                 ADD COLUMN IF NOT EXISTS session_id UUID;
