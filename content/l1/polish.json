@@ -1,0 +1,82 @@
+[
+  {
+    "id": "word_stress",
+    "description": "A long word is stressed on the wrong syllable.",
+    "detect": "word_stress",
+    "fix": "promote_stressed_syllable",
+    "priority": 4,
+    "words": ["photograph", "understand", "education"],
+    "sentences": ["ws_01", "ws_02"],
+    "active": true
+  },
+  {
+    "id": "focus_words",
+    "description": "The important word in the sentence is not the loudest.",
+    "detect": "focus_words",
+    "fix": "raise_focus_word",
+    "priority": 3,
+    "words": ["book", "table", "noon"],
+    "sentences": ["ff_01"],
+    "active": true
+  },
+  {
+    "id": "final_fall",
+    "description": "A statement does not fall at the end.",
+    "detect": "final_fall",
+    "fix": "drop_final_pitch",
+    "priority": 2,
+    "words": [],
+    "sentences": ["fall_01"],
+    "active": true
+  },
+  {
+    "id": "vowel_reduction",
+    "description": "A small word is said as long as the words around it.",
+    "detect": "vowel_reduction",
+    "fix": "shorten_function_word",
+    "priority": 1,
+    "words": ["to", "the", "a", "of"],
+    "sentences": ["vr_01"],
+    "active": true
+  },
+  {
+    "id": "th",
+    "description": "Placeholder. Sound-level fixes are out of this loop.",
+    "detect": "th",
+    "fix": "none",
+    "priority": 0,
+    "words": [],
+    "sentences": [],
+    "active": false
+  },
+  {
+    "id": "v_w",
+    "description": "Placeholder. Sound-level fixes are out of this loop.",
+    "detect": "v_w",
+    "fix": "none",
+    "priority": 0,
+    "words": [],
+    "sentences": [],
+    "active": false
+  },
+  {
+    "id": "vowel_length",
+    "description": "Placeholder. Sound-level fixes are out of this loop.",
+    "detect": "vowel_length",
+    "fix": "none",
+    "priority": 0,
+    "words": [],
+    "sentences": [],
+    "active": false
+  },
+  {
+    "id": "final_devoicing",
+    "description": "Placeholder. Sound-level fixes are out of this loop.",
+    "detect": "final_devoicing",
+    "fix": "none",
+    "priority": 0,
+    "words": [],
+    "sentences": [],
+    "active": false
+  }
+]

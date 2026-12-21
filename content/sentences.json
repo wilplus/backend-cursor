@@ -1,0 +1,47 @@
+[
+  {
+    "id": "ws_01",
+    "text": "I took a photograph of the river.",
+    "targets": ["photograph"],
+    "focus_words": ["photograph"],
+    "statement": true,
+    "probe": false,
+    "status": "draft"
+  },
+  {
+    "id": "ws_02",
+    "text": "They want to understand the plan.",
+    "targets": ["understand"],
+    "focus_words": ["understand"],
+    "statement": true,
+    "probe": false,
+    "status": "draft"
+  },
+  {
+    "id": "ff_01",
+    "text": "Please put the book on the table.",
+    "targets": ["book"],
+    "focus_words": ["book"],
+    "statement": false,
+    "probe": false,
+    "status": "draft"
+  },
+  {
+    "id": "fall_01",
+    "text": "The meeting starts at noon.",
+    "targets": ["noon"],
+    "focus_words": ["noon"],
+    "statement": true,
+    "probe": false,
+    "status": "draft"
+  },
+  {
+    "id": "vr_01",
+    "text": "I can go to the shop.",
+    "targets": ["to", "the"],
+    "focus_words": ["shop"],
+    "statement": true,
+    "probe": false,
+    "status": "draft"
+  }
+]

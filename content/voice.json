@@ -1,0 +1,27 @@
+{
+  "sample_rate": 16000,
+  "noise_snr_db": 15,
+  "min_phone_ms": 40,
+  "stress_margin": 0.3,
+  "final_fall_st": 3,
+  "prominence": {"duration": 0.4, "pitch": 0.4, "intensity": 0.2},
+  "normal": {
+    "promote_st": 3,
+    "promote_duration": 1.25,
+    "demote_st": -2,
+    "demote_duration": 0.85,
+    "focus_st": 2.5,
+    "final_fall_st": 3,
+    "function_duration": 0.85
+  },
+  "exaggerated": {
+    "promote_st": 5,
+    "promote_duration": 1.4,
+    "demote_st": -3,
+    "demote_duration": 0.8,
+    "focus_st": 4.5,
+    "final_fall_st": 5,
+    "function_duration": 0.75
+  },
+  "ecapa_min": 0.75
+}
