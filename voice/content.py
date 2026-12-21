@@ -22,7 +22,11 @@ def consent() -> dict:
 
 def approved_sentences() -> list[dict]:
     rows = _read("sentences.json").get("sentences") or []
-    return [row for row in rows if row.get("status") == "approved" and row.get("text")]
+    return [
+        row
+        for row in rows
+        if row.get("status") == "approved" and row.get("text") and not row.get("probe")
+    ]
 
 
 def approved_enrollment() -> list[dict]:

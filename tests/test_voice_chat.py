@@ -16,7 +16,10 @@ def test_a_recording_without_a_sign_in_is_refused(app_client):
 
 
 def test_only_approved_sentences_are_offered():
-    assert approved_sentences() == []
+    rows = approved_sentences()
+    assert rows
+    assert all(row["status"] == "approved" and not row.get("probe") for row in rows)
+    assert rows[0]["id"] == "ws_01"
 
 
 def test_an_unclear_stress_margin_is_not_an_error():

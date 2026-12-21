@@ -35,7 +35,7 @@
       ],
       "statement": true,
       "probe": false,
-      "status": "draft"
+      "status": "approved"
     },
     {
       "id": "ws_02",
@@ -60,7 +60,7 @@
       ],
       "statement": true,
       "probe": false,
-      "status": "draft"
+      "status": "approved"
     },
     {
       "id": "ws_03",
@@ -85,7 +85,7 @@
       ],
       "statement": true,
       "probe": false,
-      "status": "draft"
+      "status": "approved"
     },
     {
       "id": "ws_04",
@@ -110,7 +110,7 @@
       ],
       "statement": true,
       "probe": false,
-      "status": "draft"
+      "status": "approved"
     },
     {
       "id": "ws_05",
@@ -135,7 +135,7 @@
       ],
       "statement": true,
       "probe": false,
-      "status": "draft"
+      "status": "approved"
     },
     {
       "id": "ws_06",
@@ -165,7 +165,7 @@
       ],
       "statement": true,
       "probe": false,
-      "status": "draft"
+      "status": "approved"
     },
     {
       "id": "ws_07",
@@ -190,7 +190,7 @@
       ],
       "statement": true,
       "probe": false,
-      "status": "draft"
+      "status": "approved"
     },
     {
       "id": "ws_08",
@@ -215,7 +215,7 @@
       ],
       "statement": true,
       "probe": false,
-      "status": "draft"
+      "status": "approved"
     },
     {
       "id": "ws_09",
@@ -240,7 +240,7 @@
       ],
       "statement": true,
       "probe": false,
-      "status": "draft"
+      "status": "approved"
     },
     {
       "id": "ws_10",
@@ -265,7 +265,7 @@
       ],
       "statement": true,
       "probe": false,
-      "status": "draft"
+      "status": "approved"
     },
     {
       "id": "ws_11",
@@ -290,7 +290,7 @@
       ],
       "statement": true,
       "probe": false,
-      "status": "draft"
+      "status": "approved"
     },
     {
       "id": "ws_12",
@@ -315,7 +315,7 @@
       ],
       "statement": true,
       "probe": false,
-      "status": "draft"
+      "status": "approved"
     },
     {
       "id": "ws_13",
@@ -340,7 +340,7 @@
       ],
       "statement": true,
       "probe": false,
-      "status": "draft"
+      "status": "approved"
     },
     {
       "id": "ws_14",
@@ -360,7 +360,7 @@
       ],
       "statement": true,
       "probe": false,
-      "status": "draft"
+      "status": "approved"
     },
     {
       "id": "ws_15",
@@ -390,7 +390,7 @@
       ],
       "statement": true,
       "probe": false,
-      "status": "draft"
+      "status": "approved"
     },
     {
       "id": "ws_16",
@@ -410,7 +410,7 @@
       ],
       "statement": true,
       "probe": false,
-      "status": "draft"
+      "status": "approved"
     },
     {
       "id": "ws_17",
@@ -435,7 +435,7 @@
       ],
       "statement": true,
       "probe": false,
-      "status": "draft"
+      "status": "approved"
     },
     {
       "id": "ws_18",
@@ -465,7 +465,7 @@
       ],
       "statement": true,
       "probe": false,
-      "status": "draft"
+      "status": "approved"
     },
     {
       "id": "ws_19",
@@ -490,7 +490,7 @@
       ],
       "statement": true,
       "probe": false,
-      "status": "draft"
+      "status": "approved"
     },
     {
       "id": "ws_20",
@@ -520,7 +520,7 @@
       ],
       "statement": true,
       "probe": false,
-      "status": "draft"
+      "status": "approved"
     },
     {
       "id": "ws_21",
@@ -550,7 +550,7 @@
       ],
       "statement": true,
       "probe": false,
-      "status": "draft"
+      "status": "approved"
     },
     {
       "id": "ws_22",
@@ -580,7 +580,7 @@
       ],
       "statement": true,
       "probe": false,
-      "status": "draft"
+      "status": "approved"
     },
     {
       "id": "ws_23",
@@ -605,7 +605,7 @@
       ],
       "statement": true,
       "probe": false,
-      "status": "draft"
+      "status": "approved"
     },
     {
       "id": "ws_24",
@@ -630,7 +630,7 @@
       ],
       "statement": true,
       "probe": false,
-      "status": "draft"
+      "status": "approved"
     },
     {
       "id": "probe_01",
@@ -655,7 +655,7 @@
       ],
       "statement": true,
       "probe": true,
-      "status": "draft",
+      "status": "approved",
       "probe_type": "retention"
     },
     {
@@ -686,7 +686,7 @@
       ],
       "statement": true,
       "probe": true,
-      "status": "draft",
+      "status": "approved",
       "probe_type": "retention"
     },
     {
@@ -707,7 +707,7 @@
       ],
       "statement": true,
       "probe": true,
-      "status": "draft",
+      "status": "approved",
       "probe_type": "retention"
     },
     {
@@ -733,7 +733,7 @@
       ],
       "statement": true,
       "probe": true,
-      "status": "draft",
+      "status": "approved",
       "probe_type": "retention"
     },
     {
@@ -759,7 +759,7 @@
       ],
       "statement": true,
       "probe": true,
-      "status": "draft",
+      "status": "approved",
       "probe_type": "transfer"
     },
     {
@@ -790,7 +790,7 @@
       ],
       "statement": true,
       "probe": true,
-      "status": "draft",
+      "status": "approved",
       "probe_type": "transfer"
     }
   ]
