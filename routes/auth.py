@@ -45,6 +45,73 @@ def _after_signup(user_id: str, email: str, consent_row: object) -> bool:
     return consent_row is not None
 
 
+def _signup_fields(body):
+    """Validated signup fields, or a Flask error response."""
+    email_raw = body.get("email")
+    password_raw = body.get("password")
+    name_raw = body.get("name", "")
+    if not isinstance(email_raw, str) or not isinstance(password_raw, str):
+        return None, (jsonify({
+            "code": "INVALID_PAYLOAD",
+            "error": "email and password must be strings.",
+        }), 400)
+    if name_raw is not None and not isinstance(name_raw, str):
+        return None, (jsonify({
+            "code": "INVALID_PAYLOAD",
+            "error": "name must be a string when provided.",
+        }), 400)
+    email = email_raw.strip()
+    name = (name_raw or "").strip()
+    if not email or not password_raw:
+        return None, (jsonify({
+            "code": "INVALID_INPUT",
+            "error": "Email and password are required.",
+        }), 400)
+    if len(password_raw) < 6:
+        return None, (jsonify({
+            "code": "INVALID_INPUT",
+            "error": "Password must be at least 6 characters.",
+        }), 400)
+    if body.get("terms_accepted") is not True:
+        return None, (jsonify({
+            "code": "TERMS_NOT_ACCEPTED",
+            "error": (
+                "You must accept the Terms of Service and Privacy Policy "
+                "to create an account."
+            ),
+        }), 400)
+    return (email, password_raw, name), None
+
+
+def _signup_session(session_resp, user_id, email, terms_recorded):
+    if not session_resp.session:
+        return jsonify({
+            "user": {"id": user_id, "email": email},
+            "terms_recorded": terms_recorded,
+        }), 201
+    return jsonify({
+        "user": {
+            "id": session_resp.user.id,
+            "email": session_resp.user.email,
+        },
+        "access_token": session_resp.session.access_token,
+        "refresh_token": session_resp.session.refresh_token,
+        "expires_in": session_resp.session.expires_in,
+        "terms_recorded": terms_recorded,
+    }), 201
+
+
+def _signup_error(error):
+    msg = str(error).lower()
+    if "already registered" in msg or "already been registered" in msg:
+        return jsonify({
+            "code": "EMAIL_IN_USE",
+            "error": "An account with this email already exists.",
+        }), 409
+    sentry_sdk.capture_exception(error)
+    return jsonify({"code": "SIGNUP_ERROR", "error": "Registration failed. Please try again."}), 500
+
+
 @auth_bp.route("/signup", methods=["POST"])
 def signup():
     """Register a new user.
@@ -78,54 +145,10 @@ def signup():
                 "error": "Request body must be a JSON object.",
             }), 400
 
-        email_raw = body.get("email")
-        password_raw = body.get("password")
-        name_raw = body.get("name", "")
-        terms_accepted = body.get("terms_accepted")
-
-        # Type guards on the stringly-typed fields. Without these, a client
-        # sending `password: 123` would AttributeError on `.strip()` later
-        # and surface as a 500 SIGNUP_ERROR.
-        if not isinstance(email_raw, str) or not isinstance(password_raw, str):
-            return jsonify({
-                "code": "INVALID_PAYLOAD",
-                "error": "email and password must be strings.",
-            }), 400
-        if name_raw is not None and not isinstance(name_raw, str):
-            return jsonify({
-                "code": "INVALID_PAYLOAD",
-                "error": "name must be a string when provided.",
-            }), 400
-
-        email = email_raw.strip()
-        password = password_raw
-        name = (name_raw or "").strip()
-
-        # ── 1. Input validation ──────────────────────────────────────────
-        if not email or not password:
-            return jsonify({
-                "code": "INVALID_INPUT",
-                "error": "Email and password are required.",
-            }), 400
-
-        if len(password) < 6:
-            return jsonify({
-                "code": "INVALID_INPUT",
-                "error": "Password must be at least 6 characters.",
-            }), 400
-
-        # ── 2. Consent gate — MUST be true before user is created ────────
-        # Strict identity check (`is not True`) so truthy-but-not-true
-        # values like 1 or "true" don't slip through. The frontend always
-        # sends a real boolean.
-        if terms_accepted is not True:
-            return jsonify({
-                "code": "TERMS_NOT_ACCEPTED",
-                "error": (
-                    "You must accept the Terms of Service and Privacy Policy "
-                    "to create an account."
-                ),
-            }), 400
+        fields, error = _signup_fields(body)
+        if error is not None:
+            return error
+        email, password, name = fields
 
         # ── 3. Create Supabase user ───────────────────────────────────────
         supabase = new_client()  # fresh service-role client; see services.db.new_client
@@ -179,36 +202,11 @@ def signup():
             "password": password,
         })
 
-        if not session_resp.session:
-            # User was created successfully — return 201 without tokens.
-            # The frontend can fall back to signing in separately.
-            return jsonify({
-                "user": {"id": user_id, "email": email},
-                "terms_recorded": terms_recorded,
-            }), 201
-
-        return jsonify({
-            "user": {
-                "id": session_resp.user.id,
-                "email": session_resp.user.email,
-            },
-            "access_token": session_resp.session.access_token,
-            "refresh_token": session_resp.session.refresh_token,
-            "expires_in": session_resp.session.expires_in,
-            "terms_recorded": terms_recorded,
-        }), 201
+        return _signup_session(session_resp, user_id, email, terms_recorded)
 
     except Exception as e:
-        # A duplicate email is an expected answer (409, the form sends the
-        # person to sign in), not a server fault: don't report it to Sentry.
-        msg = str(e).lower()
-        if "already registered" in msg or "already been registered" in msg:
-            return jsonify({
-                "code": "EMAIL_IN_USE",
-                "error": "An account with this email already exists.",
-            }), 409
-        sentry_sdk.capture_exception(e)
-        return jsonify({"code": "SIGNUP_ERROR", "error": "Registration failed. Please try again."}), 500
+        logger.exception("signup failed")
+        return _signup_error(e)
 
 @auth_bp.route("/login", methods=["POST"])
 def login():

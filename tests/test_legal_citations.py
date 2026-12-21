@@ -67,7 +67,71 @@ _RETIRED_DOCS = frozenset({
 # documents keep citing it; each citation is read at the last `main` that held
 # the file, as the booking citations above are.
 _RETIRED_REVISION = "009bc9624bf141e1dfa7a2f1496c94b7f4908da2"
-_RETIRED = _RETIRED_DOCS | frozenset({
+# Routes the MVP removed (2026-12-18). The signed documents keep citing them;
+# each citation is read at the last commit that held the file.
+_MVP_RETIRED_REVISION = "e147d73084b9a604ddfc62a86bd4869d3ae8c455"
+_MVP_RETIRED = frozenset({
+    "routes/v2/user_account.py",
+    "routes/v2/lab_recording.py",
+    "routes/v2/mlc2_consent.py",
+    "routes/phase2_guard.py",
+    "scripts/render_doc_pdf.py",
+    "scripts/report_public_coach_answer_videos.py",
+    "services/acoustic_baseline.py",
+    "services/acoustic_cues.py",
+    "services/admin_takes.py",
+    "services/ai_voice_clip.py",
+    "services/ai_voice_clone.py",
+    "services/booking.py",
+    "services/chat_app_context.py",
+    "services/chat_query.py",
+    "services/coach_answer_video.py",
+    "services/coach_moment_read.py",
+    "services/coach_moments_queue.py",
+    "services/coach_word_pairs.py",
+    "services/confidence_labels.py",
+    "services/confident_voice_practice.py",
+    "services/detector_candidates.py",
+    "services/detector_rollout.py",
+    "services/elevenlabs_client.py",
+    "services/error_presence_audit.py",
+    "services/exercise_evaluation.py",
+    "services/exercise_learned_order.py",
+    "services/feedback_pairs.py",
+    "services/goal_history.py",
+    "services/lab_recording.py",
+    "services/lab_recording_persistence.py",
+    "services/lab_send.py",
+    "services/llm.py",
+    "services/moment_confidence.py",
+    "services/part_acoustics.py",
+    "services/person_asks.py",
+    "services/power_phrase_ranking.py",
+    "services/processing_purposes.py",
+    "services/speaker_lookup.py",
+    "services/speaker_memory.py",
+    "services/take_sends.py",
+    "services/token_account.py",
+    "services/token_packages.py",
+    "services/token_prices.py",
+    "services/training_import.py",
+    "services/verbal_cue_validation.py",
+    "services/verbal_cues.py",
+    "services/voice_confidence.py",
+    "services/audio_storage.py",
+    "services/ffmpeg_audio_extract.py",
+    "services/webm_remux.py",
+    "tests/test_cross_take_selection.py",
+    "tests/test_phase1_compliance_contract.py",
+    "tests/test_voice_confidence.py",
+})
+#: Files the MVP kept, whose cited lines moved. The signed pack still cites
+#: the line as it stood on the last main that held the old file.
+_MVP_SLIMMED = frozenset({
+    "routes/v2/processing_authorization.py",
+    "services/coach_video_storage.py",
+})
+_RETIRED = _RETIRED_DOCS | _MVP_RETIRED | frozenset({
     "services/mlc2_confidence_blind.py", "services/session_concatenation.py",
     "services/snippet_extraction.py", "services/tutor_video_url.py",
     "services/golden_evaluation.py", "services/model_training.py",
@@ -81,7 +145,12 @@ _RETIRED = _RETIRED_DOCS | frozenset({
 
 @lru_cache(maxsize=None)
 def _retired_source(path: str) -> list[str] | None:
-    revision = _RETIRED_DOCS_REVISION if path in _RETIRED_DOCS else _RETIRED_REVISION
+    if path in _RETIRED_DOCS:
+        revision = _RETIRED_DOCS_REVISION
+    elif path in _MVP_RETIRED:
+        revision = _MVP_RETIRED_REVISION
+    else:
+        revision = _RETIRED_REVISION
     result = subprocess.run(
         ["git", "show", f"{revision}:{path}"],
         cwd=REPO, capture_output=True, text=True,
@@ -144,26 +213,42 @@ def test_every_cited_path_in_the_counsel_pack_exists():
     assert not missing, "cited files do not exist:\n  " + "\n  ".join(missing)
 
 
+def _historical_mvp_source(path: str) -> list[str] | None:
+    result = subprocess.run(
+        ["git", "show", f"{_MVP_RETIRED_REVISION}:{path}"],
+        cwd=REPO, capture_output=True, text=True,
+    )
+    if result.returncode == 0:
+        return result.stdout.splitlines()
+    assert _is_shallow(REPO), result.stderr
+    return None
+
+
+def _citation_source(doc, path):
+    full = _resolve(path, doc)
+    if path == "services/booking.py" and os.path.basename(doc) in _BOOKING_CITATION_DOCS:
+        return _historical_booking_source()
+    if path in _RETIRED:
+        return _retired_source(path)
+    if path in _MVP_SLIMMED:
+        return _historical_mvp_source(path)
+    if full is None:
+        return None
+    if path == "services/booking.py" and os.path.basename(doc) in _BOOKING_CITATION_DOCS:
+        return _historical_booking_source()
+    with open(full, encoding="utf-8", errors="replace") as handle:
+        return handle.readlines()
+
+
 def test_every_cited_line_is_real_and_not_blank():
     """`:177` pointed at a bare `#` for a day. That is the failure to catch."""
     broken = []
     for doc, doc_line, path, lines in _citations():
         if path.startswith(_FRONTEND) or not lines:
             continue
-        full = _resolve(path, doc)
-        if path in _RETIRED:
-            source = _retired_source(path)
-            if source is None:
-                continue  # shallow clone without the retiring commit
-        elif full is None:
-            continue  # the test above owns missing files
-        elif path == "services/booking.py" and os.path.basename(doc) in _BOOKING_CITATION_DOCS:
-            source = _historical_booking_source()
-            if source is None:
-                continue  # shallow clone without the historical commit
-        else:
-            with open(full, encoding="utf-8", errors="replace") as handle:
-                source = handle.readlines()
+        source = _citation_source(doc, path)
+        if source is None:
+            continue
         for start, end in _LINES.findall(lines):
             first, last = int(start), int(end or start)
             where = f"{os.path.relpath(doc, REPO)}:{doc_line} -> {path}:{start}"

@@ -39,6 +39,51 @@ from services.data_purge import (
     SubjectGraph,
     _one,
 )
+
+
+def _project_audio_target(row, principal_id, recording_of, deleted_audio_ids, canonical_recordings):
+    if str(row.get("acquisition_principal_id") or "") != principal_id:
+        return PurgeTarget(
+            "unknown", f"audio-object:{row.get('id')}", 1,
+            {"reason_code": "PROJECT_AUDIO_OWNER_MISMATCH"},
+        )
+    canonical_recordings.add(recording_of.get(str(row.get("recording_attempt_id")), ""))
+    return _owned_audio_target(row, deleted_audio_ids)
+
+
+def _owned_audio_target(row, deleted_audio_ids):
+    provider = str(row.get("storage_provider") or "")
+    already_purged = row.get("deleted_at") is not None or str(row.get("id") or "") in deleted_audio_ids
+    return PurgeTarget(
+        "r2_object" if provider == "r2" else "supabase_object",
+        f"audio-object:{row.get('id')}", 0 if already_purged else 1, {
+            "provider": provider,
+            "bucket": str(row.get("bucket") or ""),
+            "key": str(row.get("object_key") or ""),
+            "sha256": str(row.get("exact_bytes_sha256") or ""),
+            "source_relation": "processing_audio_objects",
+            "source_id": str(row.get("id") or ""),
+            "already_purged": already_purged,
+        })
+
+
+def _project_graph(payload) -> SubjectGraph:
+    keys = tuple(SubjectGraph.__dataclass_fields__)
+    if any(not isinstance(payload.get(key), list) for key in keys):
+        raise RuntimeError("PURGE_SUBJECT_GRAPH_INVALID")
+    return SubjectGraph(**{
+        key: tuple(str(item) for item in payload[key]) for key in keys
+    })
+
+
+def _missing_lineage(recording_ids, canonical_recordings):
+    legacy = set(recording_ids) - {v for v in canonical_recordings if v}
+    return [PurgeTarget(
+        "unknown", f"legacy-audio:{recording_id}", 1,
+        {"reason_code": "EXACT_AUDIO_OBJECT_LINEAGE_MISSING"},
+    ) for recording_id in sorted(legacy)]
+
+
 from services.data_purge_registry import (
     DEPENDENCIES,
     PurgeDependency,
@@ -313,12 +358,7 @@ class ProjectPurgeOrchestrator(DataPurgeOrchestrator):
         payload = _one(result.data)
         if not payload:
             raise RuntimeError("PURGE_SUBJECT_GRAPH_RESOLUTION_FAILED")
-        keys = tuple(SubjectGraph.__dataclass_fields__)
-        if any(not isinstance(payload.get(key), list) for key in keys):
-            raise RuntimeError("PURGE_SUBJECT_GRAPH_INVALID")
-        graph = SubjectGraph(**{
-            key: tuple(str(item) for item in payload[key]) for key in keys
-        })
+        graph = _project_graph(payload)
         if graph.principal_ids or graph.user_ids or graph.permit_ids \
                 or graph.speaker_ids or graph.project_ids != (self._project_id,):
             raise RuntimeError("PURGE_SUBJECT_GRAPH_NOT_ONE_PROJECT")
@@ -368,33 +408,45 @@ class ProjectPurgeOrchestrator(DataPurgeOrchestrator):
                      "dependency_code": code},
                 )
             return None
+        placed = self._placed_in_project(dependency, existing_relations)
+        remapped = (self._dependency(code) or dependency) if placed else dependency
+        held_target = self._held_by_account(dependency, placed, existing_relations)
+        if held_target is not None:
+            return held_target
+        return super()._dependency_target(remapped, graph, existing_relations)
+
+    def _placed_in_project(self, dependency: PurgeDependency, existing_relations: frozenset[str]) -> bool:
+        code = dependency.code
         placed = (
             code in PROJECT_SELECTORS or code in ACCOUNT_LEVEL
             or code in WIPED_WITH_PARENT
         )
         decided, _rule = self._decided(dependency, existing_relations)
         if dependency.ruled_by and decided.disposition == "external_review":
-            # A v1.4 dependency whose rule is not active is the unplaced
-            # external_review entry it was before v1.4, and is counted so.
-            placed = False
-        remapped = (self._dependency(code) or dependency) if placed else dependency
+            return False
+        return placed
+
+    def _held_by_account(
+        self, dependency: PurgeDependency, placed: bool, existing_relations: frozenset[str],
+    ) -> PurgeTarget | None:
         if (
-            dependency.locator_kind in _ACCOUNT_LOCATORS
-            and not placed
-            and dependency.relation in existing_relations
+            dependency.locator_kind not in _ACCOUNT_LOCATORS
+            or placed
+            or dependency.relation not in existing_relations
         ):
-            held_by_account = self._count(
-                dependency, self._account().values(dependency.locator_kind),
-                existing_relations,
-            )
-            if held_by_account:
-                return PurgeTarget(
-                    "unknown", f"dependency:{code}", held_by_account,
-                    {"reason_code": "PROJECT_SCOPE_UNRESOLVED",
-                     "dependency_code": code,
-                     "relation": dependency.relation},
-                )
-        return super()._dependency_target(remapped, graph, existing_relations)
+            return None
+        held_by_account = self._count(
+            dependency, self._account().values(dependency.locator_kind),
+            existing_relations,
+        )
+        if not held_by_account:
+            return None
+        return PurgeTarget(
+            "unknown", f"dependency:{dependency.code}", held_by_account,
+            {"reason_code": "PROJECT_SCOPE_UNRESOLVED",
+             "dependency_code": dependency.code,
+             "relation": dependency.relation},
+        )
 
     def _practice_targets(
         self, graph: SubjectGraph, existing_relations: frozenset[str],
@@ -454,56 +506,26 @@ class ProjectPurgeOrchestrator(DataPurgeOrchestrator):
         }
         canonical_recordings: set[str] = set()
         for row in objects:
-            if str(row.get("acquisition_principal_id") or "") != self._principal_id:
-                targets.append(PurgeTarget(
-                    "unknown", f"audio-object:{row.get('id')}", 1,
-                    {"reason_code": "PROJECT_AUDIO_OWNER_MISMATCH"},
-                ))
-                continue
-            canonical_recordings.add(
-                recording_of.get(str(row.get("recording_attempt_id")), ""))
-            provider = str(row.get("storage_provider") or "")
-            already_purged = (
-                row.get("deleted_at") is not None
-                or str(row.get("id") or "") in deleted_audio_ids
-            )
-            targets.append(PurgeTarget(
-                "r2_object" if provider == "r2" else "supabase_object",
-                f"audio-object:{row.get('id')}", 0 if already_purged else 1, {
-                    "provider": provider,
-                    "bucket": str(row.get("bucket") or ""),
-                    "key": str(row.get("object_key") or ""),
-                    "sha256": str(row.get("exact_bytes_sha256") or ""),
-                    "source_relation": "processing_audio_objects",
-                    "source_id": str(row.get("id") or ""),
-                    "already_purged": already_purged,
-                }))
+            targets.append(_project_audio_target(
+                row, self._principal_id, recording_of, deleted_audio_ids, canonical_recordings,
+            ))
         targets.extend(self._practice_targets(graph, existing_relations))
-        corpus = self._rows(
-            "training_corpus_items", "id", selector="source_project_id",
-            values=graph.project_ids, existing_relations=existing_relations,
-        )
-        for row in corpus:
-            targets.append(PurgeTarget(
-                "unknown", f"training-copy:{row.get('id')}", 1,
-                {"reason_code": "PROJECT_ROWS_OUTLIVE_THE_PROJECT"},
-            ))
-        legacy = set(graph.recording_ids) - {v for v in canonical_recordings if v}
-        for recording_id in sorted(legacy):
-            targets.append(PurgeTarget(
-                "unknown", f"legacy-audio:{recording_id}", 1,
-                {"reason_code": "EXACT_AUDIO_OBJECT_LINEAGE_MISSING"},
-            ))
-        uploads = self._rows(
-            "user_uploaded_files", "id", selector="session_id",
-            values=graph.take_ids, existing_relations=existing_relations,
-        )
-        for row in uploads:
-            targets.append(PurgeTarget(
-                "unknown", f"user-upload:{row.get('id')}", 1,
-                {"reason_code": "UPLOAD_PROVIDER_AND_SHA256_UNRESOLVED"},
-            ))
+        targets.extend(self._unknown_rows(
+            "training_corpus_items", "source_project_id", graph.project_ids,
+            existing_relations, "training-copy", "PROJECT_ROWS_OUTLIVE_THE_PROJECT",
+        ))
+        targets.extend(_missing_lineage(graph.recording_ids, canonical_recordings))
+        targets.extend(self._unknown_rows(
+            "user_uploaded_files", "session_id", graph.take_ids,
+            existing_relations, "user-upload", "UPLOAD_PROVIDER_AND_SHA256_UNRESOLVED",
+        ))
         return targets
+
+    def _unknown_rows(self, relation, selector, values, existing_relations, prefix, reason):
+        rows = self._rows(relation, "id", selector=selector, values=values,
+                          existing_relations=existing_relations)
+        return [PurgeTarget("unknown", f"{prefix}:{row.get('id')}", 1, {"reason_code": reason})
+                for row in rows]
 
     def _provider_targets(
         self, graph: SubjectGraph, existing_relations: frozenset[str],

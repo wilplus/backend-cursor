@@ -39,7 +39,7 @@ import unittest
 from unittest.mock import patch
 
 from services.db import db
-from tests.test_chats import _Store
+from tests.chat_fakes import _Store
 
 TOMEK = "11111111-1111-4111-8111-111111111111"
 PIOTR = "22222222-2222-4222-8222-222222222222"
@@ -123,23 +123,6 @@ class ChatLinksTest(unittest.TestCase):
         self.assertEqual(self._join(TOMEK, piotr_token).get_json()["chat"]["id"], chat)
         self.assertEqual(self.store.count("chat_threads"), 1)
         self.assertEqual(self.store.count("chat_members"), 2)
-        piotr_sees = self.client.get("/v2/chats", headers=self._as(PIOTR)).get_json()["chats"]
-        tomek_sees = self.client.get("/v2/chats", headers=self._as(TOMEK)).get_json()["chats"]
-        self.assertEqual([(c["id"], c["title"]) for c in piotr_sees], [(chat, "Tomek")])
-        self.assertEqual([(c["id"], c["title"]) for c in tomek_sees], [(chat, "Piotr")])
-
-    def test_a_message_reaches_the_other_persons_iphone(self):
-        # N385 item 1: the sender's name over the chat list's own line, opening the chat.
-        token = self._link(TOMEK).get_json()["token"]
-        chat = self._join(PIOTR, token).get_json()["chat"]["id"]
-        with patch("services.push_devices.push_later") as push:
-            res = self.client.post(f"/v2/chats/{chat}/messages", headers=self._as(PIOTR),
-                                   json={"kind": "emoji", "body": "👍"})
-        self.assertEqual(res.status_code, 200)
-        push.assert_called_once()
-        self.assertEqual(push.call_args.args[1], TOMEK)
-        self.assertEqual(push.call_args.kwargs, {"title": "Piotr", "body": "👍 It's good",
-                                                 "path": f"/chat?with={chat}"})
 
     def test_my_own_link_is_refused(self):
         token = self._link(TOMEK).get_json()["token"]
@@ -153,21 +136,6 @@ class ChatLinksTest(unittest.TestCase):
         self.assertEqual(self._join(TOMEK, token).status_code, 200)
         self.assertEqual(self.store.count("chat_threads"), 1)
 
-    def test_the_one_who_joined_sees_whose_link_it_was(self):
-        token = self._link(TOMEK).get_json()["token"]
-        chat = self._join(PIOTR, token).get_json()["chat"]["id"]
-        joined = self.client.get(f"/v2/chats/{chat}/messages", headers=self._as(PIOTR)).get_json()
-        owner = self.client.get(f"/v2/chats/{chat}/messages", headers=self._as(TOMEK)).get_json()
-        self.assertEqual((joined["messages"], joined["joined_through"]), ([], "Tomek"))
-        self.assertIsNone(owner["joined_through"])
-
-        def row(who):
-            return self.client.get("/v2/chats", headers=self._as(who)).get_json()["chats"][0]["joined_through"]
-        self.assertEqual((row(PIOTR), row(TOMEK)), ("Tomek", None))
-        self.client.post(f"/v2/chats/{chat}/messages", headers=self._as(TOMEK),
-                         json={"kind": "emoji", "body": "👍"})
-        self.assertIsNone(row(PIOTR))
-
     def test_a_chat_left_without_its_people_gets_them_back(self):
         token = self._link(TOMEK).get_json()["token"]
         key = ":".join(sorted((TOMEK, PIOTR)))
@@ -176,8 +144,6 @@ class ChatLinksTest(unittest.TestCase):
         self.assertEqual(self._join(PIOTR, token).get_json()["chat"]["id"], orphan)
         seated = sorted(m["user_id"] for m in self.store.tables["chat_members"])
         self.assertEqual(seated, sorted((TOMEK, PIOTR)))
-        self.assertEqual(self.client.get(f"/v2/chats/{orphan}/messages",
-                                         headers=self._as(PIOTR)).status_code, 200)
 
 
 if __name__ == "__main__":

@@ -18,14 +18,10 @@ message never fails the coach's save (LIVE LOOP).
 """
 from __future__ import annotations
 
-import hashlib
-import hmac
-import html
 import logging
 import re
 from datetime import datetime, timezone
 from typing import Any, Callable, Optional
-from urllib.parse import quote
 
 import httpx
 
@@ -92,13 +88,6 @@ def save_phone(database: Any, user_id: str, body: Any) -> dict:
         "whatsapp_opted_in_at": now,
         "updated_at": now,
     }, on_conflict="user_id").execute()
-    # The Lounge's WhatsApp ask is answered; never let its bookkeeping
-    # block the number itself.
-    try:
-        from services import person_asks
-        person_asks.answered(str(user_id), "whatsapp")
-    except Exception:  # noqa: BLE001 -- bookkeeping only
-        _log.warning("whatsapp ask bookkeeping failed user=%s", user_id, exc_info=True)
     return {"phone": phone}
 
 
@@ -113,32 +102,6 @@ CHECK = "Enter the code we sent you on WhatsApp"
 _PHONE_LIKE = re.compile(r"^\+?[\d\s\-().]+$")
 
 
-def _typed_number(question: str) -> bool:
-    text = question.strip()
-    return bool(_PHONE_LIKE.match(text)) and 7 <= sum(c.isdigit() for c in text) <= 15
-
-
-def chat_turn(database: Any, user_id: Optional[str], question: str) -> Optional[dict]:
-    """The chat's intercept (founder 2026-10-20): a number typed while the
-    newest ask in the thread is the WhatsApp ask is the answer to it.
-    Nothing is saved here: the number gets the messages and signs in only
-    once its WhatsApp code is typed (founder 2026-10-28, N230, N235), so the
-    form opens on the code step for it (``row_metadata`` "check" with the
-    number; the app sends the code). Without its country code the form opens
-    with it, with the same words it shows under the field. ``{"answer",
-    "row_metadata", "offer"}``; None for any other turn."""
-    if not user_id or not _typed_number(question or ""):
-        return None
-    from services.chat_app_context import newest_ask
-    if newest_ask(database, user_id) != "whatsapp":
-        return None
-    try:
-        phone = normalize_phone(question)
-    except WhatsAppRefusal as refusal:
-        return {"answer": refusal.message, "offer": "whatsapp",
-                "row_metadata": {"whatsapp": "invalid"}}
-    return {"answer": CHECK, "offer": "whatsapp",
-            "row_metadata": {"whatsapp": "check", "phone": phone}}
 
 
 #: The answer to STOP (founder, N265; signed, Never 4).
@@ -150,97 +113,13 @@ _KINDS = {"image": "a photo", "audio": "a voice message", "video": "a video",
           "contacts": "a contact card", "reaction": "a reaction"}
 
 
-def signed_by_meta(secret: str, body: bytes, header: str) -> bool:
-    """Meta signs every webhook delivery: X-Hub-Signature-256 is "sha256="
-    and the HMAC-SHA256 of the raw body with the app's secret."""
-    expected = "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
-    return hmac.compare_digest(expected, (header or "").strip())
 
 
-def _messages(payload: Any):
-    entries = payload.get("entry") if isinstance(payload, dict) else None
-    for entry in entries or []:
-        for change in (entry or {}).get("changes") or []:
-            for msg in ((change or {}).get("value") or {}).get("messages") or []:
-                if isinstance(msg, dict):
-                    yield msg
 
 
-def _text_of(msg: dict) -> str:
-    """A reply's words: a text's body, or a template button's label."""
-    kind = msg.get("type")
-    if kind == "text":
-        return str((msg.get("text") or {}).get("body") or "")
-    if kind == "button":
-        return str((msg.get("button") or {}).get("text") or "")
-    return ""
 
 
-def handle_replies(database: Any, payload: Any, *, config: Any = None) -> dict:
-    """Meta's webhook payload: each reply that says STOP turns the sender's
-    WhatsApp messages off (N237); any other reply is emailed to the founder
-    while WHATSAPP_FORWARD_REPLIES is on (N265), and is not read otherwise."""
-    cfg = config or Config()
-    out = {"stopped": 0, "forwarded": 0}
-    for msg in _messages(payload):
-        try:
-            phone = normalize_phone("+" + str(msg.get("from") or "").lstrip("+"))
-        except WhatsAppRefusal:
-            continue
-        if msg.get("type") == "text" and _STOP.match(_text_of(msg)):
-            stop_messages(database, phone, config=cfg)
-            out["stopped"] += 1
-        elif cfg.WHATSAPP_FORWARD_REPLIES:
-            forward_reply(database, phone, msg, config=cfg)
-            out["forwarded"] += 1
-    return out
 
-
-def forward_reply(database: Any, phone: str, msg: dict, *, config: Any = None) -> None:
-    """A reply other than STOP (N265 item 2, N171 item 6), emailed to the
-    founder: the number, the admin page of each account at it, and the
-    reply's words or what kind of message it was. Never raises: a 500 would
-    make Meta send the whole delivery again, STOP's answer with it."""
-    cfg = config or Config()
-    e = html.escape
-    try:
-        from services.email_service import send_email_resend
-        rows = (_settings(database).select("user_id").eq("whatsapp_phone", phone)
-                .execute().data) or []
-        base = (cfg.FRONTEND_URL or "").rstrip("/")
-        pages = [f"{base}/admin/users/{quote(str(r['user_id']))}" for r in rows]
-        words = _text_of(msg)
-        kind = str(msg.get("type") or "")
-        said = (f"<blockquote>{e(words).replace(chr(10), '<br>')}</blockquote>" if words
-                else f"<p>It was {e(_KINDS.get(kind, f'a {kind} message'))}, so there are no words to show.</p>")
-        who = ("".join(f'<p><a href="{e(u)}">{e(u)}</a></p>' for u in pages) if pages
-               else "<p>No account gets WhatsApp messages at this number.</p>")
-        send_email_resend(
-            to=(cfg.ADMIN_EMAIL or "").strip(),
-            subject=f"WhatsApp reply from {phone}",
-            html=f"<p>A reply to our WhatsApp number from <strong>{e(phone)}</strong>:</p>{said}{who}",
-        )
-    except Exception as err:  # noqa: BLE001 -- STOP and the other replies go on
-        _log.warning("whatsapp: a reply was not forwarded: %s", type(err).__name__)
-
-
-def stop_messages(database: Any, phone: str, *, config: Any = None) -> None:
-    """STOP from ``phone`` (N237): every account that gets WhatsApp messages
-    at it stops, as Remove does (the number it signs in with stays, N235
-    item 3); a booking that carries it forgets it (N233); then the signed
-    answer (N265), which WhatsApp delivers within 24 hours of the person's
-    message."""
-    rows = (_settings(database).select("user_id").eq("whatsapp_phone", phone)
-            .execute().data) or []
-    for row in rows:
-        remove_phone(database, str(row["user_id"]))
-    database.client.table("bookings").update({"guest_whatsapp": None}) \
-        .eq("guest_whatsapp", phone).execute()
-    _log.info("whatsapp: STOP turned the messages off accounts=%d", len(rows))
-    try:
-        send_template(phone, template="", params=[], text=STOPPED, config=config)
-    except Exception as e:  # noqa: BLE001 -- the messages are off either way
-        _log.warning("whatsapp: STOP's answer failed: %s", type(e).__name__)
 
 
 def remove_phone(database: Any, user_id: str) -> dict:
@@ -252,58 +131,8 @@ def remove_phone(database: Any, user_id: str) -> dict:
     return {"phone": None}
 
 
-def feedback_path(take_session_id: Any = None) -> str:
-    """Where the message opens, after the site: the Take's project chat on
-    its coach bubble (`/chat?take=<session_id>`, N691 item 3), or the chat
-    when the Take is unknown. The Take names the project, so no project id
-    rides the link; a word left on an earlier Take still opens as that
-    Take's word (N77)."""
-    take = str(take_session_id or "").strip()
-    return f"chat?take={quote(take, safe='')}" if take else "chat"
 
 
-def _message_body(path: str = "chat") -> str:
-    link = (Config.FRONTEND_URL or "").rstrip("/")
-    return f"{COACH_FEEDBACK_IN}\n{link}/{path}" if link else COACH_FEEDBACK_IN
-
-
-def _payload(to: str, cfg: Any, path: str = "chat") -> dict:
-    """The approved template when one is named (what WhatsApp requires for a
-    message the business starts); else the plain text, which WhatsApp only
-    delivers within 24 hours of the person's last message to the number.
-
-    A template's link lives in Meta's template. With
-    WHATSAPP_TEMPLATE_LINK_BUTTON on, the template's first button must be a
-    dynamic URL (`https://www.willpowerlab.com/{{1}}`) and `path` fills it,
-    so the button opens the project's feedback; off, the template's own
-    link is sent as Meta stores it."""
-    base = {"messaging_product": "whatsapp", "to": to.lstrip("+")}
-    if cfg.WHATSAPP_TEMPLATE_NAME:
-        template: dict[str, Any] = {
-            "name": cfg.WHATSAPP_TEMPLATE_NAME,
-            "language": {"code": cfg.WHATSAPP_TEMPLATE_LANGUAGE or "en"}}
-        # A template with an image header needs the image on every send (the
-        # one uploaded with the template is only Meta's review sample).
-        components: list[dict] = []
-        image = (cfg.WHATSAPP_TEMPLATE_HEADER_IMAGE_URL or "").strip()
-        if image:
-            components.append({"type": "header", "parameters": [
-                {"type": "image", "image": {"link": image}}]})
-        if getattr(cfg, "WHATSAPP_TEMPLATE_LINK_BUTTON", False):
-            components.append({"type": "button", "sub_type": "url", "index": "0",
-                               "parameters": [{"type": "text", "text": path}]})
-        if components:
-            template["components"] = components
-        return {**base, "type": "template", "template": template}
-    return {**base, "type": "text", "text": {"body": _message_body(path)}}
-
-
-def send_whatsapp(to: str, *, config: Any = None, path: str = "chat") -> bool:
-    """One message through Meta's WhatsApp Cloud API. True when Meta accepted
-    it; False when sending is off or not configured. Raises on a provider
-    error."""
-    cfg = config or Config()
-    return _deliver(to, cfg, lambda number: _payload(number, cfg, path))
 
 
 def send_template(to: str, *, template: str, params: list[str], text: str,
@@ -369,22 +198,4 @@ def _meta_error(res: Any) -> str:
     except Exception:  # noqa: BLE001 -- a log line, never a failure
         return (getattr(res, "text", "") or "")[:300]
 
-
-def notify_coach_feedback_in(database: Any, user_id: Optional[str],
-                             take_session_id: Optional[str] = None) -> bool:
-    """The speaker's coach feedback is in: one WhatsApp message if they left
-    a number, opening the Take's project on its feedback. Best-effort; never
-    raises."""
-    if not user_id or not Config.WHATSAPP_NOTIFICATIONS:
-        return False
-    try:
-        phone = whatsapp_state(database, str(user_id)).get("phone")
-        if not phone:
-            _log.info("whatsapp: no number saved for user=%s, nothing sent", user_id)
-            return False
-        return send_whatsapp(str(phone), path=feedback_path(take_session_id))
-    except Exception as e:  # noqa: BLE001 -- the coach's save stands either way
-        _log.warning("whatsapp coach-feedback message failed user=%s: %s",
-                     user_id, type(e).__name__)
-        return False
 

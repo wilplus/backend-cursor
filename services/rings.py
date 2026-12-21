@@ -232,15 +232,17 @@ def rule_reaches(
     rule = feature_row.get("attribute_rule")
     if rule is None:
         return True
+    return _attributes_match(rule, attributes)
+
+
+def _attributes_match(rule: Any, attributes: Any) -> bool:
     if not isinstance(rule, Mapping) or not isinstance(attributes, Mapping):
         return False
     for key, allowed in rule.items():
         if not isinstance(allowed, list):
             return False
         mine = attributes.get(key)
-        if mine is None:
-            return False
-        if str(mine) not in {str(item) for item in allowed}:
+        if mine is None or str(mine) not in {str(item) for item in allowed}:
             return False
     return True
 
@@ -344,12 +346,6 @@ def principal_for_user(user_id: Any, *, database: Any = None) -> Optional[str]:
     return principal
 
 
-def feature_is_on_for_user(
-    feature: str, user_id: Any, *, database: Any = None,
-) -> bool:
-    principal = principal_for_user(user_id, database=database)
-    return bool(principal) and feature_is_on(feature, principal, database=database)
-
 
 def features_on_for(principal_id: Any, *, database: Any = None) -> dict:
     """What a login needs: ring, attributes, features on, pending
@@ -435,23 +431,6 @@ def forget_writer_kill_cache() -> None:
         _writer_kill_cache.clear()
 
 
-def ring_eligible_principals(feature: str, *, database: Any = None) -> tuple[str, ...]:
-    """The principals with a ring row that a feature reaches (no consent)."""
-    if feature in RETIRED_FEATURES:
-        return ()
-    try:
-        data = _rpc("ring_eligible_principals_v1", {"p_feature": feature},
-                    database=database)
-    except RingsError:
-        return ()
-    out: list[str] = []
-    for item in data if isinstance(data, list) else []:
-        value = item.get("ring_eligible_principals_v1") if isinstance(item, dict) else item
-        principal = _valid_uuid(value)
-        if principal:
-            out.append(principal)
-    return tuple(out)
-
 
 # ── write side (the admin routes call these) ───────────────────────────────
 
@@ -495,12 +474,7 @@ def list_features(*, database: Any = None) -> dict:
     return {"features": rows, "default_ring": default_ring}
 
 
-def set_feature_ring(
-    feature: str, body: Mapping[str, Any], *, changed_by: str,
-    database: Any = None,
-) -> dict:
-    if feature in RETIRED_FEATURES:
-        raise RingsError("FEATURE_RETIRED", 404)
+def _ring_fields(body: Mapping[str, Any]):
     rule = body.get("attribute_rule")
     if rule is not None and not isinstance(rule, Mapping):
         raise RingsError("RING_RULE_INVALID", 400)
@@ -510,6 +484,16 @@ def set_feature_ring(
     note = body.get("note")
     if note is not None and (not isinstance(note, str) or len(note) > 2000):
         raise RingsError("RING_VALUE_INVALID", 400)
+    return rule, purpose, note
+
+
+def set_feature_ring(
+    feature: str, body: Mapping[str, Any], *, changed_by: str,
+    database: Any = None,
+) -> dict:
+    if feature in RETIRED_FEATURES:
+        raise RingsError("FEATURE_RETIRED", 404)
+    rule, purpose, note = _ring_fields(body)
     return _scalar(_rpc("set_feature_ring_v1", {
         "p_feature": feature,
         "p_min_ring": _int_or_raise(body.get("min_ring"), "RING_VALUE_INVALID"),
@@ -611,51 +595,12 @@ def list_people(
     directory = admin_user_directory.list_users(
         limit=limit, offset=offset, search=search)
     users = [dict(row) for row in directory.get("users") or []]
-    user_ids = [str(row.get("user_id")) for row in users if row.get("user_id")]
-    principals: dict[str, str] = {}
-    if user_ids:
-        for row in _rows(db.client.table("owner_principals")
-                         .select("id,user_id").in_("user_id", user_ids)
-                         .execute().data):
-            if row.get("user_id") and row.get("id"):
-                principals[str(row["user_id"])] = str(row["id"])
-    ring_rows: dict[str, dict] = {}
-    if principals:
-        for row in _rows(db.client.table("principal_rings").select("*")
-                         .in_("principal_id", list(principals.values()))
-                         .execute().data):
-            ring_rows[str(row.get("principal_id"))] = row
+    principals = _principals_for_users(db, users)
+    ring_rows = _ring_rows_for(db, principals)
     features = _rows(db.client.table("feature_rings").select("*")
                      .order("min_ring").execute().data)
     default_ring = get_default_ring(database=db)
-
-    people: list[dict] = []
-    for user in users:
-        principal = principals.get(str(user.get("user_id")))
-        ring_row: Optional[dict] = ring_rows.get(principal or "")
-        person_ring = int(default_ring)
-        if ring_row and ring_row.get("ring") is not None:
-            person_ring = int(ring_row["ring"])
-        attributes: dict = dict((ring_row or {}).get("attributes") or {})
-        person: dict[str, Any] = {
-            "user_id": user.get("user_id"),
-            "email": user.get("email"),
-            "name": user.get("name"),
-            "principal_id": principal,
-            "ring": person_ring,
-            "has_ring_row": bool(ring_row),
-            "attributes": attributes,
-        }
-        if ring is not None and person_ring != int(ring):
-            continue
-        if not _matches_filters(attributes, filters or {}):
-            continue
-        person["reaches"] = [
-            {"feature": f.get("feature"),
-             "consent_purpose": f.get("consent_purpose")}
-            for f in features if rule_reaches(f, ring_row, default_ring)
-        ]
-        people.append(person)
+    people = _people_page(users, principals, ring_rows, features, default_ring, ring, filters)
     return {
         "people": people,
         "default_ring": default_ring,
@@ -663,6 +608,75 @@ def list_people(
         "limit": limit,
         "offset": offset,
     }
+
+
+def _principals_for_users(db: Any, users: list[dict]) -> dict[str, str]:
+    user_ids = [str(row.get("user_id")) for row in users if row.get("user_id")]
+    principals: dict[str, str] = {}
+    if not user_ids:
+        return principals
+    for row in _rows(db.client.table("owner_principals")
+                     .select("id,user_id").in_("user_id", user_ids)
+                     .execute().data):
+        if row.get("user_id") and row.get("id"):
+            principals[str(row["user_id"])] = str(row["id"])
+    return principals
+
+
+def _ring_rows_for(db: Any, principals: Mapping[str, str]) -> dict[str, dict]:
+    ring_rows: dict[str, dict] = {}
+    if not principals:
+        return ring_rows
+    for row in _rows(db.client.table("principal_rings").select("*")
+                     .in_("principal_id", list(principals.values()))
+                     .execute().data):
+        ring_rows[str(row.get("principal_id"))] = row
+    return ring_rows
+
+
+def _person_ring(ring_row: Optional[dict], default_ring: Any) -> int:
+    if ring_row and ring_row.get("ring") is not None:
+        return int(ring_row["ring"])
+    return int(default_ring)
+
+
+def _people_page(
+    users: list[dict],
+    principals: Mapping[str, str],
+    ring_rows: Mapping[str, dict],
+    features: list[dict],
+    default_ring: Any,
+    ring: Optional[int],
+    filters: Optional[Mapping[str, str]],
+) -> list[dict]:
+    people: list[dict] = []
+    for user in users:
+        principal = principals.get(str(user.get("user_id")))
+        ring_row = ring_rows.get(principal or "")
+        person_ring = _person_ring(ring_row, default_ring)
+        attributes: dict = dict((ring_row or {}).get("attributes") or {})
+        if not _person_in_view(person_ring, attributes, ring, filters):
+            continue
+        people.append({
+            "user_id": user.get("user_id"),
+            "email": user.get("email"),
+            "name": user.get("name"),
+            "principal_id": principal,
+            "ring": person_ring,
+            "has_ring_row": bool(ring_row),
+            "attributes": attributes,
+            "reaches": [
+                {"feature": f.get("feature"), "consent_purpose": f.get("consent_purpose")}
+                for f in features if rule_reaches(f, ring_row, default_ring)
+            ],
+        })
+    return people
+
+
+def _person_in_view(person_ring: int, attributes: Mapping[str, Any], ring: Optional[int], filters: Optional[Mapping[str, str]]) -> bool:
+    if ring is not None and person_ring != int(ring):
+        return False
+    return _matches_filters(attributes, filters or {})
 
 
 def _matches_filters(attributes: Mapping[str, Any], filters: Mapping[str, str]) -> bool:
@@ -790,6 +804,19 @@ def _language_from_accept(header: Optional[str]) -> Optional[str]:
     return first.split("-")[0].lower() if first else None
 
 
+def _keep_or_set_ring(principal: str, attributes: dict, existing: list, db: Any):
+    if existing:
+        merged = {**attributes, **(existing[0].get("attributes") or {})}
+        if merged == (existing[0].get("attributes") or {}):
+            return existing[0]
+        return set_principal_ring(
+            principal, {"attributes": merged}, changed_by="signup",
+            database=db)
+    return set_principal_ring(
+        principal, {"attributes": attributes}, changed_by="signup",
+        database=db)
+
+
 def record_account_attributes(
     user_id: Any, *, email: Optional[str] = None, region: Optional[str] = None,
     language: Optional[str] = None, plan: Optional[str] = None,
@@ -812,18 +839,7 @@ def record_account_attributes(
         )
         existing = _rows(db.client.table("principal_rings").select("*")
                          .eq("principal_id", principal).limit(1).execute().data)
-        if existing:
-            # A person who already has a row (a seeded cohort member who
-            # signs in again) keeps their ring and gains only missing keys.
-            merged = {**attributes, **(existing[0].get("attributes") or {})}
-            if merged == (existing[0].get("attributes") or {}):
-                return existing[0]
-            return set_principal_ring(
-                principal, {"attributes": merged}, changed_by="signup",
-                database=db)
-        return set_principal_ring(
-            principal, {"attributes": attributes}, changed_by="signup",
-            database=db)
+        return _keep_or_set_ring(principal, attributes, existing, db)
     except Exception as error:
         logger.warning("rings: sign-up attributes not recorded user=%s: %s",
                        user_id, error)

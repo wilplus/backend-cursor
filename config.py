@@ -67,19 +67,25 @@ def _merge_cors_origins() -> list:
     production app origin."""
     raw = os.getenv("CORS_ORIGINS", "http://localhost:3000")
     origins = [o.strip().rstrip("/") for o in raw.split(",") if o.strip()]
-    fe = (os.getenv("FRONTEND_URL") or "").strip()
-    if fe:
-        try:
-            p = urlparse(fe)
-            if p.scheme and p.netloc:
-                origin = f"{p.scheme}://{p.netloc}".rstrip("/")
-                if origin not in origins:
-                    origins.append(origin)
-        except Exception:
-            pass
+    origin = _frontend_origin()
+    if origin and origin not in origins:
+        origins.append(origin)
     if _PROD_APP_ORIGIN not in origins:
         origins.append(_PROD_APP_ORIGIN)
     return origins or ["http://localhost:3000"]
+
+
+def _frontend_origin() -> str:
+    fe = (os.getenv("FRONTEND_URL") or "").strip()
+    if not fe:
+        return ""
+    try:
+        parsed = urlparse(fe)
+    except Exception:
+        return ""
+    if parsed.scheme and parsed.netloc:
+        return f"{parsed.scheme}://{parsed.netloc}".rstrip("/")
+    return ""
 
 
 class Config:

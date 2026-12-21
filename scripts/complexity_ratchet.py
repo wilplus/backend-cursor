@@ -31,8 +31,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BASELINE = ROOT / "scripts" / "complexity_baseline.json"
-THRESHOLD = 25
-TARGETS = ("routes", "services", "utils", "app.py", "worker.py", "config.py")
+THRESHOLD = 10
+TARGETS = ("routes", "services", "utils", "app.py", "config.py")
 
 
 def radon_json(targets: tuple[str, ...] = TARGETS) -> dict:

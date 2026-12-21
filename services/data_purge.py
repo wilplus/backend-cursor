@@ -30,6 +30,95 @@ from services.provider_deletion import resolve_provider_operation
 
 logger = logging.getLogger(__name__)
 
+
+def _audio_object_target(row, attempt_recording, deleted_audio_ids, canonical_recordings, canonical_coordinates):
+    canonical_recordings.add(attempt_recording.get(str(row.get("recording_attempt_id")), ""))
+    provider = str(row.get("storage_provider") or "")
+    bucket = str(row.get("bucket") or "")
+    key = str(row.get("object_key") or "")
+    canonical_coordinates.add((provider, bucket, key))
+    already_purged = row.get("deleted_at") is not None or str(row.get("id") or "") in deleted_audio_ids
+    return PurgeTarget(
+        "r2_object" if provider == "r2" else "supabase_object",
+        f"audio-object:{row.get('id')}",
+        0 if already_purged else 1, {
+            "provider": provider, "bucket": bucket, "key": key,
+            "sha256": str(row.get("exact_bytes_sha256") or ""),
+            "source_relation": "processing_audio_objects",
+            "source_id": str(row.get("id") or ""),
+            "already_purged": already_purged,
+        })
+
+
+def _orphan_target(row, canonical_coordinates):
+    provider = str(row.get("storage_provider") or "")
+    bucket = str(row.get("bucket") or "")
+    key = str(row.get("object_key") or "")
+    status = str(row.get("status") or "")
+    if status == "referenced":
+        return _referenced_orphan(row, (provider, bucket, key), canonical_coordinates)
+    already_purged = status == "deleted"
+    return PurgeTarget(
+        "r2_object" if provider == "r2" else "supabase_object",
+        f"orphan-object:{row.get('id')}",
+        0 if already_purged else 1, {
+            "provider": provider, "bucket": bucket, "key": key,
+            "sha256": str(row.get("exact_bytes_sha256") or ""),
+            "source_relation": "processing_orphan_objects",
+            "source_id": str(row.get("id") or ""),
+            "already_purged": already_purged,
+        })
+
+
+def _referenced_orphan(row, coordinates, canonical_coordinates):
+    if coordinates in canonical_coordinates:
+        return None
+    return PurgeTarget(
+        "unknown", f"orphan-object:{row.get('id')}", 1,
+        {"reason_code": "REFERENCED_ORPHAN_LINEAGE_MISSING"},
+    )
+
+
+_GRAPH_KEYS = (
+    "principal_ids", "user_ids", "project_ids", "take_ids",
+    "recording_ids", "snippet_ids", "permit_ids", "job_ids",
+    "speaker_ids", "practice_ids", "practice_attempt_ids",
+    "exercise_audio_lineage_ids", "exercise_blind_packet_ids",
+    "delivery_job_ids", "unresolved_legacy_take_ids",
+)
+
+
+def _graph_from_manifest(manifest) -> SubjectGraph:
+    raw_graph = manifest.get("subject_graph") or {}
+    return SubjectGraph(**{
+        key: tuple(str(item) for item in raw_graph.get(key, []))
+        for key in _GRAPH_KEYS
+    })
+
+
+def _pending(targets, matches):
+    return [row for row in targets if row.get("state") == "pending" and matches(row)]
+
+
+def _delete_order(row) -> int:
+    return int((row.get("metadata") or {}).get("delete_order") or 0)
+
+
+def _select_subject(query, selector, values):
+    if not selector or not values:
+        return query
+    if len(values) == 1:
+        return query.eq(selector, values[0])
+    return query.in_(selector, list(values))
+
+
+def _legacy_audio_targets(graph, canonical_recordings):
+    legacy = set(graph.recording_ids) - {value for value in canonical_recordings if value}
+    return [PurgeTarget(
+        "unknown", f"legacy-audio:{recording_id}", 1,
+        {"reason_code": "EXACT_AUDIO_OBJECT_LINEAGE_MISSING"},
+    ) for recording_id in sorted(legacy)]
+
 RESOLVER_VERSION = "phase1-purge-resolver-v4"
 # N729 adds exactly one subject table and four dependency selectors. Only
 # these exact predecessor/successor contracts can share a frozen inventory.
@@ -222,6 +311,29 @@ def _absence_proofs(added: tuple[str, ...]) -> tuple[tuple[str, str], ...]:
     return tuple(due)
 
 
+def _legacy_catalog_matches(manifest, catalog, candidates, added) -> bool:
+    if (not isinstance(candidates, list) or manifest.get("catalog_unknown_relations") != []
+            or any(candidates.count(relation) != 1 for relation in added)):
+        return False
+    audited = hashlib.sha256("\n".join(candidates).encode()).hexdigest()
+    legacy = "\n".join(name for name in candidates if name not in added).encode()
+    return (audited == catalog.get("catalog_sha256")
+            and hashlib.sha256(legacy).hexdigest() == manifest.get("catalog_sha256"))
+
+
+def _activated_contracts(contracts: list, events: list) -> list:
+    latest: dict[str, dict] = {}
+    for event in sorted(
+        events, key=lambda row: int(row.get("event_sequence") or 0),
+    ):
+        latest[str(event.get("contract_id") or "")] = event
+    return [
+        row for row in contracts
+        if (latest.get(str(row.get("id"))) or {}).get("event_kind")
+        == "activated"
+    ]
+
+
 class DataPurgeOrchestrator:
     """Inventory, preflight, resolve, and verify one purge request."""
 
@@ -257,29 +369,33 @@ class DataPurgeOrchestrator:
         # another subject's rows into the frozen graph.
         if selector is not None and not values:
             return []
+        return self._paged_rows(relation, columns, selector, values)
+
+    def _paged_rows(self, relation, columns, selector, values) -> list[dict]:
         output: list[dict] = []
         offset = 0
         page_size = 500
         while True:
-            query = self.client.table(relation).select(columns)
-            if selector and values:
-                query = (
-                    query.eq(selector, values[0]) if len(values) == 1
-                    else query.in_(selector, list(values))
-                )
-            try:
-                result = query.range(offset, offset + page_size - 1).execute()
-            except Exception as error:
-                if _missing_relation(error):
-                    return []
-                raise RuntimeError(
-                    f"UNRESOLVED_DEPENDENCY:{relation}:{_error_code(error)}"
-                ) from error
-            page = [row for row in (result.data or []) if isinstance(row, dict)]
+            page = self._row_page(relation, columns, selector, values, offset, page_size)
+            if page is None:
+                return []
             output.extend(page)
             if len(page) < page_size:
                 return output
             offset += page_size
+
+    def _row_page(self, relation, columns, selector, values, offset, page_size):
+        query = self.client.table(relation).select(columns)
+        query = _select_subject(query, selector, values)
+        try:
+            result = query.range(offset, offset + page_size - 1).execute()
+        except Exception as error:
+            if _missing_relation(error):
+                return None
+            raise RuntimeError(
+                f"UNRESOLVED_DEPENDENCY:{relation}:{_error_code(error)}"
+            ) from error
+        return [row for row in (result.data or []) if isinstance(row, dict)]
 
     def _catalog(self) -> dict:
         result = self.client.rpc("audit_phase1_purge_catalog_v1", {
@@ -397,16 +513,7 @@ class DataPurgeOrchestrator:
             selector="contract_id",
             values=ids, existing_relations=existing_relations,
         )
-        latest: dict[str, dict] = {}
-        for event in sorted(
-            events, key=lambda row: int(row.get("event_sequence") or 0),
-        ):
-            latest[str(event.get("contract_id") or "")] = event
-        active = [
-            row for row in contracts
-            if (latest.get(str(row.get("id"))) or {}).get("event_kind")
-            == "activated"
-        ]
+        active = _activated_contracts(contracts, events)
         if len(active) != 1:
             return None
         return active[0]
@@ -431,6 +538,21 @@ class DataPurgeOrchestrator:
             "disposition": dependency.disposition,
             "delete_order": dependency.delete_order,
         }
+        blocked = self._held_dependency(dependency, ruling, count, metadata, existing_relations)
+        if blocked is not None:
+            return blocked
+        kind = dependency.target_kind
+        if kind not in FREEZE_TARGET_KINDS:
+            metadata["registry_target_kind"] = kind
+            kind = "database_row"
+        return PurgeTarget(
+            kind, f"dependency:{dependency.code}", count, metadata,
+        )
+
+    def _held_dependency(
+        self, dependency: PurgeDependency, ruling, count: int,
+        metadata: dict, existing_relations: frozenset[str],
+    ) -> PurgeTarget | None:
         if count and dependency.disposition == "external_review":
             return PurgeTarget(
                 "unknown", f"dependency:{dependency.code}", count,
@@ -446,19 +568,8 @@ class DataPurgeOrchestrator:
                 )
             metadata["retention_rule_id"] = str(rule["id"])
         elif count and ruling is not None:
-            # A ruled delete (a v1.4 product record) names the signed rule
-            # it is deleted under; the append-only tables' trigger reads it
-            # (0424) and the purge event records it.
             metadata["retention_rule_id"] = str(ruling["id"])
-        kind = dependency.target_kind
-        if kind not in FREEZE_TARGET_KINDS:
-            # The rows ARE database rows; the registry's label says what they
-            # point at. Kept, but not as a kind the freeze would call unknown.
-            metadata["registry_target_kind"] = kind
-            kind = "database_row"
-        return PurgeTarget(
-            kind, f"dependency:{dependency.code}", count, metadata,
-        )
+        return None
 
     def _count(
         self,
@@ -603,75 +714,40 @@ class DataPurgeOrchestrator:
         }
         canonical_coordinates: set[tuple[str, str, str]] = set()
         for row in objects:
-            canonical_recordings.add(
-                attempt_recording.get(str(row.get("recording_attempt_id")), "")
-            )
-            provider = str(row.get("storage_provider") or "")
-            bucket = str(row.get("bucket") or "")
-            key = str(row.get("object_key") or "")
-            canonical_coordinates.add((provider, bucket, key))
-            kind = "r2_object" if provider == "r2" else "supabase_object"
-            already_purged = (
-                row.get("deleted_at") is not None
-                or str(row.get("id") or "") in deleted_audio_ids
-            )
-            targets.append(PurgeTarget(
-                kind, f"audio-object:{row.get('id')}",
-                0 if already_purged else 1, {
-                "provider": provider, "bucket": bucket, "key": key,
-                "sha256": str(row.get("exact_bytes_sha256") or ""),
-                "source_relation": "processing_audio_objects",
-                "source_id": str(row.get("id") or ""),
-                "already_purged": already_purged,
-            }))
+            targets.append(_audio_object_target(
+                row, attempt_recording, deleted_audio_ids,
+                canonical_recordings, canonical_coordinates,
+            ))
         targets.extend(self._practice_targets(graph, existing_relations))
         targets.extend(self._corpus_targets(graph, existing_relations))
+        targets.extend(self._orphan_targets(graph, existing_relations, canonical_coordinates))
+        targets.extend(_legacy_audio_targets(graph, canonical_recordings))
+        targets.extend(self._upload_targets(graph, existing_relations))
+        return targets
 
+    def _orphan_targets(self, graph, existing_relations, canonical_coordinates):
         orphans = self._rows(
             "processing_orphan_objects",
             "id,storage_provider,bucket,object_key,exact_bytes_sha256,status",
             selector="acquisition_principal_id", values=graph.principal_ids,
             existing_relations=existing_relations,
         )
+        targets = []
         for row in orphans:
-            provider = str(row.get("storage_provider") or "")
-            bucket = str(row.get("bucket") or "")
-            key = str(row.get("object_key") or "")
-            status = str(row.get("status") or "")
-            if status == "referenced":
-                if (provider, bucket, key) not in canonical_coordinates:
-                    targets.append(PurgeTarget(
-                        "unknown", f"orphan-object:{row.get('id')}", 1,
-                        {"reason_code": "REFERENCED_ORPHAN_LINEAGE_MISSING"},
-                    ))
-                continue
-            kind = "r2_object" if provider == "r2" else "supabase_object"
-            already_purged = status == "deleted"
-            targets.append(PurgeTarget(
-                kind, f"orphan-object:{row.get('id')}",
-                0 if already_purged else 1, {
-                "provider": provider, "bucket": bucket, "key": key,
-                "sha256": str(row.get("exact_bytes_sha256") or ""),
-                "source_relation": "processing_orphan_objects",
-                "source_id": str(row.get("id") or ""),
-                "already_purged": already_purged,
-            }))
-        legacy = set(graph.recording_ids) - {value for value in canonical_recordings if value}
-        for recording_id in sorted(legacy):
-            targets.append(PurgeTarget(
-                "unknown", f"legacy-audio:{recording_id}", 1,
-                {"reason_code": "EXACT_AUDIO_OBJECT_LINEAGE_MISSING"},
-            ))
+            target = _orphan_target(row, canonical_coordinates)
+            if target is not None:
+                targets.append(target)
+        return targets
+
+    def _upload_targets(self, graph, existing_relations):
         uploads = self._rows(
             "user_uploaded_files", "id,r2_bucket,r2_key", selector="user_id",
             values=graph.user_ids, existing_relations=existing_relations,
         )
-        for row in uploads:
-            targets.append(PurgeTarget(
-                "unknown", f"user-upload:{row.get('id')}", 1,
-                {"reason_code": "UPLOAD_PROVIDER_AND_SHA256_UNRESOLVED"},
-            ))
-        return targets
+        return [PurgeTarget(
+            "unknown", f"user-upload:{row.get('id')}", 1,
+            {"reason_code": "UPLOAD_PROVIDER_AND_SHA256_UNRESOLVED"},
+        ) for row in uploads]
 
     def _provider_targets(
         self,
@@ -829,13 +905,7 @@ class DataPurgeOrchestrator:
                                       catalog: Mapping[str, Any], purge_request_id: str,
                                       added: tuple[str, ...] = (_REVIEW_RELATION,)) -> None:
         candidates = catalog.get("candidate_relations")
-        if (not isinstance(candidates, list) or manifest.get("catalog_unknown_relations") != []
-                or any(candidates.count(relation) != 1 for relation in added)):
-            raise RuntimeError("PURGE_CATALOG_CHANGED_AFTER_FREEZE")
-        audited = hashlib.sha256("\n".join(candidates).encode()).hexdigest()
-        legacy = "\n".join(name for name in candidates if name not in added).encode()
-        if (audited != catalog.get("catalog_sha256")
-                or hashlib.sha256(legacy).hexdigest() != manifest.get("catalog_sha256")):
+        if not _legacy_catalog_matches(manifest, catalog, candidates, added):
             raise RuntimeError("PURGE_CATALOG_CHANGED_AFTER_FREEZE")
         for rpc_name, error in _absence_proofs(added):
             proof = self.client.rpc(rpc_name, {
@@ -844,26 +914,27 @@ class DataPurgeOrchestrator:
             if proof is not True:
                 raise RuntimeError(error)
 
-    def _assert_frozen_contract(
-        self, manifest: Mapping[str, Any], purge_request_id: str,
-    ) -> None:
-        """Refuse deletion if code or catalog changed after inventory freeze."""
-        if str(manifest.get("resolver_version") or "") != self.resolver_version:
-            raise RuntimeError("PURGE_RESOLVER_VERSION_CHANGED")
+    def _legacy_additions(self, manifest: Mapping[str, Any]):
         current_hash = self._dependency_manifest_sha()
         frozen_hash = manifest.get("dependency_manifest_sha256")
         legacy = current_hash != frozen_hash
         added = legacy_additions(self.scope, str(frozen_hash or ""), current_hash) if legacy else None
         if legacy and not added:
             raise RuntimeError("PURGE_DEPENDENCY_MANIFEST_CHANGED")
+        return legacy, added or ()
+
+    def _assert_frozen_contract(
+        self, manifest: Mapping[str, Any], purge_request_id: str,
+    ) -> None:
+        """Refuse deletion if code or catalog changed after inventory freeze."""
+        if str(manifest.get("resolver_version") or "") != self.resolver_version:
+            raise RuntimeError("PURGE_RESOLVER_VERSION_CHANGED")
+        legacy, added = self._legacy_additions(manifest)
         current_catalog = self._catalog()
         if current_catalog.get("unknown_relations"):
             raise RuntimeError("UNCLASSIFIED_SUBJECT_RELATION")
-        if legacy:
-            self._assert_legacy_review_catalog(
-                manifest, current_catalog, purge_request_id, added or ())
-        elif current_catalog.get("catalog_sha256") != manifest.get("catalog_sha256"):
-            raise RuntimeError("PURGE_CATALOG_CHANGED_AFTER_FREEZE")
+        self._assert_catalog_matches(
+            manifest, current_catalog, purge_request_id, legacy, added or ())
         request = self._request(purge_request_id)
         current_graph = self.build_subject_graph(
             str(request["acquisition_principal_id"]),
@@ -873,6 +944,16 @@ class DataPurgeOrchestrator:
         ).payload()
         if current_graph != (manifest.get("subject_graph") or {}):
             raise RuntimeError("PURGE_SUBJECT_GRAPH_CHANGED_AFTER_FREEZE")
+
+    def _assert_catalog_matches(
+        self, manifest: Mapping[str, Any], current_catalog: Mapping[str, Any],
+        purge_request_id: str, legacy: bool, added,
+    ) -> None:
+        if legacy:
+            self._assert_legacy_review_catalog(
+                manifest, current_catalog, purge_request_id, added)
+        elif current_catalog.get("catalog_sha256") != manifest.get("catalog_sha256"):
+            raise RuntimeError("PURGE_CATALOG_CHANGED_AFTER_FREEZE")
 
     def _targets(self, purge_request_id: str) -> list[dict]:
         return self._rows(
@@ -927,6 +1008,46 @@ class DataPurgeOrchestrator:
                 return True
         return False
 
+    def _already_absent(self, target, metadata, provider, bucket, key) -> bool:
+        if not (
+            int(target.get("initial_match_count") or 0) == 0
+            and metadata.get("already_purged") is True
+            and verify_lab_audio_object_absent(
+                key, bucket=bucket, storage_provider=provider,
+            )
+        ):
+            return False
+        self._resolve(
+            target, state="not_found", remaining=0,
+            evidence_extra={"previously_verified_purge": True},
+        )
+        return True
+
+    def _delete_owned_object(
+        self, purge_request_id, target, graph, metadata,
+        provider, bucket, key, expected_hash,
+    ) -> None:
+        if self._object_is_shared(
+            provider, bucket, key, graph.principal_ids,
+        ):
+            raise RuntimeError("SHARED_OBJECT_REVIEW_REQUIRED")
+        deleted = delete_verified_lab_audio_object(
+            key, bucket=bucket, storage_provider=provider,
+            expected_sha256=expected_hash,
+        )
+        if not deleted:
+            raise RuntimeError("OBJECT_DELETION_NOT_VERIFIED")
+        self.client.rpc("mark_phase1_storage_object_purged_v1", {
+            "p_purge_request_id": purge_request_id,
+            "p_source_relation": metadata.get("source_relation"),
+            "p_source_id": metadata.get("source_id"),
+            "p_storage_provider": provider, "p_bucket": bucket,
+            "p_object_key": key,
+            "p_exact_bytes_sha256": expected_hash,
+        }).execute()
+        self._resolve(target, state="deleted", remaining=0,
+                      evidence_extra={"expected_sha256": expected_hash})
+
     def _resolve_object(
         self, purge_request_id: str, target: Mapping[str, Any], graph: SubjectGraph,
     ) -> None:
@@ -936,44 +1057,75 @@ class DataPurgeOrchestrator:
         )
         expected_hash = str(metadata.get("sha256") or "")
         try:
-            if (
-                int(target.get("initial_match_count") or 0) == 0
-                and metadata.get("already_purged") is True
-                and verify_lab_audio_object_absent(
-                    key, bucket=bucket, storage_provider=provider,
-                )
-            ):
-                self._resolve(
-                    target, state="not_found", remaining=0,
-                    evidence_extra={"previously_verified_purge": True},
-                )
+            if self._already_absent(target, metadata, provider, bucket, key):
                 return
-            if self._object_is_shared(
-                provider, bucket, key, graph.principal_ids,
-            ):
-                raise RuntimeError("SHARED_OBJECT_REVIEW_REQUIRED")
-            deleted = delete_verified_lab_audio_object(
-                key, bucket=bucket, storage_provider=provider,
-                expected_sha256=expected_hash,
-            )
-            if not deleted:
-                raise RuntimeError("OBJECT_DELETION_NOT_VERIFIED")
-            self.client.rpc("mark_phase1_storage_object_purged_v1", {
-                "p_purge_request_id": purge_request_id,
-                "p_source_relation": metadata.get("source_relation"),
-                "p_source_id": metadata.get("source_id"),
-                "p_storage_provider": provider, "p_bucket": bucket,
-                "p_object_key": key,
-                "p_exact_bytes_sha256": expected_hash,
-            }).execute()
-            self._resolve(target, state="deleted", remaining=0,
-                          evidence_extra={"expected_sha256": expected_hash})
+            self._delete_owned_object(
+                purge_request_id, target, graph, metadata,
+                provider, bucket, key, expected_hash)
         except Exception as error:  # noqa: BLE001 - provider boundary
             self._resolve(
                 target, state="failed", remaining=1,
                 error_code=_error_code(error),
                 evidence_extra={"expected_sha256": expected_hash},
             )
+
+    def _ruled_dependency(self, dependency, metadata):
+        if not dependency.ruled_by:
+            return dependency
+        frozen = str(metadata.get("disposition") or "")
+        if frozen != dependency.disposition:
+            dependency = before_its_rule(dependency)
+        if frozen != dependency.disposition:
+            return None
+        return dependency
+
+    def _settle_without_delete(self, target, dependency, metadata, initial) -> bool:
+        if initial == 0:
+            self._resolve(target, state="not_found", remaining=0)
+            return True
+        if dependency.disposition == "retain":
+            self._resolve(target, state="retained", remaining=initial,
+                          retention_rule_id=str(metadata.get("retention_rule_id") or ""))
+            return True
+        if dependency.disposition == "tombstone":
+            self._resolve_tombstone(target, dependency, initial)
+            return True
+        if dependency.disposition != "delete":
+            self._resolve(target, state="unknown", remaining=initial,
+                          error_code="EXPLICIT_RESOLVER_REQUIRED")
+            return True
+        delete_rule_id = str(metadata.get("retention_rule_id") or "") or None
+        if dependency.ruled_by and not self._rule_still_active(delete_rule_id):
+            self._resolve(target, state="failed", remaining=initial,
+                          error_code="RETENTION_RULE_INACTIVE")
+            return True
+        return False
+
+    def _delete_dependency_rows(self, dependency, values) -> None:
+        table = self.client.table(dependency.relation)
+        query = (table.update({dependency.selector_column: None})
+                 if dependency.clears_selector else table.delete())
+        if len(values) == 1:
+            query = query.eq(dependency.selector_column, values[0])
+        else:
+            query = query.in_(dependency.selector_column, list(values))
+        query.execute()
+
+    def _delete_and_count(self, target, dependency, values, metadata, initial) -> None:
+        delete_rule_id = str(metadata.get("retention_rule_id") or "") or None
+        try:
+            self._delete_dependency_rows(dependency, values)
+            remaining = self._count(dependency, values)
+            self._resolve(
+                target,
+                state="deleted" if remaining == 0 else "failed",
+                remaining=remaining,
+                error_code=None if remaining == 0 else "ROWS_REMAIN_AFTER_DELETE",
+                retention_rule_id=delete_rule_id,
+            )
+        except Exception as error:  # noqa: BLE001 - database boundary
+            self._resolve(target, state="failed", remaining=initial,
+                          error_code=_error_code(error))
 
     def _resolve_dependency(
         self, target: Mapping[str, Any], graph: SubjectGraph,
@@ -984,62 +1136,16 @@ class DataPurgeOrchestrator:
             self._resolve(target, state="unknown", remaining=1,
                           error_code="DEPENDENCY_CONTRACT_MISSING")
             return
-        if dependency.ruled_by:
-            # A ruled dependency resolves as the inventory decided it: its
-            # rule active (its disposition) or not (before_its_rule). Never
-            # anything else.
-            frozen = str(metadata.get("disposition") or "")
-            if frozen != dependency.disposition:
-                dependency = before_its_rule(dependency)
-            if frozen != dependency.disposition:
-                self._resolve(target, state="failed", remaining=1,
-                              error_code="DEPENDENCY_CONTRACT_MISSING")
-                return
+        dependency = self._ruled_dependency(dependency, metadata)
+        if dependency is None:
+            self._resolve(target, state="failed", remaining=1,
+                          error_code="DEPENDENCY_CONTRACT_MISSING")
+            return
         values = graph.values(dependency.locator_kind)
         initial = int(target.get("initial_match_count") or 0)
-        if initial == 0:
-            self._resolve(target, state="not_found", remaining=0)
+        if self._settle_without_delete(target, dependency, metadata, initial):
             return
-        if dependency.disposition == "retain":
-            rule_id = str(metadata.get("retention_rule_id") or "")
-            self._resolve(target, state="retained", remaining=initial,
-                          retention_rule_id=rule_id)
-            return
-        if dependency.disposition == "tombstone":
-            self._resolve_tombstone(target, dependency, initial)
-            return
-        if dependency.disposition != "delete":
-            self._resolve(target, state="unknown", remaining=initial,
-                          error_code="EXPLICIT_RESOLVER_REQUIRED")
-            return
-        delete_rule_id = str(metadata.get("retention_rule_id") or "") or None
-        if dependency.ruled_by and not self._rule_still_active(delete_rule_id):
-            # The signed rule was withdrawn after the freeze: delete nothing.
-            self._resolve(target, state="failed", remaining=initial,
-                          error_code="RETENTION_RULE_INACTIVE")
-            return
-        try:
-            table = self.client.table(dependency.relation)
-            query = (
-                table.update({dependency.selector_column: None})
-                if dependency.clears_selector else table.delete()
-            )
-            query = (
-                query.eq(dependency.selector_column, values[0])
-                if len(values) == 1 else
-                query.in_(dependency.selector_column, list(values))
-            )
-            query.execute()
-            remaining = self._count(dependency, values)
-            state = "deleted" if remaining == 0 else "failed"
-            self._resolve(
-                target, state=state, remaining=remaining,
-                error_code=None if remaining == 0 else "ROWS_REMAIN_AFTER_DELETE",
-                retention_rule_id=delete_rule_id,
-            )
-        except Exception as error:  # noqa: BLE001 - database boundary
-            self._resolve(target, state="failed", remaining=initial,
-                          error_code=_error_code(error))
+        self._delete_and_count(target, dependency, values, metadata, initial)
 
     def _rule_still_active(self, rule_id: str | None) -> bool:
         """The rule a ruled delete was frozen under is still active now. A
@@ -1108,6 +1214,16 @@ class DataPurgeOrchestrator:
             evidence_extra={"contract_id": metadata.get("contract_id")},
         )
 
+    def _resolve_pending(self, purge_request_id, targets, graph) -> None:
+        for target in _pending(targets, lambda row: row.get("target_kind") in ("r2_object", "supabase_object")):
+            self._resolve_object(purge_request_id, target, graph)
+        for target in _pending(targets, lambda row: row.get("target_kind") == "provider_operation"):
+            self._resolve_provider(target)
+        dependencies = _pending(
+            targets, lambda row: str(row.get("target_ref") or "").startswith("dependency:"))
+        for target in sorted(dependencies, key=_delete_order):
+            self._resolve_dependency(target, graph)
+
     def resolve_targets(self, purge_request_id: str) -> None:
         self._request(purge_request_id)
         targets = self._targets(purge_request_id)
@@ -1116,42 +1232,8 @@ class DataPurgeOrchestrator:
             return
         manifest = self._manifest(purge_request_id)
         self._assert_frozen_contract(manifest, purge_request_id)
-        raw_graph = manifest.get("subject_graph") or {}
-        graph = SubjectGraph(**{
-            key: tuple(str(item) for item in raw_graph.get(key, []))
-            for key in (
-                "principal_ids", "user_ids", "project_ids", "take_ids",
-                "recording_ids", "snippet_ids", "permit_ids", "job_ids",
-                "speaker_ids", "practice_ids", "practice_attempt_ids",
-                "exercise_audio_lineage_ids", "exercise_blind_packet_ids",
-                "delivery_job_ids",
-                "unresolved_legacy_take_ids",
-            )
-        })
-        storage = [
-            row for row in targets
-            if row.get("state") == "pending"
-            and row.get("target_kind") in ("r2_object", "supabase_object")
-        ]
-        dependencies = [
-            row for row in targets
-            if row.get("state") == "pending"
-            and str(row.get("target_ref") or "").startswith("dependency:")
-        ]
-        providers = [
-            row for row in targets
-            if row.get("state") == "pending"
-            and row.get("target_kind") == "provider_operation"
-        ]
-        for target in storage:
-            self._resolve_object(purge_request_id, target, graph)
-        for target in providers:
-            self._resolve_provider(target)
-        for target in sorted(
-            dependencies,
-            key=lambda row: int((row.get("metadata") or {}).get("delete_order") or 0),
-        ):
-            self._resolve_dependency(target, graph)
+        graph = _graph_from_manifest(manifest)
+        self._resolve_pending(purge_request_id, targets, graph)
 
     def finalize(self, purge_request_id: str) -> dict:
         targets = self._targets(purge_request_id)

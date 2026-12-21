@@ -122,6 +122,9 @@ USER_CONTENT_PREFIXES: tuple[str, ...] = (
     # id (services/coach_answer_video.py). Already private and re-signed on
     # every read; listed so no surface can ever mint a public URL for it.
     "coach-answers/",
+    # The chat recording kept until the trembling detector is wired
+    # (routes/v2/mvp_recording.py). The speaker's voice, so their content.
+    "mvp/",
 )
 
 #: Object-key prefixes this codebase writes that are deliberately NOT user

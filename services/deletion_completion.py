@@ -168,6 +168,21 @@ def _sign_ins_left(client: Any) -> list[Work]:
             for row in rows if isinstance(row, dict) and row.get("request_id")]
 
 
+def _still_waiting(state: str, row: dict, key: str, now: datetime) -> bool:
+    if state not in RUNNABLE:
+        return False
+    ends = _at(row.get(key))
+    return ends is None or ends > now
+
+
+def _start_action(state: str) -> str:
+    if state == "done":
+        return "complete"
+    if state in RUNNABLE:
+        return "resume"
+    return "review"
+
+
 def _after_start(kind: str, row: dict, state: str, key: str,
                  now: datetime) -> Optional[Work]:
     """A started (account) or confirmed (project) request, by its purge.
@@ -176,15 +191,29 @@ def _after_start(kind: str, row: dict, state: str, key: str,
     an operator confirmed early or one carried over from before 0422: the
     window is the promise; an operator who wants it sooner runs the script.
     """
-    if state in RUNNABLE:
-        ends = _at(row.get(key))
-        if ends is None or ends > now:
-            return None
-    action = ("complete" if state == "done"
-              else "resume" if state in RUNNABLE else "review")
+    if _still_waiting(state, row, key, now):
+        return None
+    action = _start_action(state)
     return Work(kind, str(row["id"]), action, str(row.get(key) or ""),
                 str(row.get("purge_request_id") or "") or None,
                 str(row.get("project_id") or "") or None)
+
+
+def _started_work(client: Any, moment: datetime) -> list[Work]:
+    started = _select(client, "account_deletion_requests", _ACCOUNT_COLUMNS, "started")
+    confirmed = _select(client, "project_deletion_requests", _PROJECT_COLUMNS, "confirmed")
+    states = _purge_states(client, [
+        str(r["purge_request_id"]) for r in started + confirmed
+        if r.get("purge_request_id")])
+    work: list[Work] = []
+    for kind, rows, key in (("account", started, "completes_after"),
+                            ("project", confirmed, "due_at")):
+        for row in rows:
+            state = states.get(str(row.get("purge_request_id") or ""), "")
+            item = _after_start(kind, row, state, key, moment)
+            if item is not None:
+                work.append(item)
+    return work
 
 
 def collect(database: Any, now: Optional[datetime] = None) -> list[Work]:
@@ -204,22 +233,23 @@ def collect(database: Any, now: Optional[datetime] = None) -> list[Work]:
         work.append(Work("project", str(row["id"]), "start",
                          str(row.get("due_at") or ""), None,
                          str(row.get("project_id") or "") or None))
-    started = _select(client, "account_deletion_requests", _ACCOUNT_COLUMNS, "started")
-    confirmed = _select(client, "project_deletion_requests", _PROJECT_COLUMNS, "confirmed")
-    states = _purge_states(client, [
-        str(r["purge_request_id"]) for r in started + confirmed
-        if r.get("purge_request_id")])
-    for kind, rows, key in (("account", started, "completes_after"),
-                            ("project", confirmed, "due_at")):
-        for row in rows:
-            state = states.get(str(row.get("purge_request_id") or ""), "")
-            item = _after_start(kind, row, state, key, moment)
-            if item is not None:
-                work.append(item)
+    work.extend(_started_work(client, moment))
     work.extend(_sign_ins_left(client))
     work.sort(key=lambda item: (_ORDER[item.action], item.due_at, item.kind,
                                 item.request_id))
     return work
+
+
+def _review_reason(row: dict) -> dict:
+    raw = row.get("metadata")
+    metadata: dict = raw if isinstance(raw, dict) else {}
+    return {
+        "target_ref": str(row.get("target_ref") or ""),
+        "state": str(row.get("state") or ""),
+        "reason": str(metadata.get("reason_code")
+                      or row.get("last_error_code")
+                      or metadata.get("error_code") or ""),
+    }
 
 
 def review_reasons(database: Any, purge_request_id: Optional[str]) -> list[dict]:
@@ -235,15 +265,7 @@ def review_reasons(database: Any, purge_request_id: Optional[str]) -> list[dict]
     for row in rows:
         if not isinstance(row, dict):
             continue
-        raw = row.get("metadata")
-        metadata: dict = raw if isinstance(raw, dict) else {}
-        out.append({
-            "target_ref": str(row.get("target_ref") or ""),
-            "state": str(row.get("state") or ""),
-            "reason": str(metadata.get("reason_code")
-                          or row.get("last_error_code")
-                          or metadata.get("error_code") or ""),
-        })
+        out.append(_review_reason(row))
     return sorted(out, key=lambda item: item["target_ref"])
 
 
@@ -275,13 +297,9 @@ def _finish(database: Any, work: Work) -> None:
             "p_purge_request_id": work.purge_request_id}).execute().data)
 
 
-def _execute(database: Any, work: Work) -> dict:
+def _run_purge(database: Any, work: Work) -> tuple[str | None, str]:
     from services.data_purge_project_scope import orchestrator_for
 
-    if work.action == "erase_sign_in":
-        database.client.rpc("erase_deleted_account_sign_in_v1", {
-            "p_request_id": work.request_id}).execute()
-        return {"result": "sign_in_erased"}
     purge = work.purge_request_id
     state = "done" if work.action == "complete" else ""
     if work.action == "start":
@@ -289,6 +307,10 @@ def _execute(database: Any, work: Work) -> dict:
     if work.action in ("start", "resume"):
         run = orchestrator_for(database, str(purge)).run(str(purge))
         state = str((run.get("result") or {}).get("state") or "")
+    return purge, state
+
+
+def _purge_outcome(database: Any, work: Work, purge: str | None, state: str) -> dict:
     done = Work(work.kind, work.request_id, work.action, work.due_at,
                 purge, work.project_id)
     if state == "done":
@@ -303,6 +325,16 @@ def _execute(database: Any, work: Work) -> dict:
         return {"purge_request_id": purge, "result": "left_for_a_person",
                 "reasons": reasons}
     return {"purge_request_id": purge, "result": state or "unknown"}
+
+
+def _execute(database: Any, work: Work) -> dict:
+
+    if work.action == "erase_sign_in":
+        database.client.rpc("erase_deleted_account_sign_in_v1", {
+            "p_request_id": work.request_id}).execute()
+        return {"result": "sign_in_erased"}
+    purge, state = _run_purge(database, work)
+    return _purge_outcome(database, work, purge, state)
 
 
 def _handle(database: Any, work: Work, *, execute: bool) -> dict:

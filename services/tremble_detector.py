@@ -3,6 +3,9 @@ overlapping fragments -> one rank per moment.
 
 Only the peak and detector fingerprint are retained in private snippet metrics.
 Training and scoring use the same windows. No network model downloads.
+
+The MVP recording does not call this. The trembling number stays empty until
+the detector is wired.
 """
 from __future__ import annotations
 
@@ -67,22 +70,31 @@ def predict(model, rows):
     return float(np.max(z @ model["weights"] + model["bias"]))
 
 
-@lru_cache(maxsize=1)
-def _load(path):
-    raw = Path(path).read_bytes()
-    model = json.loads(raw)
-    if model["version"] != VERSION or model["features"] != list(FEATURES):
-        raise ValueError("detector version mismatch")
-    report = model["evaluation"]
-    if (model["validated"] is not True or report["speakers"] < 5 or model["training_speakers"] < 10
-            or not .5 <= max(.5, report["admin"], report["speaker"]) < report["detector"] <= 1):
-        raise ValueError("unvalidated detector")
+def _checked_vectors(model) -> None:
     for key in ("mean", "scale", "weights"):
         vector = np.asarray(model[key], dtype=float)
         if vector.shape != (len(FEATURES),) or not np.isfinite(vector).all():
             raise ValueError("invalid detector parameters")
     if min(model["scale"]) <= 0 or not np.isfinite(float(model["bias"])):
         raise ValueError("invalid detector scale or bias")
+
+
+def _validated(model) -> None:
+    report = model["evaluation"]
+    if model["validated"] is not True or report["speakers"] < 5 or model["training_speakers"] < 10:
+        raise ValueError("unvalidated detector")
+    if not .5 <= max(.5, report["admin"], report["speaker"]) < report["detector"] <= 1:
+        raise ValueError("unvalidated detector")
+
+
+@lru_cache(maxsize=1)
+def _load(path):
+    raw = Path(path).read_bytes()
+    model = json.loads(raw)
+    if model["version"] != VERSION or model["features"] != list(FEATURES):
+        raise ValueError("detector version mismatch")
+    _validated(model)
+    _checked_vectors(model)
     return hashlib.sha256(raw).hexdigest(), model
 
 
@@ -116,20 +128,25 @@ def annotate(signal, pieces):
         logger.warning("FCNF0++ unavailable. Keeping existing order.", exc_info=True)
 
 
+def _rank_scores(snippets, fingerprint: str) -> dict:
+    scores = {}
+    for clip in snippets:
+        metrics = clip.get("metrics")
+        rank = metrics.get("tremble_rank") if isinstance(metrics, dict) else None
+        if not isinstance(rank, dict) or rank.get("model") != fingerprint:
+            continue
+        peak = rank.get("peak")
+        if isinstance(peak, (int, float)) and np.isfinite(peak):
+            scores[str(clip["id"])] = peak
+    return scores
+
+
 def order(moments, snippets):
     """Keep fallback-only rows in place. Never compare two different model versions."""
     loaded = active()
     if loaded is None:
         return moments
-    scores = {}
-    for clip in snippets:
-        metrics = clip.get("metrics")
-        rank = metrics.get("tremble_rank") if isinstance(metrics, dict) else None
-        if not isinstance(rank, dict) or rank.get("model") != loaded[0]:
-            continue
-        peak = rank.get("peak")
-        if isinstance(peak, (int, float)) and np.isfinite(peak):
-            scores[str(clip["id"])] = peak
+    scores = _rank_scores(snippets, loaded[0])
     known = [row for row in moments if row["id"] in scores]
     known.sort(key=lambda row: -scores[row["id"]])
     ranked = iter(known)

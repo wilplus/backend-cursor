@@ -121,16 +121,6 @@ def scrub(text: Any, *, limit: int = _MAX_DETAIL_CHARS) -> str:
     return s
 
 
-def scrub_process_output(raw: Any, *, limit: int = 2000) -> str:
-    """Scrub subprocess stdout/stderr for the LOG sink.
-
-    ffmpeg and the trainer scripts echo the full argv — which includes
-    absolute paths, and for the trainer, the dataset location. Never
-    return the result of this to a client; it exists so the operator can
-    still read what the subprocess said from the logs.
-    """
-    return scrub(raw, limit=limit)
-
 
 def new_ref() -> str:
     """Short correlation id shared by the client envelope, the log line

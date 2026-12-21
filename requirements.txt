@@ -5,12 +5,9 @@ python-dotenv==1.0.0
 PyJWT==2.8.0
 cryptography>=41.0.0
 # 2.16.0 is the first supabase-py that accepts Supabase's new secret keys
-# (sb_secret_…): 2.6.0 refused any key that isn't a JWT ("Invalid API key"),
-# so the leaked legacy service_role key could not be replaced (Railway
-# incident, 2026-10-22). The sub-clients are pinned to what the gate runs
-# green with: services/db_transport patches postgrest's session internals
-# (tests/test_db_transport_pool.py is the tripwire), and storage3 0.12.2 would
-# pin pydantic back to 2.11.7. Bump them together, never by resolver drift.
+# (sb_secret_…). The sub-clients are pinned to what the gate runs green with:
+# services/db_transport patches postgrest's session internals. Bump them
+# together, never by resolver drift.
 supabase==2.16.0
 postgrest==1.1.1
 storage3==0.12.1
@@ -18,88 +15,13 @@ realtime==2.5.3
 supafunc==0.10.2
 gotrue==2.11.4
 httpx==0.27.2
-# HTTP/2, which Apple's push service requires (services/push_devices.py, N377).
-h2==4.1.0
+# Mistral stays wired and off (N832). The chat builds no client while it is off.
 openai==1.59.2
 sentry-sdk[flask]==2.72.0
-resend==2.4.0
-stripe==11.1.1
-# Booking page: read busy times from the host's Proton Calendar share link (ICS),
-# recurring events expanded.
-icalendar==6.1.0
-recurring-ical-events==3.3.0
-numpy>=1.24.0
-imageio-ffmpeg
 boto3>=1.34.0
-# Audio DSP — richer feature extraction (MFCC, spectral_*, pyin pitch,
-# onset detection). Pulls scipy + numba + soundfile + audioread.
-# ~150-200MB image bloat + ~5-10s numba JIT cold start on first call
-# (warmed at worker boot via gunicorn_conf.py post_worker_init).
-librosa==0.10.2
-# PINNED 2026-10-03 after a production crash loop: the build of that morning
-# resolved numba 0.68.0 / llvmlite 0.50.0 (released 2026-09-30 and 09-29),
-# and every gunicorn worker segfaulted in librosa's pitch gufunc during the
-# boot warm-up (numba.np.ufunc.gufunc.__call__ via piptrack), so the site
-# was down. 0.67.0 / 0.49.0 are what the gate's .venv-ci runs green with
-# (numpy 2.5.3, scipy 1.18.1). Bump both together, with the warm-up run
-# once on the new pair, never by letting the resolver drift.
-numba==0.67.0
-llvmlite==0.49.0
-soundfile>=0.12.0
-# The VV suite's voice quality: jitter, shimmer, HNR, formants (N709). GPLv3, server-side only.
-praat-parselmouth==0.4.7
-# Slide-deck parsing (UX Wave 4, PDF-only): pypdf extracts per-slide text from
-# the uploaded PDF. Lazy-imported in services/deck_parser.py. (PPTX is not
-# converted server-side — users export to PDF; LibreOffice was dropped.)
-pypdf==5.1.0
-# dev-tasks PDF export: the backlog with each screenshot embedded under its task.
-# A rich-text paste drops data: URI images in many targets and a .md with data:
-# URIs renders in almost nothing, so a PDF is the only format where the images
-# reliably travel. Lazy-imported in services/dev_tasks.py::_render_pdf, and a
-# missing/failed import degrades to the ZIP export rather than breaking Export.
-# Pulls Pillow (manylinux wheel, no system libs) for non-JPEG images.
-reportlab==5.0.0
-# life-panel strategy export (#11): an EDITABLE Word file alongside the PDF,
-# so the strategy can be reviewed and marked up offline. Lazy-imported in
-# services/strategy_export.py; a missing/failed import degrades that download
-# to markdown rather than breaking the button. Pure-python, no system libs.
-python-docx==1.1.2
-# life-panel OPT-IN web-push reminders (founder decision 2026-07-30): VAPID-
-# signed pushes to browsers whose user explicitly enabled a reminder slot.
-# Lazy-imported ONLY in services/life_reminders.py (the one sanctioned
-# delivery module — tests/test_life_panel.py::NoNudgesTests fences everything else);
-# missing package or missing VAPID keys degrade to "nothing sent".
-pywebpush==2.0.3
-# pywebpush's own dependency, pinned (2026-10-14): py-vapid 1.9.5, published
-# that evening, ships an sdist pip refuses ("'venv/bin/python' is a link to
-# an absolute path"), which failed every install. 1.9.4 is the last good one.
-py-vapid==1.9.4
-# Durable recording-pipeline queue (async-queue work 2026-08-03): Redis is
-# the DELIVERY rail only — job state of record is Postgres
-# (migrations/add_processing_jobs.sql). Both are lazy-imported
-# (services/job_queue.py); absent packages or an unset REDIS_URL degrade to
-# the pre-queue daemon/sync paths, never a crash (live loop). RQ over
-# Celery/Dramatiq: fork-per-job returns librosa/numpy memory after every
-# take and inherits the parent's warmed numba JIT (worker.py), and Postgres
-# already owns retries/recovery so a heavier broker contract buys nothing.
-redis==5.0.8
-rq==1.16.2
-# Migration runner (scripts/migrate.py) — the ONLY thing that needs a direct
-# Postgres connection; the Flask app reaches Supabase over PostgREST and never
-# imports this. Lazy-imported inside migrate.py::connect(), so a missing wheel
-# degrades to "cannot run migrations here" (exit 2) rather than breaking an
-# app boot. -binary ships a self-contained manylinux wheel, so the Railway
-# image needs no libpq/pg_config at build time. See docs/MIGRATIONS.md.
+# Direct Postgres: scripts/migrate.py and services/db_postgres.py.
 psycopg2-binary==2.9.12
-# Global rate limiting (services/rate_limits.py). Shares the queue's Redis
-# as its counter store (namespaced by RATELIMIT_KEY_PREFIX), so the cap on
-# the paid Whisper/LLM routes is one number across every gunicorn worker
-# instead of one-per-worker. `limits` is flask-limiter's storage layer —
-# pinned alongside it because a surprise major there changes how the
-# counters behave in prod. Both degrade gracefully: a missing package or a
-# dead broker falls back to per-worker counting, never a crash (live loop).
+# Rate limiting. Redis is used only when REDIS_URL or RATE_LIMIT_STORAGE_URI is set.
 flask-limiter==3.8.0
 limits==5.8.0
-# The experiments prompt set (services/experiments/prompts_v1.yaml) is YAML.
-# Lazy-imported in services/experiments_config.py.
-PyYAML==6.0.2
+redis==5.0.8

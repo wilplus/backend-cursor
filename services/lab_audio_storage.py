@@ -50,9 +50,7 @@ import hashlib
 import logging
 import threading
 import posixpath
-from typing import Optional, Tuple
 
-from services.user_content_keys import is_user_content_key
 
 logger = logging.getLogger(__name__)
 
@@ -86,13 +84,6 @@ def coach_bucket() -> str:
 
     return default_media_bucket()
 
-
-def legacy_coach_bucket() -> str:
-    """The configured ``COACH_FEEDBACK_VIDEO_BUCKET`` itself — tried last on
-    reads, for any object a literal-bucket writer left there."""
-    c = _config()
-    return (getattr(c, "COACH_FEEDBACK_VIDEO_BUCKET", None)
-            or "coach_feedback_videos").strip()
 
 
 def lab_audio_segregated() -> bool:
@@ -174,32 +165,6 @@ def _build_client():
     )
 
 
-def lab_audio_public_url(key: str) -> Optional[str]:
-    """Stable HTTPS URL for a lab-audio object.
-
-    Points at the LAB public base once segregation is on, and at the
-    coach base before that — matching wherever the bytes actually are.
-    ``None`` when neither base is configured (dev), where callers already
-    fall back to an ``s3://`` marker and signed URLs at read time.
-
-    Also ``None`` for USER CONTENT (DPIA RISK-11). Lab audio under
-    ``willab_lab/`` is an uploaded Take — a recording of the user speaking —
-    and a public URL for one is permanent and unauthenticated. This returns
-    callers to the ``s3://`` branch they already take in dev; the read path
-    signs. See services/user_content_keys.py.
-    """
-    if is_user_content_key(key):
-        return None
-    c = _config()
-    if lab_audio_segregated():
-        base = (getattr(c, "R2_LAB_AUDIO_PUBLIC_BASE_URL", None) or "").strip()
-    else:
-        base = (getattr(c, "R2_PUBLIC_BASE_URL", None) or "").strip()
-    base = base.rstrip("/")
-    if not base:
-        return None
-    return f"{base}/{key.lstrip('/')}"
-
 
 def put_lab_audio_bytes(key: str, body: bytes, content_type: str) -> str:
     """Store lab audio. Returns the bucket it actually landed in.
@@ -213,86 +178,16 @@ def put_lab_audio_bytes(key: str, body: bytes, content_type: str) -> str:
         bucket = lab_audio_bucket()
         _client().put_object(Bucket=bucket, Key=key, Body=body,
                              ContentType=content_type)
-        _schedule_playback_copy(bucket, key, body)
         return bucket
     # Pre-cutover (or no R2): unchanged behaviour, unchanged destination.
     from services.coach_video_storage import put_coach_object_bytes
 
     bucket = target_bucket()
     put_coach_object_bytes(bucket, key, body, content_type)
-    _schedule_playback_copy(bucket, key, body)
     return bucket
 
 
-def _schedule_playback_copy(bucket: str, key: str, body: bytes) -> None:
-    """The recording's Safari-safe playback copy (services/playback_copy): a
-    short practise clip now, a Take in the background. Never fails the
-    upload."""
-    from services.playback_copy import copy_on_upload
 
-    copy_on_upload(bucket, key, body)
-
-
-def _candidate_buckets(bucket_hint: Optional[str]) -> list:
-    """Buckets to try, in order, with duplicates dropped.
-
-    Hint first (what the row says), then the lab bucket, then the coach
-    bucket, then the interview-audio bucket — the last one because some
-    lab-derived snippet clips were written through
-    ``services.audio_storage`` during the R2 migration.
-    """
-    from services.audio_storage import audio_bucket_name
-
-    ordered = [
-        (bucket_hint or "").strip(),
-        lab_audio_bucket(),
-        coach_bucket(),
-        (audio_bucket_name() or "").strip(),
-        legacy_coach_bucket(),
-    ]
-    seen: set = set()
-    out = []
-    for b in ordered:
-        if b and b not in seen:
-            seen.add(b)
-            out.append(b)
-    return out
-
-
-def get_lab_audio_bytes(key: str, *, bucket_hint: Optional[str] = None) -> bytes:
-    """Fetch lab audio, trying every bucket it could plausibly be in.
-
-    A miss in one bucket is NOT an error — it's the expected outcome for
-    an object written on the other side of the cutover. Only exhausting
-    every candidate raises, and the raised error names the key and the
-    buckets tried (no credentials, no URLs) so the log line is actionable.
-    """
-    key = key.lstrip("/")
-    if not key:
-        raise ValueError("key is required")
-
-    from services.coach_video_storage import (
-        coach_videos_use_r2, get_coach_object_bytes,
-    )
-
-    tried: list[Tuple[str, str]] = []
-    for bucket in _candidate_buckets(bucket_hint):
-        try:
-            if coach_videos_use_r2():
-                r = _client().get_object(Bucket=bucket, Key=key)
-                data = r["Body"].read()
-            else:
-                # Supabase dev fallback honours the bucket argument.
-                data = get_coach_object_bytes(bucket, key)
-            if data:
-                return data
-            tried.append((bucket, "empty"))
-        except Exception as exc:
-            tried.append((bucket, type(exc).__name__))
-            continue
-
-    detail = ", ".join(f"{b}({why})" for b, why in tried) or "no buckets configured"
-    raise FileNotFoundError(f"lab audio {key!r} not found — tried: {detail}")
 
 
 def get_exact_storage_object_bytes(
@@ -323,30 +218,50 @@ def verify_lab_audio_object_absent(
         raise ValueError("exact bucket and object key are required")
     provider = (storage_provider or "").strip().lower()
     if provider == "r2":
-        try:
-            _client().head_object(Bucket=bucket, Key=key)
-        except Exception as error:
-            response = getattr(error, "response", {}) or {}
-            status = (response.get("ResponseMetadata") or {}).get(
-                "HTTPStatusCode"
-            )
-            code = str((response.get("Error") or {}).get("Code") or "")
-            if status == 404 and code in ("404", "NoSuchKey", "NotFound"):
-                return True
-            raise
-        return False
+        return _r2_object_absent(bucket, key)
     if provider == "supabase":
-        from services.db import db
-
-        folder, name = posixpath.split(key)
-        listing = db.client.storage.from_(bucket).list(
-            folder, {"search": name, "limit": 100},
-        )
-        return name not in {
-            str(item.get("name") or "")
-            for item in (listing or []) if isinstance(item, dict)
-        }
+        return _supabase_object_absent(bucket, key)
     raise ValueError("unsupported storage provider")
+
+
+def _r2_missing(error: Exception) -> bool:
+    response = getattr(error, "response", {}) or {}
+    status = (response.get("ResponseMetadata") or {}).get("HTTPStatusCode")
+    code = str((response.get("Error") or {}).get("Code") or "")
+    return status == 404 and code in ("404", "NoSuchKey", "NotFound")
+
+
+def _r2_object_absent(bucket: str, key: str) -> bool:
+    try:
+        _client().head_object(Bucket=bucket, Key=key)
+    except Exception as error:
+        if _r2_missing(error):
+            return True
+        raise
+    return False
+
+
+def _supabase_object_absent(bucket: str, key: str) -> bool:
+    from services.db import db
+
+    folder, name = posixpath.split(key)
+    listing = db.client.storage.from_(bucket).list(
+        folder, {"search": name, "limit": 100},
+    )
+    return name not in {
+        str(item.get("name") or "")
+        for item in (listing or []) if isinstance(item, dict)
+    }
+
+
+def _exact_coordinates(key: str, bucket: str, storage_provider: str, expected_sha256: str):
+    key = key.lstrip("/")
+    bucket = (bucket or "").strip()
+    expected_sha256 = (expected_sha256 or "").strip().lower()
+    if (not key or not bucket or len(expected_sha256) != 64
+            or any(ch not in "0123456789abcdef" for ch in expected_sha256)):
+        raise ValueError("exact object coordinates and SHA-256 are required")
+    return key, bucket, expected_sha256, (storage_provider or "").strip().lower()
 
 
 def delete_verified_lab_audio_object(
@@ -360,41 +275,36 @@ def delete_verified_lab_audio_object(
     those coordinates immediately before deletion. Authentication or network
     errors fail closed and are never treated as proof of absence.
     """
-    key = key.lstrip("/")
-    bucket = (bucket or "").strip()
-    expected_sha256 = (expected_sha256 or "").strip().lower()
-    if (not key or not bucket or len(expected_sha256) != 64
-            or any(ch not in "0123456789abcdef" for ch in expected_sha256)):
-        raise ValueError("exact object coordinates and SHA-256 are required")
-    provider = (storage_provider or "").strip().lower()
+    key, bucket, expected_sha256, provider = _exact_coordinates(
+        key, bucket, storage_provider, expected_sha256)
+    _require_checksum(key, bucket, provider, expected_sha256)
     if provider == "r2":
-        client = _client()
-        before = get_exact_storage_object_bytes(
-            key, bucket=bucket, storage_provider=provider,
-        )
-        if hashlib.sha256(before).hexdigest() != expected_sha256:
-            raise ValueError("object checksum does not match purge inventory")
-        # The playback copy is the same voice: it goes first, and a failure
-        # here stops the purge before the original is touched.
-        from services.playback_copy import delete_playback_copy
-        delete_playback_copy(client, bucket, key)
-        client.delete_object(Bucket=bucket, Key=key)
-        return verify_lab_audio_object_absent(
-            key, bucket=bucket, storage_provider=provider,
-        )
+        return _delete_r2_object(bucket, key)
     if provider == "supabase":
-        from services.db import db
-
-        storage = db.client.storage.from_(bucket)
-        before = get_exact_storage_object_bytes(
-            key, bucket=bucket, storage_provider=provider,
-        )
-        if hashlib.sha256(before).hexdigest() != expected_sha256:
-            raise ValueError("object checksum does not match purge inventory")
-        removed = storage.remove([key])
-        if removed is None:
-            raise RuntimeError("storage provider did not acknowledge deletion")
-        return verify_lab_audio_object_absent(
-            key, bucket=bucket, storage_provider=provider,
-        )
+        return _delete_supabase_object(bucket, key)
     raise ValueError("unsupported storage provider")
+
+
+def _require_checksum(key: str, bucket: str, provider: str, expected_sha256: str) -> None:
+    before = get_exact_storage_object_bytes(key, bucket=bucket, storage_provider=provider)
+    if hashlib.sha256(before).hexdigest() != expected_sha256:
+        raise ValueError("object checksum does not match purge inventory")
+
+
+def _delete_r2_object(bucket: str, key: str) -> bool:
+    client = _client()
+    # The playback copy is the same voice: it goes first, and a failure
+    # here stops the purge before the original is touched.
+    from services.playback_copy import delete_playback_copy
+    delete_playback_copy(client, bucket, key)
+    client.delete_object(Bucket=bucket, Key=key)
+    return verify_lab_audio_object_absent(key, bucket=bucket, storage_provider="r2")
+
+
+def _delete_supabase_object(bucket: str, key: str) -> bool:
+    from services.db import db
+
+    removed = db.client.storage.from_(bucket).remove([key])
+    if removed is None:
+        raise RuntimeError("storage provider did not acknowledge deletion")
+    return verify_lab_audio_object_absent(key, bucket=bucket, storage_provider="supabase")

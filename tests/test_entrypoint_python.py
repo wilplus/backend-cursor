@@ -1,15 +1,13 @@
 """
-GUARD      The Railway worker starts on the app's venv Python, never the system
-           one: bin/railway-worker.sh execs "$PYTHON" worker.py (an absolute
-           interpreter resolved before exec), not a bare python3.
-CATCHES    A well-meaning edit back to `exec python3 worker.py`, which lets a
-           PATH change pick /usr/bin/python3 without the app's dependencies.
-IF REMOVED The 2026-08-04 outage can return silently: the RQ worker booted on
-           the system python ("No module named sentry_sdk").
-PROVES     test_worker_execs_the_pinned_interpreter
+GUARD      The Railway web process starts gunicorn for app:app, not a bare
+           system python that can miss the app's dependencies.
+CATCHES    A well-meaning edit that drops the gunicorn boot.
+IF REMOVED The web service can boot on an interpreter without the app.
+PROVES     test_web_execs_gunicorn
              reads the shell SOURCE TEXT (comment lines stripped); it does
              not run the script
-WHY        #341, 2026-08-04 outage.
+WHY        The worker is gone with the MVP queue. The web entrypoint is what
+           still boots the app.
 """
 from __future__ import annotations
 
@@ -18,21 +16,18 @@ from pathlib import Path
 
 
 def _code(path: str) -> str:
-    """Shell source minus comment lines — the comments quote the old broken
-    shape while explaining it, so a naive grep would match the prose."""
+    """Shell source minus comment lines."""
     src = Path(path).read_text(encoding="utf-8")
     return "\n".join(
         line for line in src.splitlines() if not line.lstrip().startswith("#")
     )
 
 
-class WorkerInterpreterPinTests(unittest.TestCase):
+class WebInterpreterPinTests(unittest.TestCase):
 
-    def test_worker_execs_the_pinned_interpreter(self):
-        code = _code("bin/railway-worker.sh")
-        self.assertIn('exec "$PYTHON" worker.py', code)
-        self.assertNotIn("exec python3 worker.py", code,
-                         "the bare exec is back — the exact outage shape")
+    def test_web_execs_gunicorn(self):
+        code = _code("bin/railway-web.sh")
+        self.assertIn("exec gunicorn app:app", code)
 
 
 if __name__ == "__main__":  # pragma: no cover

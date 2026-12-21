@@ -132,6 +132,24 @@ def _env_name() -> str:
     return (os.getenv("ENV", "development") or "development").strip().lower()
 
 
+def _note_secret(name: str, min_len: int, required: bool, is_prod: bool,
+                 errors: list[str], warnings: list[str]) -> None:
+    value = resolve(name)
+    bucket = errors if is_prod else warnings
+    if not value:
+        if required:
+            bucket.append(f"{name} is not set")
+        return
+    if looks_like_placeholder(value):
+        bucket.append(f"{name} looks like a placeholder, not a real credential")
+        return
+    if len(value) < min_len:
+        bucket.append(
+            f"{name} is {len(value)} chars — shorter than a real "
+            f"value ({min_len}+); likely truncated"
+        )
+
+
 def audit(*, env: Optional[str] = None) -> dict:
     """Inspect the secrets this process is holding.
 
@@ -145,71 +163,61 @@ def audit(*, env: Optional[str] = None) -> dict:
     errors: list[str] = []
     warnings: list[str] = []
     checked = 0
-
-    def _check(name: str, min_len: int, required: bool) -> None:
-        nonlocal checked
-        checked += 1
-        value = resolve(name)
-        if not value:
-            if required and is_prod:
-                errors.append(f"{name} is not set")
-            elif required:
-                warnings.append(f"{name} is not set")
-            return
-        if looks_like_placeholder(value):
-            msg = f"{name} looks like a placeholder, not a real credential"
-            (errors if is_prod else warnings).append(msg)
-            return
-        if len(value) < min_len:
-            msg = (f"{name} is {len(value)} chars — shorter than a real "
-                   f"value ({min_len}+); likely truncated")
-            (errors if is_prod else warnings).append(msg)
-
     for name, min_len in _REQUIRED_IN_PRODUCTION.items():
-        _check(name, min_len, required=True)
+        checked += 1
+        _note_secret(name, min_len, True, is_prod, errors, warnings)
     for name, min_len in _OPTIONAL_MIN_LENGTHS.items():
         if resolve(name):
-            _check(name, min_len, required=False)
+            checked += 1
+            _note_secret(name, min_len, False, is_prod, errors, warnings)
 
-    # ── Staging blast-radius checks ──────────────────────────────────────
-    # A staging environment exists to be run against carelessly. These are
-    # the three ways that turns into a production incident.
     if env == "staging":
-        # 1. Pointed at the production database — the classic way a "safe
-        #    place to test" deletes real user data.
-        supa = (resolve("SUPABASE_URL") or "").lower()
-        prod_marker = (os.getenv("PRODUCTION_SUPABASE_URL") or "").strip().lower()
-        if prod_marker and supa and supa == prod_marker:
-            errors.append(
-                "SUPABASE_URL matches PRODUCTION_SUPABASE_URL — staging is "
-                "pointed at the production database"
-            )
-        # 2. A LIVE Stripe key in staging bills real cards from test runs.
-        if (resolve("STRIPE_SECRET_KEY") or "").startswith("sk_live_"):
-            errors.append(
-                "STRIPE_SECRET_KEY is a LIVE key — staging must use sk_test_"
-            )
-        # 3. Real email with no redirect: staging mirrors prod's user
-        #    table, so a digest run reaches real students from a box
-        #    nobody is watching. Config.EMAIL_REDIRECT_TO is the fix.
-        sends_email = (os.getenv("SEND_EMAILS", "false") or "").strip().lower() \
-            == "true"
-        if sends_email and not (os.getenv("EMAIL_REDIRECT_TO") or "").strip():
-            errors.append(
-                "SEND_EMAILS=true with no EMAIL_REDIRECT_TO — staging would "
-                "email real users"
-            )
-        # 4. The same for WhatsApp (services/whatsapp_notify.py).
-        sends_whatsapp = (os.getenv("WHATSAPP_NOTIFICATIONS", "false") or "") \
-            .strip().lower() == "true"
-        if sends_whatsapp and not (os.getenv("WHATSAPP_REDIRECT_TO") or "").strip():
-            errors.append(
-                "WHATSAPP_NOTIFICATIONS=true with no WHATSAPP_REDIRECT_TO — "
-                "staging would message real users"
-            )
+        errors.extend(_staging_errors())
 
     return {"env": env, "errors": errors, "warnings": warnings,
             "checked": checked}
+
+
+def _flag(name: str) -> bool:
+    return (os.getenv(name, "false") or "").strip().lower() == "true"
+
+
+def _staging_errors() -> list[str]:
+    errors: list[str] = []
+    for check in (_staging_database, _staging_stripe, _staging_email, _staging_whatsapp):
+        message = check()
+        if message:
+            errors.append(message)
+    return errors
+
+
+def _staging_database() -> str | None:
+    supa = (resolve("SUPABASE_URL") or "").lower()
+    prod_marker = (os.getenv("PRODUCTION_SUPABASE_URL") or "").strip().lower()
+    if prod_marker and supa and supa == prod_marker:
+        return ("SUPABASE_URL matches PRODUCTION_SUPABASE_URL — staging is "
+                "pointed at the production database")
+    return None
+
+
+def _staging_stripe() -> str | None:
+    if (resolve("STRIPE_SECRET_KEY") or "").startswith("sk_live_"):
+        return "STRIPE_SECRET_KEY is a LIVE key — staging must use sk_test_"
+    return None
+
+
+def _staging_email() -> str | None:
+    if _flag("SEND_EMAILS") and not (os.getenv("EMAIL_REDIRECT_TO") or "").strip():
+        return ("SEND_EMAILS=true with no EMAIL_REDIRECT_TO — staging would "
+                "email real users")
+    return None
+
+
+def _staging_whatsapp() -> str | None:
+    if _flag("WHATSAPP_NOTIFICATIONS") and not (os.getenv("WHATSAPP_REDIRECT_TO") or "").strip():
+        return ("WHATSAPP_NOTIFICATIONS=true with no WHATSAPP_REDIRECT_TO — "
+                "staging would message real users")
+    return None
 
 
 def enforce_at_boot(*, strict: Optional[bool] = None) -> dict:
@@ -249,19 +257,6 @@ def enforce_at_boot(*, strict: Optional[bool] = None) -> dict:
                     result["checked"], result["env"])
     return result
 
-
-def redact(value: Optional[str], *, keep: int = 4) -> str:
-    """Render a secret for a log line: ``sk-…a91f`` (last 4 only).
-
-    For confirming WHICH key is loaded without printing it. Values too
-    short to partially reveal are fully masked.
-    """
-    if not value:
-        return "<unset>"
-    v = value.strip()
-    if len(v) <= keep * 2:
-        return "*" * len(v)
-    return f"{v[:2]}…{v[-keep:]}"
 
 
 def missing(names: Iterable[str]) -> list[str]:

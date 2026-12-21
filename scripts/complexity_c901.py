@@ -5,8 +5,7 @@ scripts/complexity_c901_baseline.json, and a listed one may only come down.
     python scripts/complexity_c901.py            # check
     python scripts/complexity_c901.py --update   # re-freeze, shrink only
 
-The older radon gate (scripts/complexity_ratchet.py) still freezes anything
-over 25. This one is the tighter list.
+The radon gate (scripts/complexity_ratchet.py) uses the same limit of 10.
 """
 from __future__ import annotations
 

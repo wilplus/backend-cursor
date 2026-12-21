@@ -40,10 +40,40 @@ import secrets
 from datetime import datetime, timezone
 from typing import Any, Optional
 
-from services.chats import (
-    MEMBERS, THREADS, ChatsError, _not_found, _require, _rows, _table, _UNIQUE_VIOLATION,
-    _uuid, enabled,
-)
+
+THREADS, MEMBERS = "chat_threads", "chat_members"
+_UNIQUE_VIOLATION = "23505"
+
+
+class ChatsError(Exception):
+    def __init__(self, code: str, message: str, status: int = 400):
+        super().__init__(message)
+        self.code = code
+        self.status = status
+
+
+def _not_found() -> ChatsError:
+    return ChatsError("NOT_FOUND", "Not found.", 404)
+
+
+def enabled(database: Any, user_id: Any) -> bool:
+    del database
+    return bool(user_id)
+
+
+def _require(database: Any, user_id: Any) -> str:
+    if not enabled(database, user_id):
+        raise _not_found()
+    return str(user_id)
+
+
+
+def _table(database: Any, name: str) -> Any:
+    return database.client.table(name)
+
+
+def _rows(query: Any) -> list[dict]:
+    return list(query.execute().data or [])
 
 logger = logging.getLogger(__name__)
 
@@ -130,19 +160,11 @@ def preview(database: Any, token: Any) -> dict:
     of what you'll learn, or null, "only_two": "Only the two of you are in
     this chat."}. A link whose owner has the chat builder (N579 item 2) also
     says whose assistant answers there (N578 item 1): {"assistant"}."""
-    from services import assistants
     link = _open(database, token)
-    owner, name = str(link["user_id"]), link["display_name"]
-    on = assistants.on(database, owner)
-    out: dict = {"name": name, "invited": assistants.INVITED.format(name=name),
-                 "learn": assistants.learns(database, owner, own=on, name=name),
-                 "only_two": assistants.ONLY_TWO}
-    if on:
-        out["assistant"] = assistants.assistant_name(name)
-        # What the chat is called (N642 item 1): its name, else the first
-        # name. ``name`` stays the person, whose "{name} invited you" it is.
-        out["chat"] = assistants.chat_title(database, owner, name)
-    return out
+    name = link["display_name"]
+    return {"name": name, "invited": f"{name} invited you",
+            "learn": None,
+            "only_two": "Only the two of you are in this chat."}
 
 
 def _pair_chat(database: Any, key: str) -> Optional[str]:
@@ -194,30 +216,12 @@ def join(database: Any, user_id: Any, token: Any, token_payload: Any) -> dict:
     thread, made = _open_pair(database, people, link["display_name"], link_id=str(link["id"]))
     if made:
         membership.admitted(user_id)
-        # The host's welcome first (N590 item 2), then the questions the
-        # link's owner set for whoever joins (N487).
-        from services import assistants
-        owner_member = next((str(m["id"]) for m in _rows(_table(database, MEMBERS)
-                             .select("id,user_id").eq("thread_id", thread))
-                             if str(m.get("user_id")) == owner), None)
-        if owner_member:
-            assistants.welcome(database, thread, owner, owner_member)
-        from services import join_questions
-        join_questions.begin(database, thread, owner, user_id)
     return {"chat": {"id": thread}}
 
 
 def _pair_key(people: list[dict]) -> str:
     return ":".join(sorted(str(p["user_id"]) for p in people))
 
-
-def open_pair(database: Any, people: list[dict], title: str,
-              link_id: Optional[str] = None) -> str:
-    """The chat of two people, found or made now, both seated: one chat per
-    pair (``pair_key``). ``people`` are the two ``{"user_id",
-    "display_name"}``; ``title`` the chat's; ``link_id`` the link it was made
-    through (N308), or none for a chat made by an answer (N478)."""
-    return _open_pair(database, people, title, link_id)[0]
 
 
 def _open_pair(database: Any, people: list[dict], title: str,
@@ -255,35 +259,5 @@ def _open_pair(database: Any, people: list[dict], title: str,
     return thread, True
 
 
-def joined_through(database: Any, user_id: str, thread_id: Any) -> Optional[str]:
-    """The first name of whose link the caller joined this chat through, or
-    None: for the link's owner, for a demo chat and for a chat whose link has
-    gone. For the line "You joined through {name}'s link." (N335 item 2)."""
-    thread = _uuid(thread_id)
-    rows = _rows(_table(database, THREADS).select("link_id").eq("id", thread).limit(1)) if thread else []
-    link_id = rows[0].get("link_id") if rows else None
-    if not link_id:
-        return None
-    links = _rows(_table(database, LINKS).select("user_id,display_name").eq("id", str(link_id)).limit(1))
-    if not links or str(links[0]["user_id"]) == str(user_id):
-        return None
-    return str(links[0]["display_name"])
 
 
-def joined_by(database: Any, user_id: str, thread_id: Any) -> Optional[str]:
-    """For the link's owner: the first name of whoever joined this chat
-    through their link, or None, for the line "{name} joined through your
-    link." (N502 item 5)."""
-    thread = _uuid(thread_id)
-    rows = _rows(_table(database, THREADS).select("link_id").eq("id", thread).limit(1)) if thread else []
-    link_id = rows[0].get("link_id") if rows else None
-    if not link_id:
-        return None
-    links = _rows(_table(database, LINKS).select("user_id").eq("id", str(link_id)).limit(1))
-    if not links or str(links[0]["user_id"]) != str(user_id):
-        return None
-    other = next((m for m in _rows(_table(database, MEMBERS).select("user_id,display_name")
-                                   .eq("thread_id", thread))
-                  if str(m.get("user_id")) != str(user_id)), None)
-    name = str((other or {}).get("display_name") or "").strip()
-    return name.split()[0] if name else None

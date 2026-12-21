@@ -20,7 +20,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 # Collection only: enough to run conftest.py, nothing else.
 COLLECT = [sys.executable, "-m", "pytest", "--collect-only", "-q",
-           "-p", "no:cacheprovider", "tests/test_db_transport_pool.py"]
+           "-p", "no:cacheprovider", "tests/test_mvp_recording.py"]
 
 
 def _collect(**extra: str) -> subprocess.CompletedProcess:

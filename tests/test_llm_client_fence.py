@@ -36,11 +36,7 @@ CLIENT_MODULE = "services/llm_client.py"
 
 #: Direct chat calls, frozen 2026-10-19. llm.py is the sanctioned entry; the
 #: others predate it. Numbers only ever go down; a file not listed may have none.
-CHAT_CALLS_ALLOWED = {
-    "services/llm.py": 1,
-    "services/ceo_work_items.py": 1,
-    "services/dev_tasks.py": 2,
-}
+CHAT_CALLS_ALLOWED: dict[str, int] = {}
 
 
 def _production_files() -> list[pathlib.Path]:

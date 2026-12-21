@@ -97,7 +97,7 @@ jobs:
         run: mypy .
 
       # Cyclomatic complexity ratchet (audit Q-C7, 2026-09-14): no function
-      # in the production surface over CC 25 unless frozen in
+      # in the production surface over CC 10 unless frozen in
       # scripts/complexity_baseline.json, and a frozen one may only come
       # down. Static, so it runs with the other static gates.
       - name: Complexity ratchet
@@ -306,7 +306,12 @@ jobs:
           SUPABASE_URL: https://ci-placeholder.invalid
           SUPABASE_KEY: ci-placeholder-key
           SUPABASE_SERVICE_ROLE_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImV4cCI6MTk4MzgxMjk5Nn0.EGIM96RAZx35lJzdJsyH-qQwv8Hdp7fsn3W0YpN81IU
-        run: python tests/evals/master_doc_probe.py
+        run: |
+          if [ ! -f tests/evals/master_doc_probe.py ]; then
+            echo "The MVP chat calls no model. There is no master-doc probe."
+            exit 0
+          fi
+          python tests/evals/master_doc_probe.py
 
       - name: Golden evals for changed prompts
         if: steps.ai.outputs.touched == 'true'
@@ -326,6 +331,10 @@ jobs:
           # BASELINE, so it belongs on the manual trigger, where you ask
           # for a baseline. Pushes and PRs alike now eval exactly the
           # surfaces whose prompts moved against the merge base.
+          if [ ! -f tests/evals/run_prompt_evals.py ]; then
+            echo "The MVP chat calls no model. There are no prompt evals."
+            exit 0
+          fi
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             python tests/evals/run_prompt_evals.py --all
           else
@@ -353,4 +362,9 @@ jobs:
           SUPABASE_URL: https://ci-placeholder.invalid
           SUPABASE_KEY: ci-placeholder-key
           SUPABASE_SERVICE_ROLE_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImV4cCI6MTk4MzgxMjk5Nn0.EGIM96RAZx35lJzdJsyH-qQwv8Hdp7fsn3W0YpN81IU
-        run: python tests/evals/master_doc_probe.py
+        run: |
+          if [ ! -f tests/evals/master_doc_probe.py ]; then
+            echo "The MVP chat calls no model. There is no master-doc probe."
+            exit 0
+          fi
+          python tests/evals/master_doc_probe.py

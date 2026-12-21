@@ -55,23 +55,6 @@ from services.secrets import enforce_at_boot  # noqa: E402
 
 enforce_at_boot()
 
-# Provenance boot check (SPEC-immutable-provenance §5, founder decision
-# 2026-08-10): hash the live detector definitions against detector_version.
-# A mismatch logs CRITICAL and marks new rows suspect — it NEVER stops the
-# boot (LIVE LOOP). Never raises; the worker is covered lazily on first write.
-from services.provenance_check import check_at_boot  # noqa: E402
-
-check_at_boot()
-
-# Which snippet table this process resolved, and whether it can read it.
-# Logs the name unconditionally so a cutover is VISIBLE, and CRITICAL if the
-# table is unreachable — snippet writers swallow their exceptions, so without
-# this a wrong name is a silent, total write failure (incident 2026-08-10).
-# Never raises; an unreachable table is a reason to shout, not to refuse boot.
-from services.snippet_tables import check_at_boot as snippets_check  # noqa: E402
-
-snippets_check()
-
 app = Flask(__name__)
 # Global request cap: must allow both recording uploads and larger admin reference video uploads.
 app.config["MAX_CONTENT_LENGTH"] = max(
@@ -104,72 +87,19 @@ install_request_id(app)
 
 # Register blueprints (v2 / taskmaster MVP only)
 from routes.auth import auth_bp
-from routes.recordings import recordings_v2_bp
-from routes.user import user_bp
-from routes.admin import admin_bp
 from routes.v2 import register_domains
-register_domains()  # every /v2 domain module, in order; each registers on v2_bp
+register_domains()
 from routes.v2.blueprint import v2_bp
-from routes.internal_webhooks import internal_webhooks_bp
-from routes.dev_bugs import dev_bugs_bp
-from routes.dev_tasks import dev_tasks_bp
-from routes.journal import journal_bp
-from routes.token_routes import tokens_bp
 from routes.deletion_completion_webhook import deletion_completion_webhook_bp
 from routes.retention_cleaner_webhook import retention_cleaner_webhook_bp
 
 app.register_blueprint(auth_bp, url_prefix="/auth")
-app.register_blueprint(recordings_v2_bp, url_prefix="/v2/recordings")
-app.register_blueprint(user_bp, url_prefix="/user")
-app.register_blueprint(admin_bp, url_prefix="/admin")
 app.register_blueprint(v2_bp)
-app.register_blueprint(internal_webhooks_bp)
-# /admin/snippet-labels is GONE (founder 2026-08-03, stress-lane deletion) —
-# it was the admin corpus writer for the acoustic stress classifier (labels on
-# stress_snippets), and that classifier no longer exists. The snippet_labels
-# TABLE is left in place (no table is ever auto-dropped); nothing reads it.
-# dev-bugs collector: full paths baked into the blueprint (no prefix), like
-# internal_webhooks_bp. Serves /api/dev-bugs* + the /dev-bugs page.
-app.register_blueprint(dev_bugs_bp)
-# dev-tasks backlog API (same x-dev-key gate). Serves /api/dev-tasks*.
-app.register_blueprint(dev_tasks_bp)
-# Journal (blog): PUBLIC /v2/journal/* reads (no auth — the FE server-renders
-# them) + password-gated /v2/internal/journal/* CMS. Full paths baked in.
-app.register_blueprint(journal_bp)
-# Token balance API: /v2/tokens/* behind TOKEN_PRICING_ENABLED (default 0).
-# With the flag off every endpoint answers 200 {"enabled": false} rather than
-# 404, so the FE has one probe that tells "pricing is off" apart from "the
-# backend is broken". Read-only — nothing here charges. Full paths baked in.
-app.register_blueprint(tokens_bp)
-# Deletions that complete by themselves after seven days (0422, N48.4 Q14 A,
-# Q17 A): X-Internal-Secret DELETION_COMPLETION_SECRET; dead without it.
 app.register_blueprint(deletion_completion_webhook_bp)
-# The scheduled clean-up's daily cron (X-Internal-Secret:
-# RETENTION_CLEANER_SECRET). Dry run unless RETENTION_CLEANER_LIVE is set.
 app.register_blueprint(retention_cleaner_webhook_bp)
-# Durable pipeline job polling (async-queue work): GET /v2/jobs/<id>/status
-# + the internal sweep poke. Full paths baked in.
-from routes.jobs import jobs_bp
-app.register_blueprint(jobs_bp)
 
-# Admin token top-up (founder 2026-08-12) — the @require_admin replacement for
-# the password-in-body /v2/internal/student-credits/* pair, granting tokens
-# instead of legacy credits.
 from routes.v2.admin_tokens import admin_tokens_bp
 app.register_blueprint(admin_tokens_bp)
-# CEO is the founder's observational Product/Research abstract. It uses the
-# same JWT-backed admin gate as the other admin surfaces and owns only ceo_*
-# records; it is not connected to runtime commands or deployment jobs.
-from routes.v2.ceo import ceo_bp
-app.register_blueprint(ceo_bp)
-from routes.v2.ceo_work_items import ceo_work_items_bp
-app.register_blueprint(ceo_work_items_bp)
-# Booking page v1 (founder 2026-10-13): public /v2/booking/* (the guest has
-# no account) + @require_admin /v2/admin/booking*. Full paths baked in.
-from routes.v2.booking import booking_bp
-app.register_blueprint(booking_bp)
-# One person's admin profile + their WhatsApp number and home-screen install
-# (founder 2026-10-13). Full paths baked in.
 from routes.v2.people import people_bp
 app.register_blueprint(people_bp)
 
@@ -224,15 +154,7 @@ def _health_response():
 
 @app.route("/", methods=["GET"])
 def root():
-    """Public root health check; frontend may use base URL with no path.
-
-    Exception: the dev-bugs collector subdomain (dev.willpowerlab.com) serves its
-    single-page UI here, same-origin with its /api/dev-bugs API. Every other host
-    (Railway health probes, the app domain) still gets the JSON health payload.
-    """
-    from routes.dev_bugs import is_dev_bugs_host, serve_dev_bugs_page
-    if is_dev_bugs_host(request.host):
-        return serve_dev_bugs_page()
+    """Public root health check; frontend may use base URL with no path."""
     return _health_response()
 
 
@@ -312,35 +234,6 @@ def _startup_cleanup():
     """One-time housekeeping on first request: recover stale upload jobs left by prior restarts."""
     import logging
     _logger = logging.getLogger(__name__)
-    try:
-        from services.db import db
-        n = db.mark_stale_upload_jobs_failed(stale_minutes=30)
-        if n:
-            _logger.info("Startup: marked %d stale upload job(s) as failed", n)
-    except Exception as exc:
-        _logger.warning("Startup cleanup skipped: %s", exc)
-    # Durable pipeline jobs (async-queue work): re-enqueue orphans / fail
-    # exhausted ones so a web redeploy also doubles as a recovery pass.
-    # No-op (cheap SELECT) when the queue is off or nothing is stale.
-    try:
-        from services.job_queue import queue_configured
-        if queue_configured():
-            from services.pipeline_jobs import sweep_stale_jobs
-            counts = sweep_stale_jobs()
-            if counts.get("requeued") or counts.get("failed"):
-                _logger.info("Startup: pipeline job sweep %s", counts)
-    except Exception as exc:
-        _logger.warning("Startup pipeline-job sweep skipped: %s", exc)
-    # CONFIG-FIRST (docs/MIGRATIONS.md): the panel shows what was typed, the
-    # log shows what the process READ. The stored bookmark set is per-service
-    # and its absence is invisible from the outside — a web container with it
-    # on and a worker with it off looks healthy and silently stores nothing.
-    try:
-        from services.ideal_text_feedback_bake import _bake_enabled
-        _logger.info("stored bookmark set is %s",
-                     "ON" if _bake_enabled() else "OFF")
-    except Exception as exc:
-        _logger.warning("stored bookmark set unreadable: %s", exc)
     # CONFIG-FIRST for the gate flags (J1-4/B-1, audit 2026-09-22). Same
     # rule as the stored bookmark set above and deliberately the same
     # words, so ONE log filter across both services answers the question

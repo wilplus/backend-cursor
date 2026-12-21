@@ -20,7 +20,6 @@ keeps today's behaviour; every other failure raises.
 from __future__ import annotations
 
 import logging
-import uuid
 from datetime import datetime, timezone
 from typing import Any, Iterable, Optional
 
@@ -74,13 +73,6 @@ def _one(data: Any) -> dict | None:
         data = data[0] if data else None
     return data if isinstance(data, dict) and data.get("id") else None
 
-
-def _is_uuid(value: str) -> bool:
-    try:
-        uuid.UUID(value)
-    except ValueError:
-        return False
-    return True
 
 
 def _at(value: Any) -> Optional[datetime]:
@@ -184,29 +176,6 @@ class ProjectDeletionService:
             "p_operator_id": str(operator_id),
         })
 
-    def open_for_projects(self, project_ids: Iterable[str]) -> dict[str, dict]:
-        """{project_id: open request} for the given projects. Empty when the
-        table is not migrated yet."""
-        ids = sorted({str(p) for p in project_ids if p})
-        if not ids or self.client is None:
-            return {}
-        try:
-            rows = (
-                self.client.table("project_deletion_requests")
-                .select(_COLUMNS)
-                .in_("project_id", ids)
-                .in_("state", list(OPEN_STATES))
-                .execute().data or []
-            )
-        except Exception as error:
-            if _is_missing(error):
-                return {}
-            raise
-        return {str(r["project_id"]): r for r in rows if r.get("project_id")}
-
-    def open_for_project(self, project_id: str) -> dict | None:
-        return self.open_for_projects([project_id]).get(str(project_id))
-
     def open_for_principal(self, principal_id: str) -> list[dict]:
         """This owner's open requests, newest first. Empty before the table
         exists."""
@@ -228,73 +197,6 @@ class ProjectDeletionService:
         return sorted(rows, key=lambda row: str(row.get("requested_at") or ""),
                       reverse=True)
 
-    def deleting_or_deleted(self, project_ids: Iterable[str]) -> set[str]:
-        """Review excludes open and completed requests. Cancelled requests do not count."""
-        ids = sorted(set(project_ids))
-        if self.client is None:
-            return set(ids)
-        blocked: set[str] = set()
-        states = [*OPEN_STATES, "done"]
-        for start in range(0, len(ids), 100):
-            chunk = ids[start:start + 100]
-            try:
-                result = (self.client.table("project_deletion_requests")
-                          .select("project_id,state", count="exact")
-                          .in_("project_id", chunk).in_("state", states).execute())
-            except Exception as error:
-                if _is_missing(error):
-                    continue
-                raise
-            # A capped read cannot establish that the other projects are clear.
-            if not isinstance(result.data, list) or result.count != len(result.data):
-                blocked.update(chunk)
-                continue
-            blocked.update(str(row["project_id"]) for row in result.data if row["state"] in states)
-        return blocked
-
-    def erased_projects(self, project_ids: Iterable[str]) -> set[str]:
-        """The given projects an erasure has reached: kept as a tombstone,
-        or with a finished deletion request."""
-        ids = sorted({str(p) for p in project_ids if _is_uuid(str(p))})
-        if not ids or self.client is None:
-            return set()
-        erased: set[str] = set()
-        for relation, columns, keep in (
-            ("projects", "id,tombstoned_at",
-             lambda row: bool(row.get("tombstoned_at"))),
-            ("project_deletion_requests", "project_id,state",
-             lambda row: row.get("state") == "done"),
-        ):
-            key = "id" if relation == "projects" else "project_id"
-            try:
-                rows = (
-                    self.client.table(relation).select(columns)
-                    .in_(key, ids).execute().data or []
-                )
-            except Exception as error:
-                if _is_missing(error) or "tombstoned_at" in str(error):
-                    continue
-                raise
-            erased |= {str(row[key]) for row in rows if row.get(key) and keep(row)}
-        return erased
-
-    def archived_projects(self, project_ids: Iterable[str]) -> set[str]:
-        """The given projects their owner archived (N14). Empty before the
-        column exists."""
-        ids = sorted({str(p) for p in project_ids if _is_uuid(str(p))})
-        if not ids or self.client is None:
-            return set()
-        try:
-            rows = (
-                self.client.table("projects").select("id,archived_at")
-                .in_("id", ids).execute().data or []
-            )
-        except Exception as error:
-            if _is_missing(error) or "archived_at" in str(error):
-                return set()
-            raise
-        return {str(r["id"]) for r in rows if r.get("id") and r.get("archived_at")}
-
     def queue(self, states: Iterable[str] = OPEN_STATES, limit: int = 200) -> list[dict]:
         """Operator queue, oldest due first."""
         if self.client is None:
@@ -314,58 +216,4 @@ class ProjectDeletionService:
             raise
 
 
-def with_deletion_state(
-    database: Any, trainings: list[dict], include_archived: bool = False,
-) -> list[dict]:
-    """Stamp each project in the picker feed with its open deletion request,
-    or None (P1-A, N8): the picker shows "Deletion pending" and locks it.
-    A project already erased (P1-B) is left out: its row and takes remain
-    only as empty receipts (N9, N12). An archived project (N14) is left out
-    too, unless the caller asks for it (Data & consent lists every project);
-    each kept project says whether it is archived.
 
-    Best effort: a failed read leaves the list as it was and logs, rather
-    than failing the whole picker over a lock marker.
-    """
-    from services.parallel import run_in_parallel
-
-    service = ProjectDeletionService(database)
-    ids = [str(t.get("arc_id") or "") for t in trainings]
-
-    def read_open() -> dict[str, dict]:
-        try:
-            return service.open_for_projects(ids)
-        except Exception as error:
-            logger.warning("project deletion state unavailable: %s", error)
-            return {}
-
-    def read_erased() -> set[str]:
-        try:
-            return service.erased_projects(ids)
-        except Exception as error:
-            logger.warning("erased projects unavailable: %s", error)
-            return set()
-
-    def read_archived() -> set[str]:
-        try:
-            return service.archived_projects(ids)
-        except Exception as error:
-            logger.warning("archived projects unavailable: %s", error)
-            return set()
-
-    # The three lock-state reads are independent and best-effort. Their
-    # sequential sum dominated the project-list response even though only the
-    # slowest read needs to be on the critical path.
-    open_requests, erased, archived = run_in_parallel(
-        read_open, read_erased, read_archived,
-    )
-    trainings = [
-        t for t in trainings
-        if str(t.get("arc_id") or "") not in erased
-        and (include_archived or str(t.get("arc_id") or "") not in archived)
-    ]
-    for training in trainings:
-        training["deletion"] = public_view(
-            open_requests.get(str(training.get("arc_id"))))
-        training["archived"] = str(training.get("arc_id") or "") in archived
-    return trainings

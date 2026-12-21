@@ -6,8 +6,8 @@ OUTCOME
       done; a dry run only reports what it would do and writes nothing.
   O2  A purge that cannot finish is left for a person, with its reasons, and
       is not marked done.
-  O3  Once I am leaving, my earlier "yes" to learning is kept on record but
-      nothing of mine is released for learning.
+  O3  Once I am leaving, a training yes is not treated as permission to
+      keep learning from my recordings.
   O4  Asking to delete my account opens the cancellable seven-day window;
       ending the service (termination) purges straight away.
   O5  The daily run's route is shut without its secret, refuses a wrong one,
@@ -15,7 +15,7 @@ OUTCOME
 PROVES   O1 -> RunTests::test_a_due_request_is_started_purged_and_finished,
                RunTests::test_a_dry_run_reads_and_writes_nothing
          O2 -> RunTests::test_a_purge_that_stops_is_left_for_a_person_with_its_reasons
-         O3 -> LearningTests::test_the_stamp_keeps_the_yes_and_releases_nothing_of_a_leaving_person
+         O3 -> LearningTests::test_a_leaving_person_is_not_open_for_learning
          O4 -> SpeakerRouteTests::test_an_account_deletion_takes_the_window_and_a_termination_does_not
          O5 -> CronRouteTests::test_the_route_is_dead_without_its_secret_and_refuses_a_wrong_one,
                CronRouteTests::test_it_deletes_only_with_the_kill_switch_on
@@ -197,18 +197,12 @@ class RunTests(unittest.TestCase):
 
 class LearningTests(unittest.TestCase):
 
-    def test_the_stamp_keeps_the_yes_and_releases_nothing_of_a_leaving_person(self):
-        from services import pair_consent
-        database = SimpleNamespace(
-            client=_Client(phase1_learning_stopped_v1=True),
-            get_owner_principal_for_user=lambda _uid: {"id": PRINCIPAL},
-            get_mlc2_training_consent_status=lambda _p: {
-                "active": True, "grant_event_id": "g1", "consent_policy_version": "v1"})
-        stamp = pair_consent.stamp(database, surface="praise_line", owner_user_id="u1")
-        self.assertEqual((stamp["consent_state"], stamp["releasable"]), ("yes", False))
+    def test_a_leaving_person_is_not_open_for_learning(self):
+        from services import account_deletion
+        database = _db(phase1_learning_stopped_v1=True)
+        self.assertTrue(account_deletion.learning_stopped(database, PRINCIPAL))
         database.client.answers["phase1_learning_stopped_v1"] = False
-        stamp = pair_consent.stamp(database, surface="praise_line", owner_user_id="u1")
-        self.assertIs(stamp["releasable"], True)
+        self.assertFalse(account_deletion.learning_stopped(database, PRINCIPAL))
 
 
 # ── The routes ────────────────────────────────────────────────────────────

@@ -89,8 +89,8 @@ def test_the_openai_adapter_checks_the_file_is_really_gone(monkeypatch, deleted,
 
     files = types.SimpleNamespace(delete=lambda ref: types.SimpleNamespace(deleted=deleted),
                                   retrieve=retrieve)
-    monkeypatch.setattr("services.openai_service.OpenAIService",
-                        lambda: types.SimpleNamespace(client=types.SimpleNamespace(files=files)))
+    monkeypatch.setattr("services.llm_client.build_openai_client",
+                        lambda *_a, **_k: types.SimpleNamespace(files=files))
     state = resolve_provider_operation(contract=API_DELETE, provider="openai",
                                        provider_operation_ref="file-1").state
     assert state == ("deleted" if verified else "failed")

@@ -62,24 +62,39 @@ def expired_attempts(practice: Any, attempts: Any, kept_by_album: Any) -> list[d
     anything it does not understand rather than guessing — a sweep that deletes
     on a misreading is worse than one that deletes nothing.
     """
-    row: dict = practice if isinstance(practice, dict) else {}
-    if row.get("status") == "open" or not row.get("status"):
-        return []
-    if not isinstance(attempts, list):
+    row = _closed_practice(practice, attempts)
+    if row is None:
         return []
     chosen = str(row.get("selected_attempt_id") or "")
     protected = {str(item) for item in (kept_by_album or []) if item}
-    out: list[dict] = []
-    for attempt in attempts:
-        if not isinstance(attempt, dict):
-            continue
-        attempt_id = str(attempt.get("id") or "")
-        if not attempt_id or attempt_id == chosen:
-            continue
-        if attempt.get("kept") is True or attempt_id in protected:
-            continue
-        out.append(attempt)
-    return out
+    return [attempt for attempt in attempts if _attempt_expired(attempt, chosen, protected)]
+
+
+def _closed_practice(practice: Any, attempts: Any) -> dict | None:
+    row: dict = practice if isinstance(practice, dict) else {}
+    if row.get("status") == "open" or not row.get("status"):
+        return None
+    if not isinstance(attempts, list):
+        return None
+    return row
+
+
+def _attempt_expired(attempt: Any, chosen: str, protected: set[str]) -> bool:
+    if not isinstance(attempt, dict):
+        return False
+    attempt_id = str(attempt.get("id") or "")
+    if not attempt_id or attempt_id == chosen:
+        return False
+    return attempt.get("kept") is not True and attempt_id not in protected
+
+
+def _stamp_checked(database: Any, practice_id: str, moment: datetime) -> None:
+    try:
+        database.mark_practice_retention_checked(
+            practice_id, moment.isoformat())
+    except Exception:
+        logger.exception("practice retention: could not stamp %s",
+                         practice_id)
 
 
 def sweep_practice_retention(
@@ -102,14 +117,7 @@ def sweep_practice_retention(
             continue
         tally["practices"] += 1
         _sweep_one(database, practice, practice_id, tally)
-        # Stamped whatever happened, so the next run moves on to the next
-        # practices. A stamp that fails only means this one is read again.
-        try:
-            database.mark_practice_retention_checked(
-                practice_id, moment.isoformat())
-        except Exception:
-            logger.exception("practice retention: could not stamp %s",
-                             practice_id)
+        _stamp_checked(database, practice_id, moment)
     if tally["attempts"] or tally["failed"]:
         logger.info("practice retention swept %s", tally)
     return tally
@@ -179,6 +187,32 @@ def _expire(database: Any, attempt: dict, tally: dict[str, int]) -> bool:
 WITHDRAWAL_RETRY_DAYS = 30
 
 
+def _erase_one_practice(database: Any, practice_id: str, tally: dict) -> None:
+    try:
+        attempts = database.list_confident_voice_practice_attempts(
+            practice_id) or []
+    except Exception as error:
+        logger.error("practice withdrawal: could not read %s: %s",
+                     practice_id, error)
+        tally["failed"] += 1
+        return
+    left = 0
+    for attempt in attempts:
+        if not isinstance(attempt, dict) or not attempt.get("id"):
+            continue
+        if _expire(database, attempt, tally):
+            tally["attempts"] += 1
+        else:
+            tally["failed"] += 1
+            left += 1
+    if left:
+        return
+    if database.delete_confident_voice_practice(practice_id):
+        tally["practices"] += 1
+    else:
+        tally["failed"] += 1
+
+
 def erase_practice_for_principal(*, database: Any, principal_id: str) -> dict:
     """Delete every practice recording and row of one person.
 
@@ -194,50 +228,9 @@ def erase_practice_for_principal(*, database: Any, principal_id: str) -> dict:
                      principal_id, error)
         return {**tally, "failed": 1, "complete": False}
     for practice_id in practice_ids:
-        try:
-            attempts = database.list_confident_voice_practice_attempts(
-                practice_id) or []
-        except Exception as error:
-            logger.error("practice withdrawal: could not read %s: %s",
-                         practice_id, error)
-            tally["failed"] += 1
-            continue
-        left = 0
-        for attempt in attempts:
-            if not isinstance(attempt, dict) or not attempt.get("id"):
-                continue
-            if _expire(database, attempt, tally):
-                tally["attempts"] += 1
-            else:
-                tally["failed"] += 1
-                left += 1
-        if left:
-            continue
-        if database.delete_confident_voice_practice(practice_id):
-            tally["practices"] += 1
-        else:
-            tally["failed"] += 1
+        _erase_one_practice(database, practice_id, tally)
     if tally["attempts"] or tally["failed"] or tally["practices"]:
         logger.info("practice withdrawal erased %s for %s", tally, principal_id)
     return {**tally, "complete": tally["failed"] == 0}
 
 
-def sweep_withdrawn_practice(
-    *, database: Any, limit: int = 20, now: datetime | None = None,
-) -> dict[str, int]:
-    """The backstop: finish any withdrawal whose erasure did not complete."""
-    since = ((now or datetime.now(timezone.utc))
-             - timedelta(days=WITHDRAWAL_RETRY_DAYS)).isoformat()
-    totals = {"people": 0, "attempts": 0, "practices": 0, "failed": 0}
-    try:
-        principals = database.list_recent_practice_withdrawals(since, limit)
-    except Exception as error:
-        logger.error("practice withdrawal: could not list: %s", error)
-        return totals
-    for principal_id in principals:
-        result = erase_practice_for_principal(
-            database=database, principal_id=principal_id)
-        totals["people"] += 1
-        for key in ("attempts", "practices", "failed"):
-            totals[key] += int(result.get(key) or 0)
-    return totals

@@ -59,15 +59,31 @@ def verify_guest_owner(token: str | None, stored: dict | None) -> str | None:
 
 
 
-def session_actor_id(session) -> str:
-    """Who owns a Take as an actor: its account, else its guest owner.
+class OwnerLookupError(ValueError):
+    def __init__(self, code: str, message: str, status: int):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        self.status = status
 
-    A guest Take carries only ``owner_principal_id``; a guest caller let in by
-    ``routes.v2.guest_owner.require_owner_or_guest`` carries that principal as
-    its id (Phase 0.6). A signed-in caller's id is an auth user id and never
-    equals a principal id, so comparing against this matches only one's own
-    Takes."""
-    if not session:
-        return ""
-    return str(session.get("user_id") or session.get("owner_principal_id")
-               or "")
+
+def resolve_owner_principal(repository, *, user_id: str | None, guest_token: str | None):
+    """The signed-in owner, or the guest whose token matches the stored principal."""
+    from services.canonical_product import OwnerPrincipal
+
+    if user_id:
+        return repository.owner_for_user(str(user_id))
+    parsed = parse_guest_owner_token(guest_token)
+    if not parsed:
+        raise OwnerLookupError(
+            "INVALID_GUEST_OWNER", "A verified guest owner is required", 401,
+        )
+    principal_id, _ = parsed
+    stored = repository.get_principal(principal_id)
+    if not verify_guest_owner(guest_token, stored):
+        raise OwnerLookupError(
+            "INVALID_GUEST_OWNER", "Guest owner token was rejected", 403,
+        )
+    return OwnerPrincipal(principal_id, None, True)
+
+

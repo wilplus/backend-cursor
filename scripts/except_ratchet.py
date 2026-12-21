@@ -39,7 +39,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BASELINE = ROOT / "scripts" / "except_ratchet_baseline.json"
-SCANNED = ("services", "routes", "utils", "app.py", "worker.py", "config.py")
+SCANNED = ("services", "routes", "utils", "app.py", "config.py")
 BROAD = {"Exception", "BaseException"}
 _EXPLAINED = re.compile(r"#\s*noqa:\s*BLE001\s*[-—:]*\s*\S")
 _TRACEBACK_CALLS = {"exception", "capture_exception"}

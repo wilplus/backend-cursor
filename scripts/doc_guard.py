@@ -125,27 +125,43 @@ def home_of(path: str, rows: list[Row]) -> tuple[list[Row], list[str]]:
 
 
 def check_homes(files: list[str], rows: list[Row], root: Path) -> list[str]:
-    problems = []
     if not rows:
         return [f"{MASTER} has no home-doc table between {START} and {END}."]
+    return _file_home_problems(files, rows) + _row_home_problems(files, rows, root)
+
+
+def _file_home_problems(files: list[str], rows: list[Row]) -> list[str]:
+    problems = []
     for f in (f for f in files if is_code(f)):
         winners, patterns = home_of(f, rows)
         if not winners:
             problems.append(f"{f} has no home doc. Add it to a row of the table in {MASTER}, or add a row.")
         elif len({r.home for r in winners}) > 1:
             problems.append(f"{f} is claimed equally by {', '.join(patterns)}, with different home docs.")
+    return problems
+
+
+def _row_home_problems(files: list[str], rows: list[Row], root: Path) -> list[str]:
+    problems = []
     for r in rows:
         for p in r.patterns:
             if not any(matches(p, f) for f in files):
                 problems.append(f"the pattern {p} ({r.part}) matches no file. Remove it, or fix it after a rename.")
-        if r.home is None or r.home.startswith(OTHER_REPO):
-            continue
-        doc = root / r.home.split("#")[0]
-        if not doc.is_file():
-            problems.append(f"the home doc {r.home} ({r.part}) does not exist.")
-        elif UNEDITED.search(doc.read_text(encoding="utf-8")[:2000]):
-            problems.append(f"the home doc {r.home} ({r.part}) is History or Archive, which is not edited. Pick a doc that is.")
+        problem = _home_doc_problem(r, root)
+        if problem:
+            problems.append(problem)
     return problems
+
+
+def _home_doc_problem(r: Row, root: Path) -> str | None:
+    if r.home is None or r.home.startswith(OTHER_REPO):
+        return None
+    doc = root / r.home.split("#")[0]
+    if not doc.is_file():
+        return f"the home doc {r.home} ({r.part}) does not exist."
+    if UNEDITED.search(doc.read_text(encoding="utf-8")[:2000]):
+        return f"the home doc {r.home} ({r.part}) is History or Archive, which is not edited. Pick a doc that is."
+    return None
 
 
 def links_in(readme: str) -> set[str]:
