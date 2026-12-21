@@ -29,6 +29,7 @@ These were not in the short list. The app still uses them.
 
 - Release the voice chat to the founder only. OpenVoice V2 replaces ElevenLabs in that chat. The consent screen is a placeholder: audio is processed only on our servers. Allowlisted emails may see draft sentences. Everyone else keeps today's chat. No rules page.
 - The voice chat looks like a Grok bot: a plain speaking screen, with the coding look dropped. The 6 enrollment sentences stay on one screen. No rules page.
+- The founder voice chat uses Grok voice. The screen stays raw. The person reads the enrollment lines, the analysis runs, and Grok voice works one spotted accent pattern at a time. After a take, the person hears their own recording and the generated line side by side. OpenVoice is no longer the voice in that chat. The Grok call goes through processing authorization. No rules page.
 
 ## Today
 
