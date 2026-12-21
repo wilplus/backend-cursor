@@ -7,6 +7,8 @@ OUTCOME
   O4  Draft enrollment is offered only on the pilot path.
 """
 
+from io import BytesIO
+
 from voice.content import approved_sentences, enrollment_lines, practice_sentences
 from voice.detect.pick import pick_one, word_stress
 
@@ -14,6 +16,50 @@ from voice.detect.pick import pick_one, word_stress
 def test_a_recording_without_a_sign_in_is_refused(app_client):
     response = app_client.post("/v2/voice/recordings")
     assert response.status_code == 401
+
+
+def test_a_signed_in_take_is_authorized_as_the_account_owner(
+        app_client, stub_verified_user, monkeypatch):
+    stub_verified_user("user-1", email="pilot@example.com")
+    seen = {}
+
+    class Owner:
+        id = "owner-9"
+
+    monkeypatch.setattr("routes.v2.voice_chat.voice_practice.email_allowed", lambda _email: True)
+    monkeypatch.setattr("routes.v2.voice_chat.voice_practice.has_consent", lambda _user: True)
+    monkeypatch.setattr("routes.v2.voice_chat.voice_practice.running_job", lambda _user: False)
+    monkeypatch.setattr("routes.v2.voice_chat.voice_practice.turns_today", lambda _user: 0)
+    monkeypatch.setattr("routes.v2.voice_chat.voice_practice.turns_this_minute", lambda _user: 0)
+    monkeypatch.setattr(
+        "routes.v2.voice_chat.ProjectRepository.owner_for_user",
+        lambda self, user_id: Owner(),
+    )
+
+    def resolve(self, principal_id, **_kwargs):
+        seen["principal"] = principal_id
+        return principal_id
+
+    monkeypatch.setattr(
+        "services.processing_authorization.ProcessingAuthorizationService.resolve_acquisition_principal",
+        resolve,
+    )
+    monkeypatch.setattr(
+        "services.processing_authorization.ProcessingAuthorizationService.require_current",
+        lambda self, principal, **_kwargs: {"authorized": True},
+    )
+    monkeypatch.setattr(
+        "routes.v2.voice_chat.voice_practice.store_recording",
+        lambda *_args, **_kwargs: {"job_id": "job-1", "recording_id": "rec-1"},
+    )
+    response = app_client.post(
+        "/v2/voice/recordings",
+        headers={"Authorization": "Bearer t"},
+        data={"audio": (BytesIO(b"voice-bytes"), "take.webm"), "kind": "enroll"},
+    )
+    assert response.status_code == 201
+    assert response.get_json()["job_id"] == "job-1"
+    assert seen["principal"] == "owner-9"
 
 
 def test_only_approved_sentences_are_offered():

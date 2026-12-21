@@ -98,7 +98,7 @@ def _enroll(job: dict, recording: dict, folder: Path) -> None:
         return
     pieces = []
     for index, path in enumerate(paths):
-        raw = folder / f"enroll-{index}.webm"
+        raw = folder / f"enroll-{index}.audio"
         raw.write_bytes(
             get_exact_storage_object_bytes(
                 path, bucket=recording["bucket"], storage_provider=storage_provider()
@@ -129,7 +129,7 @@ def _practice(job: dict, recording: dict, folder: Path, copy: dict) -> None:
     if not row.get("embedding_path"):
         _finish(job["id"], "failed", None, "voice_unavailable")
         return
-    source = folder / "take.webm"
+    source = folder / "take.audio"
     source.write_bytes(_read_audio(recording))
     analysis, clone = clean_pair(source, folder)
     lines = [copy["cleaning"], copy["matching"]]
