@@ -335,6 +335,7 @@ def _pre_rollout_seal(db, source, scope):
                          "ai_page_cause_picks",
                          "tremble_ladder_rows", "tremble_drafts", "tremble_writer_accepts",
                          "take_voice_contributions", "take_spot_lists", "take_steady_picks",
+                         "tutors", "tutor_students",
                      }]
     catalog_hash = hashlib.sha256("\n".join(prior_catalog).encode()).hexdigest()
     prior, current = _REAL_TAKE_REVIEW_CONTRACTS[scope]

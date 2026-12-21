@@ -186,6 +186,7 @@ def join(database: Any, user_id: Any, token: Any, token_payload: Any) -> dict:
     found = _pair_chat(database, _pair_key(people))
     if found:
         _seat(database, found, people)
+        _claim_student(database, owner, user_id)
         return {"chat": {"id": found}}
     # After the day's number of joins through this person's links, the next
     # one goes to the waitlist (N471 item 7): no chat is made.
@@ -204,7 +205,14 @@ def join(database: Any, user_id: Any, token: Any, token_payload: Any) -> dict:
             assistants.welcome(database, thread, owner, owner_member)
         from services import join_questions
         join_questions.begin(database, thread, owner, user_id)
+    _claim_student(database, owner, user_id)
     return {"chat": {"id": thread}}
+
+
+def _claim_student(database: Any, owner: str, student_id: str) -> None:
+    """The link carries its tutor (N827). A tutor's student stays theirs."""
+    from services import tutors
+    tutors.claim(database, owner, student_id)
 
 
 def _pair_key(people: list[dict]) -> str:

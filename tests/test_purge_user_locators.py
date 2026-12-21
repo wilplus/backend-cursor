@@ -50,6 +50,8 @@ USER_KEYED = {
     "chat_message_files": ("chat_message_files", "user_id"),
     # My join link (a_person_has_a_link_to_join_them, N308).
     "chat_links": ("chat_links", "user_id"),
+    "tutor_students": ("tutor_students", "student_id"),
+    "tutors": ("tutors", "user_id"),
     # My profile (a_person_has_a_profile, N366).
     "people_profiles": ("people_profiles", "user_id"),
     # Taught replies from the chat builder (a_host_keeps_taught_replies).

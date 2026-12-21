@@ -35,7 +35,8 @@ import logging
 
 from flask import Blueprint, jsonify, request
 
-from routes.admin import require_admin
+from auth import require_auth
+from routes.admin import is_admin, is_founder_email, require_admin
 from services import token_account as ta
 from services.token_prices import shown, stored
 from services.db import db
@@ -123,7 +124,7 @@ def _account_payload(user_id: str) -> dict:
 
 
 @admin_tokens_bp.route("/v2/admin/whoami", methods=["GET"])
-@require_admin
+@require_auth
 def admin_whoami():
     """200 {admin: true} for an admin, 403 for everyone else.
 
@@ -145,7 +146,16 @@ def admin_whoami():
     prober something to work with; a 403 with no body tells them only that
     they are not on a list they cannot see.
     """
-    return _no_store({"admin": True})
+    from services import tutors
+    if not (is_admin(request.user_id) or tutors.is_tutor(db, request.user_id)):
+        return _no_store({"code": "FORBIDDEN", "error": "Not available"}, 403)
+    # founder is the caller's own panel shape (N827): the menu hides Rings
+    # and Project deletions from a tutor. It is not a list of roles.
+    payload = getattr(request, "token_payload", None) or {}
+    return _no_store({
+        "admin": True,
+        "founder": is_founder_email(str(payload.get("email") or "")),
+    })
 
 
 @admin_tokens_bp.route("/v2/admin/tokens/lookup", methods=["GET"])
