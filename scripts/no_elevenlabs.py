@@ -1,4 +1,8 @@
-"""Fail if the voice chat still names the removed voice provider."""
+"""Fail if the voice chat brings back the old all-ElevenLabs design.
+
+ElevenLabs may make the one reference file at enrollment (voice/elevenlabs.py,
+21 Dec 2026). The old usage meter, king templates and full clones stay gone.
+"""
 
 from __future__ import annotations
 
@@ -18,7 +22,6 @@ PATHS = [
     ROOT / "migrations" / "a_voice_chat_keeps_each_students_practice.sql",
 ]
 NEEDLES = (
-    "elevenlabs",
     "eleven_usage",
     "eleven_voice",
     "king_templates",

@@ -24,13 +24,26 @@ def word_stress(syllables: list[dict], expected_index: int) -> dict | None:
 
 
 def final_fall(points: list[dict], statement: bool) -> dict | None:
+    """A statement must end at least 3 semitones below the speaker's median (content/l1/polish.json)."""
     if not statement or len(points) < 2:
         return None
-    drop = points[0]["semitones"] - points[-1]["semitones"]
+    end = end_semitones(points)
     need = float(load()["thresholds"]["final_fall_semitones"])
-    if drop >= need:
+    if end is None or end <= -need:
         return None
-    return {"pattern": "final_fall", "confidence": max(0.0, need - drop)}
+    return {"pattern": "final_fall", "confidence": end + need}
+
+
+def end_semitones(points: list[dict]) -> float | None:
+    """The median pitch of the last 150 ms of voice, skipping the last 30 ms (creak)."""
+    cfg = load()["thresholds"]
+    last = float(points[-1]["time"])
+    start = last - (float(cfg["final_fall_end_ms"]) + float(cfg["final_fall_skip_ms"])) / 1000
+    stop = last - float(cfg["final_fall_skip_ms"]) / 1000
+    window = sorted(float(p["semitones"]) for p in points if start <= float(p["time"]) <= stop)
+    if not window:
+        return None
+    return window[len(window) // 2]
 
 
 def pick_one(found: list[dict], priorities: dict[str, float]) -> dict | None:

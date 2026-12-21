@@ -17,5 +17,5 @@
 # LibreOffice did not provision reliably here and was dropped to keep the build
 # lean. See services/deck_parser.py.)
 [phases.setup]
-nixPkgs = ["ffmpeg", "curl", "bzip2"]
-aptPkgs = ["ffmpeg", "curl", "bzip2"]
+nixPkgs = ["ffmpeg", "curl", "bzip2", "espeak-ng"]
+aptPkgs = ["ffmpeg", "curl", "bzip2", "espeak-ng"]

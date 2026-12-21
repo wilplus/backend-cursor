@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 from voice.detect.pick import final_fall
-from voice.measure.signal import measure_wav
 
 
-def pattern_in(wav_path: str, statement: bool = True) -> str | None:
-    measured = measure_wav(wav_path)
+def pattern_in(measured: dict, statement: bool = True) -> str | None:
     found = final_fall(measured.get("points") or [], statement)
     if not found:
         return None
     return str(found["pattern"])
+
+
+def last_word(text: str) -> str:
+    words = [word.strip(".,!?;:\"'") for word in text.split()]
+    words = [word for word in words if word]
+    return words[-1] if words else ""

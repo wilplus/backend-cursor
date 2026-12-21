@@ -5,7 +5,8 @@
       "...",
       "ffmpeg",
       "curl",
-      "bzip2"
+      "bzip2",
+      "espeak-ng"
     ]
   }
 }

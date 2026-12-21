@@ -33,3 +33,9 @@ PyYAML==6.0.2
 torch==2.5.1+cpu
 librosa==0.10.2
 soundfile==0.12.1
+# The reading voice (Kokoro-82M, Apache-2.0). It says the sentence the native way;
+# OpenVoice then makes it sound like the person. transformers 4.47 still runs on torch 2.5.
+kokoro==0.9.4
+misaki[en]==0.9.4
+transformers==4.47.1
+en_core_web_sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl

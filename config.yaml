@@ -1,4 +1,11 @@
 measure_version: voice-1
+elevenlabs:
+  model_id: eleven_multilingual_v2
+reader:
+  repo_id: hexgrad/Kokoro-82M
+  low_voice: am_michael
+  high_voice: af_heart
+  low_pitch_hz: 165
 openvoice:
   checkpoint_url: https://huggingface.co/myshell-ai/OpenVoiceV2/resolve/main/converter/checkpoint.pth
   config: voice/openvoice/config.json
@@ -9,6 +16,8 @@ thresholds:
   ecapa: 0.75
   rest_correlation: 0.8
   final_fall_semitones: 3
+  final_fall_end_ms: 150
+  final_fall_skip_ms: 30
 limits:
   daily_turns_per_student: 40
   turns_per_minute: 4

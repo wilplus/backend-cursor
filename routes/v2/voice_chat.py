@@ -33,8 +33,13 @@ def _email() -> str:
     return str(payload.get("email") or "").lower()
 
 
+def _drafts() -> bool:
+    """Draft words are shown to the allowlist only, so the founder can read them in place."""
+    return voice_practice.email_allowed(_email())
+
+
 def _gate():
-    if not voice_practice.email_allowed(_email()):
+    if not voice_practice.can_use(_email()):
         return jsonify(
             {"code": "NOT_ON_ALLOWLIST", "copy": ui_copy()["not_on_allowlist"]}
         ), 403
@@ -59,7 +64,7 @@ def _authorize(user_id: str):
 @v2_bp.route("/voice/pilot", methods=["GET"])
 @require_auth
 def voice_pilot():
-    return jsonify({"pilot": voice_practice.email_allowed(_email())})
+    return jsonify({"pilot": voice_practice.can_use(_email())})
 
 
 @v2_bp.route("/voice/session", methods=["POST"])
@@ -68,7 +73,36 @@ def voice_session_start():
     blocked = _gate()
     if blocked:
         return blocked
-    return jsonify(voice_practice.open_session(_user_id()))
+    body = request.get_json(silent=True) or {}
+    return jsonify(
+        voice_practice.open_session(
+            _user_id(),
+            drafts=_drafts(),
+            session_id=str(body.get("session_id") or "") or None,
+            new=bool(body.get("new")),
+        )
+    )
+
+
+@v2_bp.route("/voice/chats", methods=["GET"])
+@require_auth
+def voice_chats():
+    blocked = _gate()
+    if blocked:
+        return blocked
+    return jsonify({"chats": voice_practice.chats(_user_id(), drafts=_drafts())})
+
+
+@v2_bp.route("/voice/chats/<session_id>", methods=["GET"])
+@require_auth
+def voice_chat_thread(session_id: str):
+    blocked = _gate()
+    if blocked:
+        return blocked
+    turns = voice_practice.thread(_user_id(), session_id, drafts=_drafts())
+    if turns is None:
+        return jsonify({"code": "NOT_FOUND"}), 404
+    return jsonify({"session_id": session_id, "turns": turns})
 
 
 @v2_bp.route("/voice/consent", methods=["POST"])
@@ -140,13 +174,26 @@ def voice_job(job_id: str):
     job = voice_practice.read_job(_user_id(), job_id)
     if job is None:
         return jsonify({"code": "NOT_FOUND"}), 404
+    if job.get("status") == "done":
+        job = {**job, "result_json": _done(job_id, job, _drafts())}
     return jsonify(job)
+
+
+def _done(job_id: str, job: dict, drafts: bool) -> dict:
+    """A finished job, with the coach's words and the two clips to play."""
+    result = dict(job.get("result_json") or {})
+    if result.get("clip_path"):
+        result["clip_url"] = f"/api/v2/voice/jobs/{job_id}/clip"
+        result["take_url"] = f"/api/v2/voice/jobs/{job_id}/take"
+        result["coach"] = voice_practice.coach_line(result, drafts)
+    return result
 
 
 @v2_bp.route("/voice/jobs/<job_id>/events", methods=["GET"])
 @require_auth
 def voice_job_events(job_id: str):
     user_id = _user_id()
+    drafts = _drafts()
     limit = int(load()["limits"]["sse_seconds"])
 
     def stream():
@@ -164,11 +211,7 @@ def voice_job_events(job_id: str):
                 yield f"event: progress\ndata: {payload}\n\n"
                 last = payload
             if job["status"] == "done":
-                result = dict(job.get("result_json") or {})
-                if result.get("clip_path"):
-                    result["clip_url"] = f"/api/v2/voice/jobs/{job_id}/clip"
-                    result["take_url"] = f"/api/v2/voice/jobs/{job_id}/take"
-                done = json.dumps(result)
+                done = json.dumps(_done(job_id, job, drafts))
                 yield f"event: done\ndata: {done}\n\n"
                 return
             if job["status"] == "failed":
