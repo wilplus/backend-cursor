@@ -10,7 +10,6 @@ DOMAIN_MODULES = (
     "processing_authorization",
     "projects",
     "auth_alias",
-    "rings",
     "account_security",
     "signup_count",
     "first_visit",

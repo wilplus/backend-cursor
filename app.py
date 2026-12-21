@@ -98,8 +98,6 @@ app.register_blueprint(v2_bp)
 app.register_blueprint(deletion_completion_webhook_bp)
 app.register_blueprint(retention_cleaner_webhook_bp)
 
-from routes.v2.admin_tokens import admin_tokens_bp
-app.register_blueprint(admin_tokens_bp)
 from routes.v2.people import people_bp
 app.register_blueprint(people_bp)
 

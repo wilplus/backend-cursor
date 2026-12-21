@@ -10,7 +10,7 @@ This page describes this branch. A path is the evidence.
 - Sign-in. `/login`, `/signup`, `/auth/*`. Backend `routes/auth.py` and `routes/v2/login_code.py`. Password reset stays with sign-in. WhatsApp sign-in stays when it is on.
 - Chat, for a signed-in person. The frame stays. The person records. `POST /v2/mvp/recordings` stores the audio, then asks the separate AI app at `AI_APP_URL` for `bubble` and `clip_base64`. Until that address is set, both stay empty. `src/app/chat/`, `routes/v2/mvp_recording.py`, `services/ai_app.py`.
 - Privacy and terms. `src/app/privacy/page.tsx`, `src/app/terms/page.tsx`.
-- Tutor panel, on dev.willpowerlab.com. Setup, Students, Money and You. The founder keeps Rings and Project deletions.
+- The tutor panel, Rings and Project deletions are gone. A signed-in person can still ask to delete one of their own projects.
 - Health. `GET /health` in `app.py`.
 - Scheduled work runs only where its secret is set. Retention `routes/retention_cleaner_webhook.py`. Deletions `routes/deletion_completion_webhook.py`.
 
@@ -36,7 +36,6 @@ These stay as they are. A visible change needs the founder's OK. The files are l
 
 - The chat frame and the microphone.
 - The consent screens and Settings.
-- The tutor panel.
 - Privacy and terms, unchanged.
 
 ## Kept

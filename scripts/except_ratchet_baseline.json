@@ -4,7 +4,6 @@
   "routes/admin.py": 2,
   "routes/auth.py": 2,
   "routes/v2/processing_authorization.py": 3,
-  "routes/v2/rings.py": 3,
   "services/db.py": 16,
   "services/practice_retention.py": 6,
   "services/processing_authorization.py": 5,
