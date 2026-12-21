@@ -71,29 +71,43 @@ def voice_consent():
     return jsonify({"ok": True, "version": consent()["version"]})
 
 
+def _recording_refusal(user_id: str):
+    blocked = _gate() or _authorize(user_id)
+    if blocked:
+        return blocked
+    if not voice_practice.has_consent(user_id):
+        return jsonify({"code": "CONSENT_REQUIRED"}), 403
+    if voice_practice.running_job(user_id):
+        return jsonify({"code": "JOB_RUNNING"}), 429
+    if voice_practice.turns_today(user_id) >= voice_practice.daily_cap():
+        return jsonify({"code": "DAILY_CAP"}), 429
+    return None
+
+
+def _audio_bytes():
+    upload = request.files.get("audio")
+    if upload is None:
+        return None, (jsonify({"code": "INVALID_INPUT"}), 400)
+    audio = upload.read(MAX_AUDIO_BYTES + 1)
+    if not audio or len(audio) > MAX_AUDIO_BYTES:
+        return None, (jsonify({"code": "INVALID_INPUT"}), 400)
+    return (audio, upload.mimetype or "application/octet-stream"), None
+
+
 @v2_bp.route("/voice/recordings", methods=["POST"])
 @require_auth
 def voice_store_recording():
-    blocked = _gate() or _authorize(_user_id())
+    blocked = _recording_refusal(_user_id())
     if blocked:
         return blocked
-    if not voice_practice.has_consent(_user_id()):
-        return jsonify({"code": "CONSENT_REQUIRED"}), 403
-    if voice_practice.running_job(_user_id()):
-        return jsonify({"code": "JOB_RUNNING"}), 429
-    if voice_practice.turns_today(_user_id()) >= voice_practice.daily_cap():
-        return jsonify({"code": "DAILY_CAP"}), 429
-    upload = request.files.get("audio")
-    if upload is None:
-        return jsonify({"code": "INVALID_INPUT"}), 400
-    audio = upload.read(MAX_AUDIO_BYTES + 1)
-    if not audio or len(audio) > MAX_AUDIO_BYTES:
-        return jsonify({"code": "INVALID_INPUT"}), 400
+    audio, error = _audio_bytes()
+    if error:
+        return error
     kind = request.form.get("kind") or "first"
     saved = voice_practice.store_recording(
         _user_id(),
-        audio,
-        upload.mimetype or "application/octet-stream",
+        audio[0],
+        audio[1],
         kind,
         request.form.get("session_id"),
         request.form.get("sentence_id"),
