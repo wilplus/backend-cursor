@@ -15,6 +15,7 @@ from services.processing_authorization import (
     ProcessingAuthorizationError,
     ProcessingAuthorizationService,
 )
+from services.project_repository import ProjectOwnershipError, ProjectRepository
 from voice.content import consent, ui_copy
 from voice.settings import load
 
@@ -41,8 +42,13 @@ def _gate():
 def _authorize(user_id: str):
     service = ProcessingAuthorizationService(db)
     try:
-        principal = service.resolve_acquisition_principal(user_id, user_id=user_id)
+        # The receipt is stored against the account owner, not the user id.
+        # Passing the user id made an authorized speaker look withdrawn.
+        owner = ProjectRepository(db).owner_for_user(user_id)
+        principal = service.resolve_acquisition_principal(owner.id, user_id=user_id)
         service.require_current(principal, operation="recording")
+    except ProjectOwnershipError:
+        return jsonify({"code": "OWNER_REQUIRED", "error": "A verified owner is required."}), 403
     except ProcessingAuthorizationError as exc:
         return jsonify({"code": exc.code, "error": exc.message}), exc.status
     return None
