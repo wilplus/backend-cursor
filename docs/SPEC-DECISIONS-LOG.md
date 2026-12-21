@@ -31,6 +31,7 @@ These were not in the short list. The app still uses them.
 - The voice chat looks like a Grok bot: a plain speaking screen, with the coding look dropped. The 6 enrollment sentences stay on one screen. No rules page.
 - The founder voice chat uses Grok voice. The screen stays raw. The person reads the enrollment lines, the analysis runs, and Grok voice works one spotted accent pattern at a time. After a take, the person hears their own recording and the generated line side by side. OpenVoice is no longer the voice in that chat. The Grok call goes through processing authorization. No rules page.
 - `/accent` drops the section "What do I get as a tutor?". The landing and `/example-drill` keep that section. The rules: frontend `docs/DEV.md`.
+- Fixing sounds comes later. When it comes, the fixed sound does not have to be in the speaker's own voice. A similar voice with the same melody is close enough, so no exact clone is needed. No rules page.
 
 ## Today
 
