@@ -114,6 +114,19 @@ fi
 # a deploy can't eat the cold-start and 502 on Railway's 15s proxy
 # timeout. CLI flags below take precedence over the same keys in the file.
 GUNICORN_TIMEOUT="${GUNICORN_TIMEOUT:-1800}"
+# The aligner lives in /opt/mfa. Log the version so a deploy shows it runs.
+export PATH="${PATH}:/opt/mfa/bin"
+export MFA_ROOT_DIR="${MFA_ROOT_DIR:-/opt/mfa/models}"
+if ! command -v mfa >/dev/null 2>&1; then
+  sh "$(dirname "$0")/install-mfa.sh" || echo "[startup] WARNING: Montreal Forced Aligner install failed"
+  export PATH="${PATH}:/opt/mfa/bin"
+fi
+if command -v mfa >/dev/null 2>&1; then
+  echo "[startup] mfa $(mfa version)"
+else
+  echo "[startup] WARNING: Montreal Forced Aligner is not on PATH"
+fi
+
 # One claim loop beside the web process, so a queued take is not left waiting
 # when the worker service has not been given the new start command.
 python3 voice_worker.py &

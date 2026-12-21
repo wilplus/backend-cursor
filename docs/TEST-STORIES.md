@@ -785,6 +785,7 @@ golden eval set. Do not edit by hand: change the test or the eval, then run the 
 - **O1** A recording is refused without a sign-in.
 - **O2** Only an approved sentence is offered.
 - **O3** The clip segments have names and no score.
+- **O4** Draft enrollment is offered only on the pilot path.
 
 ### As a newcomer waiting for my first Take, I want Will's chat to keep answering while the app checks every few seconds what is due, so that the way in never stops with "too many requests" in the wait.
 

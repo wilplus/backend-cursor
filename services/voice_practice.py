@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 
 from services.db import db
 from services.lab_audio_storage import put_lab_audio_bytes
-from voice.content import approved_enrollment, approved_sentences, consent, ui_copy
+from voice.content import consent, enrollment_lines, practice_sentences, ui_copy
 from voice.settings import load
 
 
@@ -66,7 +66,7 @@ def speaker_ref(user_id: str) -> str:
 
 
 def open_session(user_id: str) -> dict:
-    sentences = approved_sentences()
+    sentences = practice_sentences(include_draft=True)
     sentence = sentences[0] if sentences else None
     row = {
         "user_id": user_id,
@@ -79,12 +79,25 @@ def open_session(user_id: str) -> dict:
         "session_id": session["id"],
         "sentence": sentence,
         "progress": {"n": 1, "total": len(sentences)} if sentence else None,
-        "enrollment": approved_enrollment(),
+        "enrollment": enrollment_lines(include_draft=True),
+        "enrollment_count": _enrollment_count(user_id),
         "copy": ui_copy(),
         "consent": consent(),
         "has_consent": has_consent(user_id),
         "has_voice": _has_voice(user_id),
     }
+
+
+def _enrollment_count(user_id: str) -> int:
+    rows = (
+        db.client.table("student_voice")
+        .select("enrollment_paths")
+        .eq("user_id", user_id)
+        .execute()
+    )
+    if not rows.data:
+        return 0
+    return len(rows.data[0].get("enrollment_paths") or [])
 
 
 def _has_voice(user_id: str) -> bool:

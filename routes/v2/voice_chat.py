@@ -48,6 +48,12 @@ def _authorize(user_id: str):
     return None
 
 
+@v2_bp.route("/voice/pilot", methods=["GET"])
+@require_auth
+def voice_pilot():
+    return jsonify({"pilot": voice_practice.email_allowed(_email())})
+
+
 @v2_bp.route("/voice/session", methods=["POST"])
 @require_auth
 def voice_session_start():
@@ -147,7 +153,10 @@ def voice_job_events(job_id: str):
                 yield f"event: progress\ndata: {payload}\n\n"
                 last = payload
             if job["status"] == "done":
-                done = json.dumps(job.get("result_json") or {})
+                result = dict(job.get("result_json") or {})
+                if result.get("clip_path"):
+                    result["clip_url"] = f"/api/v2/voice/jobs/{job_id}/clip"
+                done = json.dumps(result)
                 yield f"event: done\ndata: {done}\n\n"
                 return
             if job["status"] == "failed":
@@ -157,3 +166,26 @@ def voice_job_events(job_id: str):
             time.sleep(1)
 
     return Response(stream(), mimetype="text/event-stream")
+
+
+@v2_bp.route("/voice/jobs/<job_id>/clip", methods=["GET"])
+@require_auth
+def voice_job_clip(job_id: str):
+    blocked = _gate()
+    if blocked:
+        return blocked
+    job = voice_practice.read_job(_user_id(), job_id)
+    if job is None or job.get("status") != "done":
+        return jsonify({"code": "NOT_FOUND"}), 404
+    result = job.get("result_json") or {}
+    clip_path = result.get("clip_path")
+    if not clip_path:
+        return jsonify({"code": "NOT_FOUND"}), 404
+    from services.lab_audio_storage import get_exact_storage_object_bytes, storage_provider, target_bucket
+
+    audio = get_exact_storage_object_bytes(
+        clip_path,
+        bucket=result.get("clip_bucket") or target_bucket(),
+        storage_provider=storage_provider(),
+    )
+    return Response(audio, mimetype="audio/mpeg")

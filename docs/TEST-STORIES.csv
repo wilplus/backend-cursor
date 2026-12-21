@@ -732,7 +732,8 @@ O4 -> test_turning_off_withdraws_and_queues_the_erasure
 O5 -> test_a_visitor_reads_only_the_words_in_force_and_no_state","The switch is OPEN (door 1, founder 2026-10-01; code switch removed 2026-10-12), so the route always answers: there is no dark state left. Covers the Python caller only (services/training_consent.py over a fake database). The SQL refusals O3 maps (0373/0430) are not proven here, and no rehearsal-tier test asserts the database's own refusal of other wording."
 tests/test_voice_chat.py,Story,A signed-in student records in the voice chat and the job is stored.,"O1  A recording is refused without a sign-in.
 O2  Only an approved sentence is offered.
-O3  The clip segments have names and no score.",,
+O3  The clip segments have names and no score.
+O4  Draft enrollment is offered only on the pilot path.",,
 tests/test_way_in_limit.py,Story,"As a newcomer waiting for my first Take, I want Will's chat to keep answering while the app checks every few seconds what is due, so that the way in never stops with ""too many requests"" in the wait.","L1  The way in's poll (no answer, no audio) is not counted against the
 model's limit: more polls than that limit allows in a minute all
 pass, under the poll's own, higher limit.

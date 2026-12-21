@@ -15,7 +15,7 @@ from services.lab_audio_storage import (
 )
 from voice.align.mfa import AlignmentFailed, align
 from voice.clip.compose import assemble
-from voice.content import ui_copy
+from voice.content import sentence_text, ui_copy
 from voice.measure.clean import clean_pair, to_wav
 from voice.measure.signal import measure_wav
 from voice.tone import ToneMissing, convert, embedding
@@ -134,7 +134,10 @@ def _practice(job: dict, recording: dict, folder: Path, copy: dict) -> None:
     analysis, clone = clean_pair(source, folder)
     lines = [copy["cleaning"], copy["matching"]]
     _progress(job["id"], lines)
-    align(analysis, recording.get("sentence_id") or "", folder / "align")
+    spoken = sentence_text(recording.get("sentence_id") or "")
+    if not spoken:
+        raise AlignmentFailed("alignment_failed")
+    align(analysis, spoken, folder / "align")
     lines.append(copy["measuring"])
     _progress(job["id"], lines)
     measure_wav(str(analysis))
@@ -155,7 +158,7 @@ def _practice(job: dict, recording: dict, folder: Path, copy: dict) -> None:
         clip,
     )
     key = f"voice/{job['user_id']}/{job['id']}.mp3"
-    put_lab_audio_bytes(key, clip.read_bytes(), "audio/mpeg")
+    bucket = put_lab_audio_bytes(key, clip.read_bytes(), "audio/mpeg")
     db.client.table("voice_clips").insert(
         {
             "job_id": job["id"],
@@ -168,7 +171,12 @@ def _practice(job: dict, recording: dict, folder: Path, copy: dict) -> None:
     _finish(
         job["id"],
         "done",
-        {"clip_path": key, "segments": built["segments"], "fallback_native": tip.name == "tip-silence.wav"},
+        {
+            "clip_path": key,
+            "clip_bucket": bucket,
+            "segments": built["segments"],
+            "fallback_native": tip.name == "tip-silence.wav",
+        },
         None,
     )
 

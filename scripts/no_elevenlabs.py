@@ -14,6 +14,7 @@ PATHS = [
     ROOT / "scripts" / "run_fixtures.py",
     ROOT / "scripts" / "export_willab.py",
     ROOT / "config.yaml",
+    ROOT / "content" / "consent.json",
     ROOT / "migrations" / "a_voice_chat_keeps_each_students_practice.sql",
 ]
 NEEDLES = (

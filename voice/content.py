@@ -1,4 +1,4 @@
-"""Read the founder content files. Only approved sentences are shown."""
+"""Read the founder content files. Draft sentences are for the pilot only."""
 
 from __future__ import annotations
 
@@ -20,26 +20,47 @@ def consent() -> dict:
     return _read("consent.json")
 
 
+def _visible(status: str | None, include_draft: bool) -> bool:
+    if status == "approved":
+        return True
+    return include_draft and status == "draft"
+
+
 def approved_sentences() -> list[dict]:
+    return practice_sentences(include_draft=False)
+
+
+def practice_sentences(include_draft: bool = False) -> list[dict]:
     rows = _read("sentences.json").get("sentences") or []
     return [
         row
         for row in rows
-        if row.get("status") == "approved" and row.get("text") and not row.get("probe")
+        if _visible(row.get("status"), include_draft) and row.get("text") and not row.get("probe")
     ]
 
 
 def approved_enrollment() -> list[dict]:
+    return enrollment_lines(include_draft=False)
+
+
+def enrollment_lines(include_draft: bool = False) -> list[dict]:
     data = _read("enrollment.json")
-    if data.get("status") != "approved":
+    if not _visible(data.get("status"), include_draft):
         return []
     rows = []
     for index, row in enumerate(data.get("sentences") or [], start=1):
         if isinstance(row, str) and row.strip():
-            rows.append({"id": f"en_{index:02d}", "text": row, "status": "approved"})
-        elif isinstance(row, dict) and row.get("status") == "approved" and row.get("text"):
+            rows.append({"id": f"en_{index:02d}", "text": row, "status": data.get("status")})
+        elif isinstance(row, dict) and _visible(row.get("status"), include_draft) and row.get("text"):
             rows.append(row)
     return rows
+
+
+def sentence_text(sentence_id: str) -> str:
+    for row in practice_sentences(include_draft=True) + enrollment_lines(include_draft=True):
+        if row.get("id") == sentence_id:
+            return str(row["text"])
+    return ""
 
 
 def tip_text(pattern: str, level: int) -> str | None:
