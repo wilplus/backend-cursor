@@ -116,6 +116,43 @@ def test_an_unclear_stress_margin_is_not_an_error():
     assert word_stress(syllables, expected_index=0) is None
 
 
+def test_the_generated_line_uses_the_cloned_voice(monkeypatch):
+    sent = {}
+
+    class Response:
+        content = b"audio"
+        def raise_for_status(self):
+            return None
+        def json(self):
+            return {"voice_id": "clone-1"}
+
+    def post(url, **kwargs):
+        sent["url"] = url
+        sent["json"] = kwargs.get("json")
+        sent["files"] = kwargs.get("files")
+        return Response()
+
+    monkeypatch.setenv("XAI_API_KEY", "test-key")
+    monkeypatch.setattr("voice.grok.httpx.post", post)
+    from voice.grok import create_voice, speak
+
+    assert create_voice(b"wav-bytes") == "clone-1"
+    assert sent["files"]["file"][0] == "reference.wav"
+    audio = speak("A different strategy.", voice_id="clone-1", pattern="final_fall")
+    assert audio == b"audio"
+    assert sent["json"]["voice_id"] == "clone-1"
+    assert sent["json"]["text"].endswith("<slow>strategy.</slow>")
+
+
+def test_the_first_take_keeps_the_pattern_and_the_retry_moves_on():
+    from services.voice_practice import next_target
+
+    same, pattern = next_target(None, "ws_01", "final_fall", ["ws_01", "ws_02"])
+    assert (same, pattern) == ("ws_01", "final_fall")
+    nxt, cleared = next_target("final_fall", "ws_01", "final_fall", ["ws_01", "ws_02"])
+    assert (nxt, cleared) == ("ws_02", None)
+
+
 def test_the_picker_returns_one_pattern():
     picked = pick_one(
         [

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import time
 
 from flask import Response, jsonify, request
@@ -20,6 +21,7 @@ from voice.content import consent, ui_copy
 from voice.settings import load
 
 MAX_AUDIO_BYTES = 25 * 1024 * 1024
+logger = logging.getLogger(__name__)
 
 
 def _user_id() -> str:
@@ -227,7 +229,14 @@ def voice_job_take(job_id: str):
         bucket=row["bucket"],
         storage_provider=storage_provider(),
     )
-    return Response(audio, mimetype=_take_type(audio))
+    from voice.measure.clean import wav_bytes
+
+    try:
+        audio = wav_bytes(audio)
+    except Exception:
+        logger.exception("voice take could not be played as wav")
+        return Response(audio, mimetype=_take_type(audio))
+    return Response(audio, mimetype="audio/wav")
 
 
 def _take_type(audio: bytes) -> str:
