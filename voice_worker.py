@@ -8,15 +8,16 @@ import time
 from pathlib import Path
 
 from services.db import db
+from services.voice_practice import remember_pattern
 from services.lab_audio_storage import (
     get_exact_storage_object_bytes,
     put_lab_audio_bytes,
     storage_provider,
 )
 from voice.content import sentence_text, ui_copy
-from voice.grok import GrokVoiceMissing, speak_for
+from voice.grok import GrokVoiceMissing, clone_for, speak_for
+from voice.measure.clean import reference_wav, to_wav
 from voice.ladder import pattern_in
-from voice.measure.clean import to_wav
 
 logger = logging.getLogger(__name__)
 
@@ -94,11 +95,8 @@ def _enroll(job: dict, recording: dict, folder: Path) -> None:
     if len(paths) < 6:
         _finish(job["id"], "done", {"enrollment_count": len(paths)}, None)
         return
-    source = folder / "enroll.audio"
-    source.write_bytes(_read_audio(recording))
-    wav = to_wav(source, folder / "enroll.wav", 16000)
-    pattern = pattern_in(str(wav))
-    _finish(job["id"], "done", {"enrollment_count": len(paths), "pattern": pattern}, None)
+    _ensure_voice(job["user_id"], folder)
+    _finish(job["id"], "done", {"enrollment_count": len(paths)}, None)
 
 
 def _practice(job: dict, recording: dict, folder: Path, copy: dict) -> None:
@@ -114,7 +112,9 @@ def _practice(job: dict, recording: dict, folder: Path, copy: dict) -> None:
         _finish(job["id"], "failed", None, "alignment_failed")
         return
     pattern = pattern_in(str(wav))
-    audio = speak_for(job["user_id"], spoken, pattern)
+    voice_id = _ensure_voice(job["user_id"], folder)
+    audio = speak_for(job["user_id"], spoken, pattern, voice_id)
+    remember_pattern(job["user_id"], recording.get("session_id"), pattern)
     key = f"voice/{job['user_id']}/{job['id']}.mp3"
     bucket = put_lab_audio_bytes(key, audio, "audio/mpeg")
     db.client.table("voice_clips").insert(
@@ -132,6 +132,40 @@ def _practice(job: dict, recording: dict, folder: Path, copy: dict) -> None:
         {"clip_path": key, "clip_bucket": bucket, "pattern": pattern, "segments": []},
         None,
     )
+
+
+def _ensure_voice(user_id: str, folder: Path) -> str:
+    row = _voice_row(user_id)
+    if row.get("embedding_path"):
+        return str(row["embedding_path"])
+    paths = list(row.get("enrollment_paths") or [])
+    if len(paths) < 6:
+        raise GrokVoiceMissing("voice_unavailable")
+    parts = []
+    for index, path in enumerate(paths):
+        part = folder / f"enroll-{index}"
+        part.write_bytes(_read_audio({"path": path, "bucket": _bucket(path)}))
+        parts.append(part)
+    voice_id = clone_for(user_id, reference_wav(parts, folder).read_bytes())
+    db.client.table("student_voice").update(
+        {"embedding_path": voice_id}
+    ).eq("user_id", user_id).execute()
+    return voice_id
+
+
+def _bucket(path: str) -> str:
+    rows = (
+        db.client.table("voice_recordings")
+        .select("bucket")
+        .eq("path", path)
+        .limit(1)
+        .execute()
+    )
+    if rows.data and rows.data[0].get("bucket"):
+        return rows.data[0]["bucket"]
+    from services.lab_audio_storage import target_bucket
+
+    return target_bucket()
 
 
 def run_job(job: dict) -> None:

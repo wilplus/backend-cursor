@@ -65,16 +65,33 @@ def speaker_ref(user_id: str) -> str:
     return user_id
 
 
+def next_target(current_target, sentence_id, pattern, sentence_ids):
+    """First take keeps the sentence and the pattern. The retry opens the next sentence."""
+    if not current_target:
+        return sentence_id, pattern or "clear"
+    if sentence_id not in sentence_ids:
+        return sentence_id, None
+    index = sentence_ids.index(sentence_id)
+    if index + 1 >= len(sentence_ids):
+        return sentence_id, None
+    return sentence_ids[index + 1], None
+
+
 def open_session(user_id: str) -> dict:
     sentences = practice_sentences(include_draft=True)
-    sentence = sentences[0] if sentences else None
-    row = {
-        "user_id": user_id,
-        "current_sentence_id": sentence["id"] if sentence else None,
-        "level": 1,
-    }
-    saved = db.client.table("voice_sessions").insert(row).execute()
-    session = saved.data[0]
+    session = _latest_session(user_id)
+    if session is None:
+        sentence = sentences[0] if sentences else None
+        saved = db.client.table("voice_sessions").insert(
+            {
+                "user_id": user_id,
+                "current_sentence_id": sentence["id"] if sentence else None,
+                "level": 1,
+            }
+        ).execute()
+        session = saved.data[0]
+    else:
+        sentence = _sentence_by_id(session.get("current_sentence_id"), sentences)
     return {
         "session_id": session["id"],
         "sentence": sentence,
@@ -86,6 +103,47 @@ def open_session(user_id: str) -> dict:
         "has_consent": has_consent(user_id),
         "has_voice": _has_voice(user_id),
     }
+
+
+def _latest_session(user_id: str) -> dict | None:
+    rows = (
+        db.client.table("voice_sessions")
+        .select("*")
+        .eq("user_id", user_id)
+        .order("started_at", desc=True)
+        .limit(1)
+        .execute()
+    )
+    return rows.data[0] if rows.data else None
+
+
+def _sentence_by_id(sentence_id: str | None, sentences: list[dict]) -> dict | None:
+    for row in sentences:
+        if row.get("id") == sentence_id:
+            return row
+    return sentences[0] if sentences else None
+
+
+def remember_pattern(user_id: str, session_id: str | None, pattern: str | None) -> None:
+    if not session_id:
+        return
+    rows = (
+        db.client.table("voice_sessions")
+        .select("id,current_sentence_id,current_target")
+        .eq("id", session_id)
+        .eq("user_id", user_id)
+        .execute()
+    )
+    if not rows.data:
+        return
+    row = rows.data[0]
+    ids = [item["id"] for item in practice_sentences(include_draft=True)]
+    sentence_id, target = next_target(
+        row.get("current_target"), row.get("current_sentence_id"), pattern, ids
+    )
+    db.client.table("voice_sessions").update(
+        {"current_sentence_id": sentence_id, "current_target": target}
+    ).eq("id", session_id).eq("user_id", user_id).execute()
 
 
 def _enrollment_count(user_id: str) -> int:
