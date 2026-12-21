@@ -110,7 +110,7 @@ def _has_voice(user_id: str) -> bool:
     return bool(rows.data and rows.data[0].get("embedding_path"))
 
 
-def running_job(user_id: str) -> bool:
+def running_job_id(user_id: str) -> str | None:
     rows = (
         db.client.table("voice_jobs")
         .select("id")
@@ -118,7 +118,13 @@ def running_job(user_id: str) -> bool:
         .in_("status", ["queued", "running"])
         .execute()
     )
-    return bool(rows.data)
+    if not rows.data:
+        return None
+    return str(rows.data[0]["id"])
+
+
+def running_job(user_id: str) -> bool:
+    return running_job_id(user_id) is not None
 
 
 def turns_this_minute(user_id: str) -> int:

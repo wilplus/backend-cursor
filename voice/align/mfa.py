@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import logging
 import shutil
 import subprocess
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 
 class AlignmentFailed(Exception):
@@ -31,6 +34,8 @@ def align(wav: Path, text: str, out_dir: Path) -> dict:
     try:
         subprocess.run(command, check=True, capture_output=True)
     except (subprocess.CalledProcessError, FileNotFoundError) as exc:
+        detail = getattr(exc, "stderr", b"") or b""
+        logger.error("mfa align failed: %s", detail[-2000:])
         raise AlignmentFailed("alignment_failed") from exc
     textgrid = out_dir / "aligned" / "take.TextGrid"
     if not textgrid.exists():
