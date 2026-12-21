@@ -28,3 +28,8 @@ redis==5.0.8
 numpy>=1.24.0
 praat-parselmouth==0.4.7
 PyYAML==6.0.2
+# OpenVoice V2 tone-colour converter. CPU wheel. 2.5.1 still loads the official checkpoint.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.5.1+cpu
+librosa==0.10.2
+soundfile==0.12.1

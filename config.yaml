@@ -1,14 +1,7 @@
 measure_version: voice-1
-eleven:
-  base_url: https://api.elevenlabs.io
-  tts_model: eleven_multilingual_v2
-  sts_model: eleven_multilingual_sts_v2
-  sts_path: /v1/voice-changer/{voice_id}
-  tts_path: /v1/text-to-speech/{voice_id}
-  clone_path: /v1/voices/add
-  delete_path: /v1/voices/{voice_id}
-  candidates: 2
-  output_format: mp3_44100_128
+openvoice:
+  checkpoint_url: https://huggingface.co/myshell-ai/OpenVoiceV2/resolve/main/converter/checkpoint.pth
+  config: voice/openvoice/config.json
 thresholds:
   snr_db: 15
   phone_ms: 40
@@ -18,7 +11,7 @@ thresholds:
   final_fall_semitones: 3
 limits:
   daily_turns_per_student: 40
-  monthly_credit_alert_ratio: 0.7
+  turns_per_minute: 4
   max_record_seconds: 20
   job_retries: 2
   sse_seconds: 60

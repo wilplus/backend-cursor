@@ -36,3 +36,6 @@ exports/*.pdf
 # pytest-cov output read by scripts/coverage_floor.py
 coverage.json
 .coverage
+
+# Official OpenVoice checkpoint, downloaded at runtime. Not committed.
+voice/openvoice/checkpoints/

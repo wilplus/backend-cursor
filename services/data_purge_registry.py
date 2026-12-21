@@ -349,8 +349,6 @@ DEPENDENCIES: tuple[PurgeDependency, ...] = (
                     "user", "delete", "database_row", 58),
     PurgeDependency("student_voice", "student_voice", "user_id",
                     "user", "delete", "database_row", 58),
-    PurgeDependency("king_templates", "king_templates", "user_id",
-                    "user", "delete", "database_row", 58),
     PurgeDependency("voice_sessions", "voice_sessions", "user_id",
                     "user", "delete", "database_row", 58),
     PurgeDependency("voice_recordings", "voice_recordings", "user_id",
@@ -360,8 +358,6 @@ DEPENDENCIES: tuple[PurgeDependency, ...] = (
     PurgeDependency("voice_clips", "voice_clips", "user_id",
                     "user", "delete", "database_row", 57),
     PurgeDependency("student_profile", "student_profile", "user_id",
-                    "user", "delete", "database_row", 58),
-    PurgeDependency("eleven_usage", "eleven_usage", "user_id",
                     "user", "delete", "database_row", 58),
     # Life goals (Will learning plan, step 3, N172, migration 0492): a goal's
     # dated versions before the goal they point at, then the record of the

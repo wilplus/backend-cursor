@@ -93,6 +93,9 @@ jobs:
       - name: Ruff (lint)
         run: ruff check .
 
+      - name: Voice provider check
+        run: python scripts/no_elevenlabs.py
+
       - name: Mypy (type-check)
         run: mypy .
 

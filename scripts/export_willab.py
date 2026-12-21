@@ -1,28 +1,21 @@
 """Write one export folder for willab. Run by hand.
 
 The folder holds audio/ grouped by pseudonymous speaker, words.csv,
-clips.csv and answers_app.csv. No names, emails or ElevenLabs voice ids.
+clips.csv and answers_app.csv. No names, emails or voice-model ids.
 """
 
 from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 from pathlib import Path
 
 from services.db import db
 
 
 def _speaker(user_id: str) -> str:
-    rows = (
-        db.client.table("student_voice")
-        .select("speaker_ref")
-        .eq("user_id", user_id)
-        .execute()
-    )
-    if rows.data:
-        return rows.data[0]["speaker_ref"]
-    return "unknown"
+    return "s" + hashlib.sha256(user_id.encode()).hexdigest()[:10]
 
 
 def main() -> int:
@@ -41,7 +34,7 @@ def main() -> int:
     )
     clips = (
         db.client.table("voice_clips")
-        .select("user_id,path,fallback_king,created_at")
+        .select("user_id,path,fallback_native,created_at")
         .execute()
         .data
         or []
@@ -68,11 +61,11 @@ def main() -> int:
     )
     _write(
         out / "clips.csv",
-        ["speaker", "fallback_king", "created_at"],
+        ["speaker", "fallback_native", "created_at"],
         [
             [
                 _speaker(row["user_id"]),
-                str(row.get("fallback_king")),
+                str(row.get("fallback_native")),
                 row.get("created_at") or "",
             ]
             for row in clips

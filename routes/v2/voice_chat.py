@@ -81,6 +81,8 @@ def _recording_refusal(user_id: str):
         return jsonify({"code": "JOB_RUNNING"}), 429
     if voice_practice.turns_today(user_id) >= voice_practice.daily_cap():
         return jsonify({"code": "DAILY_CAP"}), 429
+    if voice_practice.turns_this_minute(user_id) >= voice_practice.minute_cap():
+        return jsonify({"code": "RATE_CAP"}), 429
     return None
 
 

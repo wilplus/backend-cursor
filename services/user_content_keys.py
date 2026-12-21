@@ -127,6 +127,8 @@ USER_CONTENT_PREFIXES: tuple[str, ...] = (
     "mvp/",
     # The voice-chat recording. The speaker's voice, so their content.
     "voice/",
+    # The student's tone-colour embedding, derived from enrollment audio.
+    "audio/voices/",
 )
 
 #: Object-key prefixes this codebase writes that are deliberately NOT user

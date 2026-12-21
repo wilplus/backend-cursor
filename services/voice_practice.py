@@ -54,21 +54,15 @@ def save_consent(user_id: str) -> None:
 def speaker_ref(user_id: str) -> str:
     rows = (
         db.client.table("student_voice")
-        .select("speaker_ref")
+        .select("user_id")
         .eq("user_id", user_id)
         .execute()
     )
-    if rows.data:
-        return rows.data[0]["speaker_ref"]
-    ref = "s" + uuid.uuid4().hex[:10]
-    db.client.table("student_voice").upsert(
-        {
-            "user_id": user_id,
-            "speaker_ref": ref,
-            "enrollment_paths": [],
-        }
-    ).execute()
-    return ref
+    if not rows.data:
+        db.client.table("student_voice").upsert(
+            {"user_id": user_id, "enrollment_paths": []}
+        ).execute()
+    return user_id
 
 
 def open_session(user_id: str) -> dict:
@@ -96,11 +90,11 @@ def open_session(user_id: str) -> dict:
 def _has_voice(user_id: str) -> bool:
     rows = (
         db.client.table("student_voice")
-        .select("eleven_voice_id")
+        .select("embedding_path")
         .eq("user_id", user_id)
         .execute()
     )
-    return bool(rows.data and rows.data[0].get("eleven_voice_id"))
+    return bool(rows.data and rows.data[0].get("embedding_path"))
 
 
 def running_job(user_id: str) -> bool:
@@ -112,6 +106,26 @@ def running_job(user_id: str) -> bool:
         .execute()
     )
     return bool(rows.data)
+
+
+def turns_this_minute(user_id: str) -> int:
+    start = datetime.now(timezone.utc).timestamp() - 60
+    rows = (
+        db.client.table("voice_jobs")
+        .select("id,created_at")
+        .eq("user_id", user_id)
+        .execute()
+    )
+    count = 0
+    for row in rows.data or []:
+        created = row.get("created_at") or ""
+        try:
+            stamp = datetime.fromisoformat(created.replace("Z", "+00:00")).timestamp()
+        except ValueError:
+            continue
+        if stamp >= start:
+            count += 1
+    return count
 
 
 def turns_today(user_id: str) -> int:
@@ -181,3 +195,21 @@ def read_job(user_id: str, job_id: str) -> dict | None:
 
 def daily_cap() -> int:
     return int(load()["limits"]["daily_turns_per_student"])
+
+
+def minute_cap() -> int:
+    return int(load()["limits"]["turns_per_minute"])
+
+
+def delete_voice(user_id: str) -> None:
+    rows = (
+        db.client.table("student_voice")
+        .select("embedding_path,enrollment_paths")
+        .eq("user_id", user_id)
+        .execute()
+    )
+    if not rows.data:
+        return
+    db.client.table("student_voice").update(
+        {"embedding_path": None, "enrollment_paths": []}
+    ).eq("user_id", user_id).execute()
