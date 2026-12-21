@@ -1,0 +1,1 @@
+"""Montreal Forced Aligner wrapper."""

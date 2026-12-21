@@ -8,7 +8,7 @@ This page describes this branch. A path is the evidence.
 - iPhone app, for invited people. User agent `WillpowerLabApp`. `src/lib/nativeAppAgent.ts`.
 - Invite. `/c/<token>`. The backend join is under `routes/v2/chats.py`.
 - Sign-in. `/login`, `/signup`, `/auth/*`. Backend `routes/auth.py` and `routes/v2/login_code.py`. Password reset stays with sign-in. WhatsApp sign-in stays when it is on.
-- Chat, for a signed-in person. The frame stays. The person records. `POST /v2/mvp/recordings` stores the audio, then asks the separate AI app at `AI_APP_URL` for `bubble` and `clip_base64`. Until that address is set, both stay empty. `src/app/chat/`, `routes/v2/mvp_recording.py`, `services/ai_app.py`.
+- Chat. A signed-in person who is not on the pilot allowlist keeps today's chat. An allowlisted person sees the voice chat: consent placeholder, enrollment, then a sentence. Draft sentences are shown only to the allowlist. `POST /v2/voice/recordings` stores the audio through processing authorization and queues a job. The worker cleans, aligns with Montreal Forced Aligner, and re-voices the take with the OpenVoice V2 converter and the student's own embedding. `routes/v2/voice_chat.py`, `voice_worker.py`, `voice/`, `content/`, `bin/install-mfa.sh`.
 - Privacy and terms. `src/app/privacy/page.tsx`, `src/app/terms/page.tsx`.
 - The tutor panel, Rings and Project deletions are gone. A signed-in person can still ask to delete one of their own projects.
 - Health. `GET /health` in `app.py`.

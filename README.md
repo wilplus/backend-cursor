@@ -4,6 +4,7 @@
 - [**SPEC-DECISIONS-LOG.md**](docs/SPEC-DECISIONS-LOG.md): the source of truth
 - [**BUSINESS.md**](docs/BUSINESS.md): why and for whom. Founder-Approved: Claude Code chat, 17 December 2026
 - [**DEV.md**](docs/DEV.md): what is in the app today. Founder-Approved: Claude Code chat, 17 December 2026
+- [**THIRD_PARTY_LICENSES.md**](THIRD_PARTY_LICENSES.md): model and library licences for the voice chat. Founder-Approved: founder change order, 21 December 2026
 - [**CLAUDE.md**](CLAUDE.md): the rules for this repo
 - [**AGENTS.md**](AGENTS.md): the same rules, for any coding agent
 - [migrations](migrations/README.md) and [pending migrations](migrations/pending/README.md)
@@ -13,5 +14,5 @@ Also read by the code or a test, and left in place: [the signed line bank](docs/
 <!-- code-homes:start -->
 | Part of the code | Files | Home doc |
 |---|---|---|
-| The app | `bin/`, `config/`, `exports/`, `migrations/`, `routes/`, `scripts/`, `services/`, `static/`, `utils/`, `*.py`, `*.txt`, `*.ini`, `*.json`, `*.toml`, `*.devbugs-cron`, `Procfile` | [`docs/DEV.md`](docs/DEV.md) |
+| The app | `bin/`, `config/`, `content/`, `exports/`, `migrations/`, `routes/`, `scripts/`, `services/`, `static/`, `utils/`, `voice/`, `*.py`, `*.txt`, `*.ini`, `*.json`, `*.toml`, `*.yaml`, `*.devbugs-cron`, `Procfile` | [`docs/DEV.md`](docs/DEV.md) |
 <!-- code-homes:end -->

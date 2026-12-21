@@ -25,6 +25,10 @@ These were not in the short list. The app still uses them.
 - The founder's Rings and Project deletions.
 - Processing authorization. Every recording goes through it.
 
+## 21 December 2026
+
+- Release the voice chat to the founder only. OpenVoice V2 replaces ElevenLabs in that chat. The consent screen is a placeholder: audio is processed only on our servers. Allowlisted emails may see draft sentences. Everyone else keeps today's chat. No rules page.
+
 ## Today
 
 - The chat has no list, no New chat, and no typed reply. The person records, then sees the bubble and plays the generated clip.

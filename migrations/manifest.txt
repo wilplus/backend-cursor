@@ -595,3 +595,4 @@
 0557	a_skipped_moment_is_listen_only.sql
 0558	a_review_keeps_each_fragment.sql
 0559	ai_page_fragment_comments.sql
+0560	a_voice_chat_keeps_each_students_practice.sql

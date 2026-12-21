@@ -1,0 +1,42 @@
+measure_version: voice-1
+openvoice:
+  checkpoint_url: https://huggingface.co/myshell-ai/OpenVoiceV2/resolve/main/converter/checkpoint.pth
+  config: voice/openvoice/config.json
+thresholds:
+  snr_db: 15
+  phone_ms: 40
+  stress_margin: 0.3
+  ecapa: 0.75
+  rest_correlation: 0.8
+  final_fall_semitones: 3
+limits:
+  daily_turns_per_student: 40
+  turns_per_minute: 4
+  max_record_seconds: 20
+  job_retries: 2
+  sse_seconds: 60
+audio:
+  analysis_hz: 16000
+  clone_hz: 44100
+clip:
+  tip_pause_ms: 400
+  word_pause_ms: 400
+  repeat_pause_ms: 300
+  sentence_pause_ms: 500
+steer:
+  level_1:
+    promote_semitones: 3
+    promote_duration: 1.25
+    demote_semitones: -2
+    demote_duration: 0.85
+    focus_semitones: 2.5
+    final_fall_below_median: 3
+    function_duration: 0.85
+  level_2:
+    promote_semitones: 5
+    promote_duration: 1.4
+    demote_semitones: -3
+    demote_duration: 0.8
+    focus_semitones: 4.5
+    final_fall_below_median: 5
+    function_duration: 0.75

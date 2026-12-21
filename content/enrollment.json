@@ -1,0 +1,13 @@
+{
+  "status": "draft",
+  "version": "2026-12-21-draft-1",
+  "note": "Read once to create the voice clone. About 60 to 90 seconds in total. Neutral content, varied sounds.",
+  "sentences": [
+    "Hello, I'm recording a few sentences so the app can learn my voice.",
+    "Every morning I check my email, plan the day, and decide which tasks matter most.",
+    "Last week our team met to talk about the budget, the timeline, and the next steps for the project.",
+    "When I travel for work, I usually take the train, because I can read and prepare on the way.",
+    "I think clear communication is important, especially when people work in different countries.",
+    "Thank you for listening. I'm ready to start practising now."
+  ]
+}
