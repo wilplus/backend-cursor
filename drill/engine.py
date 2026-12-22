@@ -1,9 +1,8 @@
-"""A take + its sentence → what to sharpen, and the same take with ONE sound changed.
+"""A take + its sentence → what to sharpen, and for each sound a small lesson in the person's own voice.
 
-The person's own recording stays. Only the wrong sound is cut out and replaced
-by the right one, made in their voice. Clip 1 (unchanged) and clip 2 (one sound
-changed) go through the same vocoder, so that sound is all that differs. If the
-ear does not hear the new sound, the whole word is replaced instead.
+The person first reads a short text, so the voice model knows how they sound.
+Their own take is always played as it was recorded. Everything said well is
+made from their voice, and the ear checks it before anyone hears it.
 """
 
 from __future__ import annotations
@@ -11,56 +10,43 @@ from __future__ import annotations
 import os
 import traceback
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 import numpy as np
 
-from drill import blend, ear, sounds
-from drill.ear import Ear, Pattern, Times
+from drill import ear, sounds
+from drill.ear import Ear, Pattern
+from drill.lesson import LEADS, Lesson, Span, cut, lesson, piece
 from drill.reader import RATE as GUIDE_RATE
-from drill.reader import Reader, Spoken, voice_for, with_kept
-from drill.voice import HOP, RATE, Person, Voice
+from drill.reader import Reader
+from drill.voice import RATE, Voice
 
-MARGIN = 0.25  # seconds of guide around the new words, so they start and end naturally
-AROUND = 0.06  # seconds taken along on each side of a new sound: it colours its neighbours
-HEARD = 0.5  # the ear must find the new sound at least this close
-TRIES = 2  # times the voice may say it; the best one stays
+HEARD = 0.5  # the ear must find the sound to learn at least this close
+CLEAR = 0.3  # a piece is short and hard to judge; below this, the whole word is played slowly instead
+TRIES, COPIES = 2, 2  # rounds the voice gets, and times it says a word in each round; the best one stays
+CHIPS = {"mps": "the graphics chip (GPU)", "cuda": "the graphics card (GPU)", "cpu": "the processor (no GPU)"}
+WHOLE = -1  # the whole sentence, where otherwise a word is named
+Key = int | tuple[int, int]  # a word, or a word from one of its sounds on
+
+
+class CannotSay(ValueError):
+    """The voice did not get this sound right. Better no lesson than a wrong one."""
 
 
 class NotTheSentence(ValueError):
     """The recording does not sound like the chosen sentence."""
 
 
-@dataclass(frozen=True)
-class Clip:
-    wave: np.ndarray
-    words: list[dict]  # {"text", "start", "end", "syllables": [{"text", "start", "end", "target"}]}
-
-
-@dataclass(frozen=True)
-class Change:
-    """Frames i..j of a new sound picture, in place of frames a..b of the take."""
-
-    mel: np.ndarray
-    a: int
-    b: int
-    i: int
-    j: int
-
-
 @dataclass
 class Take:
     text: str
+    rows: list[list[str]]  # the sounds of every word
     wave: np.ndarray  # RATE, mono
-    heard: np.ndarray
     score: ear.Score
     found: list[Pattern]
-    person: Person | None = None
-    guide_voice: str = ""
-    times: Times = field(default_factory=list)
-    changes: dict[Pattern, Change] = field(default_factory=dict)
-    made: dict[tuple, Clip] = field(default_factory=dict)
+    said: dict[Key, np.ndarray] = field(default_factory=dict)  # said well in the person's voice
+    sure: dict[Key, float] = field(default_factory=dict)  # and how clearly the ear heard the sounds to learn there
 
 
 def pick_device() -> str:
@@ -86,44 +72,26 @@ def level(wave: np.ndarray, rate: int) -> np.ndarray:
     return (wave * min(0.08 / loud, 0.95 / (np.abs(wave).max() + 1e-9))).astype(np.float32)
 
 
-def frame(seconds: float) -> int:
-    return int(round(seconds * RATE / HOP))
-
-
-def moved(times: Times, changes: list[Change]) -> Times:
-    """The times of the take, in a clip where some sounds became longer or shorter."""
-
-    def move(t: float) -> float:
-        out = t
-        for c in changes:
-            a, b, new = c.a * HOP / RATE, c.b * HOP / RATE, (c.j - c.i) * HOP / RATE
-            out += min(max((t - a) / max(b - a, 1e-6), 0.0), 1.0) * (new - (b - a))
-        return out
-
-    return [[(move(a), move(b)) for a, b in word] for word in times]
-
-
-def cut_out(index: int, times: Times, text: str, targets: set[tuple[int, int]]) -> dict:
-    """One word for the page: its times and its syllables, with the target one marked."""
-    word, row, mine = text.split()[index], sounds.expected(text)[index], times[index]
-    groups = sounds.syllables(row)
-    pieces = sounds.spelled(word, len(groups))
-    if len(pieces) != len(groups):
-        groups = [list(range(len(row)))]
-    parts = [
-        {"text": piece, "target": any((index, i) in targets for i in group)} for piece, group in zip(pieces, groups)
-    ]
-    return {"text": word, "start": round(mine[0][0], 3), "end": round(mine[-1][1], 3), "syllables": parts}
-
-
-def _pairs(ours: dict[int, list[tuple[float, float]]], theirs: Times) -> list:
-    return [pair for w in ours for pair in zip(ours[w], theirs[w])]
-
-
 def _to(wave: np.ndarray, rate: int, wanted: int) -> np.ndarray:
     import librosa
 
-    return librosa.resample(wave, orig_sr=rate, target_sr=wanted)
+    return librosa.resample(wave.astype(np.float32), orig_sr=rate, target_sr=wanted)
+
+
+def shown(text: str, rows: list[list[str]], p: Pattern) -> dict:
+    """The word for the page: its letters in parts, with the piece to practise and the sound itself marked."""
+    word, row = text.split()[p.word], rows[p.word]
+    spans = sounds.written(word, row)
+    first, last = piece(row, p.sound)
+    a, b = spans[first][0], spans[last][1]
+    c, d = spans[p.sound]
+    cuts = sorted({0, a, b, c, d, len(word)})
+    parts = [
+        {"text": word[i:j], "piece": a <= i and j <= b, "target": c <= i and j <= d} for i, j in zip(cuts, cuts[1:])
+    ]
+    # Only a clear mistake is called one. A word the person picked may be right.
+    wrong = {"said": sounds.plain(p.said)} if p.gain > ear.LEAST else {}
+    return {"word": word, "parts": parts, "want": sounds.plain(p.want), **wrong}
 
 
 class Engine:
@@ -138,6 +106,7 @@ class Engine:
                 raise
             self._use_processor()
             self.warm()
+        print(f"[drill] ready, running on {CHIPS.get(self.device, self.device)}", flush=True)
 
     def _use_processor(self) -> None:
         print(f"[drill] {self.device} cannot run every step here; using the processor", flush=True)
@@ -156,131 +125,112 @@ class Engine:
             return job(self)
 
     def _load(self) -> None:
-        self.ear = Ear(self.device)
+        # Apple's chip does not like two jobs at once, and the ear must listen while the voice is busy.
+        self.ear = Ear("cpu" if self.device == "mps" else self.device)
         self.voice = Voice(self.device)
 
     def warm(self) -> None:
         """One full run on a made-up voice, so the first person does not wait. The ear checks the result."""
-        import librosa
-
-        text = "This is a test of the whole machine before anyone speaks"  # as long as a real sentence
-        guide = self.reader.say(with_kept(text, []), "af_heart")
-        wave = librosa.resample(guide.wave, orig_sr=GUIDE_RATE, target_sr=RATE)
+        text = "This is a test of the whole machine before anyone speaks"
+        guide = self.reader.say([sounds.units(w) for w in sounds.letters(text)])
         try:
-            clip = self.fix(self.listen(wave, RATE, text), [Pattern(3, 0, "t", "d", 9.0)], 0)
-            self.listen(clip.wave, RATE, text)
+            take = self.listen(guide.wave, GUIDE_RATE, text)
+            self.say(take, self.person(guide.wave, GUIDE_RATE), [7])
+            self.listen(take.said[7], RATE, "machine")
         except NotTheSentence as exc:
             # Some chips finish without an error and return noise.
             raise RuntimeError(f"{self.device} did not make a clear clip") from exc
 
-    def listen(self, wave: np.ndarray, rate: int, sentence: str) -> Take:
-        import librosa
+    def person(self, wave: np.ndarray, rate: int) -> Any:
+        """How this person sounds. About ten seconds of any clear speech."""
+        return self.voice.person(level(_to(wave, rate, RATE), RATE))
 
+    def listen(self, wave: np.ndarray, rate: int, sentence: str, rows: list[list[str]] | None = None) -> Take:
         text = sounds.tidy(sentence)
-        sounds.letters(text)  # an unknown word stops here, before any work
-        wave = level(librosa.resample(wave.astype(np.float32), orig_sr=rate, target_sr=RATE), RATE)
-        heard = self.ear.hear(librosa.resample(wave, orig_sr=RATE, target_sr=ear.RATE))
-        if len(heard) < 1.2 * sum(len(w) for w in sounds.expected(text)):
+        rows = rows or sounds.expected(text)  # an unknown word stops here, before any work
+        wave = level(_to(wave, rate, RATE), RATE)
+        heard = self.ear.hear(_to(wave, RATE, ear.RATE))
+        if len(heard) < 1.2 * sum(len(w) for w in rows):
             raise NotTheSentence("too short")
-        score = ear.score(heard, text)
+        score = ear.score(heard, rows)
         if score.fit < ear.NOT_THE_SENTENCE:
             raise NotTheSentence("something else")
-        return Take(text, wave, heard, score, ear.patterns(score, text))
+        return Take(text, rows, wave, score, ear.patterns(score, text) if len(rows) > 1 else [])
 
-    def _person(self, take: Take) -> Person:
-        if take.person is None or take.person.mel.device.type != self.voice.device.type:
-            take.person = self.voice.person(take.wave)
-            take.guide_voice = voice_for(take.wave, RATE)
-            said = self.reader.say(with_kept(take.text, take.found), take.guide_voice)
-            take.times = self.ear.follow(_to(said.wave, GUIDE_RATE, ear.RATE), said.times, _to(take.wave, RATE, ear.RATE))
-        return take.person
+    def say(self, take: Take, person: Any, which: list[Key]) -> None:
+        """These words (or WHOLE, or the rest of a word), said well in the person's voice. Said again if the ear is not sure."""
+        for seed in range(TRIES):
+            todo = [w for w in dict.fromkeys(which) if take.sure.get(w, -1.0) < HEARD]
+            if not todo:
+                return
+            todo = [w for w in todo for _ in range(1 if w == WHOLE else COPIES)]
+            for w, wave in zip(todo, self.voice.say([self._text(take, w) for w in todo], person, seed)):
+                self._keep(take, w, wave)
 
-    def as_said(self, take: Take) -> Clip:
-        """Clip 1: the person's own take, nothing changed, through the same vocoder as clip 2."""
-        return self._clip(take, [], take.found)
+    @staticmethod
+    def _text(take: Take, key: Key) -> str:
+        if key == WHOLE:
+            return take.text
+        word, first = (key, 0) if isinstance(key, int) else key
+        text = take.text.split()[word].lower()
+        return text[sounds.written(text, take.rows[word])[first][0] :]
 
-    def fix(self, take: Take, found: list[Pattern], which: int | None) -> Clip:
-        """Clip 2: the same take with one sound changed. `which` = None changes all of them."""
-        chosen = found if which is None else [found[which]]
-        return self._clip(take, [self._change(take, found, p) for p in chosen], chosen)
+    def _keep(self, take: Take, key: Key, wave: np.ndarray) -> None:
+        """Keep it when it is clearer than the last one. The weakest of the sounds to learn counts."""
+        if key == WHOLE:
+            rows, learn = take.rows, take.found
+        else:
+            word, first = (key, 0) if isinstance(key, int) else key
+            rows = [take.rows[word][first:]]
+            learn = [replace(p, word=0, sound=p.sound - first) for p in take.found if p.word == word and p.sound >= first]
+        heard = self._heard(wave, rows, learn)
+        if heard > take.sure.get(key, -1.0):
+            take.sure[key], take.said[key] = heard, level(wave, RATE)
 
-    def _clip(self, take: Take, changes: list[Change], marked: list[Pattern]) -> Clip:
-        key = tuple(sorted((c.a, c.b, id(c.mel)) for c in changes))
-        if key in take.made:
-            return take.made[key]
-        mel = self._person(take).mel[0].cpu().numpy()
-        # From the end to the start, so a change never moves the sounds still to come.
-        edge = mel.shape[1]
-        for c in sorted(changes, key=lambda c: -c.a):
-            over = max(0, c.b - edge)
-            mel, edge = blend.join(mel, c.mel, c.a, c.b - over, c.i, c.j - over), c.a
-        times = moved(take.times, changes)
-        targets = {(p.word, p.sound) for p in marked}
-        words = [cut_out(w, times, take.text, targets) for w in range(len(times))]
-        take.made[key] = Clip(self.voice.sound(mel[None]), words)
-        return take.made[key]
+    def _heard(self, wave: np.ndarray, rows: list[list[str]], learn: list[Pattern]) -> float:
+        heard = self.ear.hear(_to(np.pad(wave, RATE // 10), RATE, ear.RATE))
+        if len(heard) < 1.2 * sum(len(w) for w in rows):
+            return 0.0
+        score = ear.score(heard, rows)
+        return min([ear.closeness(score, rows, p) for p in learn], default=1.0) if score.fit > ear.NOT_THE_SENTENCE else 0.0
 
-    def _change(self, take: Take, found: list[Pattern], p: Pattern) -> Change:
-        """Only the sound, if the ear then hears the right one; else the whole word."""
-        if p not in take.changes:
-            best = -1.0
-            for seed in range(TRIES):
-                for change in self._ways(take, [q for q in found if q != p], p, seed):
-                    heard = self._heard(take, change, p)
-                    if heard > best:
-                        best, take.changes[p] = heard, change
-                    if best >= HEARD:
-                        return change
-        return take.changes[p]
+    def learn(self, take: Take, person: Any, p: Pattern) -> Lesson:
+        """The word, the piece three times, the word again."""
+        first, last = piece(take.rows[p.word], p.sound)
+        # In the middle of a word a "g" has no clean start. So "extinguisher" is also said from there on: "guisher".
+        rest = [(p.word, first)] if first and take.rows[p.word][first] in sounds.HARD else []
+        self.say(take, person, [p.word, *rest])
+        if take.sure[p.word] < HEARD:  # some words fail alone and are right in the sentence: "fifth"
+            self.say(take, person, [WHOLE])
+            word = self._times(take.said[WHOLE], take, list(range(len(take.rows))))[p.word]
+            self._keep(take, p.word, take.said[WHOLE][int(max(0, word[0][0] - 0.05) * RATE) : int((word[-1][1] + 0.05) * RATE)])
+        if take.sure[p.word] < HEARD:
+            raise CannotSay(take.text.split()[p.word])
+        times = self._times(take.said[p.word], take, [p.word])[0]
+        options = [(take.said[p.word], times[first : last + 1])]
+        for key in rest:
+            options.append((take.said[key], self._times(take.said[key], take, [p.word], first)[0][: last + 1 - first]))
+        row, mine = [take.rows[p.word][first : last + 1]], replace(p, word=0, sound=p.sound - first)
+        parts = [cut(wave, RATE, spans, mine.sound, lead) for wave, spans in options for lead in LEADS]
+        clear = [self._heard(x, row, [mine]) for x in parts]
+        part = parts[int(np.argmax(clear))] if max(clear) >= CLEAR else cut(take.said[p.word], RATE, times, p.sound, LEADS[0])
+        return lesson(take.said[p.word], RATE, times, p.sound, part)
 
-    def _heard(self, take: Take, change: Change, p: Pattern) -> float:
-        wave = self._clip(take, [change], [p]).wave
-        return ear.closeness(ear.score(self.ear.hear(_to(wave, RATE, ear.RATE)), take.text), take.text, p)
+    def place(self, take: Take, p: Pattern) -> Span:
+        """Where the person said this word in their own take."""
+        word = self._times(take.wave, take, list(range(len(take.rows))))[p.word]
+        return max(0.0, word[0][0] - 0.06), word[-1][1] + 0.1
 
-    def _ways(self, take: Take, keep: list[Pattern], p: Pattern, seed: int) -> tuple[Change, Change]:
-        """The word and its neighbours once more, in the person's voice and with their melody.
+    def _times(self, wave: np.ndarray, take: Take, words: list[int], first: int = 0) -> ear.Times:
+        """Start and end of every sound of these words in the recording. `first`: only from this sound on."""
+        units = [sounds.units(w) for w in sounds.letters(take.text)]
+        guide = self.reader.say([units[w][first:] for w in words])
+        return self.ear.follow(_to(guide.wave, GUIDE_RATE, ear.RATE), guide.times, _to(wave, RATE, ear.RATE))
 
-        Said together, so the new sound fits between its neighbours. Then only the
-        sound (first way) or the word (second way) is used.
-        """
-        person = self._person(take)
-        first, last = max(0, p.word - 1), min(len(take.times) - 1, p.word + 1)
-        said = self._guide(take, keep, first, last)
-        guide = _to(said.wave, GUIDE_RATE, RATE)
-        lead = max(0.0, said.times[first][0][0] - MARGIN)
-        guide = guide[int(lead * RATE) : int((said.times[last][-1][1] + MARGIN) * RATE)]
-        near = range(first, last + 1)
-        ours = {w: [(a - lead, b - lead) for a, b in said.times[w]] for w in near}
-        spans = [(ours[w][0][0], ours[w][-1][1]) for w in near]
-        lengths = [take.times[w][-1][1] - take.times[w][0][0] for w in near]
-        # The new sound needs its room: the word may become longer than theirs, never squeezed.
-        lengths[p.word - first] = max(lengths[p.word - first], spans[p.word - first][1] - spans[p.word - first][0])
-        edges = blend.pace(spans, lengths, len(guide) / RATE)
-        guide = blend.sing(guide, RATE, take.wave, _pairs(ours, take.times), edges)
-        ours = {w: [(float(np.interp(a, *edges)), float(np.interp(b, *edges))) for a, b in ours[w]] for w in near}
-        # The voice follows the melody, but often a few semitones too low or too high. So once more on the result.
-        wave = blend.sing(self.voice.sound(self.voice.say(guide, person, seed)), RATE, take.wave, _pairs(ours, take.times))
-        whole = person.mel[0].cpu().numpy()
-        theirs, new = take.times[p.word], ours[p.word]
-        own = whole[:, frame(theirs[0][0]) : frame(theirs[-1][1])]
-        mel = blend.suit(self.voice.mel(wave)[0].cpu().numpy(), slice(frame(new[0][0]), frame(new[-1][1])), own, whole)
-
-        def change(k: int, n: int) -> Change:
-            return Change(mel, max(0, frame(theirs[k][0] - AROUND)), min(whole.shape[1], frame(theirs[n][1] + AROUND)),
-                          max(0, frame(new[k][0] - AROUND)), min(mel.shape[1], frame(new[n][1] + AROUND)))
-
-        return change(p.sound, p.sound), change(0, len(new) - 1)
-
-    def _guide(self, take: Take, keep: list[Pattern], first: int, last: int) -> Spoken:
-        """The guide at the person's own speed for these words."""
-        words = with_kept(take.text, keep)
-        said = self.reader.say(words, take.guide_voice)
-        theirs = take.times[last][-1][1] - take.times[first][0][0]
-        ours = said.times[last][-1][1] - said.times[first][0][0]
-        speed = float(np.clip(ours / max(theirs, 0.05), 0.75, 1.25))
-        return said if abs(speed - 1) < 0.05 else self.reader.say(words, take.guide_voice, speed)
-
-    def compare(self, first: Take, again: Take, p: Pattern) -> dict:
-        """How close each try came to the target sound. Soft on purpose: the ear is not a judge."""
-        then, now = (ear.closeness(t.score, t.text, p) for t in (first, again))
-        return {"before": round(then, 2), "now": round(now, 2)}
+    def again(self, take: Take, wave: np.ndarray, rate: int, p: Pattern) -> tuple[np.ndarray, dict]:
+        """The person says only the word. Soft on purpose: the ear is not a judge."""
+        rows = [take.rows[p.word]]
+        tried = self.listen(wave, rate, take.text.split()[p.word], rows)
+        before = ear.closeness(take.score, take.rows, p)
+        now = ear.closeness(tried.score, rows, replace(p, word=0))
+        return tried.wave, {"before": round(before, 2), "now": round(now, 2)}

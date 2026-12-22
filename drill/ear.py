@@ -26,6 +26,7 @@ STEP = 0.02  # seconds per frame of the sound model
 MIDDLE = 12  # the layer used to lay two recordings on top of each other
 LEAST = 3.0  # how much better the other sound must fit (log scale)
 TOP = 3
+UNSURE = -4.0  # above this, a sound of a word the person picked is worth a lesson
 NOT_THE_SENTENCE = -0.75  # below this the person said something else
 NEVER = -1e18
 
@@ -38,7 +39,7 @@ _NEAR_R = {
     "ɔːɹ": {"ɑː", "oʊ", "ʊɹ", "ɹ"}, "ʊɹ": {"ʊ", "uː", "ɔːɹ", "ɚ", "ɹ"},
     "ɚ": {"ɹ", "ʌ", "ʊɹ", "ɪɹ", "ɔːɹ"}, "əl": {"l", "oʊ", "ʌ", "ʊ"},
 }
-_NATIVES_DROP = {"t", "d", "h", "l", "ɹ"}
+_NATIVES_DROP = {"t", "d", "h", "l", "ɹ"}  # but never right before the stressed vowel: "extinguisher", "behind"
 
 
 @dataclass(frozen=True)
@@ -183,54 +184,78 @@ class Score:
     fit: float  # per frame
 
 
-def score(heard: np.ndarray, text: str) -> Score:
-    seq = np.array([sounds.NUMBER[s] for w in sounds.expected(text) for s in w])
+def score(heard: np.ndarray, rows: list[list[str]]) -> Score:
+    """`rows`: the sounds of every word, from `sounds.expected`."""
+    seq = np.array([sounds.NUMBER[s] for w in rows for s in w])
     base = fit(heard, seq)
     drop = np.array([fit(heard, np.delete(seq, i)) for i in range(len(seq))]) if len(seq) > 1 else np.array([NEVER])
     return Score(swaps(heard, seq) - base, drop - base, base / len(heard))
 
 
-def _counts(want: str, said: str | None, word: str, last: bool) -> bool:
-    """Would a listener care? Left out: what native speakers do themselves."""
+def _counts(want: str, said: str | None, word: str, last: bool, strong: bool = False) -> bool:
+    """Would a listener care? Left out: what native speakers do themselves. `strong`: the stressed vowel comes next."""
     if said is None:
-        return not (last or want in _NATIVES_DROP or word in sounds.SMALL)
+        return not (last or (want in _NATIVES_DROP and not strong) or word in sounds.SMALL)
     return said != want and {want, said} not in _NEAR and said not in _NEAR_R.get(want, set())
 
 
-def _skip(letter: str, want: str, word: str) -> bool:
-    """The weak vowel, and the vowels of small words, have no single right sound."""
+def _skip(letter: str, want: str, word: str, k: int) -> bool:
+    """The weak vowel, the vowels of small words and the e of "extinguisher" have no single right sound."""
     small = word in sounds.SMALL or len(word) == 1
-    return letter in sounds.WEAK or (want in sounds.VOWELS and small)
+    first_e = k == 0 and want == "ɪ" and word.startswith("e")
+    return first_e or letter in sounds.WEAK or (want in sounds.VOWELS and small)
 
 
-def _best(s: Score, i: int, want: str, word: str, last: bool) -> tuple[float, str | None] | None:
+def _best(s: Score, i: int, want: str, word: str, last: bool, strong: bool) -> tuple[float, str | None] | None:
     options: list[tuple[float, str | None]] = [(float(s.drop[i]), None)]
     options += [(float(s.gain[i, k]), name) for k, name in enumerate(sounds.NAMES)]
-    options = [o for o in options if _counts(want, o[1], word, last)]
+    options = [o for o in options if _counts(want, o[1], word, last, strong)]
     return max(options, key=lambda o: o[0]) if options else None
 
 
-def patterns(s: Score, text: str, least: float = LEAST, top: int = TOP) -> list[Pattern]:
-    """The strongest differences, at most one per word, the clearest first."""
+def _candidates(s: Score, text: str) -> list[Pattern]:
+    """For every sound that counts: what it sounded most like instead, and how much better that fits. Clearest first."""
     found, i = [], 0
     for w, (word, said_as) in enumerate(zip(text.lower().split(), sounds.letters(text))):
         row = sounds.units(said_as)
         for k, (mark, want) in enumerate(row):
             here = i
             i += 1
-            if want is None or _skip(mark.lstrip(sounds.STRESS)[:2].rstrip("ɹl") or mark, want, word):
+            if want is None or _skip(mark.lstrip(sounds.STRESS)[:2].rstrip("ɹl") or mark, want, word, k):
                 continue
-            best = _best(s, here, want, word, k == len(row) - 1)
-            if best and best[0] > least:
+            strong = k + 1 < len(row) and "ˈ" in row[k + 1][0]
+            best = _best(s, here, want, word, k == len(row) - 1, strong)
+            if best:
                 found.append(Pattern(w, k, want, best[1], round(best[0], 2)))
-    found.sort(key=lambda p: -p.gain)
-    first = {p.word: p for p in reversed(found)}
-    return sorted(first.values(), key=lambda p: -p.gain)[:top]
+    return sorted(found, key=lambda p: -p.gain)
 
 
-def closeness(s: Score, text: str, p: Pattern) -> float:
+def _apart(found: list[Pattern], top: int) -> list[Pattern]:
+    """One slip often shows on both neighbours, so two sounds next to each other count once."""
+    kept: list[Pattern] = []
+    for p in found:
+        if len(kept) < top and all(p.word != q.word or abs(p.sound - q.sound) > 1 for q in kept):
+            kept.append(p)
+    return kept
+
+
+def patterns(s: Score, text: str, least: float = LEAST, top: int = TOP) -> list[Pattern]:
+    """The strongest differences. The word with the clearest one comes first, and its sounds in the order they are said."""
+    kept = _apart([p for p in _candidates(s, text) if p.gain > least], top)
+    order = list(dict.fromkeys(p.word for p in kept))
+    return sorted(kept, key=lambda p: (order.index(p.word), p.sound))
+
+
+def weakest(s: Score, text: str, word: int) -> list[Pattern]:
+    """The person wants to practise this word: its least clear sounds, also when nothing was wrong."""
+    mine = [p for p in _candidates(s, text) if p.word == word]
+    unsure = [p for p in mine if p.gain > UNSURE] or mine[:1]
+    return sorted(_apart(unsure, 2), key=lambda p: p.sound)
+
+
+def closeness(s: Score, rows: list[list[str]], p: Pattern) -> float:
     """0 = still the old sound, 1 = clearly the target sound."""
-    i = sum(len(w) for w in sounds.expected(text)[: p.word]) + p.sound
+    i = sum(len(w) for w in rows[: p.word]) + p.sound
     against = [float(s.gain[i, k]) for k, name in enumerate(sounds.NAMES) if _counts(p.want, name, "", False)]
     worst = max(against + [float(s.drop[i])])
     return float(1 / (1 + np.exp(np.clip(worst / 2, -20, 20))))

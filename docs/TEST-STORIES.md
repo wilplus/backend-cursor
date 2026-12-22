@@ -160,14 +160,15 @@ golden eval set. Do not edit by hand: change the test or the eval, then run the 
 
 *Why:* If removed: The docs pile up again, one new file per piece of work, as they did until 21 October 2026 (423 files).
 
-### As a speaker, I want to say one sentence and hear it in my own voice with one thing fixed, so that I can copy it on my next try.
+### As a speaker, I want to say one sentence and learn one sound of it at a time, in my own voice, so that I can say it right on my next try.
 
 `tests/test_drill.py` · Story
 
 - **O1** A sentence said right gets nothing to fix. A wrong sound is named with its word, and the weak vowel is never called a mistake.
-- **O2** I get the first fix before the others are made, and I can play my take, each fix, the full target and every try.
-- **O3** Only the one wrong sound is changed; the rest stays my own recording. The word I tap plays whole, and it lasts as long as I made it.
-- **O4** A better try shows as closer. A take that cannot be used says why.
+- **O2** For each sound I hear the word, the piece three times and the word again, and I see which letters they are. "gui, gui, gui … extinGuisher".
+- **O3** A word that came out wrong is said again before I hear it.
+- **O4** I read a text once so the drill knows my voice. I get the first lesson before the rest is made, and I can play my take, each lesson, the whole sentence and every try. I can also pick a word myself.
+- **O5** A better try shows as closer. A take that cannot be used says why.
 
 ### As someone signing up or in with WhatsApp, I want my code to arrive on WhatsApp, and only when Supabase asked for it, so that my number is proven and nobody else can send codes in our name.
 

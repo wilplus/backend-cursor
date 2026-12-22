@@ -40,6 +40,7 @@ TO_LETTERS = {
 STRESS = "ˈˌ"
 VOWELS = set("iː ɪ ɨ eɪ ɛ æ a ɑː ʌ ɚ oʊ uː ʊ aɪ aʊ ɔɪ əl ɑːɹ ɔːɹ ɛɹ ɪɹ ʊɹ iə aɪɚ aɪə".split())
 WEAK = set("əᵊᵻɐ")
+HARD = set("p b t d k ɡ f v θ ð s z ʃ ʒ tʃ dʒ ts".split())  # the consonants people drop when several meet
 
 # Small words have many correct vowels in real speech, so only their consonants count.
 SMALL = set(
@@ -119,22 +120,67 @@ def expected(text: str) -> list[list[str]]:
     return [[str(sound) for _, sound in units(word)] for word in letters(text)]
 
 
-def syllables(sounds: list[str]) -> list[list[int]]:
-    """Which sounds belong to which syllable: one vowel each, a consonant goes to the next one."""
-    peaks = [i for i, s in enumerate(sounds) if s in VOWELS]
-    if len(peaks) < 2:
-        return [list(range(len(sounds)))]
-    cuts = [0]
-    for left, right in zip(peaks, peaks[1:]):
-        between = right - left - 1
-        cuts.append(right if between == 0 else right - 1 if between < 3 else right - 2)
-    cuts.append(len(sounds))
-    return [list(range(a, b)) for a, b in zip(cuts, cuts[1:])]
+# How each sound is usually written. "x" is two sounds at once.
+SPELLED = {
+    "p": "p pp", "b": "b bb", "t": "t tt ed", "d": "d dd ed", "k": "k c ck ch cc q x", "ɡ": "g gg gh x", "f": "f ff ph gh",
+    "v": "v ve f", "θ": "th", "ð": "th", "s": "s ss c sc ce se", "z": "z zz s se ze", "ʃ": "sh ti ci ss s ch si",
+    "ʒ": "s si g ge", "tʃ": "ch tch t", "dʒ": "j g dg dge ge", "ts": "ts", "h": "h wh", "m": "m mm mb mn", "n": "n nn kn gn",
+    "ŋ": "n ng", "l": "l ll", "əl": "le el al il ol ul", "ɹ": "r rr wr", "w": "w wh u", "j": "y i u",
+}
+_VOWEL = re.compile(r"[aeiouy]+(?:w|gh|ugh)?")
+_VOWEL_R = re.compile(r"[aeiouy]+(?:rr|r)e?|re")
 
 
-def spelled(word: str, count: int) -> list[str]:
-    """The written word in `count` pieces, or the whole word when the split is not clear."""
-    import pyphen
+def _cost(sound: str, part: str) -> float:
+    """How odd it is to write this sound this way. Nothing written costs the most that is still possible."""
+    if not part:
+        return 1.0 if sound in "jw" else 3.0
+    if sound in SPELLED:
+        return 0.1 * len(part) if part in SPELLED[sound].split() else 9.0
+    with_r = sound == "ɚ" or sound.endswith(("ɹ", "ɚ"))
+    fits = (_VOWEL_R if with_r else _VOWEL).fullmatch(part)
+    return 0.1 * len(part) if fits else 9.0
 
-    pieces = pyphen.Pyphen(lang="en_US").inserted(word, "\n").split("\n")
-    return pieces if len(pieces) == count else [word]
+
+def written(word: str, row: list[str]) -> list[tuple[int, int]]:
+    """Which letters of the word write each of its sounds: "th" of "think" for θ."""
+    text = word.lower()
+    best = {(0, 0): (0.0, (0, 0), (0, 0))}  # (sounds done, letters done) → cost, where from, which letters
+    for i in range(len(row) + 1):
+        for j in range(len(text) + 1):
+            if (i, j) not in best:
+                continue
+            so_far = best[i, j][0]
+            steps = [(i, j + 1, 0.9 if text[j : j + 1] in "e'" else 1.5, (j, j))]  # a silent letter
+            if i < len(row):
+                steps += [(i + 1, j + n, _cost(row[i], text[j : j + n]), (j, j + n)) for n in range(5)]
+                if row[i] in ("s", "z") and j and text[j - 1] == "x":
+                    steps.append((i + 1, j, 0.0, (j - 1, j)))
+            for ni, nj, cost, span in steps:
+                if nj <= len(text) and ((ni, nj) not in best or so_far + cost < best[ni, nj][0]):
+                    best[ni, nj] = (so_far + cost, (i, j), span)
+    spans, at = [], (len(row), len(text))
+    while at != (0, 0):
+        _, back, span = best[at]
+        if back[0] != at[0]:
+            spans.append(span)
+        at = back
+    return spans[::-1]
+
+
+# How a sound is written for the person: letters, and a word everybody knows.
+PLAIN = {
+    "p": "p pen", "b": "b bed", "t": "t ten", "d": "d dog", "k": "k key", "ɡ": "g go", "f": "f fish", "v": "v very",
+    "θ": "th think", "ð": "th this", "s": "s sun", "z": "z zoo", "ʃ": "sh she", "ʒ": "s pleasure", "tʃ": "ch chair",
+    "dʒ": "j job", "ts": "ts cats", "h": "h hat", "m": "m man", "n": "n no", "ŋ": "ng sing", "l": "l leg",
+    "əl": "le table", "ɹ": "r red", "w": "w we", "j": "y yes", "β": "v very", "iː": "ee see", "ɪ": "i sit",
+    "ɨ": "i sit", "eɪ": "ay day", "ɛ": "e bed", "æ": "a cat", "a": "a father", "ɑː": "o hot", "ʌ": "u cup",
+    "ɚ": "er her", "oʊ": "o go", "uː": "oo food", "ʊ": "oo good", "aɪ": "i my", "aʊ": "ow now", "ɔɪ": "oy boy",
+    "ɑːɹ": "ar car", "ɔːɹ": "or for", "ɛɹ": "air hair", "ɪɹ": "ear near", "ʊɹ": "our tour", "iə": "ear near",
+    "aɪɚ": "ire fire", "aɪə": "ire fire",
+}
+
+
+def plain(sound: str | None) -> list[str] | None:
+    """["th", "think"] for θ; None when nothing was heard."""
+    return PLAIN[sound].split() if sound else None

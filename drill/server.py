@@ -25,18 +25,23 @@ from flask import Flask, Response, abort, jsonify, request, send_from_directory
 HERE = Path(__file__).resolve().parent
 ANSWERS = Path(os.getenv("DRILL_ANSWERS") or "drill-answers.jsonl")
 KEEP_IN = os.getenv("DRILL_KEEP")
+READY = os.getenv("DRILL_READY")  # a file that says: everything is downloaded, later starts need no internet
 SENTENCES = json.loads((HERE / "sentences.json").read_text(encoding="utf-8"))
-MAX_SECONDS = 12
-KEEP = 20  # takes held in memory
+READ = "Today I want to hear my own voice at its best. I read this slowly and clearly, the way I talk to a good friend. Then I will learn one small sound at a time."
+LONGEST, LONGEST_READ = 12, 30  # seconds
+KEEP = 20  # takes and voices held in memory
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024
-_worker = ThreadPoolExecutor(max_workers=1)  # one model, one job at a time, in order
+# One job at a time in each: the next clips are made in one, and the person is heard in the other, without waiting.
+_making = ThreadPoolExecutor(max_workers=1)
+_hearing = ThreadPoolExecutor(max_workers=1)
 
 
 @dataclass
 class Session:
     take: Any
+    person: Any
     clips: dict[str, Future] = field(default_factory=dict)
 
 
@@ -46,33 +51,39 @@ class Host:
     def __init__(self) -> None:
         self.engine: Any = None
         self.lock = threading.Lock()
+        self.one_load = threading.Lock()
         self.loading: Future | None = None
         self.sessions: OrderedDict[str, Session] = OrderedDict()
+        self.voices: OrderedDict[str, Any] = OrderedDict()
 
     def _load(self) -> Any:
         from drill.engine import Engine
 
-        self.engine = self.engine or Engine()
+        with self.one_load:
+            self.engine = self.engine or Engine()
+            if READY:
+                Path(READY).touch()
         return self.engine
 
     def warm(self) -> bool:
         with self.lock:
             if self.loading is None or (self.loading.done() and self.loading.exception()):
-                self.loading = _worker.submit(self._load)
+                self.loading = _making.submit(self._load)
         return self.engine is not None
 
-    def run(self, job: Any) -> Any:
+    def hear(self, job: Any) -> Any:
         self.warm()
-        return _worker.submit(lambda: self._load().do(job)).result()
+        return _hearing.submit(lambda: self._load().do(job)).result()
 
-    def later(self, job: Any) -> Future:
-        return _worker.submit(lambda: self._load().do(job))
+    def make(self, job: Any) -> Future:
+        return _making.submit(lambda: self._load().do(job))
 
-    def keep(self, session: Session) -> str:
+    @staticmethod
+    def keep(shelf: OrderedDict[str, Any], thing: Any) -> str:
         key = uuid.uuid4().hex
-        self.sessions[key] = session
-        while len(self.sessions) > KEEP:
-            self.sessions.popitem(last=False)
+        shelf[key] = thing
+        while len(shelf) > KEEP:
+            shelf.popitem(last=False)
         return key
 
 
@@ -83,7 +94,7 @@ class BadTake(ValueError):
     pass
 
 
-def read_wave() -> tuple[np.ndarray, int]:
+def read_wave(longest: int = LONGEST) -> tuple[np.ndarray, int]:
     import soundfile as sf
 
     upload = request.files.get("audio")
@@ -93,18 +104,18 @@ def read_wave() -> tuple[np.ndarray, int]:
         wave, rate = sf.read(io.BytesIO(upload.read()), dtype="float32", always_2d=True)
     except (sf.LibsndfileError, RuntimeError) as exc:
         raise BadTake("no_audio") from exc
-    if not 0.4 * rate <= len(wave) <= MAX_SECONDS * rate:
+    if not 0.4 * rate <= len(wave) <= longest * rate:
         raise BadTake("length")
     return wave.mean(1), int(rate)
 
 
-def listen(text: str) -> Any:
+def ask(job: Any) -> Any:
+    """Run a job that listens to a person, and say in one word why a recording cannot be used."""
     from drill.engine import NotTheSentence
     from drill.sounds import UnknownWord
 
-    wave, rate = read_wave()
     try:
-        return host.run(lambda e: e.listen(wave, rate, text))
+        return host.hear(job)
     except UnknownWord as exc:
         raise BadTake(f"unknown_word:{exc}") from exc
     except NotTheSentence as exc:
@@ -125,10 +136,10 @@ def page() -> Response:
 @app.get("/warm")
 def warm() -> Response:
     """The page asks this when it opens, so the models load while the person reads."""
-    return jsonify(ready=host.warm(), sentences=SENTENCES)
+    return jsonify(ready=host.warm(), sentences=SENTENCES, read=READ)
 
 
-def keep(name: str, wave: np.ndarray) -> None:
+def keep(name: str, wave: np.ndarray, rate: int | None = None) -> None:
     """For the founder's own tests: a copy of the sound in the chosen folder."""
     if not KEEP_IN:
         return
@@ -138,48 +149,101 @@ def keep(name: str, wave: np.ndarray) -> None:
 
     folder = Path(KEEP_IN).expanduser()
     folder.mkdir(parents=True, exist_ok=True)
-    sf.write(folder / f"{name}.wav", np.clip(wave, -1, 1), RATE, subtype="PCM_16")
+    sf.write(folder / f"{name}.wav", np.clip(wave, -1, 1), rate or RATE, subtype="PCM_16")
+
+
+def _ready(thing: Any) -> Future:
+    done: Future = Future()
+    done.set_result(thing)
+    return done
+
+
+def _found(shelf: OrderedDict[str, Any], key: str) -> Any:
+    if key not in shelf:
+        abort(404)
+    return shelf[key]
+
+
+@app.post("/voices")
+def new_voice() -> Response:
+    """The person reads a short text once, so everything after it can be said in their voice."""
+    wave, rate = read_wave(LONGEST_READ)
+
+    ask(lambda e: e.listen(wave, rate, READ))
+    person = host.make(lambda e: e.person(wave, rate)).result()
+    keep(f"{time.strftime('%H-%M-%S')} your voice", wave, rate)
+    return jsonify(id=host.keep(host.voices, person))
+
+
+def _lesson(e: Any, session: Session, i: int) -> dict:
+    from drill.engine import CannotSay
+
+    take = session.take
+    p = take.found[i]
+    try:
+        made = e.learn(take, session.person, p)
+    except CannotSay:
+        return {"marks": [], "mine": e.place(take, p)}  # no sound: the page says so
+    keep(f"{time.strftime('%H-%M-%S')} {i + 1} {take.text.split()[p.word]}", made.wave)
+    return {"wave": made.wave, "marks": made.marks, "mine": e.place(take, p)}
 
 
 @app.post("/takes")
 def new_take() -> Response:
-    take = listen(request.form.get("text", "")[:200])
-    session = Session(take)
-    found, words = take.found, take.text.split()
-    stamp = time.strftime("%H-%M-%S")
-    keep(f"{stamp} 0 recording - {take.text}", take.wave)
+    from drill.engine import WHOLE, shown
+    from drill.sounds import SMALL
 
-    def make(which: str, name: str, job: Any) -> None:
-        def run(e: Any) -> Any:
-            clip = job(e)
-            keep(f"{stamp} {name}", clip.wave)
-            return clip
+    person = _found(host.voices, request.form.get("voice", ""))
+    wave, rate = read_wave()
+    text = request.form.get("text", "")[:200]
+    take = ask(lambda e: e.listen(wave, rate, text))
+    session, found, stamp = Session(take, person), take.found, time.strftime("%H-%M-%S")
+    session.clips["take"] = _ready({"wave": take.wave})
+    keep(f"{stamp} 0 your take - {take.text}", take.wave)
 
-        session.clips[which] = host.later(run)
+    def whole(e: Any) -> dict:
+        e.say(take, person, [WHOLE])
+        keep(f"{stamp} 9 whole sentence", take.said[WHOLE])
+        return {"wave": take.said[WHOLE]}
 
-    make("take", "1 your take", lambda e: e.as_said(take))
-    # Pattern 1 first; the others are made while the person practises.
-    for i, p in enumerate(found):
-        make(str(i), f"2 fixed {words[p.word]}", lambda e, i=i: e.fix(take, found, i))
-    if found:
-        make("full", "3 all fixed", lambda e: e.fix(take, found, None))
-    return jsonify(id=host.keep(session), text=take.text, found=[words[p.word] for p in found])
+    # The first lesson alone, so it is there soon. All the rest is said in one go while the person practises.
+    for i in range(len(found)):
+        if i == 1:
+            host.make(lambda e: e.say(take, person, [*dict.fromkeys(p.word for p in found), WHOLE]))
+        session.clips[str(i)] = host.make(lambda e, i=i: _lesson(e, session, i))
+    session.clips["whole"] = host.make(whole)
+    return jsonify(
+        id=host.keep(host.sessions, session),
+        words=[{"text": w, "pick": w.lower() not in SMALL} for w in take.text.split()],
+        found=[shown(take.text, take.rows, p) for p in found],
+    )
 
 
-def _session(key: str) -> Session:
-    session = host.sessions.get(key)
-    if session is None:
-        abort(404)
-    return session
+@app.post("/takes/<key>/words/<int:word>")
+def pick_word(key: str, word: int) -> Response:
+    """The ear misses things, so the person can pick a word too."""
+    from drill.ear import weakest
+    from drill.engine import shown
+
+    session = _found(host.sessions, key)
+    take = session.take
+    first = len(take.found)
+    take.found += weakest(take.score, take.text, word)
+    for i in range(first, len(take.found)):
+        session.clips[str(i)] = host.make(lambda e, i=i: _lesson(e, session, i))
+    return jsonify(found=[shown(take.text, take.rows, p) for p in take.found[first:]])
+
+
+def _clip(key: str, which: str) -> dict:
+    """Waits until the clip is made."""
+    return _found(_found(host.sessions, key).clips, which).result()
 
 
 @app.get("/takes/<key>/<which>.json")
 def about(key: str, which: str) -> Response:
-    """Waits until the clip is made, then says where every word and syllable is."""
-    clip = _session(key).clips.get(which)
-    if clip is None:
-        abort(404)
-    return jsonify(words=getattr(clip.result(), "words", []))
+    """What is playing when, and where the person said this word in their own take."""
+    made = _clip(key, which)
+    return jsonify(marks=made.get("marks", []), mine=made.get("mine"))
 
 
 @app.get("/takes/<key>/<which>.wav")
@@ -188,27 +252,37 @@ def audio(key: str, which: str) -> Response:
 
     from drill.voice import RATE
 
-    clip = _session(key).clips.get(which)
-    if clip is None:
-        abort(404)
-    made = clip.result()
     out = io.BytesIO()
-    sf.write(out, np.clip(getattr(made, "wave", made), -1, 1), RATE, format="WAV", subtype="PCM_16")
+    made = _clip(key, which)
+    if "wave" not in made:
+        abort(404)
+    sf.write(out, np.clip(made["wave"], -1, 1), RATE, format="WAV", subtype="PCM_16")
     return Response(out.getvalue(), mimetype="audio/wav")
 
 
+def _tried(session: Session, wave: np.ndarray, **more: Any) -> Response:
+    name = f"try-{uuid.uuid4().hex[:8]}"
+    session.clips[name] = _ready({"wave": wave})
+    keep(f"{time.strftime('%H-%M-%S')} {name}", wave)
+    return jsonify(clip=name, **more)
+
+
 @app.post("/takes/<key>/tries/<int:which>")
-def try_again(key: str, which: int) -> Response:
-    session = _session(key)
+def try_word(key: str, which: int) -> Response:
+    """The person says only the word."""
+    session = _found(host.sessions, key)
     if which >= len(session.take.found):
         abort(404)
-    again = listen(session.take.text)
-    pattern = session.take.found[which]
-    name = f"try-{uuid.uuid4().hex[:8]}"
-    done: Future = Future()
-    done.set_result(again.wave)
-    session.clips[name] = done
-    return jsonify(clip=name, **host.run(lambda e: e.compare(session.take, again, pattern)))
+    wave, rate = read_wave()
+    heard, close = ask(lambda e: e.again(session.take, wave, rate, session.take.found[which]))
+    return _tried(session, heard, **close)
+
+
+@app.post("/takes/<key>/tries/whole")
+def try_whole(key: str) -> Response:
+    session = _found(host.sessions, key)
+    wave, rate = read_wave()
+    return _tried(session, ask(lambda e: e.listen(wave, rate, session.take.text)).wave)
 
 
 @app.post("/answers")
@@ -221,5 +295,5 @@ def answer() -> Response:
 
 
 if __name__ == "__main__":
-    print("Open http://localhost:8600 (the first start downloads about 3.5 GB)", flush=True)
+    print("Open http://localhost:8600 (the first start downloads about 4 GB)", flush=True)
     app.run(host="127.0.0.1", port=int(os.getenv("PORT") or 8600), threaded=True)
