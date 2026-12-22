@@ -153,13 +153,13 @@ class Voice:
             bank = (bank - bank.mean(0, keepdim=True))[None].to(self.device)
             return Person(mel, self.style(bank), self._content(wave16, mel.size(2)))
 
-    def say(self, guide: np.ndarray, person: Person) -> Any:
+    def say(self, guide: np.ndarray, person: Person, seed: int = 0) -> Any:
         """The guide, in the person's voice, as a mel picture. `sound` turns pictures into audio."""
         import librosa
         import torch
 
         with torch.inference_mode():
-            torch.manual_seed(0)
+            torch.manual_seed(seed)
             wave16 = librosa.resample(guide, orig_sr=RATE, target_sr=16000)
             content = self._content(wave16, self.mel(guide).size(2))
             both = torch.cat([person.content, content], 1)

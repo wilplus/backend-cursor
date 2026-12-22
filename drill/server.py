@@ -2,6 +2,7 @@
 
 Recordings and clips live in memory only and go when the program stops. The
 one file it writes is the answer to the last question (`drill-answers.jsonl`).
+Only when DRILL_KEEP names a folder, recordings and clips are saved there too.
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ from flask import Flask, Response, abort, jsonify, request, send_from_directory
 
 HERE = Path(__file__).resolve().parent
 ANSWERS = Path(os.getenv("DRILL_ANSWERS") or "drill-answers.jsonl")
+KEEP_IN = os.getenv("DRILL_KEEP")
 SENTENCES = json.loads((HERE / "sentences.json").read_text(encoding="utf-8"))
 MAX_SECONDS = 12
 KEEP = 20  # takes held in memory
@@ -126,18 +128,41 @@ def warm() -> Response:
     return jsonify(ready=host.warm(), sentences=SENTENCES)
 
 
+def keep(name: str, wave: np.ndarray) -> None:
+    """For the founder's own tests: a copy of the sound in the chosen folder."""
+    if not KEEP_IN:
+        return
+    import soundfile as sf
+
+    from drill.voice import RATE
+
+    folder = Path(KEEP_IN).expanduser()
+    folder.mkdir(parents=True, exist_ok=True)
+    sf.write(folder / f"{name}.wav", np.clip(wave, -1, 1), RATE, subtype="PCM_16")
+
+
 @app.post("/takes")
 def new_take() -> Response:
     take = listen(request.form.get("text", "")[:200])
     session = Session(take)
-    found = take.found
-    session.clips["take"] = host.later(lambda e: e.as_said(take))
+    found, words = take.found, take.text.split()
+    stamp = time.strftime("%H-%M-%S")
+    keep(f"{stamp} 0 recording - {take.text}", take.wave)
+
+    def make(which: str, name: str, job: Any) -> None:
+        def run(e: Any) -> Any:
+            clip = job(e)
+            keep(f"{stamp} {name}", clip.wave)
+            return clip
+
+        session.clips[which] = host.later(run)
+
+    make("take", "1 your take", lambda e: e.as_said(take))
     # Pattern 1 first; the others are made while the person practises.
-    for i in range(len(found)):
-        session.clips[str(i)] = host.later(lambda e, i=i: e.fix(take, found, i))
+    for i, p in enumerate(found):
+        make(str(i), f"2 fixed {words[p.word]}", lambda e, i=i: e.fix(take, found, i))
     if found:
-        session.clips["full"] = host.later(lambda e: e.fix(take, found, None))
-    words = take.text.split()
+        make("full", "3 all fixed", lambda e: e.fix(take, found, None))
     return jsonify(id=host.keep(session), text=take.text, found=[words[p.word] for p in found])
 
 

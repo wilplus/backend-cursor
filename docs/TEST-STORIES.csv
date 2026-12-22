@@ -190,8 +190,8 @@ tests/test_drill.py,Story,"As a speaker, I want to say one sentence and hear it 
 its word, and the weak vowel is never called a mistake.
 O2  I get the first fix before the others are made, and I can play my take,
 each fix, the full target and every try.
-O3  Only the words around a fix are made again, as loud as my own; the
-syllables I tap stay in the right place.
+O3  Only the one wrong sound is changed; the rest stays my own recording.
+The word I tap plays whole, and it lasts as long as I made it.
 O4  A better try shows as closer. A take that cannot be used says why.",,
 tests/test_login_code.py,Story,"As someone signing up or in with WhatsApp, I want my code to arrive on WhatsApp, and only when Supabase asked for it, so that my number is proven and nobody else can send codes in our name.","O1  A request signed with the hook's secret sends the code to the
 number with the login template, the code in its body and its Copy

@@ -6,8 +6,8 @@ OUTCOME
       its word, and the weak vowel is never called a mistake.
   O2  I get the first fix before the others are made, and I can play my take,
       each fix, the full target and every try.
-  O3  Only the words around a fix are made again, as loud as my own; the
-      syllables I tap stay in the right place.
+  O3  Only the one wrong sound is changed; the rest stays my own recording.
+      The word I tap plays whole, and it lasts as long as I made it.
   O4  A better try shows as closer. A take that cannot be used says why.
 """
 
@@ -15,17 +15,18 @@ from __future__ import annotations
 
 import io
 import json
+import tempfile
 import unittest
 import wave
 from concurrent.futures import Future
+from pathlib import Path
 from unittest import mock
 
 import numpy as np
 
 from drill import blend, ear, server, sounds
 from drill.ear import Pattern
-from drill.engine import Engine, NotTheSentence, Window, windows
-from drill.reader import Spoken
+from drill.engine import Change, Engine, NotTheSentence, Take, frame
 from drill.voice import AIR, HOP, pieces
 
 LETTERS = {"i": "ˌI", "think": "θˈɪŋk", "the": "ðə", "pencil": "pˈɛnsᵊl"}
@@ -84,10 +85,54 @@ class TheEar(unittest.TestCase):
 
 
 class TheClip(unittest.TestCase):
-    def test_only_the_words_around_a_fix_are_made_again(self) -> None:
-        self.assertEqual(windows([3], 9), [(2, 4)])
-        self.assertEqual(windows([0, 8], 9), [(0, 1), (7, 8)])
-        self.assertEqual(windows([5, 2], 9), [(1, 6)])  # neighbours become one
+    def setUp(self) -> None:
+        for name, new in (("letters", _dictionary), ("spelled", lambda word, count: [word])):
+            patch = mock.patch.object(sounds, name, new)
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.p = Pattern(1, 0, "θ", "f", 9.0)
+        times = [[(0.1, 0.2)], [(0.3, 0.4), (0.4, 0.5), (0.5, 0.6), (0.6, 0.7)], [(0.7, 0.8)] * 2, [(0.9, 1.0)] * 5]
+        noise = np.random.default_rng(1).normal(-2, 0.2, (80, 120)).astype(np.float32)
+        self.take = Take(TEXT, np.zeros(1), np.zeros(1), mock.Mock(), [self.p], mock.Mock(), "", times)
+        self.take.person.mel = mock.MagicMock()
+        self.take.person.mel.__getitem__.return_value.cpu.return_value.numpy.return_value = noise
+        self.own = noise
+        self.engine = Engine.__new__(Engine)
+        self.engine.voice = mock.Mock(sound=lambda mel: mel[0])
+        self.engine._person = lambda take: take.person  # type: ignore[method-assign]
+        new = np.full((80, 60), 5.0)
+        a, b = frame(0.3), frame(0.4)
+        self.sound, self.word = Change(new, a, b, 10, 10 + b - a + 6), Change(new, a, frame(0.7), 10, 50)
+
+    def test_only_the_one_sound_is_different(self) -> None:
+        with mock.patch.object(Engine, "_ways", return_value=(self.sound, self.word)), \
+                mock.patch.object(Engine, "_heard", return_value=0.8):
+            clip = self.engine.fix(self.take, [self.p], 0)
+        a, b = self.sound.a, self.sound.b
+        np.testing.assert_allclose(clip.wave[:, : a - 3], self.own[:, : a - 3])
+        np.testing.assert_allclose(clip.wave[:, b + 6 + 3 :], self.own[:, b + 3 :])
+        self.assertTrue((clip.wave[:, a : b + 6] == 5).all())
+
+    def test_the_whole_word_is_used_when_the_new_sound_is_not_heard(self) -> None:
+        heard = mock.patch.object(Engine, "_heard", side_effect=lambda take, change, p: 0.9 if change is self.word else 0.1)
+        with heard, mock.patch.object(Engine, "_ways", return_value=(self.sound, self.word)):
+            self.engine.fix(self.take, [self.p], 0)
+        self.assertIs(self.take.changes[self.p], self.word)
+
+    def test_the_word_plays_whole_and_later_words_move_along(self) -> None:
+        with mock.patch.object(Engine, "_ways", return_value=(self.sound, self.word)), \
+                mock.patch.object(Engine, "_heard", return_value=0.8):
+            mine, fixed = self.engine.as_said(self.take).words, self.engine.fix(self.take, [self.p], 0).words
+        longer = 6 * HOP / 22050
+        self.assertEqual((mine[1]["start"], mine[1]["end"]), (0.3, 0.7))
+        self.assertAlmostEqual(fixed[1]["end"], 0.7 + longer, places=2)
+        self.assertAlmostEqual(fixed[3]["start"], 0.9 + longer, places=2)
+        self.assertTrue(fixed[1]["syllables"][0]["target"])
+
+    def test_a_word_keeps_its_length(self) -> None:
+        old, new = blend.pace([(0.2, 0.5), (0.5, 0.9)], [0.45, 0.2], 1.2)
+        self.assertAlmostEqual(float(np.interp(0.5, old, new) - np.interp(0.2, old, new)), 0.45)
+        self.assertAlmostEqual(float(np.interp(0.9, old, new) - np.interp(0.5, old, new)), 0.24)  # not squeezed further
 
     def test_new_words_are_as_loud_as_the_words_they_replace(self) -> None:
         noise = np.random.default_rng(1)
@@ -95,23 +140,12 @@ class TheClip(unittest.TestCase):
         take[:, :20] -= 6  # the empty room before the first word
         new = noise.normal(-5, 0.2, (80, 60))  # much too quiet
         new[:, :10] -= 20  # and silent between the words, with no room to hear
-        made = blend.join(take, blend.suit(new, take[:, 80:120], take), 80, 120, 10, 50)
+        made = blend.join(take, blend.suit(new, slice(10, 50), take[:, 80:120], take), 80, 120, 10, 50)
         self.assertEqual(made.shape, (80, 200))
         self.assertAlmostEqual(float(made[:, 80:120].mean()), float(take[:, 80:120].mean()), delta=0.3)
-        self.assertGreater(float(blend.suit(new, take[:, 80:120], take)[:, :10].mean()), -11)
+        self.assertGreater(float(blend.suit(new, slice(10, 50), take[:, 80:120], take)[:, :10].mean()), -11)
         np.testing.assert_allclose(made[:, 130:], take[:, 130:], rtol=1e-5)
         np.testing.assert_allclose(made[:, :70], take[:, :70], rtol=1e-5)
-
-    def test_later_words_move_when_a_new_word_is_longer(self) -> None:
-        whole = mock.patch.object(sounds, "spelled", lambda word, count: [word])
-        with mock.patch.object(sounds, "letters", _dictionary), whole:
-            take = mock.Mock(text=TEXT, spans=[(0.0, 0.2), (0.3, 0.6), (0.7, 0.8), (0.9, 1.4)])
-            said = Spoken(np.zeros(1), [[(0.0, 0.1)], [(0.1, 0.2), (0.2, 0.3), (0.3, 0.4), (0.4, 0.7)], [(0.7, 0.9)], []])
-            place = Window(1, 1, (0.25, 0.65), (0.05, 0.75))
-            words = Engine._words(take, [(said, place)], {(1, 0)}, 2.0)
-        self.assertEqual((words[1]["start"], words[1]["end"]), (0.3, 0.9))
-        self.assertEqual((words[3]["start"], words[3]["end"]), (1.2, 1.7))
-        self.assertTrue(words[1]["syllables"][0]["target"])
 
 
 class TheStart(unittest.TestCase):
@@ -166,8 +200,8 @@ class FakeEngine:
         found = [Pattern(1, 0, "θ", "f", 9.0), Pattern(3, 1, "ɛ", "æ", 5.0)]
         return mock.Mock(text=text, found=found, wave=np.zeros(2205, np.float32))
 
-    def as_said(self, take) -> np.ndarray:
-        return np.zeros(2205, np.float32)
+    def as_said(self, take):
+        return mock.Mock(wave=np.zeros(2205, np.float32), words=[{"text": "think"}])
 
     def fix(self, take, found, which):
         self.fixed.append(which)
@@ -233,6 +267,14 @@ class ThePage(unittest.TestCase):
             answer = self.record(text, seconds)
             self.assertEqual((answer.status_code, answer.get_json()["error"]), (422, code))
         self.assertEqual(self.web.post("/takes", data={"text": TEXT}).get_json()["error"], "no_audio")
+
+    def test_sounds_are_saved_only_when_a_folder_is_named(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            self.record(TEXT)
+            self.assertEqual(list(Path(folder).iterdir()), [])
+            with mock.patch.object(server, "KEEP_IN", folder):
+                self.record(TEXT)
+            self.assertEqual(len(list(Path(folder).iterdir())), 5)
 
     def test_the_last_answer_is_kept(self) -> None:
         with mock.patch.object(server, "ANSWERS", mock.MagicMock()) as file:

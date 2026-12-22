@@ -27,9 +27,9 @@
   .player.on i::after { left:15px; top:14px; border:0; width:14px; height:16px; background:linear-gradient(90deg,#fff 5px,transparent 5px 9px,#fff 9px) }
   .player:disabled { opacity:.45; cursor:default }
   html { scrollbar-gutter:stable }
-  .word { display:flex; flex-wrap:wrap; gap:6px; font-size:34px; font-weight:700 }
-  .word > * { line-height:48px }
-  .word button, .word span { font-size:34px; font-weight:700; padding:6px 14px; border-radius:12px; background:var(--card); min-height:60px }
+  .word { display:flex; flex-wrap:wrap; gap:6px; align-self:flex-start; padding:0; text-align:left }
+  .word span { font-size:34px; font-weight:700; line-height:48px; padding:6px 14px; border-radius:12px; background:var(--card); min-height:60px }
+  .word:disabled { cursor:default }
   .word .target { background:var(--ink); color:#fff }
   .bar { height:10px; border-radius:5px; background:var(--card); overflow:hidden }
   .bar b { display:block; height:100%; background:var(--ink); transition:width .5s }
@@ -49,7 +49,7 @@ const W = {
   loading: "Getting ready…", privacy: "Your audio is used only to generate your practice clip and is never used to train third-party AI models.",
   method: "You hear your own voice with one thing fixed. Your ear learns the difference, then you copy it.",
   spotted: n => n === 1 ? "We spotted 1 pattern to sharpen." : `We spotted ${n} patterns to sharpen. Let's start with #1.`,
-  number: (i, n) => `Pattern ${i} of ${n}`, take: "Your take", fixed: "Your voice, fixed", making: "Making your clip…", tap: "Tap a part to hear it",
+  number: (i, n) => `Pattern ${i} of ${n}`, take: "Your take", fixed: "Your voice, fixed", making: "Making your clip…", tap: "Tap the word: first yours, then fixed",
   again: "Try again", next: "Next pattern", finish: "Hear the full target", tryN: n => `Try ${n}`, target: "Target", closer: "Closer!", keep: "Keep going",
   nothing: "We heard nothing to fix", other: "Another sentence", done: "Before and after", original: "Original take", final: "Final take", full: "Full target",
   helped: "Did hearing your own voice help?", yes: "Yes", some: "Somewhat", no: "No", tell: "Tell us more", send: "Send", thanks: "Thank you",
@@ -66,7 +66,7 @@ const show = (...kids) => { halt(); app.replaceChildren(...kids.filter(Boolean))
 const foot = (...kids) => el("div", { className: "foot" }, ...kids);
 
 // ---- sound out: one ordinary audio player. Safari can block other ways once the microphone was on.
-const cache = new Map(), speaker = new Audio(), FADE = .015;
+const cache = new Map(), speaker = new Audio(), FADE = .015, PAUSE = .35;
 const url = which => `/takes/${take.id}/${which}.wav`;
 async function sound(which) {
   const u = url(which);
@@ -81,17 +81,23 @@ function samples(bytes) {
 }
 function halt() { const p = playing; playing = null; speaker.pause(); if (p) p.end(); }
 // Starts at once, inside the click: browsers only allow sound then. Every button waits until its clip is here.
-function play(which, { from = 0, to = null, end = () => {} } = {}) {
-  halt(); const { rate, x } = cache.get(url(which)), part = Float32Array.from(x.subarray(Math.floor(from * rate), to ? Math.ceil(to * rate) : x.length), y => y / 32768), n = Math.min(Math.round(FADE * rate), part.length >> 1);
-  for (let i = 0; i < n; i++) { part[i] *= i / n; part[part.length - 1 - i] *= i / n; }
-  URL.revokeObjectURL(speaker.src); speaker.src = URL.createObjectURL(wav(part, rate));
+// Several parts play as one, with a short pause between them.
+function play(parts, end = () => {}) {
+  halt(); const rate = cache.get(url(parts[0].which)).rate, all = [];
+  parts.forEach(({ which, from = 0, to = null }, k) => {
+    const x = cache.get(url(which)).x, part = Float32Array.from(x.subarray(Math.floor(Math.max(0, from) * rate), to ? Math.ceil(to * rate) : x.length), y => y / 32768), n = Math.min(Math.round(FADE * rate), part.length >> 1);
+    for (let i = 0; i < n; i++) { part[i] *= i / n; part[part.length - 1 - i] *= i / n; }
+    if (k) all.push(new Float32Array(Math.round(PAUSE * rate))); all.push(part);
+  });
+  const whole = new Float32Array(all.reduce((n, p) => n + p.length, 0)); let at = 0; all.forEach(p => { whole.set(p, at); at += p.length; });
+  URL.revokeObjectURL(speaker.src); speaker.src = URL.createObjectURL(wav(whole, rate));
   const me = { end }; playing = me; speaker.onended = () => { if (playing === me) halt(); };
   return speaker.play().catch(e => { if (playing === me) { halt(); throw e; } });
 }
 function player(label, which) {
   const b = el("button", { className: "player", disabled: true }, el("i"), el("span", { textContent: label }));
   sound(which).then(() => { b.disabled = false; }).catch(() => { b.lastChild.textContent = W.failed; });
-  b.onclick = () => { if (b.classList.contains("on")) return halt(); const p = play(which, { end: () => b.classList.remove("on") }); b.classList.add("on"); p.catch(() => { b.lastChild.textContent = W.failed; }); };
+  b.onclick = () => { if (b.classList.contains("on")) return halt(); const p = play([{ which }], () => b.classList.remove("on")); b.classList.add("on"); p.catch(() => { b.lastChild.textContent = W.failed; }); };
   return b;
 }
 
@@ -140,13 +146,16 @@ function nothing() { show(el("h1", { textContent: W.nothing }), player(W.take, "
 // The whole sentence stays in sight, with the word to work on in bold.
 function sentence() { const w = take.found[at], p = el("p"); let hit = false; take.text.split(" ").forEach(t => { const now = !hit && t === w; hit ||= now; p.append(now ? el("b", { textContent: t }) : t, " "); }); return p; }
 async function pattern() {
-  const i = at, n = take.found.length, word = el("div", { className: "word" }, el("span", { textContent: take.found[i] })), tap = el("p", { className: "small", textContent: W.making });
+  const i = at, n = take.found.length, word = el("button", { className: "word", disabled: true }, el("span", { textContent: take.found[i] })), tap = el("p", { className: "small", textContent: W.making });
   tries = [];
   show(el("h1", { textContent: i ? W.number(i + 1, n) : W.spotted(n) }), sentence(), word, tap, player(W.take, "take"), player(W.fixed, String(i)), foot(...tryButton(), nextButton(false)));
   try {
-    const d = await (await fetch(`/takes/${take.id}/${i}.json`)).json(); await sound(String(i)); if (at !== i || !word.isConnected) return;
-    const w = d.words.find(x => x.syllables.some(s => s.target)); tap.textContent = W.tap;
-    word.replaceChildren(...w.syllables.map(s => el("button", { className: s.target ? "target" : "", textContent: s.text, onclick: () => play(String(i), { from: s.start, to: s.end }) })));
+    const spoken = async which => { const d = await (await fetch(`/takes/${take.id}/${which}.json`)).json(); await sound(which); return d.words; };
+    const mine = await spoken("take"), fixed = await spoken(String(i)); if (at !== i || !word.isConnected) return;
+    const k = fixed.findIndex(x => x.syllables.some(s => s.target)), whole = (which, w) => ({ which, from: w.start - .06, to: w.end + .1 });
+    word.replaceChildren(...fixed[k].syllables.map(s => el("span", { className: s.target ? "target" : "", textContent: s.text })));
+    word.onclick = () => play([whole("take", mine[k]), whole(String(i), fixed[k])]).catch(() => { tap.textContent = W.failed; });
+    word.disabled = false; tap.textContent = W.tap;
   } catch { tap.textContent = W.failed; }
 }
 const tryButton = () => recorder(W.again, async form => { const r = await post(`/takes/${take.id}/tries/${at}`, form); tries.push(r); last = r.clip; compare(r); });

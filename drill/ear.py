@@ -23,10 +23,13 @@ MODEL = "facebook/wav2vec2-lv-60-espeak-cv-ft"
 REVISION = "ae45363bf3413b374fecd9dc8bc1df0e24c3b7f4"
 RATE = 16000
 STEP = 0.02  # seconds per frame of the sound model
+MIDDLE = 12  # the layer used to lay two recordings on top of each other
 LEAST = 3.0  # how much better the other sound must fit (log scale)
 TOP = 3
 NOT_THE_SENTENCE = -0.75  # below this the person said something else
 NEVER = -1e18
+
+Times = list[list[tuple[float, float]]]  # start and end, in seconds, of every sound of every word
 
 # English accents differ here, so it is not a mistake.
 _NEAR = [{"ɑː", "ʌ"}, {"ɑː", "a"}, {"æ", "a"}, {"l", "əl"}, {"ʌ", "a"}]
@@ -66,6 +69,36 @@ class Ear:
         self.columns = [silence]
         for name in sounds.NAMES:
             self.columns.append(sorted({vocab[t] for t in sounds.SAME[name].split() if t in vocab}))
+
+    def follow(self, guide: np.ndarray, times: Times, wave: np.ndarray) -> Times:
+        """Where each sound of the guide is in the recording. Both 16 kHz, saying the same thing.
+
+        The sounds the ear names are only short peaks in the middle of a sound, up
+        to 0.18 s before a word really ends. Laying both recordings on top of each
+        other finds the real ends.
+        """
+        import librosa
+
+        ours, theirs = self._shape(guide), self._shape(wave)
+        _, path = librosa.sequence.dtw(C=1 - ours @ theirs.T)
+        here, there = path[::-1, 0] * STEP, path[::-1, 1] * STEP
+
+        def place(t: float) -> float:
+            return float(np.interp(t, here, there))
+
+        return [[(place(a), place(b)) for a, b in word] for word in times]
+
+    def _shape(self, wave: np.ndarray) -> np.ndarray:
+        """What the middle of the model makes of every 20 ms: the sound, not the speaker."""
+        import torch
+
+        x = (wave - wave.mean()) / (wave.std() + 1e-7)
+        with torch.inference_mode():
+            batch = torch.from_numpy(x.astype(np.float32))[None].to(self.device)
+            layers = self.model.wav2vec2(batch, output_hidden_states=True).hidden_states
+        out = layers[MIDDLE][0].float().cpu().numpy()
+        out = out - out.mean(0)
+        return out / np.linalg.norm(out, axis=1, keepdims=True)
 
     def hear(self, wave: np.ndarray) -> np.ndarray:
         """log P(sound class) for every 20 ms of a 16 kHz mono recording."""
@@ -201,26 +234,3 @@ def closeness(s: Score, text: str, p: Pattern) -> float:
     against = [float(s.gain[i, k]) for k, name in enumerate(sounds.NAMES) if _counts(p.want, name, "", False)]
     worst = max(against + [float(s.drop[i])])
     return float(1 / (1 + np.exp(np.clip(worst / 2, -20, 20))))
-
-
-def spans(heard: np.ndarray, text: str) -> list[tuple[float, float]]:
-    """start and end of every word, in seconds"""
-    words = sounds.expected(text)
-    seq = np.array([sounds.NUMBER[s] for w in words for s in w])
-    owner = [i for i, w in enumerate(words) for _ in w]
-    ext, skip = _states(seq)
-    emit = heard[:, ext]
-    a, back = np.full(emit.shape, NEVER), np.zeros(emit.shape, int)
-    a[0, :2] = emit[0, :2]
-    for t in range(1, len(emit)):
-        last = a[t - 1]
-        ways = np.stack([last, np.r_[NEVER, last[:-1]], np.where(skip, np.r_[NEVER, NEVER, last[:-2]], NEVER)])
-        back[t] = ways.argmax(0)
-        a[t] = ways.max(0) + emit[t]
-    s = len(ext) - 1 if a[-1, -1] > a[-1, -2] else len(ext) - 2
-    frames: list[list[int]] = [[] for _ in words]
-    for t in range(len(emit) - 1, -1, -1):
-        if s % 2:
-            frames[owner[s // 2]].append(t)
-        s -= back[t, s]
-    return [(min(f) * STEP, (max(f) + 1) * STEP) for f in frames]
