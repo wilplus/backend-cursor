@@ -528,7 +528,7 @@ golden eval set. Do not edit by hand: change the test or the eval, then run the 
 - **O1** A recording is refused without a sign-in.
 - **O2** Only an approved sentence is offered.
 - **O3** The clip segments have names and no score.
-- **O4** Draft words are shown to the allowlist only.
+- **O4** The approved enrollment lines and coach words are shown to everyone.
 - **O5** Every signed-in person gets the voice chat once the enrollment lines are approved.
 - **O6** The coach climbs the ladder: one thing to fix, one retry, then the next sentence.
 - **O7** ElevenLabs makes one reference file and its clone is always deleted.

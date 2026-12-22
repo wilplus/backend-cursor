@@ -4,7 +4,7 @@ OUTCOME
   O1  A recording is refused without a sign-in.
   O2  Only an approved sentence is offered.
   O3  The clip segments have names and no score.
-  O4  Draft words are shown to the allowlist only.
+  O4  The approved enrollment lines and coach words are shown to everyone.
   O5  Every signed-in person gets the voice chat once the enrollment lines are approved.
   O6  The coach climbs the ladder: one thing to fix, one retry, then the next sentence.
   O7  ElevenLabs makes one reference file and its clone is always deleted.
@@ -102,9 +102,8 @@ def test_only_approved_sentences_are_offered():
     assert rows[0]["id"] == "ws_01"
 
 
-def test_the_pilot_may_see_draft_enrollment_and_nobody_else_does():
-    assert enrollment_lines(include_draft=False) == []
-    assert len(enrollment_lines(include_draft=True)) == 6
+def test_the_approved_enrollment_is_offered_to_everyone():
+    assert len(enrollment_lines(include_draft=False)) == 6
     drafts = [row for row in practice_sentences(include_draft=True) if row["status"] == "draft"]
     hidden = [row for row in approved_sentences() if row["status"] == "draft"]
     assert hidden == []
@@ -132,12 +131,12 @@ def test_the_chat_opens_for_everyone_once_enrollment_is_approved(
     assert opened.get_json() == {"pilot": True}
 
 
-def test_draft_coach_words_are_shown_to_the_allowlist_only():
+def test_the_coach_names_the_last_word_in_the_tip():
     from services.voice_practice import coach_line
 
     result = {"say": "tip", "pattern": "final_fall", "word": "strategy"}
-    assert coach_line(result, drafts=False) is None
-    assert coach_line(result, drafts=True) == "Let your voice go down at the end, on strategy."
+    assert coach_line(result, drafts=False) == "Let your voice go down at the end, on strategy."
+    assert coach_line({"say": "fixed"}, drafts=False) == "Yes, that's it. Next sentence."
 
 
 def test_the_reference_clone_is_deleted_even_when_reading_fails(monkeypatch):

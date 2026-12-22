@@ -36,6 +36,7 @@ These were not in the short list. The app still uses them.
 - The voice chat lists the person's chats on the left, like Grok, with a New chat button. A new chat goes on from the person's place on the ladder. The chat stays microphone only, with no typed reply. This replaces "no list, no New chat" for the voice chat. The rules: `docs/DEV.md`.
 - The ladder: after a take with one thing to work on, the coach gives one tip and the person tries once more. A clean take, and every retry, opens the next sentence. A reading voice (Kokoro) says each sentence the native way, and the open model makes it sound like the person. Each sentence is made once per person and reused. The rules: `docs/DEV.md`.
 - The falling-end check compares the last part of the sentence with the speaker's usual pitch, as the Polish rules say, not the first pitch with the last. The old check flagged good, falling takes. The rules: `docs/DEV.md`.
+- The founder approved the 6 enrollment lines and the coach tips (`content/enrollment.json`, `content/tips.json`), and the screen-reader names "New chat", "Chats" and "Close". The voice chat now opens to every signed-in person. No rules page.
 
 ## Today
 
