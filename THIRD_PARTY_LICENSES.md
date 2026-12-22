@@ -12,6 +12,7 @@ Founder change order, 21 December 2026. Licences checked on that day.
 | SpeechBrain ECAPA `spkrec-ecapa-voxceleb` | speaker check | Apache-2.0, model card | Yes |
 | Seed-VC, code and weights `Plachta/Seed-VC` | the drill: the person's own voice | GPL-3.0 (checked 22 December 2026; not Apache-2.0) | Yes when run on our own server and not distributed. Downloaded at setup, never copied into this repository. The founder confirms with a lawyer before giving the drill to anyone to install. |
 | BigVGAN v2 `nvidia/bigvgan_v2_22khz_80band_256x` | the drill: vocoder | MIT | Yes |
+| Praat, as `praat-parselmouth` | the drill: keeps the person's own melody | GPL-3.0 | Same as Seed-VC: yes on our own server, not in a program we give away. |
 | Kokoro-82M and misaki | the drill: pronunciation guide, dictionary | Apache-2.0 | Yes |
 | wav2vec2 `facebook/wav2vec2-lv-60-espeak-cv-ft` | the drill: hearing single sounds | Apache-2.0 | Yes |
 | Whisper small, CAM++ `funasr/campplus` | the drill: parts of Seed-VC | Apache-2.0 | Yes |

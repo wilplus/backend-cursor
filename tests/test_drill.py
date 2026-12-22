@@ -6,8 +6,8 @@ OUTCOME
       its word, and the weak vowel is never called a mistake.
   O2  I get the first fix before the others are made, and I can play my take,
       each fix, the full target and every try.
-  O3  Only the words around a fix are made again; the syllables I tap stay in
-      the right place.
+  O3  Only the words around a fix are made again, as loud as my own; the
+      syllables I tap stay in the right place.
   O4  A better try shows as closer. A take that cannot be used says why.
 """
 
@@ -22,7 +22,7 @@ from unittest import mock
 
 import numpy as np
 
-from drill import ear, server, sounds
+from drill import blend, ear, server, sounds
 from drill.ear import Pattern
 from drill.engine import Engine, NotTheSentence, Window, windows
 from drill.reader import Spoken
@@ -88,6 +88,19 @@ class TheClip(unittest.TestCase):
         self.assertEqual(windows([3], 9), [(2, 4)])
         self.assertEqual(windows([0, 8], 9), [(0, 1), (7, 8)])
         self.assertEqual(windows([5, 2], 9), [(1, 6)])  # neighbours become one
+
+    def test_new_words_are_as_loud_as_the_words_they_replace(self) -> None:
+        noise = np.random.default_rng(1)
+        take = noise.normal(-2, 0.2, (80, 200))
+        take[:, :20] -= 6  # the empty room before the first word
+        new = noise.normal(-5, 0.2, (80, 60))  # much too quiet
+        new[:, :10] -= 20  # and silent between the words, with no room to hear
+        made = blend.join(take, blend.suit(new, take[:, 80:120], take), 80, 120, 10, 50)
+        self.assertEqual(made.shape, (80, 200))
+        self.assertAlmostEqual(float(made[:, 80:120].mean()), float(take[:, 80:120].mean()), delta=0.3)
+        self.assertGreater(float(blend.suit(new, take[:, 80:120], take)[:, :10].mean()), -11)
+        np.testing.assert_allclose(made[:, 130:], take[:, 130:], rtol=1e-5)
+        np.testing.assert_allclose(made[:, :70], take[:, :70], rtol=1e-5)
 
     def test_later_words_move_when_a_new_word_is_longer(self) -> None:
         whole = mock.patch.object(sounds, "spelled", lambda word, count: [word])

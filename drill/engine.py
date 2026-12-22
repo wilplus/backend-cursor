@@ -16,13 +16,12 @@ from typing import Any
 
 import numpy as np
 
-from drill import ear, sounds
+from drill import blend, ear, sounds
 from drill.ear import Ear, Pattern
 from drill.reader import RATE as GUIDE_RATE
 from drill.reader import Reader, Spoken, voice_for, with_kept
 from drill.voice import HOP, RATE, Person, Voice
 
-SOFT = 3  # frames of cross-fade before the new words
 EDGE = 0.12  # seconds of air kept before the first and after the last word
 MARGIN = 0.25  # seconds of guide around the new words, so they start and end naturally
 
@@ -224,13 +223,13 @@ class Engine:
         person = self._person(take)
         chosen = found if which is None else [found[which]]
         keep = [p for p in found if p not in chosen]
-        mel, new = person.mel, []
+        mel, new = person.mel[0].cpu().numpy(), []
         # From the end to the start, so a change never moves the words still to come.
         for first, last in reversed(windows([p.word for p in chosen], len(take.spans))):
             said, place, lead, fresh = self._again(take, person, keep, first, last)
             mel = self._join(mel, fresh, place, lead)
             new.append((said, place))
-        wave = self.voice.sound(mel)
+        wave = self.voice.sound(mel[None])
         targets = {(p.word, p.sound) for p in chosen}
         return Clip(wave, self._words(take, new[::-1], targets, len(wave) / RATE))
 
@@ -245,26 +244,28 @@ class Engine:
                        edges(guide, RATE, spans, first, last))
         start = max(0, int((place.guide[0] - MARGIN) * RATE))
         end = min(len(guide), int((place.guide[1] + MARGIN) * RATE))
-        return said, place, start / RATE, self.voice.say(guide[start:end], person)
+        lead = start / RATE
+        fresh = self.voice.say(self._sung(guide, 0, take, spans, first, last)[start:end], person)
+        # The voice follows the melody, but often a few semitones too low or too high. So once more on the result.
+        wave = self._sung(self.voice.sound(fresh), lead, take, spans, first, last)
+        return said, place, lead, self.voice.mel(wave)[0].cpu().numpy()
+
+    @staticmethod
+    def _sung(wave: np.ndarray, lead: float, take: Take, spans: list[tuple[float, float]], first: int, last: int):
+        """With the melody the person used on these words."""
+        pairs = [((spans[w][0] - lead, spans[w][1] - lead), take.spans[w]) for w in range(first, last + 1)]
+        return blend.sing(wave, RATE, take.wave, pairs)
 
     @staticmethod
     def _join(old, new, place: Window, lead: float):
-        import torch
+        """The new words in their place, made to sound like the words around them."""
 
         def frame(seconds: float) -> int:
             return int(round(seconds * RATE / HOP))
 
         a, b = frame(place.take[0]), frame(place.take[1])
         i, j = max(0, frame(place.guide[0] - lead)), frame(place.guide[1] - lead)
-        middle, before, after = new[:, :, i:j], old[:, :, :a].clone(), old[:, :, b:]
-        # the same loudness as the words it replaces
-        gap = torch.logsumexp(old[:, :, a:b], 1).amax() - torch.logsumexp(middle, 1).amax()
-        middle = middle + gap
-        soft = min(SOFT, before.size(2), i)
-        if soft:
-            fade = torch.linspace(0, 1, soft + 2, device=old.device)[1:-1]
-            before[:, :, -soft:] = before[:, :, -soft:] * (1 - fade) + (new[:, :, i - soft : i] + gap) * fade
-        return torch.cat([before, middle, after], 2)
+        return blend.join(old, blend.suit(new, old[:, a:b], old), a, b, i, j)
 
     @staticmethod
     def _words(take: Take, new: list[tuple[Spoken, Window]], targets: set[tuple[int, int]], total: float) -> list[dict]:

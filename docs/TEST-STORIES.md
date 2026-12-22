@@ -166,7 +166,7 @@ golden eval set. Do not edit by hand: change the test or the eval, then run the 
 
 - **O1** A sentence said right gets nothing to fix. A wrong sound is named with its word, and the weak vowel is never called a mistake.
 - **O2** I get the first fix before the others are made, and I can play my take, each fix, the full target and every try.
-- **O3** Only the words around a fix are made again; the syllables I tap stay in the right place.
+- **O3** Only the words around a fix are made again, as loud as my own; the syllables I tap stay in the right place.
 - **O4** A better try shows as closer. A take that cannot be used says why.
 
 ### As someone signing up or in with WhatsApp, I want my code to arrive on WhatsApp, and only when Supabase asked for it, so that my number is proven and nobody else can send codes in our name.

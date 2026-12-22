@@ -26,8 +26,10 @@
   .player i::after { content:""; position:absolute; left:17px; top:13px; border:9px solid transparent; border-left:14px solid #fff; border-right:0 }
   .player.on i::after { left:15px; top:14px; border:0; width:14px; height:16px; background:linear-gradient(90deg,#fff 5px,transparent 5px 9px,#fff 9px) }
   .player:disabled { opacity:.45; cursor:default }
+  html { scrollbar-gutter:stable }
   .word { display:flex; flex-wrap:wrap; gap:6px; font-size:34px; font-weight:700 }
-  .word button { font-size:34px; font-weight:700; padding:6px 14px; border-radius:12px; background:var(--card); min-height:60px }
+  .word > * { line-height:48px }
+  .word button, .word span { font-size:34px; font-weight:700; padding:6px 14px; border-radius:12px; background:var(--card); min-height:60px }
   .word .target { background:var(--ink); color:#fff }
   .bar { height:10px; border-radius:5px; background:var(--card); overflow:hidden }
   .bar b { display:block; height:100%; background:var(--ink); transition:width .5s }
@@ -60,7 +62,7 @@ let sentences = [], text = "", own = false, take = null, at = 0, tries = [], las
 let playing = null;
 
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); for (const [k, v] of Object.entries(props.attrs || {})) n.setAttribute(k, v); n.append(...kids.filter(Boolean)); return n; };
-const show = (...kids) => { halt(); app.replaceChildren(...kids.filter(Boolean)); };
+const show = (...kids) => { halt(); app.replaceChildren(...kids.filter(Boolean)); scrollTo(0, 0); };
 const foot = (...kids) => el("div", { className: "foot" }, ...kids);
 
 // ---- sound out: one ordinary audio player. Safari can block other ways once the microphone was on.

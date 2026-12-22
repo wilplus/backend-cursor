@@ -125,7 +125,8 @@ class Voice:
     def mel(self, wave: np.ndarray) -> Any:
         import torch
 
-        return self._mel(torch.from_numpy(wave.astype(np.float32))[None].to(self.device))
+        with torch.inference_mode():
+            return self._mel(torch.from_numpy(wave.astype(np.float32))[None].to(self.device))
 
     def _content(self, wave16: np.ndarray, frames: int) -> Any:
         import torch
@@ -171,9 +172,9 @@ class Voice:
     def sound(self, mel: Any) -> np.ndarray:
         import torch
 
-        out = []
+        mel, out = torch.as_tensor(mel), []
         with torch.inference_mode():
             for start, end, first, last in pieces(mel.size(2)):
-                wave = self.vocoder(mel[:, :, first:last].float())[0, 0]
+                wave = self.vocoder(mel[:, :, first:last].float().to(self.device))[0, 0]
                 out.append(wave[(start - first) * HOP : (end - first) * HOP].cpu().numpy())
         return np.concatenate(out)
