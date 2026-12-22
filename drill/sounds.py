@@ -177,6 +177,55 @@ def glides(word: str, row: list[str]) -> set[int]:
     }
 
 
+# The consonants that people really mix up, in any language. "k, not m" is a slip of the ear, not of the person.
+MIXED = {
+    "p": "b f", "b": "p v β", "t": "d θ ts tʃ", "d": "t ð dʒ", "k": "ɡ", "ɡ": "k", "f": "v p θ", "v": "f w b β",
+    "θ": "t s f ð", "ð": "d z v θ", "s": "z ʃ θ ts", "z": "s ʒ ð", "ʃ": "s tʃ ʒ", "ʒ": "ʃ z dʒ", "tʃ": "ʃ ts t dʒ",
+    "dʒ": "tʃ ʒ d j z", "m": "n", "n": "m ŋ l", "ŋ": "n ɡ k", "l": "ɹ w n", "ɹ": "l w", "w": "v β ɡ", "j": "dʒ ʒ",
+}
+
+
+def mixed_up(want: str, said: str) -> bool:
+    return said in VOWELS if want in VOWELS else said in MIXED.get(want, "").split()
+
+
+# How a dictionary for learners writes Kokoro's letters.
+_IPA = {
+    "A": "eɪ", "I": "aɪ", "W": "aʊ", "O": "oʊ", "Y": "ɔɪ", "ᵻ": "ɪ", "ᵊ": "ə", "ɐ": "ə", "ɑ": "ɑː", "ɔ": "ɔː", "ɜɹ": "ɝː",
+    "əɹ": "ɚ", "ᵊl": "əl", "ɑɹ": "ɑːr", "ɔɹ": "ɔːr", "ɹ": "r", "ʧ": "tʃ", "ʤ": "dʒ", "T": "t", "ɾ": "t",
+}
+_STARTS = {f"{a} {b}" for a in "p b t d k ɡ f θ ʃ v".split() for b in "l ɹ w j".split()} | {
+    f"s {b}" for b in "p t k f m n l w".split()
+} | {f"s {a} {b}" for a in "p t k".split() for b in "l ɹ w j".split()}
+
+
+def ipa(word: str, row: list[Unit]) -> list[str]:
+    """The pronunciation as in a dictionary, one text for every sound: ɪ k ˈs t ɪ ŋ ɡ w ɪ ʃ ɚ."""
+    names = [str(name) for _, name in row]
+    out = []
+    for letters_, _ in row:
+        bare = letters_.lstrip(STRESS)
+        long = bare in ("i", "u") and bare != letters_
+        out.append(bare + "ː" if long else _IPA.get(bare) or "".join(_IPA.get(c, c) for c in bare))
+    for k in glides(word, names):  # "usually" is ʒuəli in a dictionary, not ʒəwəli
+        if names[k] == "w" and out[k - 1] == "ə":
+            out[k - 1], out[k] = "u", ""
+    if sum(name in VOWELS for name in names) < 2:
+        return out
+    for k, (letters_, _) in enumerate(row):
+        if letters_[0] not in STRESS:
+            continue
+        start = k  # the mark stands before the whole syllable
+        while start and names[start - 1] not in VOWELS and names[start - 1] != "ŋ" and (
+            start == k or " ".join(names[start - 1 : k]) in _STARTS
+        ):
+            start -= 1
+        if all(name not in VOWELS for name in names[:k]):
+            start = 0
+        out[start] = letters_[0] + out[start]
+    return out
+
+
 # How a sound is written for the person: letters, and a word everybody knows.
 PLAIN = {
     "p": "p pen", "b": "b bed", "t": "t ten", "d": "d dog", "k": "k key", "ɡ": "g go", "f": "f fish", "v": "v very",

@@ -30,7 +30,8 @@
   .word { font-size:34px; font-weight:700; line-height:1.3; letter-spacing:0; overflow-wrap:anywhere; color:var(--ink) }
   .word span { padding:4px 0; border-radius:8px; box-decoration-break:clone; -webkit-box-decoration-break:clone }
   .word .target { text-decoration:underline; text-decoration-thickness:4px; text-underline-offset:7px }
-  .word.part span:not(.piece) { color:#b9b9b9 }
+  .ipa { font-size:22px; color:var(--soft); margin-top:-8px }
+  .follow [data-s] { color:#b9b9b9 } .follow [data-s].said { color:var(--ink) }
   .words { display:flex; flex-wrap:wrap; gap:8px }
   .words button { padding:6px 14px; border-radius:12px; background:var(--card); font-weight:600 }
   .words button:disabled { background:none; padding:6px 0; font-weight:400; cursor:default }
@@ -91,7 +92,7 @@ function play(which, { from = 0, to = null } = {}, end = () => {}) {
   const me = { end }; playing = me; speaker.onended = () => { if (playing === me) halt(); };
   return speaker.play().catch(e => { if (playing === me) { halt(); throw e; } });
 }
-// `part` = {from, to} of the clip; `follow(seconds)` is called while it plays, and with null at the end.
+// `part` = {from, to, steps} of the clip; `follow(steps)(seconds)` is called while it plays, and with null at the end.
 function player(label, which, part, follow) {
   const b = el("button", { className: "player", disabled: true }, el("i"), el("span", { textContent: W.making }));
   const oops = e => { b.lastChild.textContent = e?.message === "404" ? W.unsure : W.failed; };
@@ -99,10 +100,10 @@ function player(label, which, part, follow) {
   Promise.all([sound(which), part]).then(([, p]) => { cut = p || {}; b.disabled = false; b.lastChild.textContent = label; }).catch(oops);
   b.onclick = () => {
     if (b.classList.contains("on")) return halt();
-    let tick = 0;
-    const p = play(which, cut, () => { b.classList.remove("on"); cancelAnimationFrame(tick); follow?.(null); });
+    const light = follow?.(cut.steps || []); let tick = 0;
+    const p = play(which, cut, () => { b.classList.remove("on"); cancelAnimationFrame(tick); light?.(null); });
     b.classList.add("on"); p.catch(oops);
-    if (follow) (function step() { follow(speaker.currentTime); tick = requestAnimationFrame(step); })();
+    if (light) (function step() { light(speaker.currentTime); tick = requestAnimationFrame(step); })();
   };
   return b;
 }
@@ -137,6 +138,9 @@ async function post(path, form) {
   if (!r.ok) throw Object.assign(Error(d.error), { code: d.error, word: d.word, status: r.status }); return d;
 }
 
+// What is said when in a clip, and where the person said the word in their own take.
+const facts = which => fetch(`/takes/${take.id}/${which}.json`).then(r => r.json());
+
 // ---- screens
 function hello() {
   take = null;
@@ -157,11 +161,21 @@ function start() {
   if (!text) text = sentences[0]; paint();
   show(el("h1", { textContent: W.title }), list, box, foot(note, button, el("p", { className: "small", textContent: W.privacy })));
 }
-// The word, with the sound to learn as a capital. While a piece plays, only that piece stays black.
+// Follows the sound: what has been said turns black, the rest waits in grey. `steps`: [from this second on, first, last].
+function follower(box) {
+  const all = () => box.querySelectorAll("[data-s]");
+  return steps => t => {
+    const now = t === null ? null : steps.findLast(s => s[0] <= t + .02) || [0, 0, -1];
+    box.classList.toggle("follow", !!now);
+    all().forEach(x => x.classList.toggle("said", !!now && x.dataset.s.split(" ").some(k => k >= now[1] && k <= now[2])));
+  };
+}
+// The word, with the sound to learn as a capital, and its pronunciation in grey.
 function theWord() {
-  const h = el("h1", { className: "word" });
-  h.spell = parts => h.replaceChildren(...parts.map(p => el("span", { textContent: p.target ? p.text.toUpperCase() : p.text, className: (p.piece ? "piece " : "") + (p.target ? "target" : "") })));
-  h.spell(take.found[at].parts); return h;
+  const box = el("div", { style: "display:grid;gap:12px" }), { letters, ipa } = take.found[at], mark = (x, s) => { x.dataset.s = s; return x; };
+  box.append(el("h1", { className: "word" }, ...letters.map(p => mark(el("span", { textContent: p.target ? p.text.toUpperCase() : p.text, className: p.target ? "target" : "" }), p.sounds.join(" ")))),
+    el("p", { className: "ipa" }, "/", ...ipa.map((x, k) => mark(el("span", { textContent: x }), k)), "/"));
+  return box;
 }
 function tip() {
   const { want, said } = take.found[at], bold = t => el("b", { textContent: t }), p = el("p", {}, bold(want[0]), ` ${W.like} `, bold(want[1]));
@@ -170,21 +184,20 @@ function tip() {
 }
 // One sound: hear the word, the piece three times, the word. Then the person says the word.
 function lesson(tried = null, count = 0) {
-  const one = take.found[at], which = String(one.n), word = theWord(), about = fetch(`/takes/${take.id}/${which}.json`).then(r => r.json());
-  const follow = t => about.then(({ marks }) => word.classList.toggle("part", t !== null && marks.some(m => m.piece && t >= m.start && t < m.end)));
+  const one = take.found[at], which = String(one.n), word = theWord(), about = facts(which);
+  const follow = follower(word);
   const better = tried && (tried.now > tried.before + .1 || tried.now > .6), enough = tried && (tried.now > .6 || count >= 3);
   const say = recorder(tried ? W.again : W.say, async form => { const r = await post(`/takes/${take.id}/tries/${which}`, form); lesson(r, count + 1); });
   const go = el("button", { className: enough ? "main" : "quiet", textContent: W.next, onclick: () => { at++; at < take.found.length ? lesson() : whole(W.whole); } });
   if (enough) say[1].className = "quiet";
   // We cannot say this one well: go on with the next sound. A word the person picked stays, and the button says why.
-  about.then(({ ok, parts }) => {
-    if (parts) word.spell(parts);
+  about.then(({ ok }) => {
     if (ok || one.picked || tried || !word.isConnected || say[1].disabled || say[1].classList.contains("live")) return;
     take.found.splice(at, 1); at < take.found.length ? lesson() : whole(W.whole);
   }).catch(() => {});
   show(el("p", { className: "small", textContent: W.number(at + 1, take.found.length) }), word,
     tried ? el("div", {}, el("p", { textContent: better ? W.closer : W.keep }), el("div", { className: "bar", attrs: { role: "img", "aria-label": better ? W.closer : W.keep } }, el("b", { style: `width:${Math.max(12, Math.round(tried.now * 100))}%` }))) : tip(),
-    tried ? player(W.mine, tried.clip) : player(W.mine, "take", about.then(d => ({ from: d.mine[0], to: d.mine[1] }))), player(W.right, which, null, follow),
+    tried ? player(W.mine, tried.clip, tried, follow) : player(W.mine, "take", about.then(d => d.mine), follow), player(W.right, which, about, follow),
     foot(...(enough ? [go, ...say] : [...say, go])));
 }
 function whole(title) {
@@ -194,7 +207,8 @@ function whole(title) {
     const { found } = await post(`/takes/${take.id}/words/${i}`); if (!found.length) return;
     at = take.found.length; take.found.push(...found.map(f => ({ ...f, n: take.count++, picked: true }))); lesson();
   } })));
-  show(el("h1", { textContent: title }), player(W.mine, "take"), player(W.right, "whole"), el("p", { className: "small", textContent: W.pick }), words,
+  const follow = follower(words); [...words.children].forEach((b, i) => { b.dataset.s = i; });
+  show(el("h1", { textContent: title }), player(W.mine, "take", facts("take"), follow), player(W.right, "whole", facts("whole"), follow), el("p", { className: "small", textContent: W.pick }), words,
     foot(...say, el("button", { className: "quiet", textContent: W.next, onclick: () => finish(null) })));
 }
 function finish(last) {

@@ -4,8 +4,9 @@ STORY    As a speaker, I want to say one sentence and learn one sound of it at a
 OUTCOME
   O1  A sentence said right gets nothing to fix. A wrong sound is named with
       its word, and the weak vowel is never called a mistake.
-  O2  For each sound I hear the word, the piece three times and the word again,
-      and I see which letters they are. "gui, gui, gui … extinGuisher".
+  O2  For each sound I hear my whole word, then the word said right, the piece
+      three times and the word again: "gui, gui, gui … extinGuisher". The
+      letters and the pronunciation follow what is being said.
   O3  A word that came out wrong is said again before I hear it.
   O4  I read a text once so the drill knows my voice. I get the first lesson
       before the rest is made, and I can play my take, each lesson, the whole
@@ -98,33 +99,57 @@ class TheLesson(unittest.TestCase):
         self.addCleanup(patch.stop)
         self.rows = sounds.expected("extinguisher")
 
-    def part(self, k: int) -> tuple[str, str]:
-        parts = shown("extinguisher", self.rows, Pattern(0, k, self.rows[0][k], None, 9.0))["parts"]
-        self.assertEqual("".join(p["text"] for p in parts), "extinguisher")
-        return "".join(p["text"] for p in parts if p["piece"]), "".join(p["text"] for p in parts if p["target"])
+    def test_the_letters_and_the_pronunciation_know_their_sounds(self) -> None:
+        seen = shown("extinguisher", self.rows, Pattern(0, 6, "ɡ", None, 9.0))
+        self.assertEqual("".join(x["text"] for x in seen["letters"]), "extinguisher")
+        self.assertEqual([x["text"] for x in seen["letters"] if x["target"]], ["g"])
+        self.assertEqual([x["text"] for x in seen["letters"] if x["sounds"] == [1, 2]], ["x"])  # k and s
+        self.assertEqual("".join(seen["ipa"]), "ɪkˈstɪŋɡwɪʃɚ")
+        self.assertEqual(len(seen["ipa"]), len(self.rows[0]))
 
     def test_a_word_said_right_is_not_called_wrong(self) -> None:
         for gain, said in ((9.0, True), (-2.0, False)):
             self.assertEqual("said" in shown("extinguisher", self.rows, Pattern(0, 6, "ɡ", "k", gain)), said)
 
     def test_the_piece_is_what_a_teacher_would_say(self) -> None:
-        self.assertEqual(self.part(self.rows[0].index("t")), ("ext", "t"))
-        self.assertEqual(self.part(self.rows[0].index("ɡ")), ("gui", "g"))
+        said = lambda k: self.rows[0][slice(lesson.piece(self.rows[0], k)[0], lesson.piece(self.rows[0], k)[1] + 1)]  # noqa: E731
+        self.assertEqual(said(self.rows[0].index("t")), ["ɪ", "k", "s", "t"])  # "ext"
+        self.assertEqual(said(self.rows[0].index("ɡ")), ["ɡ", "w", "ɪ"])  # "gui"
         self.assertEqual(lesson.piece(["ʃ", "ɛ", "l", "f"], 3), (1, 3))  # "elf"
         self.assertEqual(lesson.piece(["θ", "ɪ", "ŋ", "k"], 0), (0, 1))  # "thi"
 
     def test_the_word_the_piece_three_times_and_the_word_again(self) -> None:
         word = (0.1 * np.sin(2 * np.pi * 150 * np.arange(int(1.4 * RATE)) / RATE)).astype(np.float32)
         times = [(0.2 + 0.08 * i, 0.28 + 0.08 * i) for i in range(len(self.rows[0]))]
-        made = lesson.lesson(word, RATE, lesson.cuts(word, RATE, times, 6, 8)[0], 8)
-        self.assertEqual([m["piece"] for m in made.marks], [False, True, True, True, False])
-        self.assertEqual(made.last, 8)
+        part = lesson.cuts(word, RATE, times, 6, 8)[0]
+        made = lesson.lesson(word, RATE, times, part)
         for one in (made.wave[: len(word)], made.wave[-len(word) :]):  # nothing louder, longer or slower: the founder hears that as a jump
             np.testing.assert_array_equal(one, word)
-        for mark, after in zip(made.marks, made.marks[1:]):
-            silence = made.wave[int((mark["end"] + 0.01) * RATE) : int((after["start"] - 0.01) * RATE)]
-            self.assertGreater(len(silence), 0.2 * RATE)
-            self.assertEqual(float(np.abs(silence).max()), 0.0)
+        self.assertEqual(len(made.wave), 2 * len(word) + 3 * len(part.wave) + int(2 * lesson.PAUSE * RATE) + int(2 * lesson.GAP * RATE))
+        # The page follows: all sounds of the word, "gui" three times, all sounds again.
+        every = [(0, k) for k in range(11)]
+        self.assertEqual([(a, b) for _, a, b in made.steps], every + [(6, 6), (6, 7), (6, 8)] * 3 + every)
+        self.assertEqual([t for t, _, _ in made.steps], sorted(t for t, _, _ in made.steps))
+        self.assertAlmostEqual(made.steps[11][0], 1.4 + lesson.PAUSE, places=2)
+
+    def test_my_own_word_is_never_cut_short(self) -> None:
+        times = [[(0.5, 0.52)], [(0.7, 0.72), (0.9, 0.96)], [(1.6, 1.64)]]
+        self.assertEqual([round(t, 2) for t in ear.around(times, 1, 2.0)], [0.58, 1.18])  # room on both sides
+        self.assertEqual([round(t, 2) for t in ear.around(times, 2, 1.7)], [1.48, 1.7])
+        close = [[(0.5, 0.66)], [(0.7, 0.72)], [(0.8, 0.82)]]
+        self.assertEqual([round(t, 2) for t in ear.around(close, 1, 2.0)], [0.66, 0.8])  # but not into the next word
+
+    def test_the_ear_knows_when_each_sound_was_said(self) -> None:
+        heard = np.full((60, len(sounds.NAMES) + 1), -9.0)
+        heard[:, 0] = -0.1
+        for at, sound in ((10, "θ"), (20, "ɪ"), (40, "n")):
+            heard[at : at + 2, 0], heard[at : at + 2, sounds.NUMBER[sound]] = -9.0, -0.1
+        found = ear.moments(heard, [["θ", "ɪ"], ["n"]])
+        self.assertEqual([[(round(a, 2), round(b, 2)) for a, b in w] for w in found], [[(0.2, 0.24), (0.4, 0.44)], [(0.8, 0.84)]])
+
+    def test_only_mix_ups_that_people_make_are_named(self) -> None:
+        for want, said, yes in (("θ", "f", True), ("k", "m", False), ("ɪ", "iː", True), ("t", "uː", False), ("w", "v", True)):
+            self.assertEqual(sounds.mixed_up(want, said), yes, (want, said))
 
     def test_nobody_is_blamed_for_a_sound_that_only_the_dictionary_has(self) -> None:
         usually = ["j", "uː", "ʒ", "ʌ", "w", "ʌ", "l", "iː"]
@@ -194,17 +219,23 @@ class FakeEngine:
         said = mock.MagicMock()
         said.__getitem__.return_value = np.zeros(2400, np.float32)
         rows = [] if text == server.READ else sounds.expected(text)
-        return mock.Mock(text=text, rows=rows, found=found, wave=np.zeros(2400, np.float32), said=said)
+        times = [[(0.1 * k, 0.1 * k + 0.05)] for k in range(len(rows))]
+        return mock.Mock(text=text, rows=rows, found=found, wave=np.zeros(2400, np.float32), said=said, times=times)
 
     def say(self, take, person, which) -> None:
         self.made.append(which)
 
     def learn(self, take, person, p):
         self.made.append(p.word)
-        return mock.Mock(wave=np.zeros(2400, np.float32), marks=[{"start": 0, "end": 0.1, "piece": False}], last=1)
+        return mock.Mock(wave=np.zeros(2400, np.float32), steps=[(0.0, 0, 0), (0.1, 0, 1)])
 
-    def place(self, take, p) -> tuple[float, float]:
-        return 0.2, 0.6
+    def place(self, take, p) -> dict:
+        return {"from": 0.2, "to": 0.6, "steps": [(0.0, 0, 0)]}
+
+    def when(self, wave_, rows):
+        return [[(0.1 * k, 0.1 * k + 0.05)] for k in range(len(rows))]
+
+    words = staticmethod(Engine.words)
 
     def again(self, take, wave_, rate, p):
         return np.zeros(2400, np.float32), {"before": 0.1, "now": 0.8}
@@ -251,7 +282,10 @@ class ThePage(unittest.TestCase):
         for clip in ("take", "0", "1", "whole"):
             self.assertEqual(self.web.get(f"/takes/{body['id']}/{clip}.wav").mimetype, "audio/wav")
         about = self.web.get(f"/takes/{body['id']}/0.json").get_json()
-        self.assertEqual((about["ok"], about["mine"]), (True, [0.2, 0.6]))
+        self.assertEqual((about["ok"], about["steps"], about["mine"]["to"]), (True, [[0.0, 0, 0], [0.1, 0, 1]], 0.6))
+        for clip in ("take", "whole"):  # word by word
+            follow = self.web.get(f"/takes/{body['id']}/{clip}.json").get_json()["steps"]
+            self.assertEqual([s[1:] for s in follow], [[0, k] for k in range(len(TEXT.split()))])
 
     def test_a_word_we_cannot_say_well_has_no_clip_and_the_page_is_told(self) -> None:
         self.engine.learn = mock.Mock(side_effect=CannotSay("think"))

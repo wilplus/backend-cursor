@@ -17,7 +17,7 @@ import numpy as np
 
 from drill import ear, sounds
 from drill.ear import Ear, Pattern
-from drill.lesson import Lesson, Span, cuts, lesson, piece
+from drill.lesson import Lesson, Step, cuts, lesson, piece, steps
 from drill.reader import RATE as GUIDE_RATE
 from drill.reader import Reader
 from drill.voice import RATE, Voice
@@ -44,6 +44,7 @@ class Take:
     wave: np.ndarray  # RATE, mono
     score: ear.Score
     found: list[Pattern]
+    times: ear.Times = field(default_factory=list)  # when each sound of `wave` is heard
     said: dict[int, np.ndarray] = field(default_factory=dict)  # said well in the person's voice
     sure: dict[int, float] = field(default_factory=dict)  # and how clearly the ear heard the sounds to learn there
 
@@ -77,24 +78,20 @@ def _to(wave: np.ndarray, rate: int, wanted: int) -> np.ndarray:
     return librosa.resample(wave.astype(np.float32), orig_sr=rate, target_sr=wanted)
 
 
-def shown(text: str, rows: list[list[str]], p: Pattern, last: int | None = None) -> dict:
-    """The word for the page: its letters in parts, with the piece to practise and the sound itself marked.
-
-    `last`: the last sound of the piece, once the lesson is made.
-    """
+def shown(text: str, rows: list[list[str]], p: Pattern) -> dict:
+    """The word for the page: its letters and its pronunciation, each with the sounds it stands for."""
     word, row = text.split()[p.word], rows[p.word]
     spans = sounds.written(word, row)
-    first, usual = piece(row, p.sound)
-    last = usual if last is None else last
-    a, b = spans[first][0], spans[last][1]
-    c, d = spans[p.sound]
-    cuts = sorted({0, a, b, c, d, len(word)})
-    parts = [
-        {"text": word[i:j], "piece": a <= i and j <= b, "target": c <= i and j <= d} for i, j in zip(cuts, cuts[1:])
-    ]
+    edges = sorted({0, len(word), *(x for span in spans for x in span)})
+    letters: list[dict] = []
+    for a, b in zip(edges, edges[1:]):
+        here = [k for k, (c, d) in enumerate(spans) if c <= a and b <= d]
+        # A silent letter goes with the one before it.
+        letters.append({"text": word[a:b], "sounds": here or (letters[-1]["sounds"] if letters else [0]), "target": p.sound in here})
+    ipa = sounds.ipa(word.lower(), sounds.units(sounds.letters(text)[p.word]))
     # Only a clear mistake is called one. A word the person picked may be right.
     wrong = {"said": sounds.plain(p.said)} if p.gain > ear.LEAST else {}
-    return {"word": word, "parts": parts, "want": sounds.plain(p.want), **wrong}
+    return {"word": word, "letters": letters, "ipa": ipa, "want": sounds.plain(p.want), **wrong}
 
 
 class Engine:
@@ -158,7 +155,7 @@ class Engine:
         score = ear.score(heard, rows)
         if score.fit < ear.NOT_THE_SENTENCE:
             raise NotTheSentence("something else")
-        return Take(text, rows, wave, score, ear.patterns(score, text) if len(rows) > 1 else [])
+        return Take(text, rows, wave, score, ear.patterns(score, text) if len(rows) > 1 else [], ear.moments(heard, rows))
 
     def say(self, take: Take, person: Any, which: list[int]) -> None:
         """These words (or WHOLE), said well in the person's voice. Said again if the ear is not sure."""
@@ -192,8 +189,9 @@ class Engine:
         self.say(take, person, [p.word])
         if take.sure[p.word] < HEARD:  # some words fail alone and are right in the sentence: "fifth"
             self.say(take, person, [WHOLE])
-            word = self._times(take.said[WHOLE], take, list(range(len(take.rows))))[p.word]
-            self._keep(take, p.word, take.said[WHOLE][int(max(0, word[0][0] - 0.05) * RATE) : int((word[-1][1] + 0.05) * RATE)])
+            whole = take.said[WHOLE]
+            start, end = ear.around(self.when(whole, take.rows), p.word, len(whole) / RATE)
+            self._keep(take, p.word, whole[int(start * RATE) : int(end * RATE)])
         if take.sure[p.word] < HEARD:
             raise CannotSay(take.text.split()[p.word])
         said, row = take.said[p.word], take.rows[p.word]
@@ -203,15 +201,25 @@ class Engine:
             if (first, end) == (0, len(row) - 1):
                 break  # that is the word itself
             parts = cuts(said, RATE, times, first, end)
-            clear = [self._heard(x, [row[first : end + 1]], [replace(p, word=0, sound=p.sound - first)]) for x in parts]
+            clear = [self._heard(x.wave, [row[first : end + 1]], [replace(p, word=0, sound=p.sound - first)]) for x in parts]
             if max(clear) >= CLEAR:
-                return lesson(said, RATE, parts[int(np.argmax(clear))], end)
-        return lesson(said, RATE, None, last)
+                return lesson(said, RATE, self.when(said, [row])[0], parts[int(np.argmax(clear))])
+        return lesson(said, RATE, self.when(said, [row])[0], None)
 
-    def place(self, take: Take, p: Pattern) -> Span:
-        """Where the person said this word in their own take."""
-        word = self._times(take.wave, take, list(range(len(take.rows))))[p.word]
-        return max(0.0, word[0][0] - 0.06), word[-1][1] + 0.1
+    def when(self, wave: np.ndarray, rows: list[list[str]]) -> ear.Times:
+        """When each sound of a RATE recording is heard."""
+        return ear.moments(self.ear.hear(_to(wave, RATE, ear.RATE)), rows)
+
+    @staticmethod
+    def words(times: ear.Times) -> list[Step]:
+        """For a whole sentence: from which second on each word is being said."""
+        return steps([(w[0][0], w[-1][1]) for w in times], 0, len(times) - 1, 0.0, 0.0)
+
+    def place(self, take: Take, p: Pattern) -> dict:
+        """The whole word in the person's own take, and what is said when."""
+        start, end = ear.around(take.times, p.word, len(take.wave) / RATE)
+        times = take.times[p.word]
+        return {"from": round(start, 3), "to": round(end, 3), "steps": steps(times, 0, len(times) - 1, start, 0.0)}
 
     def _times(self, wave: np.ndarray, take: Take, words: list[int]) -> ear.Times:
         """Start and end of every sound of these words in the recording."""
@@ -225,4 +233,5 @@ class Engine:
         tried = self.listen(wave, rate, take.text.split()[p.word], rows)
         before = ear.closeness(take.score, take.rows, p)
         now = ear.closeness(tried.score, rows, replace(p, word=0))
-        return tried.wave, {"before": round(before, 2), "now": round(now, 2)}
+        follow = steps(tried.times[0], 0, len(rows[0]) - 1, 0.0, 0.0)
+        return tried.wave, {"before": round(before, 2), "now": round(now, 2), "steps": follow}

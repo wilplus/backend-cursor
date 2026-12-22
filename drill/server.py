@@ -177,7 +177,7 @@ def new_voice() -> Response:
 
 
 def _lesson(e: Any, session: Session, i: int) -> dict:
-    from drill.engine import CannotSay, shown
+    from drill.engine import CannotSay
 
     take = session.take
     p = take.found[i]
@@ -186,13 +186,12 @@ def _lesson(e: Any, session: Session, i: int) -> dict:
     except CannotSay:
         return {"mine": e.place(take, p)}  # no sound: the page goes on with the next one
     keep(f"{time.strftime('%H-%M-%S')} {i + 1} {take.text.split()[p.word]}", made.wave)
-    parts = shown(take.text, take.rows, p, made.last)["parts"]
-    return {"wave": made.wave, "marks": made.marks, "parts": parts, "mine": e.place(take, p)}
+    return {"wave": made.wave, "steps": made.steps, "mine": e.place(take, p)}
 
 
 @app.post("/takes")
 def new_take() -> Response:
-    from drill.engine import WHOLE, shown
+    from drill.engine import WHOLE, Engine, shown
     from drill.sounds import SMALL
 
     person = _found(host.voices, request.form.get("voice", ""))
@@ -200,13 +199,13 @@ def new_take() -> Response:
     text = request.form.get("text", "")[:200]
     take = ask(lambda e: e.listen(wave, rate, text))
     session, found, stamp = Session(take, person), take.found, time.strftime("%H-%M-%S")
-    session.clips["take"] = _ready({"wave": take.wave})
+    session.clips["take"] = _ready({"wave": take.wave, "steps": Engine.words(take.times)})
     keep(f"{stamp} 0 your take - {take.text}", take.wave)
 
     def whole(e: Any) -> dict:
         e.say(take, person, [WHOLE])
         keep(f"{stamp} 9 whole sentence", take.said[WHOLE])
-        return {"wave": take.said[WHOLE]}
+        return {"wave": take.said[WHOLE], "steps": e.words(e.when(take.said[WHOLE], take.rows))}
 
     # The first lesson alone, so it is there soon. All the rest is said in one go while the person practises.
     for i in range(len(found)):
@@ -245,7 +244,7 @@ def _clip(key: str, which: str) -> dict:
 def about(key: str, which: str) -> Response:
     """What is playing when, and where the person said this word in their own take."""
     made = _clip(key, which)
-    return jsonify(ok="wave" in made, marks=made.get("marks", []), parts=made.get("parts"), mine=made.get("mine"))
+    return jsonify(ok="wave" in made, steps=made.get("steps", []), mine=made.get("mine"))
 
 
 @app.get("/takes/<key>/<which>.wav")
