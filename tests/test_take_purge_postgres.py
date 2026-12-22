@@ -167,6 +167,10 @@ def fake_storage(monkeypatch):
     monkeypatch.setattr(data_purge, "delete_verified_lab_audio_object", delete)
     monkeypatch.setattr(data_purge, "verify_lab_audio_object_absent",
                         lambda key, *, bucket, storage_provider: True)
+    # A person's own folders (tests/test_deleted_account_files.py proves what
+    # goes from them); here, only whose folders were asked for.
+    monkeypatch.setattr("services.practice_media.delete_person_files",
+                        lambda user_id: deleted.append(("folders", user_id)) or 1)
     return deleted
 
 

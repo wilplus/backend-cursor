@@ -67,6 +67,22 @@ USER_KEYED = {
     # (tests/test_business_community.py).
     "business_community_members": ("business_community_members", "user_id"),
     "business_community_offers": ("business_community_offers", "user_id"),
+    # The coach's practice loop (a_coach_answers_a_students_take): my takes
+    # as a student; as a coach, my room, list, videos, prompts and answers.
+    "coach_takes_by_student": ("coach_takes", "student_id"),
+    "coach_takes_by_coach": ("coach_takes", "coach_id"),
+    "coach_videos": ("coach_videos", "coach_id"),
+    "coach_fixes": ("coach_fixes", "coach_id"),
+    "coach_prompts": ("coach_prompts", "coach_id"),
+    "coach_rooms": ("coach_rooms", "user_id"),
+    # The voice chat (a_voice_chat_keeps_each_students_practice): deleting
+    # one project used to stop for review on these.
+    "voice_consents": ("voice_consents", "user_id"),
+    "student_voice": ("student_voice", "user_id"),
+    "voice_sessions": ("voice_sessions", "user_id"),
+    "voice_recordings": ("voice_recordings", "user_id"),
+    "voice_jobs": ("voice_jobs", "user_id"),
+    "voice_clips": ("voice_clips", "user_id"),
 }
 
 #: A real account: its owner principal's id is not its user id.
