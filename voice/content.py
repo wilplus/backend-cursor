@@ -1,4 +1,4 @@
-"""Read the founder content files. Draft sentences are for the pilot only."""
+"""Read the founder content files. Draft words are shown to the allowlist only."""
 
 from __future__ import annotations
 
@@ -63,13 +63,24 @@ def sentence_text(sentence_id: str) -> str:
     return ""
 
 
-def tip_text(pattern: str, level: int) -> str | None:
+def tip_text(pattern: str, level: int, include_draft: bool = False) -> str | None:
     data = _read("tips.json")
-    if data.get("status") != "approved":
+    if not _visible(data.get("status"), include_draft):
         return None
     nested = data.get("tips")
     tips = nested if isinstance(nested, dict) else data
-    text = (tips.get(pattern) or {}).get(str(level))
+    return _usable((tips.get(pattern) or {}).get(str(level)))
+
+
+def say_text(key: str, include_draft: bool = False) -> str | None:
+    """The coach's other lines: sounds right, fixed, move on, next sentence."""
+    data = _read("tips.json")
+    if not _visible(data.get("status"), include_draft):
+        return None
+    return _usable((data.get("other") or {}).get(key))
+
+
+def _usable(text: object) -> str | None:
     if not isinstance(text, str) or text.startswith("TODO"):
         return None
     return text

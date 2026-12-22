@@ -4,7 +4,11 @@ OUTCOME
   O1  A recording is refused without a sign-in.
   O2  Only an approved sentence is offered.
   O3  The clip segments have names and no score.
-  O4  Draft enrollment is offered only on the pilot path.
+  O4  Draft words are shown to the allowlist only.
+  O5  Every signed-in person gets the voice chat once the enrollment lines are approved.
+  O6  The coach climbs the ladder: one thing to fix, one retry, then the next sentence.
+  O7  ElevenLabs makes one reference file and its clone is always deleted.
+  O8  A statement that ends low is not flagged; one that ends high is.
 """
 
 from io import BytesIO
@@ -26,7 +30,7 @@ def test_a_signed_in_take_is_authorized_as_the_account_owner(
     class Owner:
         id = "owner-9"
 
-    monkeypatch.setattr("routes.v2.voice_chat.voice_practice.email_allowed", lambda _email: True)
+    monkeypatch.setattr("routes.v2.voice_chat.voice_practice.can_use", lambda _email: True)
     monkeypatch.setattr("routes.v2.voice_chat.voice_practice.has_consent", lambda _user: True)
     monkeypatch.setattr("routes.v2.voice_chat.voice_practice.running_job_id", lambda _user: None)
     monkeypatch.setattr("routes.v2.voice_chat.voice_practice.turns_today", lambda _user: 0)
@@ -65,7 +69,7 @@ def test_a_signed_in_take_is_authorized_as_the_account_owner(
 def test_a_take_while_a_job_runs_names_that_job(
         app_client, stub_verified_user, monkeypatch):
     stub_verified_user("user-1", email="pilot@example.com")
-    monkeypatch.setattr("routes.v2.voice_chat.voice_practice.email_allowed", lambda _email: True)
+    monkeypatch.setattr("routes.v2.voice_chat.voice_practice.can_use", lambda _email: True)
     monkeypatch.setattr("routes.v2.voice_chat.voice_practice.has_consent", lambda _user: True)
     monkeypatch.setattr(
         "routes.v2.voice_chat.voice_practice.running_job_id", lambda _user: "job-running"
@@ -116,41 +120,115 @@ def test_an_unclear_stress_margin_is_not_an_error():
     assert word_stress(syllables, expected_index=0) is None
 
 
-def test_the_generated_line_uses_the_cloned_voice(monkeypatch):
-    sent = {}
+def test_the_chat_opens_for_everyone_once_enrollment_is_approved(
+        app_client, stub_verified_user, monkeypatch):
+    stub_verified_user("user-2", email="someone@example.com")
+    monkeypatch.setattr("services.voice_practice.email_allowed", lambda _email: False)
+    monkeypatch.setattr("services.voice_practice.approved_enrollment", lambda: [])
+    closed = app_client.get("/v2/voice/pilot", headers={"Authorization": "Bearer t"})
+    assert closed.get_json() == {"pilot": False}
+    monkeypatch.setattr("services.voice_practice.approved_enrollment", lambda: [{"id": "en_01"}])
+    opened = app_client.get("/v2/voice/pilot", headers={"Authorization": "Bearer t"})
+    assert opened.get_json() == {"pilot": True}
 
-    class Response:
-        content = b"audio"
+
+def test_draft_coach_words_are_shown_to_the_allowlist_only():
+    from services.voice_practice import coach_line
+
+    result = {"say": "tip", "pattern": "final_fall", "word": "strategy"}
+    assert coach_line(result, drafts=False) is None
+    assert coach_line(result, drafts=True) == "Let your voice go down at the end, on strategy."
+
+
+def test_the_reference_clone_is_deleted_even_when_reading_fails(monkeypatch):
+    import httpx
+
+    from voice import elevenlabs
+
+    deleted = []
+
+    class Added:
+        status_code = 200
         def raise_for_status(self):
             return None
         def json(self):
-            return {"voice_id": "clone-1"}
+            return {"voice_id": "temp-1"}
 
-    def post(url, **kwargs):
-        sent["url"] = url
-        sent["json"] = kwargs.get("json")
-        sent["files"] = kwargs.get("files")
-        return Response()
+    def post(url, **_kwargs):
+        if url.endswith("/voices/add"):
+            return Added()
+        raise httpx.ConnectError("down")
 
-    monkeypatch.setenv("XAI_API_KEY", "test-key")
-    monkeypatch.setattr("voice.grok.httpx.post", post)
-    from voice.grok import create_voice, speak
+    def delete(url, **_kwargs):
+        deleted.append(url)
+        return type("Gone", (), {"status_code": 200})()
 
-    assert create_voice(b"wav-bytes") == "clone-1"
-    assert sent["files"]["file"][0] == "reference.wav"
-    audio = speak("A different strategy.", voice_id="clone-1", pattern="final_fall")
-    assert audio == b"audio"
-    assert sent["json"]["voice_id"] == "clone-1"
-    assert sent["json"]["text"].endswith("<slow>strategy.</slow>")
+    monkeypatch.setenv("ELEVENLABS_API_KEY", "test-key")
+    monkeypatch.setattr("voice.elevenlabs.httpx.post", post)
+    monkeypatch.setattr("voice.elevenlabs.httpx.delete", delete)
+    try:
+        elevenlabs.make_reference(b"wav", "Read this.")
+    except httpx.ConnectError:
+        pass
+    assert deleted == ["https://api.elevenlabs.io/v1/voices/temp-1"]
 
 
-def test_the_first_take_keeps_the_pattern_and_the_retry_moves_on():
+def test_the_reference_call_is_authorized_and_recorded(monkeypatch):
+    from voice import elevenlabs
+
+    events = []
+
+    class Service:
+        enforced = True
+        def __init__(self, _db):
+            pass
+        def resolve_acquisition_principal(self, owner_id, **_kwargs):
+            return owner_id
+        def require_current(self, principal, **_kwargs):
+            events.append(("checked", principal))
+        def issue_provider_permit(self, **kwargs):
+            events.append(("permit", kwargs["provider"]))
+            return {"permit_id": "permit-1"}
+        def record_provider_event(self, permit, event, **_kwargs):
+            events.append((event, permit))
+
+    monkeypatch.setattr("voice.elevenlabs.ProcessingAuthorizationService", Service)
+    monkeypatch.setattr(
+        "voice.elevenlabs.ProjectRepository.owner_for_user",
+        lambda self, user_id: type("Owner", (), {"id": "owner-9"})(),
+    )
+    monkeypatch.setattr("voice.elevenlabs.make_reference", lambda sample, text: b"mp3")
+    assert elevenlabs.reference_for("user-1", b"wav", "Read this.") == b"mp3"
+    assert events == [
+        ("checked", "owner-9"),
+        ("permit", "elevenlabs"),
+        ("started", "permit-1"),
+        ("completed", "permit-1"),
+    ]
+
+
+def test_a_statement_that_ends_low_is_not_flagged_and_a_high_end_is():
+    from voice.detect.pick import final_fall
+
+    def take(end):
+        # A long fall that rises in the last 30 ms (creak) must still count as falling.
+        points = [{"time": i / 100, "semitones": 2.0 - i * 0.1} for i in range(40)]
+        points += [{"time": 0.40 + i / 100, "semitones": end} for i in range(16)]
+        points += [{"time": 0.56 + i / 100, "semitones": 4.0} for i in range(3)]
+        return points
+
+    assert final_fall(take(-4.0), statement=True) is None
+    assert final_fall(take(0.5), statement=True)["pattern"] == "final_fall"
+
+
+def test_the_coach_climbs_the_ladder_one_thing_at_a_time():
     from services.voice_practice import next_target
 
-    same, pattern = next_target(None, "ws_01", "final_fall", ["ws_01", "ws_02"])
-    assert (same, pattern) == ("ws_01", "final_fall")
-    nxt, cleared = next_target("final_fall", "ws_01", "final_fall", ["ws_01", "ws_02"])
-    assert (nxt, cleared) == ("ws_02", None)
+    ids = ["ws_01", "ws_02"]
+    assert next_target(None, "ws_01", "final_fall", ids) == ("ws_01", "final_fall", "tip")
+    assert next_target(None, "ws_01", None, ids) == ("ws_02", None, "sounds_right")
+    assert next_target("final_fall", "ws_01", None, ids) == ("ws_02", None, "fixed")
+    assert next_target("final_fall", "ws_01", "final_fall", ids) == ("ws_02", None, "move_on")
 
 
 def test_the_picker_returns_one_pattern():
