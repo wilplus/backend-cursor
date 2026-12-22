@@ -168,6 +168,15 @@ def written(word: str, row: list[str]) -> list[tuple[int, int]]:
     return spans[::-1]
 
 
+def glides(word: str, row: list[str]) -> set[int]:
+    """The dictionary's "w" in "usually", "actually" and "situation": no letter, between two vowels, and nobody misses it."""
+    return {
+        k
+        for k, (a, b) in enumerate(written(word, row))
+        if a == b and 0 < k < len(row) - 1 and row[k - 1] in VOWELS and row[k + 1] in VOWELS
+    }
+
+
 # How a sound is written for the person: letters, and a word everybody knows.
 PLAIN = {
     "p": "p pen", "b": "b bed", "t": "t ten", "d": "d dog", "k": "k key", "ɡ": "g go", "f": "f fish", "v": "v very",

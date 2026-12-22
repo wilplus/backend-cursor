@@ -10,8 +10,6 @@ en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_
 librosa==0.10.2
 numpy==2.1.3
 soundfile
-pyphen
 einops
 huggingface_hub
 Flask==3.0.0
-praat-parselmouth==0.4.7

@@ -149,7 +149,7 @@ function start() {
   const [note, button] = recorder(W.record, async form => {
     form.append("text", text); form.append("voice", voice);
     try { take = await post("/takes", form); } catch (e) { if (e.status === 404) return hello(); throw e; }  // the program was started again: it forgot the voice
-    at = 0; take.found.length ? lesson() : whole(W.nothing);
+    at = 0; take.found.forEach((f, n) => { f.n = n; }); take.count = take.found.length; take.count ? lesson() : whole(W.nothing);
   });
   const paint = () => { [...list.children].forEach((c, i) => c.setAttribute("aria-checked", String(!own && text === sentences[i]))); button.disabled = !text.trim(); };
   sentences.forEach(s => list.append(el("button", { className: "pick", textContent: s, attrs: { role: "radio" }, onclick: () => { own = false; text = s; box.value = ""; paint(); } })));
@@ -160,8 +160,8 @@ function start() {
 // The word, with the sound to learn as a capital. While a piece plays, only that piece stays black.
 function theWord() {
   const h = el("h1", { className: "word" });
-  take.found[at].parts.forEach(p => h.append(el("span", { textContent: p.target ? p.text.toUpperCase() : p.text, className: (p.piece ? "piece " : "") + (p.target ? "target" : "") })));
-  return h;
+  h.spell = parts => h.replaceChildren(...parts.map(p => el("span", { textContent: p.target ? p.text.toUpperCase() : p.text, className: (p.piece ? "piece " : "") + (p.target ? "target" : "") })));
+  h.spell(take.found[at].parts); return h;
 }
 function tip() {
   const { want, said } = take.found[at], bold = t => el("b", { textContent: t }), p = el("p", {}, bold(want[0]), ` ${W.like} `, bold(want[1]));
@@ -170,12 +170,18 @@ function tip() {
 }
 // One sound: hear the word, the piece three times, the word. Then the person says the word.
 function lesson(tried = null, count = 0) {
-  const which = String(at), word = theWord(), about = fetch(`/takes/${take.id}/${which}.json`).then(r => r.json());
+  const one = take.found[at], which = String(one.n), word = theWord(), about = fetch(`/takes/${take.id}/${which}.json`).then(r => r.json());
   const follow = t => about.then(({ marks }) => word.classList.toggle("part", t !== null && marks.some(m => m.piece && t >= m.start && t < m.end)));
   const better = tried && (tried.now > tried.before + .1 || tried.now > .6), enough = tried && (tried.now > .6 || count >= 3);
-  const say = recorder(tried ? W.again : W.say, async form => { const r = await post(`/takes/${take.id}/tries/${at}`, form); lesson(r, count + 1); });
+  const say = recorder(tried ? W.again : W.say, async form => { const r = await post(`/takes/${take.id}/tries/${which}`, form); lesson(r, count + 1); });
   const go = el("button", { className: enough ? "main" : "quiet", textContent: W.next, onclick: () => { at++; at < take.found.length ? lesson() : whole(W.whole); } });
   if (enough) say[1].className = "quiet";
+  // We cannot say this one well: go on with the next sound. A word the person picked stays, and the button says why.
+  about.then(({ ok, parts }) => {
+    if (parts) word.spell(parts);
+    if (ok || one.picked || tried || !word.isConnected || say[1].disabled || say[1].classList.contains("live")) return;
+    take.found.splice(at, 1); at < take.found.length ? lesson() : whole(W.whole);
+  }).catch(() => {});
   show(el("p", { className: "small", textContent: W.number(at + 1, take.found.length) }), word,
     tried ? el("div", {}, el("p", { textContent: better ? W.closer : W.keep }), el("div", { className: "bar", attrs: { role: "img", "aria-label": better ? W.closer : W.keep } }, el("b", { style: `width:${Math.max(12, Math.round(tried.now * 100))}%` }))) : tip(),
     tried ? player(W.mine, tried.clip) : player(W.mine, "take", about.then(d => ({ from: d.mine[0], to: d.mine[1] }))), player(W.right, which, null, follow),
@@ -186,7 +192,7 @@ function whole(title) {
   // The ear misses things, so every word can be picked by hand.
   const words = el("div", { className: "words" }, ...take.words.map((w, i) => el("button", { textContent: w.text, disabled: !w.pick, onclick: async () => {
     const { found } = await post(`/takes/${take.id}/words/${i}`); if (!found.length) return;
-    at = take.found.length; take.found.push(...found); lesson();
+    at = take.found.length; take.found.push(...found.map(f => ({ ...f, n: take.count++, picked: true }))); lesson();
   } })));
   show(el("h1", { textContent: title }), player(W.mine, "take"), player(W.right, "whole"), el("p", { className: "small", textContent: W.pick }), words,
     foot(...say, el("button", { className: "quiet", textContent: W.next, onclick: () => finish(null) })));

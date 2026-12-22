@@ -218,10 +218,11 @@ def _candidates(s: Score, text: str) -> list[Pattern]:
     found, i = [], 0
     for w, (word, said_as) in enumerate(zip(text.lower().split(), sounds.letters(text))):
         row = sounds.units(said_as)
+        silent = sounds.glides(word, [str(want) for _, want in row])
         for k, (mark, want) in enumerate(row):
             here = i
             i += 1
-            if want is None or _skip(mark.lstrip(sounds.STRESS)[:2].rstrip("ɹl") or mark, want, word, k):
+            if want is None or k in silent or _skip(mark.lstrip(sounds.STRESS)[:2].rstrip("ɹl") or mark, want, word, k):
                 continue
             strong = k + 1 < len(row) and "ˈ" in row[k + 1][0]
             best = _best(s, here, want, word, k == len(row) - 1, strong)

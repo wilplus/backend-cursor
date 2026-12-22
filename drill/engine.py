@@ -17,17 +17,16 @@ import numpy as np
 
 from drill import ear, sounds
 from drill.ear import Ear, Pattern
-from drill.lesson import LEADS, Lesson, Span, cut, lesson, piece
+from drill.lesson import Lesson, Span, cuts, lesson, piece
 from drill.reader import RATE as GUIDE_RATE
 from drill.reader import Reader
 from drill.voice import RATE, Voice
 
 HEARD = 0.5  # the ear must find the sound to learn at least this close
-CLEAR = 0.3  # a piece is short and hard to judge; below this, the whole word is played slowly instead
+CLEAR = 0.3  # a piece is short and hard to judge; below this, the whole word is repeated instead
 TRIES, COPIES = 2, 2  # rounds the voice gets, and times it says a word in each round; the best one stays
 CHIPS = {"mps": "the graphics chip (GPU)", "cuda": "the graphics card (GPU)", "cpu": "the processor (no GPU)"}
 WHOLE = -1  # the whole sentence, where otherwise a word is named
-Key = int | tuple[int, int]  # a word, or a word from one of its sounds on
 
 
 class CannotSay(ValueError):
@@ -45,8 +44,8 @@ class Take:
     wave: np.ndarray  # RATE, mono
     score: ear.Score
     found: list[Pattern]
-    said: dict[Key, np.ndarray] = field(default_factory=dict)  # said well in the person's voice
-    sure: dict[Key, float] = field(default_factory=dict)  # and how clearly the ear heard the sounds to learn there
+    said: dict[int, np.ndarray] = field(default_factory=dict)  # said well in the person's voice
+    sure: dict[int, float] = field(default_factory=dict)  # and how clearly the ear heard the sounds to learn there
 
 
 def pick_device() -> str:
@@ -78,11 +77,15 @@ def _to(wave: np.ndarray, rate: int, wanted: int) -> np.ndarray:
     return librosa.resample(wave.astype(np.float32), orig_sr=rate, target_sr=wanted)
 
 
-def shown(text: str, rows: list[list[str]], p: Pattern) -> dict:
-    """The word for the page: its letters in parts, with the piece to practise and the sound itself marked."""
+def shown(text: str, rows: list[list[str]], p: Pattern, last: int | None = None) -> dict:
+    """The word for the page: its letters in parts, with the piece to practise and the sound itself marked.
+
+    `last`: the last sound of the piece, once the lesson is made.
+    """
     word, row = text.split()[p.word], rows[p.word]
     spans = sounds.written(word, row)
-    first, last = piece(row, p.sound)
+    first, usual = piece(row, p.sound)
+    last = usual if last is None else last
     a, b = spans[first][0], spans[last][1]
     c, d = spans[p.sound]
     cuts = sorted({0, a, b, c, d, len(word)})
@@ -157,35 +160,25 @@ class Engine:
             raise NotTheSentence("something else")
         return Take(text, rows, wave, score, ear.patterns(score, text) if len(rows) > 1 else [])
 
-    def say(self, take: Take, person: Any, which: list[Key]) -> None:
-        """These words (or WHOLE, or the rest of a word), said well in the person's voice. Said again if the ear is not sure."""
+    def say(self, take: Take, person: Any, which: list[int]) -> None:
+        """These words (or WHOLE), said well in the person's voice. Said again if the ear is not sure."""
         for seed in range(TRIES):
             todo = [w for w in dict.fromkeys(which) if take.sure.get(w, -1.0) < HEARD]
             if not todo:
                 return
             todo = [w for w in todo for _ in range(1 if w == WHOLE else COPIES)]
-            for w, wave in zip(todo, self.voice.say([self._text(take, w) for w in todo], person, seed)):
+            texts = [take.text if w == WHOLE else take.text.split()[w].lower() for w in todo]
+            for w, wave in zip(todo, self.voice.say(texts, person, seed)):
                 self._keep(take, w, wave)
 
-    @staticmethod
-    def _text(take: Take, key: Key) -> str:
-        if key == WHOLE:
-            return take.text
-        word, first = (key, 0) if isinstance(key, int) else key
-        text = take.text.split()[word].lower()
-        return text[sounds.written(text, take.rows[word])[first][0] :]
-
-    def _keep(self, take: Take, key: Key, wave: np.ndarray) -> None:
+    def _keep(self, take: Take, w: int, wave: np.ndarray) -> None:
         """Keep it when it is clearer than the last one. The weakest of the sounds to learn counts."""
-        if key == WHOLE:
-            rows, learn = take.rows, take.found
-        else:
-            word, first = (key, 0) if isinstance(key, int) else key
-            rows = [take.rows[word][first:]]
-            learn = [replace(p, word=0, sound=p.sound - first) for p in take.found if p.word == word and p.sound >= first]
+        rows, learn = take.rows, take.found
+        if w != WHOLE:
+            rows, learn = [take.rows[w]], [replace(p, word=0) for p in take.found if p.word == w]
         heard = self._heard(wave, rows, learn)
-        if heard > take.sure.get(key, -1.0):
-            take.sure[key], take.said[key] = heard, level(wave, RATE)
+        if heard > take.sure.get(w, -1.0):
+            take.sure[w], take.said[w] = heard, level(wave, RATE)
 
     def _heard(self, wave: np.ndarray, rows: list[list[str]], learn: list[Pattern]) -> float:
         heard = self.ear.hear(_to(np.pad(wave, RATE // 10), RATE, ear.RATE))
@@ -195,36 +188,35 @@ class Engine:
         return min([ear.closeness(score, rows, p) for p in learn], default=1.0) if score.fit > ear.NOT_THE_SENTENCE else 0.0
 
     def learn(self, take: Take, person: Any, p: Pattern) -> Lesson:
-        """The word, the piece three times, the word again."""
-        first, last = piece(take.rows[p.word], p.sound)
-        # In the middle of a word a "g" has no clean start. So "extinguisher" is also said from there on: "guisher".
-        rest = [(p.word, first)] if first and take.rows[p.word][first] in sounds.HARD else []
-        self.say(take, person, [p.word, *rest])
+        """The word, the piece three times, the word again. All out of one recording, so nothing jumps."""
+        self.say(take, person, [p.word])
         if take.sure[p.word] < HEARD:  # some words fail alone and are right in the sentence: "fifth"
             self.say(take, person, [WHOLE])
             word = self._times(take.said[WHOLE], take, list(range(len(take.rows))))[p.word]
             self._keep(take, p.word, take.said[WHOLE][int(max(0, word[0][0] - 0.05) * RATE) : int((word[-1][1] + 0.05) * RATE)])
         if take.sure[p.word] < HEARD:
             raise CannotSay(take.text.split()[p.word])
-        times = self._times(take.said[p.word], take, [p.word])[0]
-        options = [(take.said[p.word], times[first : last + 1])]
-        for key in rest:
-            options.append((take.said[key], self._times(take.said[key], take, [p.word], first)[0][: last + 1 - first]))
-        row, mine = [take.rows[p.word][first : last + 1]], replace(p, word=0, sound=p.sound - first)
-        parts = [cut(wave, RATE, spans, mine.sound, lead) for wave, spans in options for lead in LEADS]
-        clear = [self._heard(x, row, [mine]) for x in parts]
-        part = parts[int(np.argmax(clear))] if max(clear) >= CLEAR else cut(take.said[p.word], RATE, times, p.sound, LEADS[0])
-        return lesson(take.said[p.word], RATE, times, p.sound, part)
+        said, row = take.said[p.word], take.rows[p.word]
+        times = self._times(said, take, [p.word])[0]
+        first, last = piece(row, p.sound)
+        for end in range(last, min(last + 2, len(row))):  # "thi", and "thin" when that is not clear
+            if (first, end) == (0, len(row) - 1):
+                break  # that is the word itself
+            parts = cuts(said, RATE, times, first, end)
+            clear = [self._heard(x, [row[first : end + 1]], [replace(p, word=0, sound=p.sound - first)]) for x in parts]
+            if max(clear) >= CLEAR:
+                return lesson(said, RATE, parts[int(np.argmax(clear))], end)
+        return lesson(said, RATE, None, last)
 
     def place(self, take: Take, p: Pattern) -> Span:
         """Where the person said this word in their own take."""
         word = self._times(take.wave, take, list(range(len(take.rows))))[p.word]
         return max(0.0, word[0][0] - 0.06), word[-1][1] + 0.1
 
-    def _times(self, wave: np.ndarray, take: Take, words: list[int], first: int = 0) -> ear.Times:
-        """Start and end of every sound of these words in the recording. `first`: only from this sound on."""
+    def _times(self, wave: np.ndarray, take: Take, words: list[int]) -> ear.Times:
+        """Start and end of every sound of these words in the recording."""
         units = [sounds.units(w) for w in sounds.letters(take.text)]
-        guide = self.reader.say([units[w][first:] for w in words])
+        guide = self.reader.say([units[w] for w in words])
         return self.ear.follow(_to(guide.wave, GUIDE_RATE, ear.RATE), guide.times, _to(wave, RATE, ear.RATE))
 
     def again(self, take: Take, wave: np.ndarray, rate: int, p: Pattern) -> tuple[np.ndarray, dict]:

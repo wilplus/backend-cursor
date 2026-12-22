@@ -177,16 +177,17 @@ def new_voice() -> Response:
 
 
 def _lesson(e: Any, session: Session, i: int) -> dict:
-    from drill.engine import CannotSay
+    from drill.engine import CannotSay, shown
 
     take = session.take
     p = take.found[i]
     try:
         made = e.learn(take, session.person, p)
     except CannotSay:
-        return {"marks": [], "mine": e.place(take, p)}  # no sound: the page says so
+        return {"mine": e.place(take, p)}  # no sound: the page goes on with the next one
     keep(f"{time.strftime('%H-%M-%S')} {i + 1} {take.text.split()[p.word]}", made.wave)
-    return {"wave": made.wave, "marks": made.marks, "mine": e.place(take, p)}
+    parts = shown(take.text, take.rows, p, made.last)["parts"]
+    return {"wave": made.wave, "marks": made.marks, "parts": parts, "mine": e.place(take, p)}
 
 
 @app.post("/takes")
@@ -244,7 +245,7 @@ def _clip(key: str, which: str) -> dict:
 def about(key: str, which: str) -> Response:
     """What is playing when, and where the person said this word in their own take."""
     made = _clip(key, which)
-    return jsonify(marks=made.get("marks", []), mine=made.get("mine"))
+    return jsonify(ok="wave" in made, marks=made.get("marks", []), parts=made.get("parts"), mine=made.get("mine"))
 
 
 @app.get("/takes/<key>/<which>.wav")
