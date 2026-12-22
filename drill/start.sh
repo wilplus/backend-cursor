@@ -2,6 +2,7 @@
 # The drill on your own computer. The first start installs and downloads; later starts take seconds.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+export PATH="$HOME/.local/bin:$PATH"  # where uv installs itself; an open window does not know it yet
 command -v uv >/dev/null || { echo "First install uv: curl -LsSf https://astral.sh/uv/install.sh | sh"; exit 1; }
 env="${DRILL_ENV:-$HOME/.cache/willpowerlab-drill}"
 [ -x "$env/bin/python" ] || uv venv -q --python 3.12 "$env"
