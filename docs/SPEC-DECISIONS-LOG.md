@@ -41,6 +41,7 @@ These were not in the short list. The app still uses them.
 ## 22 December 2026
 
 - Build one simple product that can be sold to the first clients, coaches, without constant upkeep. Start with accent coaches, then public speaking, life and business coaches. For the coach it is a new way to earn; it must be simple for them to use and for the founder to manage. The rules: `docs/BUSINESS.md`, `docs/DEV.md`.
+- The founder approved the words of the coach page and the student's practice screen (frontend `src/components/practice/words.ts`) and the starter lists (`content/coach_starters.json`). No rules page.
 
 ## Today
 
