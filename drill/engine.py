@@ -9,7 +9,10 @@ to hear.
 from __future__ import annotations
 
 import os
+import traceback
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import Any
 
 import numpy as np
 
@@ -142,10 +145,24 @@ class Engine:
         except (RuntimeError, NotImplementedError, TypeError):
             if self.device == "cpu":
                 raise
-            print(f"[drill] {self.device} cannot run every step here; using the processor", flush=True)
-            self.device = "cpu"
-            self._load()
+            self._use_processor()
             self.warm()
+
+    def _use_processor(self) -> None:
+        print(f"[drill] {self.device} cannot run every step here; using the processor", flush=True)
+        self.device = "cpu"
+        self._load()
+
+    def do(self, job: Callable[[Engine], Any]) -> Any:
+        """Run one job. If the graphics chip fails, do it again on the processor: slower, but it works."""
+        try:
+            return job(self)
+        except (RuntimeError, NotImplementedError, TypeError):
+            if self.device == "cpu":
+                raise
+            traceback.print_exc()
+            self._use_processor()
+            return job(self)
 
     def _load(self) -> None:
         self.ear = Ear(self.device)
@@ -155,7 +172,7 @@ class Engine:
         """One full run on a made-up voice, so the first person does not wait. The ear checks the result."""
         import librosa
 
-        text = "This is a test"
+        text = "This is a test of the whole machine before anyone speaks"  # as long as a real sentence
         guide = self.reader.say(with_kept(text, []), "af_heart")
         wave = librosa.resample(guide.wave, orig_sr=GUIDE_RATE, target_sr=RATE)
         try:
@@ -180,7 +197,7 @@ class Engine:
         return Take(text, wave, heard, score, ear.patterns(score, text), ear.spans(heard, text))
 
     def _person(self, take: Take) -> Person:
-        if take.person is None:
+        if take.person is None or take.person.mel.device.type != self.voice.device.type:
             take.person = self.voice.person(take.wave)
             take.guide_voice = voice_for(take.wave, RATE)
         return take.person

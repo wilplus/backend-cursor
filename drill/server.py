@@ -61,10 +61,10 @@ class Host:
 
     def run(self, job: Any) -> Any:
         self.warm()
-        return _worker.submit(lambda: job(self._load())).result()
+        return _worker.submit(lambda: self._load().do(job)).result()
 
     def later(self, job: Any) -> Future:
-        return _worker.submit(lambda: job(self._load()))
+        return _worker.submit(lambda: self._load().do(job))
 
     def keep(self, session: Session) -> str:
         key = uuid.uuid4().hex

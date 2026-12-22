@@ -26,6 +26,7 @@ from drill import ear, server, sounds
 from drill.ear import Pattern
 from drill.engine import Engine, NotTheSentence, Window, windows
 from drill.reader import Spoken
+from drill.voice import AIR, HOP, pieces
 
 LETTERS = {"i": "ˌI", "think": "θˈɪŋk", "the": "ðə", "pencil": "pˈɛnsᵊl"}
 TEXT = "I think the pencil"
@@ -114,10 +115,35 @@ class TheStart(unittest.TestCase):
             self.assertEqual(Engine("mps").device, "cpu")
         self.assertEqual(used, ["mps", "cpu"])
 
+    def test_a_chip_that_fails_on_a_real_take_still_gives_the_clip(self) -> None:
+        with mock.patch("drill.engine.Reader"), mock.patch("drill.engine.Ear"), mock.patch("drill.engine.Voice"), \
+                mock.patch.object(Engine, "warm"), mock.patch("builtins.print"), mock.patch("traceback.print_exc"):
+            engine = Engine("mps")
+
+            def job(e: Engine) -> str:
+                if e.device == "mps":
+                    raise NotImplementedError("Output channels > 65536 not supported at the MPS device.")
+                return "clip"
+
+            self.assertEqual(engine.do(job), "clip")
+            self.assertEqual(engine.device, "cpu")
+
+    def test_audio_is_made_in_pieces_the_mac_chip_accepts(self) -> None:
+        for frames in (1, 72, 73, 300, 862):
+            made = pieces(frames)
+            self.assertEqual([i for a, b, _, _ in made for i in range(a, b)], list(range(frames)))
+            for start, end, first, last in made:
+                self.assertLess(2 * HOP * (last - first), 1 << 16)
+                self.assertTrue(first == 0 or start - first >= AIR)
+                self.assertTrue(last == frames or last - end >= AIR)
+
 
 class FakeEngine:
     def __init__(self) -> None:
         self.fixed: list[int | None] = []
+
+    def do(self, job):
+        return job(self)
 
     def listen(self, wave_: np.ndarray, rate: int, text: str):
         if text == "something else":

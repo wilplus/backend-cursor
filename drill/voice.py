@@ -27,6 +27,10 @@ RATE = 22050
 HOP = 256
 STEPS = 5  # 5 steps sounded as close to the person as 25 (0.71 on the speaker check, 22 December 2026)
 GUIDANCE = 0.7
+# A Mac's graphics chip refuses any step with more than 65,536 points, which is 128 frames here.
+# So audio is made in overlapping pieces. The result is the same as in one go (-96 dB apart).
+PIECE = 120  # frames
+AIR = 24  # frames of overlap on each side, thrown away
 
 
 @dataclass(frozen=True)
@@ -36,6 +40,14 @@ class Person:
     mel: Any
     style: Any
     content: Any
+
+
+def pieces(frames: int) -> list[tuple[int, int, int, int]]:
+    """What to keep (start, end) and what to run (first, last), for each piece."""
+    step = PIECE - 2 * AIR
+    return [
+        (a, min(frames, a + step), max(0, a - AIR), min(frames, a + step + AIR)) for a in range(0, frames, step)
+    ]
 
 
 def _code() -> Path:
@@ -159,5 +171,9 @@ class Voice:
     def sound(self, mel: Any) -> np.ndarray:
         import torch
 
+        out = []
         with torch.inference_mode():
-            return self.vocoder(mel.float())[0, 0].cpu().numpy()
+            for start, end, first, last in pieces(mel.size(2)):
+                wave = self.vocoder(mel[:, :, first:last].float())[0, 0]
+                out.append(wave[(start - first) * HOP : (end - first) * HOP].cpu().numpy())
+        return np.concatenate(out)
