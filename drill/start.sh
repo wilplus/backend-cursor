@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# The drill on your own computer. The first start installs and downloads; later starts take seconds.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+command -v uv >/dev/null || { echo "First install uv: curl -LsSf https://astral.sh/uv/install.sh | sh"; exit 1; }
+env="${DRILL_ENV:-$HOME/.cache/willpowerlab-drill}"
+[ -x "$env/bin/python" ] || uv venv -q --python 3.12 "$env"
+uv pip install -q --python "$env/bin/python" -r drill/requirements.txt
+export PYTORCH_ENABLE_MPS_FALLBACK=1 TOKENIZERS_PARALLELISM=false HF_HUB_DISABLE_TELEMETRY=1
+exec "$env/bin/python" -m drill.server

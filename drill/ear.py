@@ -1,0 +1,226 @@
+"""What did the person say differently? Known sentence, open sound model, no list of any native language.
+
+For every expected sound we ask how much better another sound (or silence)
+explains the recording. Measured on 22 December 2026 with LEAST = 3:
+  native speakers (LibriSpeech, 233 sentences)   flagged by mistake in 10% of sentences (6% at 4)
+  Polish speakers (VoxPopuli, 59 sentences)      1.57 flags per 10 words, natives 0.12
+  Chinese speakers marked by experts (speechocean762, 730 sentences, 61 adults)
+      an expert marked the first word we pick 72% of the time; when a sentence
+      has a clearly wrong sound, we point at one 88% of the time
+  computer voices with 216 planted mistakes      39% found: subtle ones slip through
+A limit per sound, taken from native speakers, was tried and was not better.
+"""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+
+import numpy as np
+
+from drill import sounds
+
+MODEL = "facebook/wav2vec2-lv-60-espeak-cv-ft"
+REVISION = "ae45363bf3413b374fecd9dc8bc1df0e24c3b7f4"
+RATE = 16000
+STEP = 0.02  # seconds per frame of the sound model
+LEAST = 3.0  # how much better the other sound must fit (log scale)
+TOP = 3
+NOT_THE_SENTENCE = -0.75  # below this the person said something else
+NEVER = -1e18
+
+# English accents differ here, so it is not a mistake.
+_NEAR = [{"ɑː", "ʌ"}, {"ɑː", "a"}, {"æ", "a"}, {"l", "əl"}, {"ʌ", "a"}]
+_NEAR_R = {
+    "ɛɹ": {"ɛ", "æ", "eɪ", "ɚ", "ɪɹ", "ɹ"}, "ɪɹ": {"ɪ", "iː", "iə", "ɚ", "ɹ"}, "ɑːɹ": {"ɑː", "a", "æ", "ɹ"},
+    "ɔːɹ": {"ɑː", "oʊ", "ʊɹ", "ɹ"}, "ʊɹ": {"ʊ", "uː", "ɔːɹ", "ɚ", "ɹ"},
+    "ɚ": {"ɹ", "ʌ", "ʊɹ", "ɪɹ", "ɔːɹ"}, "əl": {"l", "oʊ", "ʌ", "ʊ"},
+}
+_NATIVES_DROP = {"t", "d", "h", "l", "ɹ"}
+
+
+@dataclass(frozen=True)
+class Pattern:
+    word: int
+    sound: int  # which sound of the word
+    want: str
+    said: str | None  # None: the sound was left out
+    gain: float
+
+    def as_dict(self) -> dict:
+        return asdict(self)
+
+
+class Ear:
+    def __init__(self, device: str) -> None:
+        import json
+
+        import torch
+        from huggingface_hub import hf_hub_download
+        from transformers import Wav2Vec2ForCTC
+
+        self.device = device
+        self.model = Wav2Vec2ForCTC.from_pretrained(MODEL, revision=REVISION).eval().to(torch.device(device))
+        with open(hf_hub_download(MODEL, "vocab.json", revision=REVISION), encoding="utf-8") as f:
+            vocab = json.load(f)
+        silence = [vocab[t] for t in ("<pad>", "<s>", "</s>", "<unk>")]
+        self.columns = [silence]
+        for name in sounds.NAMES:
+            self.columns.append(sorted({vocab[t] for t in sounds.SAME[name].split() if t in vocab}))
+
+    def hear(self, wave: np.ndarray) -> np.ndarray:
+        """log P(sound class) for every 20 ms of a 16 kHz mono recording."""
+        import torch
+
+        x = (wave - wave.mean()) / (wave.std() + 1e-7)
+        with torch.inference_mode():
+            batch = torch.from_numpy(x.astype(np.float32))[None].to(self.device)
+            logits = self.model(batch).logits[0].float().cpu().numpy().astype(np.float64)
+        logits -= np.logaddexp.reduce(logits, axis=1, keepdims=True)
+        empty = np.full(len(logits), -30.0)
+        heard = np.stack([np.logaddexp.reduce(logits[:, c], axis=1) if c else empty for c in self.columns], 1)
+        return heard - np.logaddexp.reduce(heard, axis=1, keepdims=True)
+
+
+def _states(seq: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """sound, silence, sound… and where silence may be skipped (not between two equal sounds)"""
+    ext = np.zeros(2 * len(seq) + 1, int)
+    ext[1::2] = seq
+    skip = np.zeros(len(ext), bool)
+    skip[3::2] = seq[1:] != seq[:-1]
+    return ext, skip
+
+
+def _forward(emit: np.ndarray, skip: np.ndarray) -> np.ndarray:
+    a = np.full(emit.shape, NEVER)
+    a[0, :2] = emit[0, :2]
+    for t in range(1, len(emit)):
+        v = a[t - 1].copy()
+        v[1:] = np.logaddexp(v[1:], a[t - 1, :-1])
+        v[2:] = np.logaddexp(v[2:], np.where(skip[2:], a[t - 1, :-2], NEVER))
+        a[t] = v + emit[t]
+    return a
+
+
+def _backward(emit: np.ndarray, skip: np.ndarray) -> np.ndarray:
+    b = np.full(emit.shape, NEVER)
+    b[-1, -2:] = 0
+    for t in range(len(emit) - 2, -1, -1):
+        n = b[t + 1] + emit[t + 1]
+        v = n.copy()
+        v[:-1] = np.logaddexp(v[:-1], n[1:])
+        v[:-2] = np.logaddexp(v[:-2], np.where(skip[2:], n[2:], NEVER))
+        b[t] = v
+    return b
+
+
+def fit(heard: np.ndarray, seq: np.ndarray) -> float:
+    ext, skip = _states(seq)
+    a = _forward(heard[:, ext], skip)
+    return float(np.logaddexp(a[-1, -1], a[-1, -2]))
+
+
+def swaps(heard: np.ndarray, seq: np.ndarray) -> np.ndarray:
+    """log P(recording) with sound i replaced by class k, for every i and k, in one pass each way."""
+    ext, skip = _states(seq)
+    emit = heard[:, ext]
+    a, b = _forward(emit, skip), _backward(emit, skip)
+    n, top, frames = len(seq), len(ext) - 1, len(heard)
+    ks, s = np.arange(1, heard.shape[1]), 2 * np.arange(n) + 1
+    from_sound = (ks[None] != np.r_[-1, seq[:-1]][:, None]) & (np.arange(n) > 0)[:, None]
+    to_sound = (ks[None] != np.r_[seq[1:], -1][:, None]) & (np.arange(n) < n - 1)[:, None]
+    here = np.where((s == 1)[:, None], 0.0, NEVER) + heard[0, ks][None]
+    total = np.full(here.shape, NEVER)
+    for t in range(1, frames):
+        ahead = emit[t] + b[t]
+        jump = np.where(s + 2 <= top, ahead[np.minimum(s + 2, top)], NEVER)[:, None]
+        out = np.logaddexp(ahead[s + 1][:, None], np.where(to_sound, jump, NEVER))
+        total = np.logaddexp(total, here + out)
+        come = np.where(s > 1, a[t - 1, np.maximum(s - 2, 0)], NEVER)[:, None]
+        enter = np.logaddexp(a[t - 1, s - 1][:, None], np.where(from_sound, come, NEVER))
+        here = np.logaddexp(here, enter) + heard[t, ks][None]
+    return np.logaddexp(total, np.where((s == top - 1)[:, None], here, NEVER))
+
+
+@dataclass(frozen=True)
+class Score:
+    """gain[i, k]: how much better class k+1 fits than sound i; drop[i]: the same for leaving it out"""
+
+    gain: np.ndarray
+    drop: np.ndarray
+    fit: float  # per frame
+
+
+def score(heard: np.ndarray, text: str) -> Score:
+    seq = np.array([sounds.NUMBER[s] for w in sounds.expected(text) for s in w])
+    base = fit(heard, seq)
+    drop = np.array([fit(heard, np.delete(seq, i)) for i in range(len(seq))]) if len(seq) > 1 else np.array([NEVER])
+    return Score(swaps(heard, seq) - base, drop - base, base / len(heard))
+
+
+def _counts(want: str, said: str | None, word: str, last: bool) -> bool:
+    """Would a listener care? Left out: what native speakers do themselves."""
+    if said is None:
+        return not (last or want in _NATIVES_DROP or word in sounds.SMALL)
+    return said != want and {want, said} not in _NEAR and said not in _NEAR_R.get(want, set())
+
+
+def _skip(letter: str, want: str, word: str) -> bool:
+    """The weak vowel, and the vowels of small words, have no single right sound."""
+    small = word in sounds.SMALL or len(word) == 1
+    return letter in sounds.WEAK or (want in sounds.VOWELS and small)
+
+
+def _best(s: Score, i: int, want: str, word: str, last: bool) -> tuple[float, str | None] | None:
+    options: list[tuple[float, str | None]] = [(float(s.drop[i]), None)]
+    options += [(float(s.gain[i, k]), name) for k, name in enumerate(sounds.NAMES)]
+    options = [o for o in options if _counts(want, o[1], word, last)]
+    return max(options, key=lambda o: o[0]) if options else None
+
+
+def patterns(s: Score, text: str, least: float = LEAST, top: int = TOP) -> list[Pattern]:
+    """The strongest differences, at most one per word, the clearest first."""
+    found, i = [], 0
+    for w, (word, said_as) in enumerate(zip(text.lower().split(), sounds.letters(text))):
+        row = sounds.units(said_as)
+        for k, (mark, want) in enumerate(row):
+            here = i
+            i += 1
+            if want is None or _skip(mark.lstrip(sounds.STRESS)[:2].rstrip("ɹl") or mark, want, word):
+                continue
+            best = _best(s, here, want, word, k == len(row) - 1)
+            if best and best[0] > least:
+                found.append(Pattern(w, k, want, best[1], round(best[0], 2)))
+    found.sort(key=lambda p: -p.gain)
+    first = {p.word: p for p in reversed(found)}
+    return sorted(first.values(), key=lambda p: -p.gain)[:top]
+
+
+def closeness(s: Score, text: str, p: Pattern) -> float:
+    """0 = still the old sound, 1 = clearly the target sound."""
+    i = sum(len(w) for w in sounds.expected(text)[: p.word]) + p.sound
+    against = [float(s.gain[i, k]) for k, name in enumerate(sounds.NAMES) if _counts(p.want, name, "", False)]
+    worst = max(against + [float(s.drop[i])])
+    return float(1 / (1 + np.exp(np.clip(worst / 2, -20, 20))))
+
+
+def spans(heard: np.ndarray, text: str) -> list[tuple[float, float]]:
+    """start and end of every word, in seconds"""
+    words = sounds.expected(text)
+    seq = np.array([sounds.NUMBER[s] for w in words for s in w])
+    owner = [i for i, w in enumerate(words) for _ in w]
+    ext, skip = _states(seq)
+    emit = heard[:, ext]
+    a, back = np.full(emit.shape, NEVER), np.zeros(emit.shape, int)
+    a[0, :2] = emit[0, :2]
+    for t in range(1, len(emit)):
+        last = a[t - 1]
+        ways = np.stack([last, np.r_[NEVER, last[:-1]], np.where(skip, np.r_[NEVER, NEVER, last[:-2]], NEVER)])
+        back[t] = ways.argmax(0)
+        a[t] = ways.max(0) + emit[t]
+    s = len(ext) - 1 if a[-1, -1] > a[-1, -2] else len(ext) - 2
+    frames: list[list[int]] = [[] for _ in words]
+    for t in range(len(emit) - 1, -1, -1):
+        if s % 2:
+            frames[owner[s // 2]].append(t)
+        s -= back[t, s]
+    return [(min(f) * STEP, (max(f) + 1) * STEP) for f in frames]

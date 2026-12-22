@@ -14,5 +14,5 @@ Also read by the code or a test, and left in place: [the signed line bank](docs/
 <!-- code-homes:start -->
 | Part of the code | Files | Home doc |
 |---|---|---|
-| The app | `bin/`, `config/`, `content/`, `exports/`, `migrations/`, `routes/`, `scripts/`, `services/`, `static/`, `utils/`, `voice/`, `*.py`, `*.txt`, `*.ini`, `*.json`, `*.toml`, `*.yaml`, `*.devbugs-cron`, `Procfile` | [`docs/DEV.md`](docs/DEV.md) |
+| The app | `bin/`, `config/`, `content/`, `drill/`, `exports/`, `migrations/`, `routes/`, `scripts/`, `services/`, `static/`, `utils/`, `voice/`, `*.py`, `*.txt`, `*.ini`, `*.json`, `*.toml`, `*.yaml`, `*.devbugs-cron`, `Procfile` | [`docs/DEV.md`](docs/DEV.md) |
 <!-- code-homes:end -->

@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Drill</title>
+<style>
+  :root { --ink:#111; --soft:#6b6b6b; --card:#f4f4f4; --line:#ddd; --alert:#c24700; }
+  * { box-sizing:border-box; margin:0 }
+  body { font:19px/1.4 Inter,system-ui,-apple-system,sans-serif; color:var(--ink); background:#fff }
+  main { max-width:480px; min-height:100dvh; margin:0 auto; padding:40px 20px 24px; display:flex; flex-direction:column; gap:16px }
+  h1 { font-size:34px; line-height:1.15; letter-spacing:-.02em }
+  small, .small { font-size:15px; color:var(--soft) }
+  button, textarea { font:inherit; color:inherit }
+  button { cursor:pointer; border:0; background:none; min-height:44px }
+  button:focus-visible, textarea:focus-visible { outline:3px solid var(--ink); outline-offset:2px }
+  .main { width:100%; min-height:60px; border-radius:14px; background:var(--ink); color:#fff; font-weight:600 }
+  .main:disabled { opacity:.35; cursor:default }
+  .main.live { background:var(--alert) }
+  .quiet { width:100%; min-height:48px; color:var(--soft) }
+  .pick { width:100%; text-align:left; padding:16px; border-radius:14px; background:var(--card); border:2px solid transparent }
+  .pick[aria-checked=true] { border-color:var(--ink); background:#fff }
+  textarea { width:100%; padding:14px 16px; border-radius:14px; border:2px solid transparent; background:var(--card); resize:none }
+  .player { width:100%; display:flex; align-items:center; gap:14px; padding:12px 14px; border-radius:14px; background:var(--card); text-align:left }
+  .player i { flex:none; width:44px; height:44px; border-radius:50%; background:var(--ink); position:relative }
+  .player i::after { content:""; position:absolute; left:17px; top:13px; border:9px solid transparent; border-left:14px solid #fff; border-right:0 }
+  .player.on i::after { left:15px; top:14px; border:0; width:14px; height:16px; background:linear-gradient(90deg,#fff 5px,transparent 5px 9px,#fff 9px) }
+  .player:disabled { opacity:.45; cursor:default }
+  .word { display:flex; flex-wrap:wrap; gap:6px; font-size:34px; font-weight:700 }
+  .word button { font-size:34px; font-weight:700; padding:6px 14px; border-radius:12px; background:var(--card); min-height:60px }
+  .word .target { background:var(--ink); color:#fff }
+  .bar { height:10px; border-radius:5px; background:var(--card); overflow:hidden }
+  .bar b { display:block; height:100%; background:var(--ink); transition:width .5s }
+  .foot { margin-top:auto; display:flex; flex-direction:column; gap:10px; padding-top:16px }
+  .row { display:flex; gap:10px } .row button { flex:1; border-radius:14px; background:var(--card); min-height:52px }
+  .row [aria-pressed=true] { background:var(--ink); color:#fff }
+  .alert { color:var(--alert) }
+  @media (prefers-reduced-motion:reduce) { .bar b { transition:none } }
+</style>
+</head>
+<body>
+<main id="app" aria-live="polite"></main>
+<script>
+// Every word on this page. Drafts, for the founder's own test.
+const W = {
+  title: "Pick a sentence", own: "Or type your own", record: "Record", stop: "Stop", listening: "Listening…",
+  loading: "Getting ready…", privacy: "Your audio is used only to generate your practice clip and is never used to train third-party AI models.",
+  method: "You hear your own voice with one thing fixed. Your ear learns the difference, then you copy it.",
+  spotted: n => n === 1 ? "We spotted 1 pattern to sharpen." : `We spotted ${n} patterns to sharpen. Let's start with #1.`,
+  number: (i, n) => `Pattern ${i} of ${n}`, take: "Your take", fixed: "Your voice, fixed", making: "Making your clip…", tap: "Tap a part to hear it",
+  again: "Try again", next: "Next pattern", finish: "Hear the full target", tryN: n => `Try ${n}`, target: "Target", closer: "Closer!", keep: "Keep going",
+  nothing: "We heard nothing to fix", other: "Another sentence", done: "Before and after", original: "Original take", final: "Final take", full: "Full target",
+  helped: "Did hearing your own voice help?", yes: "Yes", some: "Somewhat", no: "No", tell: "Tell us more", send: "Send", thanks: "Thank you",
+  mic: "Turn on the microphone in your browser, then try again.",
+  errors: { not_the_sentence: "That didn't sound like the sentence. Try again.", length: "That was too short or too long. Try again.", unknown_word: w => `We don't know the word "${w}". Try another sentence.`, no_audio: "We didn't hear anything. Try again." },
+  failed: "Something went wrong. Try again.",
+};
+const app = document.getElementById("app"), LIMIT = 10;
+let sentences = [], text = "", own = false, take = null, at = 0, tries = [], last = null, ready = false;
+let ctx = null, playing = null;
+
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); for (const [k, v] of Object.entries(props.attrs || {})) n.setAttribute(k, v); n.append(...kids.filter(Boolean)); return n; };
+const show = (...kids) => { halt(); app.replaceChildren(...kids.filter(Boolean)); };
+const foot = (...kids) => el("div", { className: "foot" }, ...kids);
+const audioContext = () => (ctx ??= new AudioContext());
+
+// ---- sound out
+const cache = new Map();
+const url = which => `/takes/${take.id}/${which}.wav`;
+async function sound(which) {
+  const u = url(which);
+  if (!cache.has(u)) cache.set(u, fetch(u).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).then(b => audioContext().decodeAudioData(b)).catch(e => { cache.delete(u); throw e; }));
+  return cache.get(u);
+}
+function halt() { const p = playing; playing = null; if (p) { try { p.node.stop(); } catch {} p.end(); } }
+async function play(which, { from = 0, to = null, end = () => {} } = {}) {
+  halt(); const c = audioContext(); await c.resume();
+  const buffer = await sound(which), node = c.createBufferSource(), gain = c.createGain(), t = c.currentTime, long = (to ?? buffer.duration) - from, fade = .015;
+  node.buffer = buffer; node.connect(gain).connect(c.destination);
+  gain.gain.setValueAtTime(0, t); gain.gain.linearRampToValueAtTime(1, t + fade); gain.gain.setValueAtTime(1, t + Math.max(fade, long - fade)); gain.gain.linearRampToValueAtTime(0, t + long);
+  const me = { node, end }; playing = me; node.onended = () => { if (playing === me) { playing = null; end(); } }; node.start(t, from, long);
+}
+function player(label, which) {
+  const b = el("button", { className: "player", disabled: true }, el("i"), el("span", { textContent: label }));
+  sound(which).then(() => { b.disabled = false; }).catch(() => { b.lastChild.textContent = W.failed; });
+  b.onclick = () => { if (b.classList.contains("on")) return halt(); play(which, { end: () => b.classList.remove("on") }).then(() => b.classList.add("on")); };
+  return b;
+}
+
+// ---- sound in: decoded here and sent as WAV, so the server needs no converter
+function wav(buffer) {
+  const x = buffer.getChannelData(0), v = new DataView(new ArrayBuffer(44 + x.length * 2)), s = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0))), r = buffer.sampleRate;
+  s(0, "RIFF"); v.setUint32(4, 36 + x.length * 2, true); s(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, r, true); v.setUint32(28, r * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); s(36, "data"); v.setUint32(40, x.length * 2, true);
+  for (let i = 0; i < x.length; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x[i])) * 32767, true);
+  return new Blob([v], { type: "audio/wav" });
+}
+function recorder(label, send) {
+  const b = el("button", { className: "main", textContent: label }), note = el("p", { className: "alert", attrs: { role: "alert" } });
+  let rec = null, timer = 0;
+  b.onclick = async () => {
+    if (rec) return rec.stop();
+    halt(); note.textContent = ""; audioContext().resume();
+    let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } }); } catch { note.textContent = W.mic; return; }
+    const parts = []; rec = new MediaRecorder(stream); rec.ondataavailable = e => parts.push(e.data);
+    rec.onstop = async () => {
+      clearTimeout(timer); stream.getTracks().forEach(t => t.stop()); rec = null; b.classList.remove("live"); b.disabled = true; b.textContent = ready ? W.listening : W.loading;
+      try { const form = new FormData(); form.append("audio", wav(await audioContext().decodeAudioData(await new Blob(parts).arrayBuffer())), "take.wav"); await send(form); }
+      catch (e) { const m = W.errors[e.code]; note.textContent = typeof m === "function" ? m(e.word) : m || W.failed; b.disabled = false; b.textContent = label; }
+    };
+    rec.start(); b.classList.add("live"); b.textContent = W.stop; timer = setTimeout(() => rec?.stop(), LIMIT * 1000);
+  };
+  return [note, b];
+}
+async function post(path, form) {
+  const r = await fetch(path, { method: "POST", body: form }), d = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(Error(d.error), { code: d.error, word: d.word }); return d;
+}
+
+// ---- screens
+function start() {
+  take = null; at = 0; cache.clear();
+  const box = el("textarea", { rows: 2, maxLength: 120, placeholder: W.own, value: own ? text : "" }), list = el("div", { attrs: { role: "radiogroup" }, style: "display:grid;gap:10px" });
+  const [note, button] = recorder(W.record, async form => { form.append("text", text); take = await post("/takes", form); ready = true; at = 0; last = "take"; take.found.length ? pattern() : nothing(); });
+  const paint = () => { [...list.children].forEach((c, i) => c.setAttribute("aria-checked", String(!own && text === sentences[i]))); button.disabled = !text.trim(); };
+  sentences.forEach(s => list.append(el("button", { className: "pick", textContent: s, attrs: { role: "radio" }, onclick: () => { own = false; text = s; box.value = ""; paint(); } })));
+  box.oninput = () => { own = !!box.value.trim(); text = own ? box.value : sentences[0]; paint(); };
+  if (!text) text = sentences[0]; paint();
+  show(el("h1", { textContent: W.title }), list, box, foot(note, button, el("p", { className: "small", textContent: W.privacy }), el("p", { className: "small", textContent: W.method })));
+}
+function nothing() { show(el("h1", { textContent: W.nothing }), player(W.take, "take"), foot(el("button", { className: "main", textContent: W.other, onclick: start }))); }
+// The whole sentence stays in sight, with the word to work on in bold.
+function sentence() { const w = take.found[at], p = el("p"); let hit = false; take.text.split(" ").forEach(t => { const now = !hit && t === w; hit ||= now; p.append(now ? el("b", { textContent: t }) : t, " "); }); return p; }
+async function pattern() {
+  const i = at, n = take.found.length, word = el("div", { className: "word" }, el("span", { textContent: take.found[i] })), tap = el("p", { className: "small", textContent: W.making });
+  tries = [];
+  show(el("h1", { textContent: i ? W.number(i + 1, n) : W.spotted(n) }), sentence(), word, tap, player(W.take, "take"), player(W.fixed, String(i)), foot(...tryButton(), nextButton(false)));
+  try {
+    const d = await (await fetch(`/takes/${take.id}/${i}.json`)).json(); if (at !== i || !word.isConnected) return;
+    const w = d.words.find(x => x.syllables.some(s => s.target)); tap.textContent = W.tap;
+    word.replaceChildren(...w.syllables.map(s => el("button", { className: s.target ? "target" : "", textContent: s.text, onclick: () => play(String(i), { from: s.start, to: s.end }) })));
+  } catch { tap.textContent = W.failed; }
+}
+const tryButton = () => recorder(W.again, async form => { const r = await post(`/takes/${take.id}/tries/${at}`, form); tries.push(r); last = r.clip; compare(r); });
+function nextButton(strong) {
+  const more = at + 1 < take.found.length;
+  return el("button", { className: strong ? "main" : "quiet", textContent: more ? W.next : W.finish, onclick: () => { if (more) { at++; pattern(); } else finish(); } });
+}
+function compare(r) {
+  const better = r.now > r.before + .1 || r.now > .6, enough = r.now > .6 || tries.length >= 3, again = tryButton();
+  if (enough) again[1].className = "quiet";
+  show(el("h1", { textContent: better ? W.closer : W.keep }), el("div", { className: "bar", attrs: { role: "img", "aria-label": better ? W.closer : W.keep } }, el("b", { style: `width:${Math.max(12, Math.round(r.now * 100))}%` })), sentence(),
+    player(W.tryN(1), "take"), player(W.tryN(tries.length + 1), r.clip), player(W.target, String(at)), foot(...(enough ? [nextButton(true), ...again] : [...again, nextButton(false)])));
+}
+function finish() {
+  let helped = ""; const box = el("textarea", { rows: 2, placeholder: W.tell }), row = el("div", { className: "row" }), send = el("button", { className: "main", textContent: W.send, disabled: true });
+  [W.yes, W.some, W.no].forEach(t => row.append(el("button", { textContent: t, attrs: { "aria-pressed": "false" }, onclick: e => { helped = t; [...row.children].forEach(c => c.setAttribute("aria-pressed", String(c === e.target))); send.disabled = false; } })));
+  send.onclick = async () => { send.disabled = true; await fetch("/answers", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ helped, text: box.value }) }).catch(() => {}); send.textContent = W.thanks; };
+  show(el("h1", { textContent: W.done }), player(W.original, "take"), last !== "take" && player(W.final, last), player(W.full, "full"), el("p", { textContent: W.helped }), row, box, foot(send, el("button", { className: "quiet", textContent: W.other, onclick: start })));
+}
+(async function warm() {
+  try { const d = await (await fetch("/warm")).json(); ready = d.ready; if (!sentences.length) { sentences = d.sentences; start(); } } catch {}
+  if (!ready) setTimeout(warm, 3000);
+})();
+</script>
+</body>
+</html>

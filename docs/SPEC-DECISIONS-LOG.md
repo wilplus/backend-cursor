@@ -42,6 +42,9 @@ These were not in the short list. The app still uses them.
 
 - Build one simple product that can be sold to the first clients, coaches, without constant upkeep. Start with accent coaches, then public speaking, life and business coaches. For the coach it is a new way to earn; it must be simple for them to use and for the founder to manage. The rules: `docs/BUSINESS.md`, `docs/DEV.md`.
 - The founder approved the words of the coach page and the student's practice screen (frontend `src/components/practice/words.ts`) and the starter lists (`content/coach_starters.json`). No rules page.
+- The migration of the coach page was released without the outside review, on the founder's word. This one time. No rules page.
+- The January MVP is the drill: the person says a known sentence and hears it in their own voice with one pattern fixed at a time, then tries again. At most 3 patterns, the clearest first, never a hard fail, always a way on. No list of mistakes per native language and no native-language choice. Everything else goes away once the drill works. The rules: `docs/DEV.md`.
+- The drill is built and tuned on the founder's own computer first, at no cost. After that it runs on Google Cloud Run with an L4 GPU that sleeps when nobody uses it, and wakes when the page opens (`GET /warm`). No GPU runs all day. The rules: `docs/DEV.md`.
 
 ## Today
 

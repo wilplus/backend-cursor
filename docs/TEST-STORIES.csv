@@ -186,6 +186,13 @@ test_a_stale_row_and_a_bad_home_are_refused
 test_every_doc_is_listed_except_runtime_prompts
 test_a_new_doc_needs_the_founders_ok
 test_the_log_numbers_and_the_rules_pages_citations_hold","If removed: The docs pile up again, one new file per piece of work, as they did until 21 October 2026 (423 files)."
+tests/test_drill.py,Story,"As a speaker, I want to say one sentence and hear it in my own voice with one thing fixed, so that I can copy it on my next try.","O1  A sentence said right gets nothing to fix. A wrong sound is named with
+its word, and the weak vowel is never called a mistake.
+O2  I get the first fix before the others are made, and I can play my take,
+each fix, the full target and every try.
+O3  Only the words around a fix are made again; the syllables I tap stay in
+the right place.
+O4  A better try shows as closer. A take that cannot be used says why.",,
 tests/test_login_code.py,Story,"As someone signing up or in with WhatsApp, I want my code to arrive on WhatsApp, and only when Supabase asked for it, so that my number is proven and nobody else can send codes in our name.","O1  A request signed with the hook's secret sends the code to the
 number with the login template, the code in its body and its Copy
 code button.
