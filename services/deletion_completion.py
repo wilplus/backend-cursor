@@ -46,6 +46,11 @@ delete would cascade into that evidence or be refused by it. An erasure that
 fails leaves the request started, so the next run tries again before it
 marks it done. A guest has no sign-in record, and none is erased.
 
+THE FILES. Before an account request is marked done, everything the person
+recorded in the app goes from storage by folder (services/practice_media.py):
+practice takes and coach videos, voice chat takes and clips. A file that may
+be left keeps the request started, like the sign-in below it.
+
 THE RELEASED COPIES (0456). An erasure request voids every pair release
 holding one of its pairs at once. A run that executes ends by sweeping the
 voided releases (services/pair_release.py), so their objects go within the
@@ -297,6 +302,29 @@ def _finish(database: Any, work: Work) -> None:
             "p_purge_request_id": work.purge_request_id}).execute().data)
 
 
+def _delete_files(database: Any, work: Work) -> None:
+    """Delete the files the person recorded in the app (their folders in
+    storage). A file that may be left raises, so the request stays started
+    and the next run tries again before it is marked done."""
+    if work.kind != "account":
+        return
+    from services.practice_media import delete_person_files
+
+    client = database.client
+    asked = (client.table("account_deletion_requests").select("acquisition_principal_id")
+             .eq("id", work.request_id).limit(1).execute().data or [])
+    principal = str((asked[0] if asked else {}).get("acquisition_principal_id") or "")
+    owners = (client.table("owner_principals").select("user_id")
+              .eq("id", principal).limit(1).execute().data or [])
+    user_id = str((owners[0] if owners else {}).get("user_id") or "")
+    if not user_id:
+        logger.info("deletion request=%s has no signed-in user; no files to delete",
+                    work.request_id)
+        return
+    logger.info("deletion request=%s files deleted=%d", work.request_id,
+                delete_person_files(user_id))
+
+
 def _run_purge(database: Any, work: Work) -> tuple[str | None, str]:
     from services.data_purge_project_scope import orchestrator_for
 
@@ -314,6 +342,7 @@ def _purge_outcome(database: Any, work: Work, purge: str | None, state: str) -> 
     done = Work(work.kind, work.request_id, work.action, work.due_at,
                 purge, work.project_id)
     if state == "done":
+        _delete_files(database, done)
         _finish(database, done)
         return {"purge_request_id": purge, "result": "completed"}
     if state == "review_required":

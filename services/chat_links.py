@@ -109,11 +109,12 @@ def _shown(link: dict) -> dict:
     return {"token": link["token"], "path": f"/c/{link['token']}"}
 
 
-def my_link(database: Any, user_id: Any, token_payload: Any) -> dict:
+def my_link(database: Any, user_id: Any, token_payload: Any, name: Optional[str] = None) -> dict:
     """GET /v2/chats/link: {"token", "path"}. Made the first time; a second
-    request racing the first meets the one-live-link index and reads it."""
+    request racing the first meets the one-live-link index and reads it.
+    ``name`` is the name a coach gave their room; without it, the account's."""
     user_id = _require(database, user_id)
-    name = name_of(token_payload)
+    name = name or name_of(token_payload)
     link = _live(database, user_id)
     if link:
         if link.get("display_name") != name:

@@ -11,7 +11,7 @@ These were already in the app, and they stay.
 - **Chat.** A signed-in person uses the chat frame. Inside it, the person records, then sees a simple bubble and plays the generated speech. Speech generation lives in a separate AI app. This app stores the recording and shows what that app returns.
 - **Signup.** A person can sign up and sign in, including password reset. WhatsApp sign-in stays when it is on.
 - **Server and Supabase.** The Flask server, Railway, and Supabase stay the setup that runs the app and holds the accounts.
-- **Coach page.** The tutor panel stays: setup, Students, Money and You.
+- **Coach page.** A coach has a page. The old tutor panel (setup, Students, Money and You) is gone; the page is `/coach` since 22 December 2026.
 
 ## Also kept, because the app still needs them
 
@@ -37,6 +37,10 @@ These were not in the short list. The app still uses them.
 - The ladder: after a take with one thing to work on, the coach gives one tip and the person tries once more. A clean take, and every retry, opens the next sentence. A reading voice (Kokoro) says each sentence the native way, and the open model makes it sound like the person. Each sentence is made once per person and reused. The rules: `docs/DEV.md`.
 - The falling-end check compares the last part of the sentence with the speaker's usual pitch, as the Polish rules say, not the first pitch with the last. The old check flagged good, falling takes. The rules: `docs/DEV.md`.
 - The founder approved the 6 enrollment lines and the coach tips (`content/enrollment.json`, `content/tips.json`), and the screen-reader names "New chat", "Chats" and "Close". The voice chat now opens to every signed-in person. No rules page.
+
+## 22 December 2026
+
+- Build one simple product that can be sold to the first clients, coaches, without constant upkeep. Start with accent coaches, then public speaking, life and business coaches. For the coach it is a new way to earn; it must be simple for them to use and for the founder to manage. The rules: `docs/BUSINESS.md`, `docs/DEV.md`.
 
 ## Today
 

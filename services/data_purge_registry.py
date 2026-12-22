@@ -359,6 +359,22 @@ DEPENDENCIES: tuple[PurgeDependency, ...] = (
                     "user", "delete", "database_row", 57),
     PurgeDependency("student_profile", "student_profile", "user_id",
                     "user", "delete", "database_row", 58),
+    # The coach's practice loop (a_coach_answers_a_students_take): a
+    # student's takes go with the student, and with the coach they were sent
+    # to; the coach's room, prompts, list and videos go with the coach. The
+    # files go by folder (services/practice_media.py).
+    PurgeDependency("coach_takes_by_student", "coach_takes", "student_id",
+                    "user", "delete", "database_row", 57),
+    PurgeDependency("coach_takes_by_coach", "coach_takes", "coach_id",
+                    "user", "delete", "database_row", 57),
+    PurgeDependency("coach_videos", "coach_videos", "coach_id",
+                    "user", "delete", "database_row", 58),
+    PurgeDependency("coach_fixes", "coach_fixes", "coach_id",
+                    "user", "delete", "database_row", 59),
+    PurgeDependency("coach_prompts", "coach_prompts", "coach_id",
+                    "user", "delete", "database_row", 59),
+    PurgeDependency("coach_rooms", "coach_rooms", "user_id",
+                    "user", "delete", "database_row", 60),
     # Life goals (Will learning plan, step 3, N172, migration 0492): a goal's
     # dated versions before the goal they point at, then the record of the
     # Lounge's ask.

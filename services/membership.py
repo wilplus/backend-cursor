@@ -10,7 +10,8 @@ kept:
 
   * the switch is off (``INVITE_ONLY_SINCE`` set to "off"): everyone is a
     member, as before; unset, it is on from ``GO_LIVE`` (N480);
-  * an admin or an allowlisted coach;
+  * an admin or an allowlisted coach (also when it is their student who
+    asks: a new coach's link has to open);
   * an account made before the switch (every user of today counts as
     invited by the founder, N470 item 3);
   * an account that joined through someone else's link: a chat made through
@@ -127,6 +128,14 @@ def _staff(user_id: str) -> bool:
         return False
 
 
+def _coach_account(user_id: str) -> bool:
+    """Whether this account's email is on the coach list, whoever is asking."""
+    from routes.admin import _role_lookup
+
+    email = str(getattr(_auth_user(user_id), "email", "") or "")
+    return bool(email) and _role_lookup("coach_users", email)
+
+
 def joined_through_a_link(database: Any, user_id: str) -> bool:
     """True when the person is in a chat made through someone else's link."""
     client = database.client
@@ -177,7 +186,8 @@ def _qualifies(database: Any, uid: str, account_made: Any, moment: datetime) -> 
         (made is not None and made < moment)
         or _staff(uid)
         or joined_through_a_link(database, uid)
-        or _take_before(database, uid, moment))
+        or _take_before(database, uid, moment)
+        or _coach_account(uid))
 
 
 def _remember_member(uid: str, member: bool) -> None:
@@ -212,8 +222,9 @@ def refusal(database: Any, user_id: Any) -> Optional[tuple[dict, int]]:
 
 def link_is_full(database: Any, owner_id: str, joiner_id: str) -> bool:
     """True when the owner's links already let in the day's number of people
-    and the joiner is not yet a member: the joiner goes to the waitlist."""
-    if not on() or is_member(database, joiner_id):
+    and the joiner is not yet a member: the joiner goes to the waitlist. A
+    coach may bring a whole class in one day, so their link has no number."""
+    if not on() or is_member(database, joiner_id) or _coach_account(owner_id):
         return False
     client = database.client
     links = [str(r["id"]) for r in _rows(client.table("chat_links").select("id")

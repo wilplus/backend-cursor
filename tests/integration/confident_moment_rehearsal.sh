@@ -223,6 +223,9 @@ soft tests/integration/ideal_text_core_snapshot_prerequisites.sql
 # artifact rather than a property under test. Disposable-only.
 psql -q -d "$DB" -c "ALTER TABLE public.owner_principals
     DROP CONSTRAINT IF EXISTS owner_principals_user_id_fkey" >>"$log" 2>&1
+# The server reads this table in production (0282 grants it); the narrow copy
+# of the table came without the grant.
+psql -q -d "$DB" -c "GRANT ALL ON TABLE public.owner_principals TO service_role" >>"$log" 2>&1
 
 # Columns the narrow copies omit but the released ideal-text/feedback chain
 # reads. Additive and disposable-only.

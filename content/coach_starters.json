@@ -1,0 +1,65 @@
+{
+  "status": "draft",
+  "kinds": [
+    {
+      "id": "accent",
+      "name": "Accent",
+      "fixes": [
+        "\"th\" sounds like \"f\"",
+        "\"Sheep\" sounds like \"ship\"",
+        "The last sound disappears",
+        "The ending stays flat"
+      ],
+      "prompts": [
+        "Say who you are and what you do.",
+        "Tell me about your weekend.",
+        "Explain your job to a child."
+      ]
+    },
+    {
+      "id": "speaking",
+      "name": "Public speaking",
+      "fixes": [
+        "Too fast",
+        "No pauses",
+        "Flat voice",
+        "Weak first sentence"
+      ],
+      "prompts": [
+        "Give the first minute of your talk.",
+        "Tell one story from your work.",
+        "Give the last minute of your talk."
+      ]
+    },
+    {
+      "id": "business",
+      "name": "Business",
+      "fixes": [
+        "Too long",
+        "No clear price",
+        "Talks about features",
+        "No next step"
+      ],
+      "prompts": [
+        "Pitch what you sell in one minute.",
+        "Say your price out loud.",
+        "Ask for the next meeting."
+      ]
+    },
+    {
+      "id": "life",
+      "name": "Life",
+      "fixes": [
+        "Says sorry first",
+        "Gives too many reasons",
+        "Voice goes quiet",
+        "Leaves the door open"
+      ],
+      "prompts": [
+        "Say no to someone who asks for your time.",
+        "Ask for something you want.",
+        "Say what you will do this week."
+      ]
+    }
+  ]
+}

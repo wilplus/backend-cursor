@@ -309,6 +309,7 @@ def test_the_run_completes_a_due_deletion_on_verified_evidence(db, fake_storage)
     assert _one(db, "SELECT state FROM public.data_purge_requests WHERE id = %s",
                 (done["purge_request_id"],)) == "done"
     assert subject["audio_key"] in fake_storage
+    assert ("folders", subject["user_id"]) in fake_storage
     assert _one(db, "SELECT display_name FROM public.projects WHERE id = %s",
                 (subject["project"],)) == ""
     # Still blocked, and the app reads why.
