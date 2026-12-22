@@ -1,6 +1,6 @@
 {
-  "status": "draft",
-  "version": "2026-12-21-draft-1",
+  "status": "approved",
+  "version": "2026-12-22-approved-1",
   "note": "Coach tip texts for founder approval. Placeholders: {word}, {stressed} (the stressed syllable), {hint} (the word with the stressed syllable in capitals), {last_word}. Level 1 normal, 2 stronger, 3 with the native model.",
   "tips": {
     "word_stress": {
