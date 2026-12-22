@@ -57,54 +57,61 @@ const W = {
 };
 const app = document.getElementById("app"), LIMIT = 10;
 let sentences = [], text = "", own = false, take = null, at = 0, tries = [], last = null, ready = false;
-let ctx = null, playing = null;
+let playing = null;
 
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); for (const [k, v] of Object.entries(props.attrs || {})) n.setAttribute(k, v); n.append(...kids.filter(Boolean)); return n; };
 const show = (...kids) => { halt(); app.replaceChildren(...kids.filter(Boolean)); };
 const foot = (...kids) => el("div", { className: "foot" }, ...kids);
-const audioContext = () => (ctx ??= new AudioContext());
 
-// ---- sound out
-const cache = new Map();
+// ---- sound out: one ordinary audio player. Safari can block other ways once the microphone was on.
+const cache = new Map(), speaker = new Audio(), FADE = .015;
 const url = which => `/takes/${take.id}/${which}.wav`;
 async function sound(which) {
   const u = url(which);
-  if (!cache.has(u)) cache.set(u, fetch(u).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).then(b => audioContext().decodeAudioData(b)).catch(e => { cache.delete(u); throw e; }));
-  return cache.get(u);
+  if (!cache.has(u)) cache.set(u, fetch(u).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).then(samples).catch(e => { cache.delete(u); throw e; }));
+  const s = await cache.get(u); cache.set(u, s); return s;
 }
-function halt() { const p = playing; playing = null; if (p) { try { p.node.stop(); } catch {} p.end(); } }
-async function play(which, { from = 0, to = null, end = () => {} } = {}) {
-  halt(); const c = audioContext(); await c.resume();
-  const buffer = await sound(which), node = c.createBufferSource(), gain = c.createGain(), t = c.currentTime, long = (to ?? buffer.duration) - from, fade = .015;
-  node.buffer = buffer; node.connect(gain).connect(c.destination);
-  gain.gain.setValueAtTime(0, t); gain.gain.linearRampToValueAtTime(1, t + fade); gain.gain.setValueAtTime(1, t + Math.max(fade, long - fade)); gain.gain.linearRampToValueAtTime(0, t + long);
-  const me = { node, end }; playing = me; node.onended = () => { if (playing === me) { playing = null; end(); } }; node.start(t, from, long);
+// Our clips are always 16-bit mono WAV.
+function samples(bytes) {
+  const v = new DataView(bytes); let at = 12;
+  while (v.getUint32(at) !== 0x64617461) at += 8 + v.getUint32(at + 4, true);
+  return { rate: v.getUint32(24, true), x: new Int16Array(bytes.slice(at + 8, at + 8 + v.getUint32(at + 4, true))) };
+}
+function halt() { const p = playing; playing = null; speaker.pause(); if (p) p.end(); }
+// Starts at once, inside the click: browsers only allow sound then. Every button waits until its clip is here.
+function play(which, { from = 0, to = null, end = () => {} } = {}) {
+  halt(); const { rate, x } = cache.get(url(which)), part = Float32Array.from(x.subarray(Math.floor(from * rate), to ? Math.ceil(to * rate) : x.length), y => y / 32768), n = Math.min(Math.round(FADE * rate), part.length >> 1);
+  for (let i = 0; i < n; i++) { part[i] *= i / n; part[part.length - 1 - i] *= i / n; }
+  URL.revokeObjectURL(speaker.src); speaker.src = URL.createObjectURL(wav(part, rate));
+  const me = { end }; playing = me; speaker.onended = () => { if (playing === me) halt(); };
+  return speaker.play().catch(e => { if (playing === me) { halt(); throw e; } });
 }
 function player(label, which) {
   const b = el("button", { className: "player", disabled: true }, el("i"), el("span", { textContent: label }));
   sound(which).then(() => { b.disabled = false; }).catch(() => { b.lastChild.textContent = W.failed; });
-  b.onclick = () => { if (b.classList.contains("on")) return halt(); play(which, { end: () => b.classList.remove("on") }).then(() => b.classList.add("on")); };
+  b.onclick = () => { if (b.classList.contains("on")) return halt(); const p = play(which, { end: () => b.classList.remove("on") }); b.classList.add("on"); p.catch(() => { b.lastChild.textContent = W.failed; }); };
   return b;
 }
 
 // ---- sound in: decoded here and sent as WAV, so the server needs no converter
-function wav(buffer) {
-  const x = buffer.getChannelData(0), v = new DataView(new ArrayBuffer(44 + x.length * 2)), s = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0))), r = buffer.sampleRate;
+function wav(x, r) {
+  const v = new DataView(new ArrayBuffer(44 + x.length * 2)), s = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
   s(0, "RIFF"); v.setUint32(4, 36 + x.length * 2, true); s(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, r, true); v.setUint32(28, r * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); s(36, "data"); v.setUint32(40, x.length * 2, true);
   for (let i = 0; i < x.length; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x[i])) * 32767, true);
   return new Blob([v], { type: "audio/wav" });
 }
+async function heard(blob) { const b = await new OfflineAudioContext(1, 1, 48000).decodeAudioData(await blob.arrayBuffer()); return wav(b.getChannelData(0), b.sampleRate); }
 function recorder(label, send) {
   const b = el("button", { className: "main", textContent: label }), note = el("p", { className: "alert", attrs: { role: "alert" } });
   let rec = null, timer = 0;
   b.onclick = async () => {
     if (rec) return rec.stop();
-    halt(); note.textContent = ""; audioContext().resume();
+    halt(); note.textContent = "";
     let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } }); } catch { note.textContent = W.mic; return; }
     const parts = []; rec = new MediaRecorder(stream); rec.ondataavailable = e => parts.push(e.data);
     rec.onstop = async () => {
       clearTimeout(timer); stream.getTracks().forEach(t => t.stop()); rec = null; b.classList.remove("live"); b.disabled = true; b.textContent = ready ? W.listening : W.loading;
-      try { const form = new FormData(); form.append("audio", wav(await audioContext().decodeAudioData(await new Blob(parts).arrayBuffer())), "take.wav"); await send(form); }
+      try { const form = new FormData(); form.append("audio", await heard(new Blob(parts)), "take.wav"); await send(form); }
       catch (e) { const m = W.errors[e.code]; note.textContent = typeof m === "function" ? m(e.word) : m || W.failed; b.disabled = false; b.textContent = label; }
     };
     rec.start(); b.classList.add("live"); b.textContent = W.stop; timer = setTimeout(() => rec?.stop(), LIMIT * 1000);
@@ -135,7 +142,7 @@ async function pattern() {
   tries = [];
   show(el("h1", { textContent: i ? W.number(i + 1, n) : W.spotted(n) }), sentence(), word, tap, player(W.take, "take"), player(W.fixed, String(i)), foot(...tryButton(), nextButton(false)));
   try {
-    const d = await (await fetch(`/takes/${take.id}/${i}.json`)).json(); if (at !== i || !word.isConnected) return;
+    const d = await (await fetch(`/takes/${take.id}/${i}.json`)).json(); await sound(String(i)); if (at !== i || !word.isConnected) return;
     const w = d.words.find(x => x.syllables.some(s => s.target)); tap.textContent = W.tap;
     word.replaceChildren(...w.syllables.map(s => el("button", { className: s.target ? "target" : "", textContent: s.text, onclick: () => play(String(i), { from: s.start, to: s.end }) })));
   } catch { tap.textContent = W.failed; }

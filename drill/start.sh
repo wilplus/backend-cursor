@@ -7,5 +7,7 @@ command -v uv >/dev/null || { echo "First install uv: curl -LsSf https://astral.
 env="${DRILL_ENV:-$HOME/.cache/willpowerlab-drill}"
 [ -x "$env/bin/python" ] || uv venv -q --python 3.12 "$env"
 uv pip install -q --python "$env/bin/python" -r drill/requirements.txt
+# An older drill may still be running in another window. Only one can use the address, so the new one takes over.
+if pkill -f -- "-m drill[.]server"; then sleep 2; fi
 export PYTORCH_ENABLE_MPS_FALLBACK=1 TOKENIZERS_PARALLELISM=false HF_HUB_DISABLE_TELEMETRY=1
 exec "$env/bin/python" -m drill.server
