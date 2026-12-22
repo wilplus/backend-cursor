@@ -24,6 +24,7 @@ from drill.voice import RATE, Voice
 
 HEARD = 0.5  # the ear must find the sound to learn at least this close
 CLEAR = 0.3  # a piece is short and hard to judge; below this, the whole word is repeated instead
+MOST = 12.0  # dB: how much louder or quieter a part of the person's own recording may be made
 TRIES, COPIES = 2, 2  # rounds the voice gets, and times it says a word in each round; the best one stays
 CHIPS = {"mps": "the graphics chip (GPU)", "cuda": "the graphics card (GPU)", "cpu": "the processor (no GPU)"}
 WHOLE = -1  # the whole sentence, where otherwise a word is named
@@ -70,6 +71,28 @@ def level(wave: np.ndarray, rate: int) -> np.ndarray:
     wave = wave[max(0, a - air) : b + air]
     loud = np.sqrt(np.mean(wave**2)) + 1e-9
     return (wave * min(0.08 / loud, 0.95 / (np.abs(wave).max() + 1e-9))).astype(np.float32)
+
+
+def even(wave: np.ndarray, rate: int) -> np.ndarray:
+    """The person's own recording for playing back: no part much louder or quieter than the rest.
+
+    Only the slow ups and downs go (a microphone that sets its own volume, a head that turns).
+    In the pauses the volume glides, so the room does not get louder.
+    """
+    step, half = rate // 100, 0.18  # 10 ms, and seconds the volume needs to change
+    power = np.convolve(wave.astype(np.float64) ** 2, np.ones(5 * step) / (5 * step), "same")[::step]
+    db = 10 * np.log10(power + 1e-10)
+    speech = (db > np.percentile(db, 95) - 25) & (db > np.percentile(db, 8) + 6)
+    if not speech.any():
+        return wave
+    bell = np.exp(-0.5 * (np.arange(-3 * half, 3 * half, 0.01) / half) ** 2)
+    slow = np.convolve(db * speech, bell, "full")[len(bell) // 2 :][: len(db)]
+    slow /= np.convolve(speech, bell, "full")[len(bell) // 2 :][: len(db)] + 1e-9
+    spoken = np.flatnonzero(speech)
+    slow = np.interp(np.arange(len(db)), spoken, slow[spoken])
+    gain = np.clip(np.median(slow[spoken]) - slow, -MOST, MOST)
+    out = wave * 10 ** (np.interp(np.arange(len(wave)), np.arange(len(db)) * step, gain) / 20)
+    return (out * min(1.0, 0.95 / (np.abs(out).max() + 1e-9))).astype(np.float32)
 
 
 def _to(wave: np.ndarray, rate: int, wanted: int) -> np.ndarray:

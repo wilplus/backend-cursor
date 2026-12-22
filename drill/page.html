@@ -69,7 +69,7 @@ const show = (...kids) => { halt(); app.replaceChildren(...kids.filter(Boolean))
 const foot = (...kids) => el("div", { className: "foot" }, ...kids);
 
 // ---- sound out: one ordinary audio player. Safari can block other ways once the microphone was on.
-const cache = new Map(), speaker = new Audio(), FADE = .015;
+const cache = new Map(), speaker = new Audio(), FADE = .015, QUIET = .35;
 const url = which => `/takes/${take.id}/${which}.wav`;
 async function sound(which) {
   const u = url(which);
@@ -88,7 +88,9 @@ function play(which, { from = 0, to = null } = {}, end = () => {}) {
   halt(); const { rate, x } = cache.get(url(which));
   const whole = Float32Array.from(x.subarray(Math.floor(from * rate), to ? Math.ceil(to * rate) : x.length), y => y / 32768), n = Math.min(Math.round(FADE * rate), whole.length >> 1);
   for (let i = 0; i < n; i++) { whole[i] *= i / n; whole[whole.length - 1 - i] *= i / n; }
-  URL.revokeObjectURL(speaker.src); speaker.src = URL.createObjectURL(wav(whole, rate));
+  // Headphones and speakers can swallow the first moment of a sound, so every clip starts with silence.
+  const all = new Float32Array(whole.length + 2 * Math.round(QUIET * rate)); all.set(whole, Math.round(QUIET * rate));
+  URL.revokeObjectURL(speaker.src); speaker.src = URL.createObjectURL(wav(all, rate));
   const me = { end }; playing = me; speaker.onended = () => { if (playing === me) halt(); };
   return speaker.play().catch(e => { if (playing === me) { halt(); throw e; } });
 }
@@ -103,7 +105,7 @@ function player(label, which, part, follow) {
     const light = follow?.(cut.steps || []); let tick = 0;
     const p = play(which, cut, () => { b.classList.remove("on"); cancelAnimationFrame(tick); light?.(null); });
     b.classList.add("on"); p.catch(oops);
-    if (light) (function step() { light(speaker.currentTime); tick = requestAnimationFrame(step); })();
+    if (light) (function step() { light(speaker.currentTime - QUIET); tick = requestAnimationFrame(step); })();
   };
   return b;
 }
@@ -122,14 +124,16 @@ function recorder(label, send, limit = LIMIT) {
   b.onclick = async () => {
     if (rec) return rec.stop();
     halt(); note.textContent = "";
-    let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } }); } catch { note.textContent = W.mic; return; }
+    let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); } catch { note.textContent = W.mic; return; }
     const parts = []; rec = new MediaRecorder(stream); rec.ondataavailable = e => parts.push(e.data);
     rec.onstop = async () => {
       clearTimeout(timer); stream.getTracks().forEach(t => t.stop()); rec = null; b.classList.remove("live"); b.disabled = true; b.textContent = ready ? W.listening : W.loading;
       try { const form = new FormData(); form.append("audio", await heard(new Blob(parts)), "take.wav"); await send(form); }
       catch (e) { const m = W.errors[e.code]; note.textContent = typeof m === "function" ? m(e.word) : m || W.failed; b.disabled = false; b.textContent = label; }
     };
-    rec.start(); b.classList.add("live"); b.textContent = W.stop; timer = setTimeout(() => rec?.stop(), limit * 1000);
+    // A microphone needs a moment. The button only says "Stop" once nothing gets lost any more.
+    b.disabled = true; await new Promise(go => { rec.onstart = go; rec.start(); setTimeout(go, 600); }); await new Promise(go => setTimeout(go, 250));
+    b.disabled = false; b.classList.add("live"); b.textContent = W.stop; timer = setTimeout(() => rec?.stop(), limit * 1000);
   };
   return [note, b];
 }

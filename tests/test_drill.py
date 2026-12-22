@@ -29,7 +29,7 @@ import numpy as np
 
 from drill import ear, lesson, server, sounds
 from drill.ear import Pattern
-from drill.engine import CannotSay, WHOLE, Engine, NotTheSentence, Take, shown
+from drill.engine import CannotSay, WHOLE, Engine, NotTheSentence, Take, shown, even
 
 LETTERS = {"i": "ˌI", "think": "θˈɪŋk", "the": "ðə", "pencil": "pˈɛnsᵊl", "extinguisher": "ɪkstˈɪŋɡwɪʃəɹ"}
 TEXT = "I think the pencil"
@@ -137,7 +137,16 @@ class TheLesson(unittest.TestCase):
         self.assertEqual([round(t, 2) for t in ear.around(times, 1, 2.0)], [0.58, 1.18])  # room on both sides
         self.assertEqual([round(t, 2) for t in ear.around(times, 2, 1.7)], [1.48, 1.7])
         close = [[(0.5, 0.66)], [(0.7, 0.72)], [(0.8, 0.82)]]
-        self.assertEqual([round(t, 2) for t in ear.around(close, 1, 2.0)], [0.66, 0.8])  # but not into the next word
+        self.assertEqual([round(t, 2) for t in ear.around(close, 1, 2.0)], [0.58, 0.84])  # but only the edge of the next one
+
+    def test_my_own_recording_has_no_volume_jumps(self) -> None:
+        t = np.arange(4 * RATE) / RATE
+        voice = np.sin(2 * np.pi * 150 * t) * (np.sin(2 * np.pi * 2 * t) > -0.6) * np.where(t < 2, 0.3, 0.06)
+        calm = even(voice.astype(np.float32), RATE)
+        loud = lambda w, a, b: float(np.sqrt(np.mean(w[int(a * RATE) : int(b * RATE)] ** 2)))  # noqa: E731
+        self.assertGreater(loud(voice, 0.5, 1.5) / loud(voice, 2.5, 3.5), 4.9)
+        self.assertLess(loud(calm, 0.5, 1.5) / loud(calm, 2.5, 3.5), 1.3)
+        self.assertEqual(len(calm), len(voice))  # so the letters still follow
 
     def test_the_ear_knows_when_each_sound_was_said(self) -> None:
         heard = np.full((60, len(sounds.NAMES) + 1), -9.0)
@@ -325,7 +334,8 @@ class ThePage(unittest.TestCase):
             self.assertEqual(list(Path(folder).iterdir()), [])
             with mock.patch.object(server, "KEEP_IN", folder):
                 self.record(TEXT)
-            self.assertEqual(len(list(Path(folder).iterdir())), 4)
+            # the take, the whole sentence, and for each of two words the lesson and what "You" plays
+            self.assertEqual(len(list(Path(folder).iterdir())), 6)
 
     def test_the_last_answer_is_kept(self) -> None:
         with mock.patch.object(server, "ANSWERS", mock.MagicMock()) as file:

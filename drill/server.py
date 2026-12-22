@@ -177,21 +177,23 @@ def new_voice() -> Response:
 
 
 def _lesson(e: Any, session: Session, i: int) -> dict:
-    from drill.engine import CannotSay
+    from drill.engine import RATE, CannotSay, even
 
     take = session.take
     p = take.found[i]
+    name, mine = f"{time.strftime('%H-%M-%S')} {i + 1} {take.text.split()[p.word]}", e.place(take, p)
+    keep(f"{name} - you", even(take.wave, RATE)[int(mine["from"] * RATE) : int(mine["to"] * RATE)])
     try:
         made = e.learn(take, session.person, p)
     except CannotSay:
-        return {"mine": e.place(take, p)}  # no sound: the page goes on with the next one
-    keep(f"{time.strftime('%H-%M-%S')} {i + 1} {take.text.split()[p.word]}", made.wave)
-    return {"wave": made.wave, "steps": made.steps, "mine": e.place(take, p)}
+        return {"mine": mine}  # no sound: the page goes on with the next one
+    keep(name, made.wave)
+    return {"wave": made.wave, "steps": made.steps, "mine": mine}
 
 
 @app.post("/takes")
 def new_take() -> Response:
-    from drill.engine import WHOLE, Engine, shown
+    from drill.engine import RATE, WHOLE, Engine, even, shown
     from drill.sounds import SMALL
 
     person = _found(host.voices, request.form.get("voice", ""))
@@ -199,7 +201,7 @@ def new_take() -> Response:
     text = request.form.get("text", "")[:200]
     take = ask(lambda e: e.listen(wave, rate, text))
     session, found, stamp = Session(take, person), take.found, time.strftime("%H-%M-%S")
-    session.clips["take"] = _ready({"wave": take.wave, "steps": Engine.words(take.times)})
+    session.clips["take"] = _ready({"wave": even(take.wave, RATE), "steps": Engine.words(take.times)})
     keep(f"{stamp} 0 your take - {take.text}", take.wave)
 
     def whole(e: Any) -> dict:
@@ -262,8 +264,10 @@ def audio(key: str, which: str) -> Response:
 
 
 def _tried(session: Session, wave: np.ndarray, **more: Any) -> Response:
+    from drill.engine import RATE, even
+
     name = f"try-{uuid.uuid4().hex[:8]}"
-    session.clips[name] = _ready({"wave": wave})
+    session.clips[name] = _ready({"wave": even(wave, RATE)})
     keep(f"{time.strftime('%H-%M-%S')} {name}", wave)
     return jsonify(clip=name, **more)
 

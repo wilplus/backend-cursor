@@ -176,13 +176,13 @@ def moments(heard: np.ndarray, rows: list[list[str]]) -> Times:
 def around(times: Times, word: int, end: float) -> tuple[float, float]:
     """The whole word, with nothing cut off. `end`: how long the recording is.
 
-    Measured on 114 words of 3 speakers with known times: every word keeps at least 85% of
-    what can be heard of it, and 9 of 10 keep all. Laying the reader's voice on top
-    (`follow`) lost more than a tenth of every second word.
+    It may take in the edge of a neighbour: hearing a little too much is better than losing
+    the start. Measured on 352 words with known times, 93 of them said wrong on purpose:
+    every word keeps at least 91% of what can be heard of it.
     """
-    before = times[word - 1][-1][1] if word else 0.0
-    after = times[word + 1][0][0] if word + 1 < len(times) else end
-    return max(times[word][0][0] - 0.12, before), min(times[word][-1][1] + 0.22, after)
+    before = times[word - 1][-1][0] - STEP if word else 0.0
+    after = times[word + 1][0][1] + STEP if word + 1 < len(times) else end
+    return max(times[word][0][0] - 0.12, before, 0.0), min(times[word][-1][1] + 0.22, after, end)
 
 
 def swaps(heard: np.ndarray, seq: np.ndarray) -> np.ndarray:
