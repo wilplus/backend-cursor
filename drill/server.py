@@ -60,9 +60,10 @@ class Host:
         from drill.engine import Engine
 
         with self.one_load:
-            self.engine = self.engine or Engine()
-            if READY:
-                Path(READY).touch()
+            if self.engine is None:
+                self.engine = Engine()
+                if READY:
+                    Path(READY).touch()
         return self.engine
 
     def warm(self) -> bool:
@@ -296,4 +297,5 @@ def answer() -> Response:
 
 if __name__ == "__main__":
     print("Open http://localhost:8600 (the first start downloads about 4 GB)", flush=True)
+    host.warm()
     app.run(host="127.0.0.1", port=int(os.getenv("PORT") or 8600), threaded=True)
