@@ -167,11 +167,19 @@ class TheLesson(unittest.TestCase):
             self.assertAlmostEqual(loud(mine), loud(voice), delta=1.0, msg=name)
             self.assertLessEqual(np.abs(matched(mine)).max(), 1.0)
 
-    def test_a_good_recording_plays_exactly_as_it_was_made(self) -> None:
+    def test_the_first_words_are_as_loud_as_the_rest_and_no_word_is_bent(self) -> None:
         t = np.arange(4 * RATE) / RATE
-        times = [[(k + 0.3, k + 0.35), (k + 0.6, k + 0.65)] for k in range(4)]
-        lively = np.sin(2 * np.pi * 150 * t) * ((t % 1 > 0.2) & (t % 1 < 0.75)) * np.array([0.2, 0.12, 0.3, 0.15])[(t % 4).astype(int)]
-        np.testing.assert_array_equal(even(lively.astype(np.float32), RATE, times), lively.astype(np.float32))
+        times = [[(k / 2 + 0.1, k / 2 + 0.15), (k / 2 + 0.35, k / 2 + 0.4)] for k in range(8)]  # eight words, two a second
+        starts_loud = np.array([0.3, 0.28, 0.2, 0.17, 0.16, 0.18, 0.15, 0.16])[(t * 2).astype(int)]
+        spoken = (np.sin(2 * np.pi * 300 * t) * (t % 0.5 > 0.08) * (t % 0.5 < 0.42) * starts_loud).astype(np.float32)
+        calm = even(spoken, RATE, times)
+        heard = lambda w, a, b: 20 * np.log10(np.sqrt(np.mean(w[int(a * RATE) : int(b * RATE)] ** 2)))  # noqa: E731
+        words = [heard(calm, w[0][0], w[-1][1]) for w in times]
+        self.assertGreater(heard(spoken, *times[0][0]) - heard(spoken, *times[-1][0]), 5)
+        self.assertLess(max(words) - min(words), 3)
+        for w in times:
+            louder = [heard(calm, a, b) - heard(spoken, a, b) for a, b in w]
+            self.assertAlmostEqual(louder[0], louder[1], delta=0.5)
 
     def test_my_own_recording_has_no_volume_jumps(self) -> None:
         t = np.arange(4 * RATE) / RATE

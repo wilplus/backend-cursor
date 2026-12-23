@@ -22,7 +22,7 @@ from drill.reader import Reader
 from drill.voice import RATE, Voice
 
 HEARD = 0.5  # the ear must find the sound to learn at least this close
-NATURAL, REPAIRED, MOST = 8.0, 1.0, 36.0  # dB: how much words may differ, what is left after a repair, the biggest repair
+LIVELY, AROUND, MOST = 1.5, 0.4, 36.0  # dB a word may differ from the voice around it, how far that reaches (seconds), the biggest repair
 LOUD, PEAK = -19.5, 0.7  # dB: how loud every clip sounds; and from which peak on it is rounded off
 TRIES, COPIES = 2, 2  # rounds the voice gets, and times it says a word in each round; the best one stays
 CHIPS = {"mps": "the graphics chip (GPU)", "cuda": "the graphics card (GPU)", "cpu": "the processor (no GPU)"}
@@ -81,30 +81,30 @@ def level(wave: np.ndarray, rate: int) -> np.ndarray:
 
 
 def even(wave: np.ndarray, rate: int, times: ear.Times) -> np.ndarray:
-    """The person's own recording for playing back. Only a word that is far too quiet or too loud is touched.
+    """The same sentence with every word about as loud as the others, the first ones too.
 
-    A microphone that sets its own volume, or a careful first word, can make one word 30 dB
-    quieter than the next. Everything else stays exactly as recorded: a voice whose ups and
-    downs are taken away sounds processed, and like someone else.
+    People, and the voice, start a sentence 4 dB louder than they go on, and a microphone that
+    sets its own volume can make it 30. The volume follows that slowly and leaves each word its
+    small emphasis. It is steady inside a word and glides between words: a volume that moves
+    within a word is what makes a voice sound processed, and like someone else.
     """
-    step = rate // 100  # 10 ms
-    db = _loudness(wave, step)
-    room, at, gains = np.percentile(db, 8), [], []
+    db = _loudness(_as_heard(wave, rate), 480)
     # Close around the word: the edge of a loud neighbour would hide how quiet it is.
     spans = [(max(0, int(w[0][0] * 100) - 2), int(w[-1][1] * 100) + 4) for w in times]
-    words = [np.percentile(db[min(a, len(db) - 1) : max(b, a + 1)], 80) for a, b in spans]
-    usual = np.median(words)
-    for w, word in enumerate(words):
-        if word < room + 6:
-            continue  # nothing to hear there: the word was left out
-        off = word - usual
-        gain = np.clip(np.sign(off) * REPAIRED - off, -MOST, MOST) if abs(off) > NATURAL else 0.0
-        at += [times[w][0][0], times[w][-1][1]]
-        gains += [gain, gain]
-    if any(gains):
-        wave = wave * _curve(np.array(at) * 100, np.array(gains), len(wave), step)
-        wave = wave * min(1.0, 0.95 / (np.abs(wave).max() + 1e-9))
-    return wave.astype(np.float32)
+    words = np.array([np.percentile(db[min(a, len(db) - 1) : max(b, a + 1)], 80) for a, b in spans])
+    there = np.flatnonzero(words >= np.percentile(db, 8) + 6)  # nothing to hear in the others: they were left out
+    if len(there) < 2:
+        return wave
+    loud = words[there]
+    start, end = np.array([(times[w][0][0], times[w][-1][1]) for w in there]).T
+    middle = (start + end) / 2
+    near = np.exp(-0.5 * ((middle[:, None] - middle) / AROUND) ** 2)
+    drift = near @ loud / near.sum(axis=1)
+    gains = np.clip(np.median(loud) + np.clip(loud - drift, -LIVELY, LIVELY) - loud, -MOST, MOST)
+    edge = 0.1 * (end - start)
+    at = np.column_stack([start + edge, end - edge]).ravel() * 100
+    wave = wave * _curve(at, np.repeat(gains, 2), len(wave), rate // 100)
+    return (wave * min(1.0, 0.95 / (np.abs(wave).max() + 1e-9))).astype(np.float32)
 
 
 def matched(wave: np.ndarray) -> np.ndarray:
@@ -114,12 +114,7 @@ def matched(wave: np.ndarray) -> np.ndarray:
     the highest peak: one mouse click made the person's whole recording 6 to 15 dB quieter than
     the clip next to it. A peak that does not fit is rounded off on its own.
     """
-    from scipy.signal import lfilter
-
-    heard = _to(wave, RATE, 48000).astype(np.float64)  # the rate the published filters are for
-    heard = lfilter([1.53512485958697, -2.69169618940638, 1.19839281085285], [1, -1.69065929318241, 0.73248077421585], heard)
-    heard = lfilter([1, -2, 1], [1, -1.99004745483398, 0.99007225036621], heard)
-    db = _loudness(heard, 480)
+    db = _loudness(_as_heard(wave, RATE), 480)
     top = np.percentile(db, 95)
     voice = np.minimum(db[db > top - 15], top)  # not the pauses, and no click counts for more than the voice
     if top < -80:
@@ -127,6 +122,15 @@ def matched(wave: np.ndarray) -> np.ndarray:
     out = wave * 10 ** ((LOUD - 10 * np.log10(np.mean(10 ** (voice / 10)))) / 20)
     over = np.maximum(np.abs(out) - PEAK, 0) / (1 - PEAK)
     return np.where(over > 0, np.sign(out) * (PEAK + (1 - PEAK) * np.tanh(over)), out).astype(np.float32)
+
+
+def _as_heard(wave: np.ndarray, rate: int) -> np.ndarray:
+    """At 48000, which the published filters are for: what the ear hears less of is quieter here too."""
+    from scipy.signal import lfilter
+
+    heard = _to(wave, rate, 48000).astype(np.float64)
+    heard = lfilter([1.53512485958697, -2.69169618940638, 1.19839281085285], [1, -1.69065929318241, 0.73248077421585], heard)
+    return lfilter([1, -2, 1], [1, -1.99004745483398, 0.99007225036621], heard)
 
 
 def _loudness(wave: np.ndarray, step: int) -> np.ndarray:

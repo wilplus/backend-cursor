@@ -221,7 +221,8 @@ def new_take() -> Response:
     def whole(e: Any) -> dict:
         e.say(take, person, [WHOLE])
         keep(f"{stamp} 9 whole sentence", take.said[WHOLE])
-        return {"wave": take.said[WHOLE], "steps": e.words(e.when(take.said[WHOLE], take.rows))}
+        times = e.when(take.said[WHOLE], take.rows)
+        return {"wave": even(take.said[WHOLE], RATE, times), "steps": e.words(times)}
 
     # The first lesson alone, so it is there soon. All the rest is said in one go while the person practises.
     for i in range(len(found)):
