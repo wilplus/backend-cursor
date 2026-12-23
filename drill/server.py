@@ -142,7 +142,7 @@ def warm() -> Response:
 
 
 def keep(name: str, wave: np.ndarray, rate: int | None = None) -> None:
-    """For the founder's own tests: a copy of the sound in the chosen folder."""
+    """For the founder's own tests: a copy of the sound in the chosen folder. It never stops the drill."""
     if not KEEP_IN:
         return
     import soundfile as sf
@@ -150,8 +150,11 @@ def keep(name: str, wave: np.ndarray, rate: int | None = None) -> None:
     from drill.voice import RATE
 
     folder = Path(KEEP_IN).expanduser()
-    folder.mkdir(parents=True, exist_ok=True)
-    sf.write(folder / f"{name}.wav", np.clip(wave, -1, 1), rate or RATE, subtype="PCM_16")
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        sf.write(folder / f"{name[:80].strip()}.wav", np.clip(wave, -1, 1), rate or RATE, subtype="PCM_16")
+    except (OSError, sf.LibsndfileError) as exc:
+        print(f"[drill] could not save a sound: {exc}", flush=True)
 
 
 def _ready(thing: Any) -> Future:

@@ -147,12 +147,6 @@ def _backward(emit: np.ndarray, skip: np.ndarray) -> np.ndarray:
     return b
 
 
-def fit(heard: np.ndarray, seq: np.ndarray) -> float:
-    ext, skip = _states(seq)
-    a = _forward(heard[:, ext], skip)
-    return float(np.logaddexp(a[-1, -1], a[-1, -2]))
-
-
 def moments(heard: np.ndarray, rows: list[list[str]]) -> Times:
     """When the ear is sure of every sound of every word: the most likely way through the recording."""
     seq = np.array([sounds.NUMBER[s] for w in rows for s in w])
@@ -185,12 +179,21 @@ def around(times: Times, word: int, end: float) -> tuple[float, float]:
     return max(times[word][0][0] - 0.12, before, 0.0), min(times[word][-1][1] + 0.22, after, end)
 
 
-def swaps(heard: np.ndarray, seq: np.ndarray) -> np.ndarray:
+def _without(seq: np.ndarray, emit: np.ndarray, a: np.ndarray, b: np.ndarray, first: int, last: int) -> float:
+    """log P(recording) with the sounds first..last left out: every way jumps once from before them to after them."""
+    quiet, after = 2 * first, 2 * last + 3
+    if last == len(seq) - 1:
+        return float(np.logaddexp(a[-1, quiet], a[-1, quiet - 1])) if first else NEVER
+    come = a[:-1, quiet]
+    if first and seq[first - 1] != seq[last + 1]:
+        come = np.logaddexp(come, a[:-1, quiet - 1])
+    ways = np.logaddexp.reduce(come + emit[1:, after] + b[1:, after])
+    return float(ways if first else np.logaddexp(ways, emit[0, after] + b[0, after]))
+
+
+def _swaps(heard: np.ndarray, seq: np.ndarray, emit: np.ndarray, a: np.ndarray, b: np.ndarray) -> np.ndarray:
     """log P(recording) with sound i replaced by class k, for every i and k, in one pass each way."""
-    ext, skip = _states(seq)
-    emit = heard[:, ext]
-    a, b = _forward(emit, skip), _backward(emit, skip)
-    n, top, frames = len(seq), len(ext) - 1, len(heard)
+    n, top, frames = len(seq), 2 * len(seq), len(heard)
     ks, s = np.arange(1, heard.shape[1]), 2 * np.arange(n) + 1
     from_sound = (ks[None] != np.r_[-1, seq[:-1]][:, None]) & (np.arange(n) > 0)[:, None]
     to_sound = (ks[None] != np.r_[seq[1:], -1][:, None]) & (np.arange(n) < n - 1)[:, None]
@@ -214,17 +217,20 @@ class Score:
     gain: np.ndarray
     drop: np.ndarray
     fit: float  # per frame
-    gone: np.ndarray | None = None  # gone[w]: how much better it fits that word w was never said
+    gone: np.ndarray  # gone[w]: how much better it fits that word w was never said
 
 
 def score(heard: np.ndarray, rows: list[list[str]]) -> Score:
     """`rows`: the sounds of every word, from `sounds.expected`."""
     seq = np.array([sounds.NUMBER[s] for w in rows for s in w])
-    base = fit(heard, seq)
-    drop = np.array([fit(heard, np.delete(seq, i)) for i in range(len(seq))]) if len(seq) > 1 else np.array([NEVER])
-    word = np.repeat(np.arange(len(rows)), [len(w) for w in rows])
-    gone = np.array([fit(heard, seq[word != w]) for w in range(len(rows))]) - base if len(rows) > 1 else None
-    return Score(swaps(heard, seq) - base, drop - base, base / len(heard), gone)
+    ext, skip = _states(seq)
+    emit = heard[:, ext]
+    a, b = _forward(emit, skip), _backward(emit, skip)
+    base = float(np.logaddexp(a[-1, -1], a[-1, -2]))
+    drop = np.array([_without(seq, emit, a, b, i, i) for i in range(len(seq))])
+    ends = np.cumsum([len(w) for w in rows])
+    gone = np.array([_without(seq, emit, a, b, end - len(w), end - 1) for w, end in zip(rows, ends)])
+    return Score(_swaps(heard, seq, emit, a, b) - base, drop - base, base / len(heard), gone - base)
 
 
 def _counts(want: str, said: str | None, word: str, last: bool, strong: bool = False) -> bool:
@@ -254,7 +260,7 @@ def _said(s: Score, words: int) -> int:
     Only words missing at the end count. In the middle, a "missing" word is mostly one said
     badly, and leaving those out hid one in ten of the mistakes that experts marked.
     """
-    while words and s.gone is not None and s.gone[words - 1] > 0:
+    while words and s.gone[words - 1] > 0:
         words -= 1
     return words
 

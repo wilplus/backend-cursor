@@ -104,6 +104,17 @@ class TheEar(unittest.TestCase):
         heard = _heard([x for w in rows[:3] for x in w])  # stopped too early
         self.assertEqual(ear.patterns(ear.score(heard, rows), "I think the extinguisher"), [])
 
+    def test_a_missing_sound_or_word_is_judged_like_a_sentence_without_it(self) -> None:
+        rows = sounds.expected("I think the extinguisher")
+        heard = np.log(np.random.default_rng(0).dirichlet(np.full(len(sounds.NAMES) + 1, 0.3), 70) + 1e-9)
+        whole = ear.score(heard, rows)
+        better = lambda fewer: (ear.score(heard, fewer).fit - whole.fit) * len(heard)  # noqa: E731
+        for w, row in enumerate(rows):
+            self.assertAlmostEqual(whole.gone[w], better(rows[:w] + rows[w + 1 :]), places=6)
+            for k in range(len(row)) if len(row) > 1 else ():
+                i = sum(map(len, rows[:w])) + k
+                self.assertAlmostEqual(whole.drop[i], better([*rows[:w], row[:k] + row[k + 1 :], *rows[w + 1 :]]), places=6)
+
     def test_the_voice_gets_my_commas_and_full_stops(self) -> None:
         mine = "  I’m Pawel, and I'm here (now). Before 2020 , I left -"
         self.assertEqual(sounds.typed(mine), "I'm Pawel, and I'm here now. Before, I left")
@@ -358,6 +369,17 @@ class ThePage(unittest.TestCase):
                 self.record(TEXT)
             # the take, the whole sentence, and for each of two words the lesson and what "You" plays
             self.assertEqual(len(list(Path(folder).iterdir())), 6)
+
+    def test_a_long_text_can_be_saved_and_saving_never_stops_the_drill(self) -> None:
+        text = " ".join([TEXT] * 15)  # 284 letters: more than a file name may have
+        with tempfile.TemporaryDirectory() as folder:
+            with mock.patch.object(server, "KEEP_IN", folder):
+                self.assertEqual(self.record(text).status_code, 200)
+            self.assertEqual(len(list(Path(folder).glob("*your take*"))), 1)
+            blocked = Path(folder, "a file, not a folder")
+            blocked.touch()
+            with mock.patch.object(server, "KEEP_IN", str(blocked)):
+                self.assertEqual(self.record(TEXT).status_code, 200)
 
     def test_the_last_answer_is_kept(self) -> None:
         with mock.patch.object(server, "ANSWERS", mock.MagicMock()) as file:
