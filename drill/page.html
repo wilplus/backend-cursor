@@ -76,7 +76,7 @@ const W = {
   privacy: "Your audio is used only to generate your practice clip and is never used to train third-party AI models.",
   record: "Record", stop: "Stop", listening: "Listening…", loading: "Getting ready…", making: "Making your clip…",
   found: n => n === 1 ? "I heard one sound to work on." : `I heard ${n} sounds to work on.`, number: (i, n) => `${i} of ${n}`,
-  like: "like in", not: "not", dropped: "You left it out.", mine: "You", right: "You, said right",
+  like: "like in", not: "not", dropped: "You left it out.", mine: "You", right: "Native You",
   wordHow: "Listen to both. Then say the word.", letters: "You can also tap a letter.", say: "Say the word", again: "Say it again", next: "Next",
   closer: "Closer!", closerHow: "Go on, or say it again.", keep: "Keep going", keepHow: "Listen once more. Then say it again.", hardHow: "This one is hard. Let's go on.",
   whole: "Now the whole sentence", wholeHow: "Listen to both. Then say it.", sayWhole: "Say the sentence", pick: "Or tap a word to practise it", nothing: "I heard nothing to fix",
@@ -273,8 +273,8 @@ function finish(last) {
   // One tap is an answer. Only then comes the place to write more.
   [W.yes, W.some, W.no].forEach(t => row.append(el("button", { textContent: t, onclick: e => { answer({ helped: t }); [...row.children].forEach(c => { c.disabled = true; }); e.target.setAttribute("aria-pressed", "true"); row.after(more, send); row.done(); } })));
   const asked = row.top = says(W.helped), before = clip(W.before, "take"), after = last ? clip(W.after, last) : clip(W.right, "whole");
-  const m = add(false, title(W.done), how(W.doneHow), before, after, last && clip(W.right, "whole"), asked, row);
-  pick(W.another); lead(before, after, row, mic); bring(m);
+  const best = last ? [clip(W.right, "whole")] : [], m = add(false, title(W.done), how(W.doneHow), before, after, ...best, asked, row);
+  pick(W.another); lead(before, after, ...best, row, mic); bring(m);
 }
 micIs("busy");
 (async function warm() {
