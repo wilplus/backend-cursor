@@ -50,7 +50,7 @@
 // Every word on this page. Drafts, for the founder's own test.
 const W = {
   title: "Pick a sentence", own: "Or type your own", record: "Record", stop: "Stop", listening: "Listening…", loading: "Getting ready…",
-  voice: "Read this out loud", another: "New voice", voiceWhy: "So you can hear yourself say everything right. You do this once.",
+  voice: "Read this out loud", voiceWhy: "So you can hear yourself say everything right. You do this once.",
   privacy: "Your audio is used only to generate your practice clip and is never used to train third-party AI models.",
   number: (i, n) => `${i} of ${n}`, like: "like in", not: "not", dropped: "You left it out.", mine: "You", right: "You, said right", making: "Making your clip…",
   say: "Say the word", again: "Say it again", next: "Next", whole: "Now the whole sentence", sayWhole: "Say the sentence", closer: "Closer!", keep: "Keep going",
@@ -166,9 +166,7 @@ function start() {
   sentences.forEach(s => list.append(el("button", { className: "pick", textContent: s, attrs: { role: "radio" }, onclick: () => { own = false; text = s; box.value = ""; paint(); } })));
   box.oninput = () => { own = !!box.value.trim(); text = own ? box.value : sentences[0]; paint(); grow(box); };
   if (!text) text = sentences[0]; paint();
-  // The browser remembers the last voice. Someone else at the same computer has to be able to give theirs.
-  const another = el("button", { className: "quiet", textContent: W.another, onclick: hello });
-  show(el("h1", { textContent: W.title }), list, box, foot(note, button, another, el("p", { className: "small", textContent: W.privacy }))); grow(box);
+  show(el("h1", { textContent: W.title }), list, box, foot(note, button, el("p", { className: "small", textContent: W.privacy }))); grow(box);
 }
 // Follows the sound: what has been said turns black, the rest waits in grey. `steps`: [from this second on, first, last].
 function follower(box) {
