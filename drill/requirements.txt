@@ -1,0 +1,15 @@
+# The drill runs on its own. These are not installed on the live server.
+torch==2.8.0
+torchaudio==2.8.0
+transformers==4.57.3
+accelerate==1.12.0
+onnxruntime
+kokoro==0.9.4
+misaki[en]==0.9.4
+en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl
+librosa==0.10.2
+numpy==2.1.3
+soundfile
+einops
+huggingface_hub
+Flask==3.0.0

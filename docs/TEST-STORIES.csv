@@ -186,6 +186,15 @@ test_a_stale_row_and_a_bad_home_are_refused
 test_every_doc_is_listed_except_runtime_prompts
 test_a_new_doc_needs_the_founders_ok
 test_the_log_numbers_and_the_rules_pages_citations_hold","If removed: The docs pile up again, one new file per piece of work, as they did until 21 October 2026 (423 files)."
+tests/test_drill.py,Story,"As a speaker, I want to say one sentence and learn one sound of it at a time, in my own voice, so that I can say it right on my next try.","O1  A sentence said right gets nothing to fix. A wrong sound is named with
+its word, and the weak vowel is never called a mistake.
+O2  For each sound I hear my whole word, then the whole word said right. The
+letters and the pronunciation follow what is being said.
+O3  A word that came out wrong is said again before I hear it.
+O4  I read a text once so the drill knows my voice. I get the first lesson
+before the rest is made, and I can play my take, each lesson, the whole
+sentence and every try. I can also pick a word myself.
+O5  A better try shows as closer. A take that cannot be used says why.",,
 tests/test_login_code.py,Story,"As someone signing up or in with WhatsApp, I want my code to arrive on WhatsApp, and only when Supabase asked for it, so that my number is proven and nobody else can send codes in our name.","O1  A request signed with the hook's secret sends the code to the
 number with the login template, the code in its body and its Copy
 code button.
@@ -564,7 +573,7 @@ O3  The clip segments have names and no score.
 O4  The approved enrollment lines and coach words are shown to everyone.
 O5  Every signed-in person gets the voice chat once the enrollment lines are approved.
 O6  The coach climbs the ladder: one thing to fix, one retry, then the next sentence.
-O7  ElevenLabs makes one reference file and its clone is always deleted.
+O7  The voice is learned once, from the person's own six readings. No outside voice company is used.
 O8  A statement that ends low is not flagged; one that ends high is.",,
 tests/test_withdrawal_erases_sheets.py,Story,"As a speaker, I want the coach sheets about my Takes deleted when I turn training off, so that my withdrawal is real.","O1  Turning training off deletes my Takes' rows from all three coach
 sheet tables, and only mine.

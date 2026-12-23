@@ -7,7 +7,7 @@ OUTCOME
   O4  The approved enrollment lines and coach words are shown to everyone.
   O5  Every signed-in person gets the voice chat once the enrollment lines are approved.
   O6  The coach climbs the ladder: one thing to fix, one retry, then the next sentence.
-  O7  ElevenLabs makes one reference file and its clone is always deleted.
+  O7  The voice is learned once, from the person's own six readings. No outside voice company is used.
   O8  A statement that ends low is not flagged; one that ends high is.
 """
 
@@ -139,71 +139,43 @@ def test_the_coach_names_the_last_word_in_the_tip():
     assert coach_line({"say": "fixed"}, drafts=False) == "Yes, that's it. Next sentence."
 
 
-def test_the_reference_clone_is_deleted_even_when_reading_fails(monkeypatch):
-    import httpx
+def test_the_voice_is_learned_from_the_persons_own_six_readings(monkeypatch, tmp_path):
+    import voice_worker
 
-    from voice import elevenlabs
+    stored, heard = {}, []
+    row = {"user_id": "user-1", "embedding_path": None, "enrollment_paths": [f"line-{n}" for n in range(6)]}
 
-    deleted = []
+    def join(parts, folder):
+        heard.extend(part.read_bytes() for part in parts)
+        return folder / "reference.wav"
 
-    class Added:
-        status_code = 200
-        def raise_for_status(self):
-            return None
-        def json(self):
-            return {"voice_id": "temp-1"}
+    def learn(wav, dest):
+        assert wav.name == "reference.wav"
+        dest.write_bytes(b"voice")
+        return dest
 
-    def post(url, **_kwargs):
-        if url.endswith("/voices/add"):
-            return Added()
-        raise httpx.ConnectError("down")
+    class Table:
+        def update(self, values):
+            row.update(values)
+            return self
+        def eq(self, *_args):
+            return self
+        def execute(self):
+            return self
 
-    def delete(url, **_kwargs):
-        deleted.append(url)
-        return type("Gone", (), {"status_code": 200})()
+    monkeypatch.setattr("voice_worker._voice_row", lambda _user: row)
+    monkeypatch.setattr("voice_worker._bucket", lambda _path: "bucket")
+    monkeypatch.setattr("voice_worker._read_audio", lambda recording: recording["path"].encode())
+    monkeypatch.setattr("voice_worker.reference_wav", join)
+    monkeypatch.setattr("voice_worker.tone.embedding", learn)
+    monkeypatch.setattr("voice_worker.put_lab_audio_bytes", lambda key, data, _type: stored.update({key: data}))
+    monkeypatch.setattr("voice_worker.db", type("Db", (), {"client": type("Client", (), {"table": lambda self, _name: Table()})()})())
 
-    monkeypatch.setenv("ELEVENLABS_API_KEY", "test-key")
-    monkeypatch.setattr("voice.elevenlabs.httpx.post", post)
-    monkeypatch.setattr("voice.elevenlabs.httpx.delete", delete)
-    try:
-        elevenlabs.make_reference(b"wav", "Read this.")
-    except httpx.ConnectError:
-        pass
-    assert deleted == ["https://api.elevenlabs.io/v1/voices/temp-1"]
-
-
-def test_the_reference_call_is_authorized_and_recorded(monkeypatch):
-    from voice import elevenlabs
-
-    events = []
-
-    class Service:
-        enforced = True
-        def __init__(self, _db):
-            pass
-        def resolve_acquisition_principal(self, owner_id, **_kwargs):
-            return owner_id
-        def require_current(self, principal, **_kwargs):
-            events.append(("checked", principal))
-        def issue_provider_permit(self, **kwargs):
-            events.append(("permit", kwargs["provider"]))
-            return {"permit_id": "permit-1"}
-        def record_provider_event(self, permit, event, **_kwargs):
-            events.append((event, permit))
-
-    monkeypatch.setattr("voice.elevenlabs.ProcessingAuthorizationService", Service)
-    monkeypatch.setattr(
-        "voice.elevenlabs.ProjectRepository.owner_for_user",
-        lambda self, user_id: type("Owner", (), {"id": "owner-9"})(),
-    )
-    monkeypatch.setattr("voice.elevenlabs.make_reference", lambda sample, text: b"mp3")
-    assert elevenlabs.reference_for("user-1", b"wav", "Read this.") == b"mp3"
-    assert events == [
-        ("checked", "owner-9"),
-        ("permit", "elevenlabs"),
-        ("started", "permit-1"),
-        ("completed", "permit-1"),
-    ]
+    key = voice_worker._ensure_voice("user-1", tmp_path)
+    assert heard == [f"line-{n}".encode() for n in range(6)]
+    assert stored == {key: b"voice"}  # the voice alone: no file from anyone else
+    assert row["embedding_path"] == key
+    assert voice_worker._ensure_voice("user-1", tmp_path) == key and len(heard) == 6  # learned once
 
 
 def test_a_statement_that_ends_low_is_not_flagged_and_a_high_end_is():
