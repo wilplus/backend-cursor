@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" href="data:,"><title>Drill</title>
 <style>
-  :root { --ink:#111; --soft:#5f5f5f; --card:#f4f4f4; --mine:#e8f0ff; --blue:#0b57ff; --line:#d9d9d9 }
+  :root { --ink:#111; --soft:#5f5f5f; --card:#f4f4f4; --mine:#fff2eb; --orange:#ff6a14; --line:#d9d9d9 }
   * { box-sizing:border-box; margin:0 }
   html { scrollbar-gutter:stable }
   body { font:clamp(20px,16px + 1vw,24px)/1.4 Inter,system-ui,-apple-system,sans-serif; color:var(--ink); background:#fff; min-height:100dvh; display:flex; flex-direction:column }
@@ -19,17 +19,17 @@
   .small { font-size:16px; color:var(--soft) }
   button, textarea { font:inherit; color:inherit }
   button { cursor:pointer; border:0; background:none; padding:0; touch-action:manipulation; -webkit-tap-highlight-color:transparent }
-  button:focus-visible, textarea:focus-visible { outline:3px solid var(--blue); outline-offset:3px }
+  button:focus-visible, textarea:focus-visible { outline:3px solid var(--orange); outline-offset:3px }
   .main, .quiet { min-height:64px; border-radius:20px; font-weight:600; padding:0 24px }
   .main { background:var(--ink); color:#fff } .quiet { border:2px solid var(--line) }
-  .row.cue button { box-shadow:inset 0 0 0 3px var(--blue) }
-  .quiet.cue { background:var(--blue); border-color:var(--blue); color:#fff }
-  #mic.cue, .player.cue .go i { background:var(--blue) }
+  .row.cue button { box-shadow:inset 0 0 0 3px var(--orange) }
+  .quiet.cue { background:var(--orange); border-color:var(--orange); color:#fff }
+  #mic.cue, .player.cue .go i { background:var(--orange) }
   section > * { animation:come .3s both } section > :nth-child(2) { animation-delay:.08s } section > :nth-child(3) { animation-delay:.16s } section > :nth-child(n+4) { animation-delay:.24s }
   @keyframes come { from { opacity:0; transform:translateY(8px) } }
   .main:disabled { opacity:.35; cursor:default }
   .pick { width:100%; min-height:84px; text-align:left; padding:18px 22px; border-radius:20px; background:var(--card); border:3px solid transparent; font-size:1.15em; line-height:1.3 }
-  .pick[aria-checked=true] { border-color:var(--blue); background:#fff }
+  .pick[aria-checked=true] { border-color:var(--orange); background:#fff }
   textarea { width:100%; padding:20px 24px; border-radius:28px; border:2px solid var(--line); background:#fff; resize:none; overflow:hidden }
   /* A clip: the button plays all of it, a tile plays from there to the end. */
   .player { background:var(--card); border-radius:24px; padding:14px; display:grid; gap:12px; min-width:0 }
@@ -37,18 +37,18 @@
   .go { display:flex; align-items:center; gap:16px; min-height:64px; text-align:left; font-weight:600; border-radius:32px }
   .go i { flex:none; width:64px; height:64px; border-radius:50%; background:var(--ink); position:relative }
   .go i::after { content:""; position:absolute; left:25px; top:20px; border:12px solid transparent; border-left:19px solid #fff; border-right:0 }
-  .on .go i { background:var(--blue) }
+  .on .go i { background:var(--orange) }
   .on .go i::after { left:22px; top:21px; border:0; width:20px; height:22px; background:linear-gradient(90deg,#fff 7px,transparent 7px 13px,#fff 13px) }
   .go:disabled, .track button:disabled { opacity:.45; cursor:default }
   .track { display:flex; flex-wrap:wrap; gap:4px; container-type:inline-size }
   .track button { min-width:34px; min-height:60px; padding:8px 10px; border-radius:12px; background:#fff }
-  .track .said { background:var(--blue); color:#fff }
+  .track .said { background:var(--orange); color:var(--ink) }
   .word button { flex:1 1 auto; padding:10px 4px; font-weight:700; line-height:1.15; font-size:clamp(24px,calc(118cqw / var(--n)),60px) }
   .word small { display:block; font-size:20px; font-weight:400; color:var(--soft) } .word .said small { color:#fff }
   .target span { text-decoration:underline; text-decoration-thickness:4px; text-underline-offset:6px }
   .words { display:flex; flex-wrap:wrap; gap:10px }
   .words button { min-height:60px; padding:0 20px; border-radius:18px; border:2px solid var(--line); font-weight:600 }
-  .bar { height:18px; border-radius:9px; background:var(--card); overflow:hidden } .bar b { display:block; height:100%; border-radius:9px; background:var(--blue) }
+  .bar { height:18px; border-radius:9px; background:var(--card); overflow:hidden } .bar b { display:block; height:100%; border-radius:9px; background:var(--orange) }
   .row { display:flex; gap:10px } .row button { flex:1 1 auto; border-radius:20px; background:var(--card); min-height:64px; padding:0 8px }
   .row button:disabled { color:var(--soft) } .row [aria-pressed=true]:disabled { background:var(--ink); color:#fff }
   footer { position:sticky; bottom:0; background:#fff; padding-top:10px; padding-bottom:max(18px,env(safe-area-inset-bottom)) }
@@ -56,10 +56,10 @@
   .say textarea::placeholder { color:var(--soft) } .say textarea:disabled { background:var(--card); opacity:1 }
   #note { font-weight:600; padding:0 10px 10px } #note:empty { display:none }
   #mic { flex:none; min-width:60px; height:60px; border-radius:30px; background:var(--ink); color:#fff; display:flex; align-items:center; justify-content:center; gap:10px; font-weight:600 }
-  #mic svg { width:28px; height:28px } #mic[data-state=live] { background:var(--blue); padding:0 22px; animation:live 1.4s infinite } #mic[data-state=live] svg { width:18px; height:18px }
+  #mic svg { width:28px; height:28px } #mic[data-state=live] { background:var(--orange); padding:0 22px; animation:live 1.4s infinite } #mic[data-state=live] svg { width:18px; height:18px }
   #mic:disabled { opacity:.35; cursor:default }
-  @keyframes live { from { box-shadow:0 0 0 0 #0b57ff80 } to { box-shadow:0 0 0 14px #0b57ff00 } }
-  @media (prefers-reduced-motion:reduce) { section > * { animation:none } #mic[data-state=live] { animation:none; outline:6px solid #0b57ff55 } }
+  @keyframes live { from { box-shadow:0 0 0 0 #ff6a1480 } to { box-shadow:0 0 0 14px #ff6a1400 } }
+  @media (prefers-reduced-motion:reduce) { section > * { animation:none } #mic[data-state=live] { animation:none; outline:6px solid #ff6a1455 } }
 </style>
 </head>
 <body>
@@ -71,8 +71,8 @@
 <script>
 // Every word on this page. Drafts, for the founder's own test.
 const W = {
-  hi: "Hi! First I need to hear your voice.", hiHow: "Press the blue button and read this out loud.", voice: "Read this out loud",
-  thanks: "Thanks! Now I know your voice.", back: "Welcome back!", pickHow: "Pick a sentence. Then press the blue button and say it.", own: "Or type your own",
+  hi: "Hi! First I need to hear your voice.", hiHow: "Press the orange button and read this out loud.", voice: "Read this out loud",
+  thanks: "Thanks! Now I know your voice.", back: "Welcome back!", pickHow: "Pick a sentence. Then press the orange button and say it.", own: "Or type your own",
   privacy: "Your audio is used only to generate your practice clip and is never used to train third-party AI models.",
   record: "Record", stop: "Stop", listening: "Listening…", loading: "Getting ready…", making: "Making your clip…",
   found: n => n === 1 ? "I heard one sound to work on." : `I heard ${n} sounds to work on.`, number: (i, n) => `${i} of ${n}`,
@@ -96,11 +96,11 @@ const small = t => el("p", { className: "small", textContent: t }), title = t =>
 const add = (mine, ...kids) => { const m = el("section", { className: mine ? "mine" : "" }, ...kids); thread.append(m); return m; };
 const settle = () => thread.querySelectorAll(".once").forEach(n => n.remove());
 const bring = m => m.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
-// One rule leads the person through: the next thing to press is blue. When it has been heard or done, the one after it is.
+// One rule leads the person through: the next thing to press is orange. When it has been heard or done, the one after it is.
 let cued = null;
 const cue = n => { cued?.classList.remove("cue"); cued = n; n?.classList.add("cue"); };
 const lead = (...way) => { way.forEach((n, i) => { const then = way[i + 1]; n.done = () => { if (cued !== n || !then) return; cue(then); show(then); }; }); cue(way[0]); };
-// What turns blue is never off the screen. The microphone always is on it.
+// What turns orange is never off the screen. The microphone always is on it.
 const show = n => { if (n === mic) return; if (n.top) return bring(n.top); const r = n.getBoundingClientRect(); if (r.top < 0 || r.bottom > document.querySelector("footer").getBoundingClientRect().top) bring(n); };
 const how = t => el("p", { textContent: t }), says = t => el("p", { className: "tip", textContent: t });
 const wait = (hint, send) => { box.placeholder = hint; box.setAttribute("aria-label", hint); next = send; };
