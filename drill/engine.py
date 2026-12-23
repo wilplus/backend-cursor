@@ -24,10 +24,11 @@ from drill.voice import RATE, Voice
 
 HEARD = 0.5  # the ear must find the sound to learn at least this close
 CLEAR = 0.3  # a piece is short and hard to judge; below this, the whole word is repeated instead
-MOST, NATURAL = 36.0, 3.0  # dB: how much one word may be changed, and how much words may differ
+NATURAL, REPAIRED, MOST = 8.0, 1.0, 36.0  # dB: how much words may differ, what is left after a repair, the biggest repair
 TRIES, COPIES = 2, 2  # rounds the voice gets, and times it says a word in each round; the best one stays
 CHIPS = {"mps": "the graphics chip (GPU)", "cuda": "the graphics card (GPU)", "cpu": "the processor (no GPU)"}
 WHOLE = -1  # the whole sentence, where otherwise a word is named
+LONG = 12  # words; a longer text takes minutes to say, so nothing may wait for it
 
 
 class CannotSay(ValueError):
@@ -75,11 +76,11 @@ def level(wave: np.ndarray, rate: int) -> np.ndarray:
 
 
 def even(wave: np.ndarray, rate: int, times: ear.Times) -> np.ndarray:
-    """The person's own recording for playing back: no word much louder or quieter than the rest.
+    """The person's own recording for playing back. Only a word that is far too quiet or too loud is touched.
 
     A microphone that sets its own volume, or a careful first word, can make one word 30 dB
-    quieter than the next. Every word is brought to within NATURAL dB of the usual one. What
-    is left inside the words (a volume that creeps up) goes in a second step.
+    quieter than the next. Everything else stays exactly as recorded: a voice whose ups and
+    downs are taken away sounds processed, and like someone else.
     """
     step = rate // 100  # 10 ms
     db = _loudness(wave, step)
@@ -91,21 +92,14 @@ def even(wave: np.ndarray, rate: int, times: ear.Times) -> np.ndarray:
     for w, word in enumerate(words):
         if word < room + 6:
             continue  # nothing to hear there: the word was left out
-        gain = np.clip(np.clip(word - usual, -NATURAL, NATURAL) - (word - usual), -MOST, MOST)
+        off = word - usual
+        gain = np.clip(np.sign(off) * REPAIRED - off, -MOST, MOST) if abs(off) > NATURAL else 0.0
         at += [times[w][0][0], times[w][-1][1]]
         gains += [gain, gain]
-    if at:
+    if any(gains):
         wave = wave * _curve(np.array(at) * 100, np.array(gains), len(wave), step)
-    db = _loudness(wave, step)
-    speech = (db > np.percentile(db, 95) - 25) & (db > np.percentile(db, 8) + 6)
-    if speech.any():
-        bell = np.exp(-0.5 * (np.arange(-0.54, 0.54, 0.01) / 0.18) ** 2)
-        slow = np.convolve(db * speech, bell, "full")[len(bell) // 2 :][: len(db)]
-        slow /= np.convolve(speech, bell, "full")[len(bell) // 2 :][: len(db)] + 1e-9
-        spoken = np.flatnonzero(speech)
-        wave = wave * _curve(spoken, np.clip(np.median(slow[spoken]) - slow[spoken], -12, 12), len(wave), step)
-    wave = wave * 0.08 / (np.sqrt(np.mean(wave**2)) + 1e-9)
-    return (wave * min(1.0, 0.95 / (np.abs(wave).max() + 1e-9))).astype(np.float32)
+        wave = wave * min(1.0, 0.95 / (np.abs(wave).max() + 1e-9))
+    return wave.astype(np.float32)
 
 
 def _loudness(wave: np.ndarray, step: int) -> np.ndarray:
@@ -234,10 +228,7 @@ class Engine:
         """The word, the piece three times, the word again. All out of one recording, so nothing jumps."""
         self.say(take, person, [p.word])
         if take.sure[p.word] < HEARD:  # some words fail alone and are right in the sentence: "fifth"
-            self.say(take, person, [WHOLE])
-            whole = take.said[WHOLE]
-            start, end = ear.around(self.when(whole, take.rows), p.word, len(whole) / RATE)
-            self._keep(take, p.word, whole[int(start * RATE) : int(end * RATE)])
+            self._from_sentence(take, person, p.word)
         if take.sure[p.word] < HEARD:
             raise CannotSay(take.text.split()[p.word])
         said, row = take.said[p.word], take.rows[p.word]
@@ -252,6 +243,20 @@ class Engine:
                 return lesson(said, RATE, self.when(said, [row])[0], parts[int(np.argmax(clear))])
         return lesson(said, RATE, self.when(said, [row])[0], None)
 
+    def _from_sentence(self, take: Take, person: Any, word: int) -> None:
+        """The word cut out of the whole sentence, or in a long text out of the few words around it."""
+        if len(take.rows) <= LONG:
+            self.say(take, person, [WHOLE])
+            first, last, said = 0, len(take.rows), [take.said[WHOLE]]
+        else:
+            first, last = max(0, word - 3), min(len(take.rows), word + 4)
+            text = " ".join(take.text.split()[first:last])
+            said = [level(w, RATE) for w in self.voice.say([text] * COPIES, person)]
+        rows = take.rows[first:last]
+        for wave in said:
+            start, end = ear.around(self.when(wave, rows), rows, word - first, len(wave) / RATE)
+            self._keep(take, word, wave[int(start * RATE) : int(end * RATE)])
+
     def when(self, wave: np.ndarray, rows: list[list[str]]) -> ear.Times:
         """When each sound of a RATE recording is heard."""
         return ear.moments(self.ear.hear(_to(wave, RATE, ear.RATE)), rows)
@@ -261,9 +266,10 @@ class Engine:
         """For a whole sentence: from which second on each word is being said."""
         return steps([(w[0][0], w[-1][1]) for w in times], 0, len(times) - 1, 0.0, 0.0)
 
-    def place(self, take: Take, p: Pattern) -> dict:
+    @staticmethod
+    def place(take: Take, p: Pattern) -> dict:
         """The whole word in the person's own take, and what is said when."""
-        start, end = ear.around(take.times, p.word, len(take.wave) / RATE)
+        start, end = ear.around(take.times, take.rows, p.word, len(take.wave) / RATE)
         times = take.times[p.word]
         return {"from": round(start, 3), "to": round(end, 3), "steps": steps(times, 0, len(times) - 1, start, 0.0)}
 

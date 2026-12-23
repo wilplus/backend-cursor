@@ -29,11 +29,10 @@ READY = os.getenv("DRILL_READY")  # a file that says: everything is downloaded, 
 SENTENCES = json.loads((HERE / "sentences.json").read_text(encoding="utf-8"))
 READ = "Today I want to hear my own voice at its best. I read this slowly and clearly, the way I talk to a good friend. Then I will learn one small sound at a time."
 LONGEST = 120  # seconds. The page never stops a recording by itself; this only protects the memory.
-LONG = 12  # words
 KEEP = 20  # takes and voices held in memory
 
 app = Flask(__name__)
-app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024
+app.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
 # One job at a time in each: the next clips are made in one, and the person is heard in the other, without waiting.
 _making = ThreadPoolExecutor(max_workers=1)
 _hearing = ThreadPoolExecutor(max_workers=1)
@@ -181,23 +180,34 @@ def new_voice() -> Response:
 
 
 def _lesson(e: Any, session: Session, i: int) -> dict:
-    from drill.engine import RATE, CannotSay, even
+    from drill.engine import CannotSay
 
     take = session.take
     p = take.found[i]
-    name, mine = f"{time.strftime('%H-%M-%S')} {i + 1} {take.text.split()[p.word]}", e.place(take, p)
-    keep(f"{name} - you", even(take.wave, RATE, take.times)[int(mine["from"] * RATE) : int(mine["to"] * RATE)])
     try:
         made = e.learn(take, session.person, p)
     except CannotSay:
-        return {"mine": mine}  # no sound: the page goes on with the next one
-    keep(name, made.wave)
-    return {"wave": made.wave, "steps": made.steps, "mine": mine}
+        return {}  # no sound: the page goes on with the next one
+    keep(f"{time.strftime('%H-%M-%S')} {i + 1} {take.text.split()[p.word]}", made.wave)
+    return {"wave": made.wave, "steps": made.steps}
+
+
+def _found_words(session: Session, first: int) -> list[dict]:
+    """The words to practise, for the page. The person's own word is there at once: it needs no voice."""
+    from drill.engine import RATE, Engine, shown
+
+    take, out = session.take, []
+    for i, p in enumerate(take.found[first:], first):
+        mine = Engine.place(take, p)
+        wave = session.clips["take"].result()["wave"]
+        keep(f"{time.strftime('%H-%M-%S')} {i + 1} {take.text.split()[p.word]} - you", wave[int(mine["from"] * RATE) : int(mine["to"] * RATE)])
+        out.append({**shown(take.text, take.rows, p), "mine": mine})
+    return out
 
 
 @app.post("/takes")
 def new_take() -> Response:
-    from drill.engine import RATE, WHOLE, Engine, even, shown
+    from drill.engine import LONG, RATE, WHOLE, Engine, even
     from drill.sounds import SMALL, guessed
 
     person = _found(host.voices, request.form.get("voice", ""))
@@ -225,7 +235,7 @@ def new_take() -> Response:
     return jsonify(
         id=host.keep(host.sessions, session),
         words=[{"text": w, "pick": w.lower() not in SMALL and k not in names} for k, w in enumerate(take.text.split())],
-        found=[shown(take.text, take.rows, p) for p in found],
+        found=_found_words(session, 0),
     )
 
 
@@ -233,7 +243,6 @@ def new_take() -> Response:
 def pick_word(key: str, word: int) -> Response:
     """The ear misses things, so the person can pick a word too."""
     from drill.ear import weakest
-    from drill.engine import shown
 
     session = _found(host.sessions, key)
     take = session.take
@@ -241,7 +250,7 @@ def pick_word(key: str, word: int) -> Response:
     take.found += weakest(take.score, take.text, word)
     for i in range(first, len(take.found)):
         session.clips[str(i)] = host.make(lambda e, i=i: _lesson(e, session, i))
-    return jsonify(found=[shown(take.text, take.rows, p) for p in take.found[first:]])
+    return jsonify(found=_found_words(session, first))
 
 
 def _clip(key: str, which: str) -> dict:
@@ -251,9 +260,9 @@ def _clip(key: str, which: str) -> dict:
 
 @app.get("/takes/<key>/<which>.json")
 def about(key: str, which: str) -> Response:
-    """What is playing when, and where the person said this word in their own take."""
+    """What is playing when."""
     made = _clip(key, which)
-    return jsonify(ok="wave" in made, steps=made.get("steps", []), mine=made.get("mine"))
+    return jsonify(ok="wave" in made, steps=made.get("steps", []))
 
 
 @app.get("/takes/<key>/<which>.wav")

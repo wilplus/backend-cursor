@@ -161,12 +161,20 @@ class TheLesson(unittest.TestCase):
         self.assertEqual([t for t, _, _ in made.steps], sorted(t for t, _, _ in made.steps))
         self.assertAlmostEqual(made.steps[11][0], 1.4 + lesson.PAUSE, places=2)
 
-    def test_my_own_word_is_never_cut_short(self) -> None:
-        times = [[(0.5, 0.52)], [(0.7, 0.72), (0.9, 0.96)], [(1.6, 1.64)]]
-        self.assertEqual([round(t, 2) for t in ear.around(times, 1, 2.0)], [0.58, 1.18])  # room on both sides
-        self.assertEqual([round(t, 2) for t in ear.around(times, 2, 1.7)], [1.48, 1.7])
-        close = [[(0.5, 0.66)], [(0.7, 0.72)], [(0.8, 0.82)]]
-        self.assertEqual([round(t, 2) for t in ear.around(close, 1, 2.0)], [0.58, 0.84])  # but only the edge of the next one
+    def test_my_own_word_is_whole_and_clean_of_its_neighbours(self) -> None:
+        cut = lambda times, rows, word: [round(t, 2) for t in ear.around(times, rows, word, 2.0)]  # noqa: E731
+        paused = [[(0.2, 0.22)], [(0.7, 0.72), (0.9, 0.96)], [(1.6, 1.64)]]
+        self.assertEqual(cut(paused, [["ð"], ["ʌ", "n"], ["t"]], 1), [0.58, 1.18])  # nothing to keep out: room on both sides
+        self.assertEqual(cut(paused, [["ð"], ["ʌ", "n"], ["t"]], 2), [1.48, 1.86])
+        fast = [[(0.5, 0.52)], [(0.7, 0.72), (0.8, 0.82)], [(0.95, 0.97)]]
+        self.assertEqual(cut(fast, [["ð"], ["ʌ", "n"], ["t"]], 1), [0.64, 0.92])  # only the edges, and they are faded
+        self.assertEqual(cut(fast, [["ð"], ["s", "n"], ["ɪ"]], 1), [0.61, 0.95])  # a consonant begins earlier than a vowel
+
+    def test_a_good_recording_plays_exactly_as_it_was_made(self) -> None:
+        t = np.arange(4 * RATE) / RATE
+        times = [[(k + 0.3, k + 0.35), (k + 0.6, k + 0.65)] for k in range(4)]
+        lively = np.sin(2 * np.pi * 150 * t) * ((t % 1 > 0.2) & (t % 1 < 0.75)) * np.array([0.2, 0.12, 0.3, 0.15])[(t % 4).astype(int)]
+        np.testing.assert_array_equal(even(lively.astype(np.float32), RATE, times), lively.astype(np.float32))
 
     def test_my_own_recording_has_no_volume_jumps(self) -> None:
         t = np.arange(4 * RATE) / RATE
@@ -212,6 +220,17 @@ class TheLesson(unittest.TestCase):
         self.assertEqual([c.args[0] for c in engine.voice.say.call_args_list],
                          [["extinguisher"] * 2 + ["I think the extinguisher"], ["extinguisher"] * 2])
         self.assertEqual([take.said[k][0] for k in (3, WHOLE)], [2, 1])
+
+    def test_a_difficult_word_never_waits_for_a_long_text(self) -> None:
+        engine = Engine.__new__(Engine)
+        engine.voice = mock.Mock()
+        engine.voice.say.side_effect = lambda texts, person, seed=0: [np.ones(RATE, np.float32) for _ in texts]
+        engine.when = lambda wave, rows: [[(0.1 * k, 0.1 * k + 0.02)] for k in range(len(rows))]
+        text = " ".join([TEXT] * 5)
+        take = Take(text, sounds.expected(text), np.zeros(1), mock.Mock(), [Pattern(9, 0, "θ", "t", 9.0)])
+        with mock.patch.object(Engine, "_heard", return_value=0.0), self.assertRaises(CannotSay):
+            engine.learn(take, "me", take.found[0])
+        self.assertLess(max(len(t.split()) for c in engine.voice.say.call_args_list for t in c.args[0]), 8)
 
 
 class TheStart(unittest.TestCase):
@@ -262,7 +281,7 @@ class FakeEngine:
         said.__getitem__.return_value = np.zeros(2400, np.float32)
         rows = [] if text == server.READ else sounds.expected(text)
         times = [[(0.1 * k, 0.1 * k + 0.05)] for k in range(len(rows))]
-        return mock.Mock(text=text, rows=rows, found=found, wave=np.zeros(2400, np.float32), said=said, times=times)
+        return mock.Mock(text=text, rows=rows, found=found, wave=np.zeros(RATE, np.float32), said=said, times=times)
 
     def say(self, take, person, which) -> None:
         self.made.append(which)
@@ -270,9 +289,6 @@ class FakeEngine:
     def learn(self, take, person, p):
         self.made.append(p.word)
         return mock.Mock(wave=np.zeros(2400, np.float32), steps=[(0.0, 0, 0), (0.1, 0, 1)])
-
-    def place(self, take, p) -> dict:
-        return {"from": 0.2, "to": 0.6, "steps": [(0.0, 0, 0)]}
 
     def when(self, wave_, rows):
         return [[(0.1 * k, 0.1 * k + 0.05)] for k in range(len(rows))]
@@ -324,7 +340,9 @@ class ThePage(unittest.TestCase):
         for clip in ("take", "0", "1", "whole"):
             self.assertEqual(self.web.get(f"/takes/{body['id']}/{clip}.wav").mimetype, "audio/wav")
         about = self.web.get(f"/takes/{body['id']}/0.json").get_json()
-        self.assertEqual((about["ok"], about["steps"], about["mine"]["to"]), (True, [[0.0, 0, 0], [0.1, 0, 1]], 0.6))
+        self.assertEqual((about["ok"], about["steps"]), (True, [[0.0, 0, 0], [0.1, 0, 1]]))
+        for f in body["found"]:  # my own word can be heard at once, before any clip is made
+            self.assertLess(f["mine"]["from"], f["mine"]["to"])
         for clip in ("take", "whole"):  # word by word
             follow = self.web.get(f"/takes/{body['id']}/{clip}.json").get_json()["steps"]
             self.assertEqual([s[1:] for s in follow], [[0, k] for k in range(len(TEXT.split()))])

@@ -69,7 +69,7 @@ const show = (...kids) => { halt(); app.replaceChildren(...kids.filter(Boolean))
 const foot = (...kids) => el("div", { className: "foot" }, ...kids);
 
 // ---- sound out: one ordinary audio player. Safari can block other ways once the microphone was on.
-const cache = new Map(), speaker = new Audio(), FADE = .015, QUIET = .35;
+const cache = new Map(), speaker = new Audio(), FADE = .015, SOFT = .05, QUIET = .35;
 const url = which => `/takes/${take.id}/${which}.wav`;
 async function sound(which) {
   const u = url(which);
@@ -86,8 +86,8 @@ function halt() { const p = playing; playing = null; speaker.pause(); if (p) p.e
 // Starts at once, inside the click: browsers only allow sound then. Every button waits until its clip is here.
 function play(which, { from = 0, to = null } = {}, end = () => {}) {
   halt(); const { rate, x } = cache.get(url(which));
-  const whole = Float32Array.from(x.subarray(Math.floor(from * rate), to ? Math.ceil(to * rate) : x.length), y => y / 32768), n = Math.min(Math.round(FADE * rate), whole.length >> 1);
-  for (let i = 0; i < n; i++) { whole[i] *= i / n; whole[whole.length - 1 - i] *= i / n; }
+  const whole = Float32Array.from(x.subarray(Math.floor(from * rate), to ? Math.ceil(to * rate) : x.length), y => y / 32768), n = Math.min(Math.round((to ? SOFT : FADE) * rate), whole.length >> 1);  // a word out of a sentence fades in and out of its neighbours
+  for (let i = 0; i < n; i++) { const g = .5 - .5 * Math.cos(Math.PI * i / n); whole[i] *= g; whole[whole.length - 1 - i] *= g; }
   // Headphones and speakers can swallow the first moment of a sound, so every clip starts with silence.
   const all = new Float32Array(whole.length + 2 * Math.round(QUIET * rate)); all.set(whole, Math.round(QUIET * rate));
   URL.revokeObjectURL(speaker.src); speaker.src = URL.createObjectURL(wav(all, rate));
@@ -125,7 +125,7 @@ function recorder(label, send) {
     if (rec) return rec.stop();
     halt(); note.textContent = "";
     let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); } catch { note.textContent = W.mic; return; }
-    const parts = []; rec = new MediaRecorder(stream); rec.ondataavailable = e => parts.push(e.data);
+    const parts = []; rec = new MediaRecorder(stream, { audioBitsPerSecond: 192000 }); rec.ondataavailable = e => parts.push(e.data);
     rec.onstop = async () => {
       stream.getTracks().forEach(t => t.stop()); rec = null; b.classList.remove("live"); b.disabled = true; b.textContent = ready ? W.listening : W.loading;
       try { const form = new FormData(); form.append("audio", await heard(new Blob(parts)), "take.wav"); await send(form); }
@@ -142,7 +142,7 @@ async function post(path, form) {
   if (!r.ok) throw Object.assign(Error(d.error), { code: d.error, word: d.word, status: r.status }); return d;
 }
 
-// What is said when in a clip, and where the person said the word in their own take.
+// What is said when in a clip.
 const facts = which => fetch(`/takes/${take.id}/${which}.json`).then(r => r.json());
 
 // The box is always as high as its text, so no line hides.
@@ -204,7 +204,7 @@ function lesson(tried = null, count = 0) {
   }).catch(() => {});
   show(el("p", { className: "small", textContent: W.number(at + 1, take.found.length) }), word,
     tried ? el("div", {}, el("p", { textContent: better ? W.closer : W.keep }), el("div", { className: "bar", attrs: { role: "img", "aria-label": better ? W.closer : W.keep } }, el("b", { style: `width:${Math.max(12, Math.round(tried.now * 100))}%` }))) : tip(),
-    tried ? player(W.mine, tried.clip, tried, follow) : player(W.mine, "take", about.then(d => d.mine), follow), player(W.right, which, about, follow),
+    tried ? player(W.mine, tried.clip, tried, follow) : player(W.mine, "take", one.mine, follow), player(W.right, which, about, follow),
     foot(...(enough ? [go, ...say] : [...say, go])));
 }
 function whole(title) {
