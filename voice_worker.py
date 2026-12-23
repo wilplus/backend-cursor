@@ -1,7 +1,7 @@
 """Claim queued voice jobs and run the pipeline.
 
-Enrollment: after the 6th line, ElevenLabs makes one reference file and the
-open model keeps the voice from it. Practice: the reading voice says the
+Enrollment: after the 6th line, the open model keeps the voice from the
+person's own readings. No outside voice company is used. Practice: the reading voice says the
 sentence the native way, the open model makes it sound like the person, and
 that line is made once per sentence and reused.
 """
@@ -23,14 +23,13 @@ from services.lab_audio_storage import (
 )
 from services.voice_practice import remember_pattern
 from voice import reader, tone
-from voice.content import enrollment_lines, sentence_text, ui_copy
-from voice.elevenlabs import ReferenceMissing, reference_for
+from voice.content import sentence_text, ui_copy
 from voice.ladder import last_word, pattern_in
 from voice.measure.clean import reference_wav, to_wav
 from voice.measure.signal import measure_wav
 
 logger = logging.getLogger(__name__)
-VOICE_FAILURES = (ReferenceMissing, reader.ReaderMissing, tone.ToneMissing)
+VOICE_FAILURES = (reader.ReaderMissing, tone.ToneMissing)
 
 
 def _progress(job_id: str, lines: list[str]) -> None:
@@ -177,27 +176,21 @@ def _line_for(user_id: str, job_id: str, sentence_id: str, text: str, median_hz:
 
 
 def _ensure_voice(user_id: str, folder: Path) -> str:
-    """The stored voice of the open model, made once from the ElevenLabs reference file."""
+    """The stored voice of the open model, made once from the six readings."""
     row = _voice_row(user_id)
     current = str(row.get("embedding_path") or "")
     if current.endswith(".npy"):
         return current
     paths = list(row.get("enrollment_paths") or [])
     if len(paths) < 6:
-        raise ReferenceMissing("voice_unavailable")
+        raise tone.ToneMissing("voice_unavailable")
     parts = []
     for index, path in enumerate(paths):
         part = folder / f"enroll-{index}"
         part.write_bytes(_read_audio({"path": path, "bucket": _bucket(path)}))
         parts.append(part)
-    text = " ".join(line["text"] for line in enrollment_lines(include_draft=True))
-    reference = reference_for(user_id, reference_wav(parts, folder).read_bytes(), text)
-    stem = f"voice/{user_id}/voice-{uuid.uuid4().hex[:8]}"
-    put_lab_audio_bytes(f"{stem}-reference.mp3", reference, "audio/mpeg")
-    mp3 = folder / "reference.mp3"
-    mp3.write_bytes(reference)
-    npy = tone.embedding(to_wav(mp3, folder / "reference.wav", 44100), folder / "voice.npy")
-    key = f"{stem}.npy"
+    npy = tone.embedding(reference_wav(parts, folder), folder / "voice.npy")
+    key = f"voice/{user_id}/voice-{uuid.uuid4().hex[:8]}.npy"
     put_lab_audio_bytes(key, npy.read_bytes(), "application/octet-stream")
     db.client.table("student_voice").update({"embedding_path": key}).eq("user_id", user_id).execute()
     return key

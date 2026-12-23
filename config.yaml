@@ -1,6 +1,4 @@
 measure_version: voice-1
-elevenlabs:
-  model_id: eleven_multilingual_v2
 reader:
   repo_id: hexgrad/Kokoro-82M
   low_voice: am_michael

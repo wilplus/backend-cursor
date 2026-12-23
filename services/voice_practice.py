@@ -415,7 +415,7 @@ def minute_cap() -> int:
 
 
 def delete_voice(user_id: str) -> None:
-    """Forget the voice: the reference file, the open model's voice, the enrollment list."""
+    """Forget the voice: the open model's voice, the enrollment list, and the reference file that voices from before 23 Dec 2026 have."""
     rows = (
         db.client.table("student_voice")
         .select("embedding_path,enrollment_paths")

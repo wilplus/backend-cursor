@@ -1,7 +1,8 @@
-"""Fail if the voice chat brings back the old all-ElevenLabs design.
+"""Fail if the voice chat or its settings use ElevenLabs again.
 
-ElevenLabs may make the one reference file at enrollment (voice/elevenlabs.py,
-21 Dec 2026). The old usage meter, king templates and full clones stay gone.
+The founder took it out on 23 Dec 2026: it costs money, and the open model
+learns the voice from the person's own readings. The old usage meter, king
+templates and full clones stay gone too.
 """
 
 from __future__ import annotations
@@ -18,10 +19,14 @@ PATHS = [
     ROOT / "scripts" / "run_fixtures.py",
     ROOT / "scripts" / "export_willab.py",
     ROOT / "config.yaml",
+    ROOT / "config.py",
+    ROOT / ".env.example",
+    ROOT / "services" / "secrets.py",
     ROOT / "content" / "consent.json",
     ROOT / "migrations" / "a_voice_chat_keeps_each_students_practice.sql",
 ]
 NEEDLES = (
+    "elevenlabs",
     "eleven_usage",
     "eleven_voice",
     "king_templates",
@@ -43,7 +48,7 @@ def _files() -> list[Path]:
 def main() -> int:
     hits = []
     for path in _files():
-        if path.suffix in {".pth", ".npy", ".wav"}:
+        if path.suffix in {".pth", ".npy", ".wav", ".pyc"}:
             continue
         text = path.read_text(errors="ignore").lower()
         for needle in NEEDLES:

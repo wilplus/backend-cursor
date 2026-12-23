@@ -567,7 +567,7 @@ golden eval set. Do not edit by hand: change the test or the eval, then run the 
 - **O4** The approved enrollment lines and coach words are shown to everyone.
 - **O5** Every signed-in person gets the voice chat once the enrollment lines are approved.
 - **O6** The coach climbs the ladder: one thing to fix, one retry, then the next sentence.
-- **O7** ElevenLabs makes one reference file and its clone is always deleted.
+- **O7** The voice is learned once, from the person's own six readings. No outside voice company is used.
 - **O8** A statement that ends low is not flagged; one that ends high is.
 
 ### As a speaker, I want the coach sheets about my Takes deleted when I turn training off, so that my withdrawal is real.
