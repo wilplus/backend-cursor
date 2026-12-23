@@ -306,7 +306,7 @@ class FakeEngine:
     words = staticmethod(Engine.words)
 
     def again(self, take, wave_, rate, p):
-        return self.listen(wave_, rate, "think"), {"before": 0.1, "now": 0.8}
+        return self.listen(wave_, rate, "think"), {"before": 0.1, "now": 0.8, "steps": [(0.0, 0, 0)]}
 
 
 class Now:
@@ -364,7 +364,10 @@ class ThePage(unittest.TestCase):
         self.assertFalse(self.web.get(f"/takes/{key}/0.json").get_json()["ok"])
 
     def test_the_drill_must_know_the_voice_first(self) -> None:
-        self.voice = "gone"
+        known = lambda: self.web.get(f"/warm?voice={self.voice}").get_json()["known"]  # noqa: E731
+        self.assertTrue(known())
+        self.voice = "gone"  # the program was started again: the page asks for the voice before any sentence
+        self.assertFalse(known())
         self.assertEqual(self.record(TEXT).status_code, 404)
 
     def test_two_people_at_one_computer_each_hear_their_own_voice(self) -> None:
@@ -390,8 +393,9 @@ class ThePage(unittest.TestCase):
         body = self.web.post(f"/takes/{key}/tries/0", data={"audio": (_wav(), "take.wav")}).get_json()
         self.assertGreater(body["now"], body["before"])
         last = self.web.post(f"/takes/{key}/tries/whole", data={"audio": (_wav(), "take.wav")}).get_json()
-        for clip in (body["clip"], last["clip"]):
+        for clip, parts in ((body["clip"], 1), (last["clip"], len(TEXT.split()))):  # and from any part on
             self.assertEqual(self.web.get(f"/takes/{key}/{clip}.wav").status_code, 200)
+            self.assertEqual(len(self.web.get(f"/takes/{key}/{clip}.json").get_json()["steps"]), parts)
 
     def test_a_take_that_cannot_be_used_says_why(self) -> None:
         for text, seconds, code in (("something else", 1, "not_the_sentence"), (TEXT, 0.1, "length"),

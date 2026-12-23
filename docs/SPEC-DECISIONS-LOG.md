@@ -48,6 +48,15 @@ These were not in the short list. The app still uses them.
 - The drill is built and tuned on the founder's own computer first, at no cost. After that it runs on Google Cloud Run with an L4 GPU that sleeps when nobody uses it, and wakes when the page opens (`GET /warm`). No GPU runs all day. The rules: `docs/DEV.md`.
 - ElevenLabs is out (23 December 2026): it costs money every month and is not needed. In the voice chat the open model learns the voice straight from the 6 readings. Measured with two speakers, that sounds as much like them as with the ElevenLabs file. This replaces "ElevenLabs makes one clone of the speaker". The drill never used it. The rules: `docs/DEV.md`.
 
+## Ideas for after the MVP
+
+The founder's, from 23 December 2026. None of them is decided or built. First the drill goes to 3 people.
+
+- A drawing of the mouth: black and white, very plain, showing for each sound where the tongue and the teeth go. Smallest form: one still picture and one short line for the sounds people get wrong most. Studies are mixed on whether people can copy a tongue from a picture, so it is tested as a picture before anyone animates it. An English teacher checks every drawing.
+- How you sound, not only the accent: first a flat voice (a teacher asked for this for people with a Slavic accent, to use between lessons), later a choice such as confident, calm or charismatic. The open voice copies the colour of a voice, not its melody, so this needs its own way to say what is right.
+- One language group at a time (Polish, German, Spanish, Italian, Russian, Chinese, Vietnamese). Smallest form: other practice sentences for each group, no change in the code. A list of mistakes per language would replace the decision of 22 December 2026 that there is none.
+- A guide who answers questions. The drill already leads the person with fixed lines, one at each step (`docs/DEV.md`); their words wait for the founder's OK. Later a language model (Mistral) could answer when the person types a question. Today only its empty settings exist, it is not connected.
+
 ## Today
 
 - The chat has no list, no New chat, and no typed reply. The person records, then sees the bubble and plays the generated clip.

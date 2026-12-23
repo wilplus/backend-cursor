@@ -137,7 +137,7 @@ def page() -> Response:
 @app.get("/warm")
 def warm() -> Response:
     """The page asks this when it opens, so the models load while the person reads."""
-    return jsonify(ready=host.warm(), sentences=SENTENCES, read=READ)
+    return jsonify(ready=host.warm(), sentences=SENTENCES, read=READ, known=request.args.get("voice", "") in host.voices)
 
 
 def keep(name: str, wave: np.ndarray, rate: int | None = None) -> None:
@@ -280,11 +280,11 @@ def audio(key: str, which: str) -> Response:
     return Response(out.getvalue(), mimetype="audio/wav")
 
 
-def _tried(session: Session, tried: Any, **more: Any) -> Response:
+def _tried(session: Session, tried: Any, steps: list, **more: Any) -> Response:
     from drill.engine import RATE, even
 
     name = f"try-{uuid.uuid4().hex[:8]}"
-    session.clips[name] = _ready({"wave": even(tried.wave, RATE, tried.times)})
+    session.clips[name] = _ready({"wave": even(tried.wave, RATE, tried.times), "steps": steps})
     keep(f"{time.strftime('%H-%M-%S')} {name}", tried.wave)
     return jsonify(clip=name, **more)
 
@@ -302,9 +302,12 @@ def try_word(key: str, which: int) -> Response:
 
 @app.post("/takes/<key>/tries/whole")
 def try_whole(key: str) -> Response:
+    from drill.engine import Engine
+
     session = _found(host.sessions, key)
     wave, rate = read_wave()
-    return _tried(session, ask(lambda e: e.listen(wave, rate, session.take.text)))
+    tried = ask(lambda e: e.listen(wave, rate, session.take.text))
+    return _tried(session, tried, Engine.words(tried.times))
 
 
 @app.post("/answers")

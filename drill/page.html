@@ -5,74 +5,109 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" href="data:,"><title>Drill</title>
 <style>
-  :root { --ink:#111; --soft:#6b6b6b; --card:#f4f4f4; --line:#ddd; --alert:#c24700; }
+  :root { --ink:#111; --soft:#5f5f5f; --card:#f4f4f4; --mine:#e8f0ff; --blue:#0b57ff; --line:#d9d9d9 }
   * { box-sizing:border-box; margin:0 }
-  body { font:19px/1.4 Inter,system-ui,-apple-system,sans-serif; color:var(--ink); background:#fff }
-  main { max-width:480px; min-height:100dvh; margin:0 auto; padding:40px 20px 24px; display:flex; flex-direction:column; gap:16px }
-  h1 { font-size:34px; line-height:1.15; letter-spacing:-.02em }
-  small, .small { font-size:15px; color:var(--soft) }
-  button, textarea { font:inherit; color:inherit }
-  button { cursor:pointer; border:0; background:none; min-height:44px }
-  button:focus-visible, textarea:focus-visible { outline:3px solid var(--ink); outline-offset:2px }
-  .main { width:100%; min-height:60px; border-radius:14px; background:var(--ink); color:#fff; font-weight:600 }
-  .main:disabled { opacity:.35; cursor:default }
-  .main.live { background:var(--alert) }
-  .quiet { width:100%; min-height:48px; color:var(--soft) }
-  .pick { width:100%; text-align:left; padding:16px; border-radius:14px; background:var(--card); border:2px solid transparent }
-  .pick[aria-checked=true] { border-color:var(--ink); background:#fff }
-  textarea { width:100%; padding:14px 16px; border-radius:14px; border:2px solid transparent; background:var(--card); resize:none; overflow:hidden }
-  .player { width:100%; display:flex; align-items:center; gap:14px; padding:12px 14px; border-radius:14px; background:var(--card); text-align:left }
-  .player i { flex:none; width:44px; height:44px; border-radius:50%; background:var(--ink); position:relative }
-  .player i::after { content:""; position:absolute; left:17px; top:13px; border:9px solid transparent; border-left:14px solid #fff; border-right:0 }
-  .player.on i::after { left:15px; top:14px; border:0; width:14px; height:16px; background:linear-gradient(90deg,#fff 5px,transparent 5px 9px,#fff 9px) }
-  .player:disabled { opacity:.45; cursor:default }
   html { scrollbar-gutter:stable }
-  .word { font-size:34px; font-weight:700; line-height:1.3; letter-spacing:0; overflow-wrap:anywhere; color:var(--ink) }
-  .word span { padding:4px 0; border-radius:8px; box-decoration-break:clone; -webkit-box-decoration-break:clone }
-  .word .target { text-decoration:underline; text-decoration-thickness:4px; text-underline-offset:7px }
-  .ipa { font-size:22px; color:var(--soft); margin-top:-8px }
-  .follow [data-s] { color:#b9b9b9 } .follow [data-s].said { color:var(--ink) }
-  .words { display:flex; flex-wrap:wrap; gap:8px }
-  .words button { padding:6px 14px; border-radius:12px; background:var(--card); font-weight:600 }
-  .words button:disabled { background:none; padding:6px 0; font-weight:400; cursor:default }
-  .bar { height:10px; border-radius:5px; background:var(--card); overflow:hidden }
-  .bar b { display:block; height:100%; background:var(--ink); transition:width .5s }
-  .foot { margin-top:auto; display:flex; flex-direction:column; gap:10px; padding-top:16px }
-  .row { display:flex; gap:10px } .row button { flex:1; border-radius:14px; background:var(--card); min-height:52px }
-  .row [aria-pressed=true] { background:var(--ink); color:#fff }
-  .alert { color:var(--alert) }
-  @media (prefers-reduced-motion:reduce) { .bar b { transition:none } }
+  body { font:clamp(20px,16px + 1vw,24px)/1.4 Inter,system-ui,-apple-system,sans-serif; color:var(--ink); background:#fff; min-height:100dvh; display:flex; flex-direction:column }
+  main, footer { width:100%; max-width:760px; margin:0 auto; padding:0 20px }
+  main { flex:1; padding-top:32px; padding-bottom:24px; display:flex; flex-direction:column; gap:36px }
+  section, .tip, .player { scroll-margin-top:20px } section { display:grid; gap:14px }
+  .mine { margin-left:12% }
+  h1 { font-size:clamp(34px,22px + 3vw,50px); line-height:1.12; letter-spacing:-.02em }
+  .read { font-size:clamp(24px,18px + 1.4vw,32px); line-height:1.45; padding:22px; border-radius:24px; background:var(--card) }
+  .tip { font-size:clamp(24px,18px + 1.4vw,32px); line-height:1.3 }
+  .small { font-size:16px; color:var(--soft) }
+  button, textarea { font:inherit; color:inherit }
+  button { cursor:pointer; border:0; background:none; padding:0; touch-action:manipulation; -webkit-tap-highlight-color:transparent }
+  button:focus-visible, textarea:focus-visible { outline:3px solid var(--blue); outline-offset:3px }
+  .main, .quiet { min-height:64px; border-radius:20px; font-weight:600; padding:0 24px }
+  .main { background:var(--ink); color:#fff } .quiet { border:2px solid var(--line) }
+  .row.cue button { box-shadow:inset 0 0 0 3px var(--blue) }
+  .quiet.cue { background:var(--blue); border-color:var(--blue); color:#fff }
+  #mic.cue, .player.cue .go i { background:var(--blue) }
+  section > * { animation:come .3s both } section > :nth-child(2) { animation-delay:.08s } section > :nth-child(3) { animation-delay:.16s } section > :nth-child(n+4) { animation-delay:.24s }
+  @keyframes come { from { opacity:0; transform:translateY(8px) } }
+  .main:disabled { opacity:.35; cursor:default }
+  .pick { width:100%; min-height:84px; text-align:left; padding:18px 22px; border-radius:20px; background:var(--card); border:3px solid transparent; font-size:1.15em; line-height:1.3 }
+  .pick[aria-checked=true] { border-color:var(--blue); background:#fff }
+  textarea { width:100%; padding:20px 24px; border-radius:28px; border:2px solid var(--line); background:#fff; resize:none; overflow:hidden }
+  /* A clip: the button plays all of it, a tile plays from there to the end. */
+  .player { background:var(--card); border-radius:24px; padding:14px; display:grid; gap:12px; min-width:0 }
+  .mine .player { background:var(--mine) }
+  .go { display:flex; align-items:center; gap:16px; min-height:64px; text-align:left; font-weight:600; border-radius:32px }
+  .go i { flex:none; width:64px; height:64px; border-radius:50%; background:var(--ink); position:relative }
+  .go i::after { content:""; position:absolute; left:25px; top:20px; border:12px solid transparent; border-left:19px solid #fff; border-right:0 }
+  .on .go i { background:var(--blue) }
+  .on .go i::after { left:22px; top:21px; border:0; width:20px; height:22px; background:linear-gradient(90deg,#fff 7px,transparent 7px 13px,#fff 13px) }
+  .go:disabled, .track button:disabled { opacity:.45; cursor:default }
+  .track { display:flex; flex-wrap:wrap; gap:4px; container-type:inline-size }
+  .track button { min-width:34px; min-height:60px; padding:8px 10px; border-radius:12px; background:#fff }
+  .track .said { background:var(--blue); color:#fff }
+  .word button { flex:1 1 auto; padding:10px 4px; font-weight:700; line-height:1.15; font-size:clamp(24px,calc(118cqw / var(--n)),60px) }
+  .word small { display:block; font-size:20px; font-weight:400; color:var(--soft) } .word .said small { color:#fff }
+  .target span { text-decoration:underline; text-decoration-thickness:4px; text-underline-offset:6px }
+  .words { display:flex; flex-wrap:wrap; gap:10px }
+  .words button { min-height:60px; padding:0 20px; border-radius:18px; border:2px solid var(--line); font-weight:600 }
+  .bar { height:18px; border-radius:9px; background:var(--card); overflow:hidden } .bar b { display:block; height:100%; border-radius:9px; background:var(--blue) }
+  .row { display:flex; gap:10px } .row button { flex:1 1 auto; border-radius:20px; background:var(--card); min-height:64px; padding:0 8px }
+  .row button:disabled { color:var(--soft) } .row [aria-pressed=true]:disabled { background:var(--ink); color:#fff }
+  footer { position:sticky; bottom:0; background:#fff; padding-top:10px; padding-bottom:max(18px,env(safe-area-inset-bottom)) }
+  .say { display:flex; align-items:flex-end; gap:12px } .say textarea { flex:1; min-width:0; min-height:60px; padding:14px 24px; border-radius:30px }
+  .say textarea::placeholder { color:var(--soft) } .say textarea:disabled { background:var(--card); opacity:1 }
+  #note { font-weight:600; padding:0 10px 10px } #note:empty { display:none }
+  #mic { flex:none; min-width:60px; height:60px; border-radius:30px; background:var(--ink); color:#fff; display:flex; align-items:center; justify-content:center; gap:10px; font-weight:600 }
+  #mic svg { width:28px; height:28px } #mic[data-state=live] { background:var(--blue); padding:0 22px; animation:live 1.4s infinite } #mic[data-state=live] svg { width:18px; height:18px }
+  #mic:disabled { opacity:.35; cursor:default }
+  @keyframes live { from { box-shadow:0 0 0 0 #0b57ff80 } to { box-shadow:0 0 0 14px #0b57ff00 } }
+  @media (prefers-reduced-motion:reduce) { section > * { animation:none } #mic[data-state=live] { animation:none; outline:6px solid #0b57ff55 } }
 </style>
 </head>
 <body>
-<main id="app" aria-live="polite"></main>
+<main id="thread" aria-live="polite"></main>
+<footer>
+  <p id="note" role="status"></p>
+  <div class="say"><textarea id="box" rows="1" maxlength="300"></textarea><button id="mic"></button></div>
+</footer>
 <script>
 // Every word on this page. Drafts, for the founder's own test.
 const W = {
-  title: "Pick a sentence", own: "Or type your own", record: "Record", stop: "Stop", listening: "Listening…", loading: "Getting ready…",
-  voice: "Read this out loud", voiceWhy: "So you can hear yourself say everything right. You do this once.",
+  hi: "Hi! First I need to hear your voice.", hiHow: "Press the blue button and read this out loud.", voice: "Read this out loud",
+  thanks: "Thanks! Now I know your voice.", back: "Welcome back!", pickHow: "Pick a sentence. Then press the blue button and say it.", own: "Or type your own",
   privacy: "Your audio is used only to generate your practice clip and is never used to train third-party AI models.",
-  number: (i, n) => `${i} of ${n}`, like: "like in", not: "not", dropped: "You left it out.", mine: "You", right: "You, said right", making: "Making your clip…",
-  say: "Say the word", again: "Say it again", next: "Next", whole: "Now the whole sentence", sayWhole: "Say the sentence", closer: "Closer!", keep: "Keep going",
-  pick: "Or tap a word to practise it", nothing: "We heard nothing to fix", other: "Another sentence", done: "Before and after", before: "Before", after: "After",
-  helped: "Did hearing your own voice help?", yes: "Yes", some: "Somewhat", no: "No", tell: "Tell us more", send: "Send", thanks: "Thank you",
+  record: "Record", stop: "Stop", listening: "Listening…", loading: "Getting ready…", making: "Making your clip…",
+  found: n => n === 1 ? "I heard one sound to work on." : `I heard ${n} sounds to work on.`, number: (i, n) => `${i} of ${n}`,
+  like: "like in", not: "not", dropped: "You left it out.", mine: "You", right: "You, said right",
+  wordHow: "Listen to both. Then say the word.", letters: "You can also tap a letter.", say: "Say the word", again: "Say it again", next: "Next",
+  closer: "Closer!", closerHow: "Go on, or say it again.", keep: "Keep going", keepHow: "Listen once more. Then say it again.", hardHow: "This one is hard. Let's go on.",
+  whole: "Now the whole sentence", wholeHow: "Listen to both. Then say it.", sayWhole: "Say the sentence", pick: "Or tap a word to practise it", nothing: "I heard nothing to fix",
+  done: "Before and after", doneHow: "Listen to the difference.", before: "Before", after: "After", another: "Another sentence",
+  helped: "Did hearing your own voice help?", yes: "Yes", some: "Somewhat", no: "No", tell: "Tell me more", send: "Send", thankYou: "Thank you",
   mic: "Turn on the microphone in your browser, then try again.",
-  errors: { not_the_sentence: "That didn't sound like it. Try again.", length: "That was too short or too long. Try again.", unknown_word: w => `We don't know the word "${w}". Try another sentence.`, no_audio: "We didn't hear anything. Try again." },
-  failed: "Something went wrong. Try again.", unsure: "We can't say this word well enough yet",
+  errors: { not_the_sentence: "That didn't sound like it. Try again.", length: "That was too short or too long. Try again.", unknown_word: w => `I don't know the word "${w}". Try another sentence.`, no_audio: "I didn't hear anything. Try again." },
+  failed: "Something went wrong. Try again.", unsure: "I can't say this word well enough yet",
 };
-const app = document.getElementById("app");
-let sentences = [], read = "", voice = "", text = "", own = false, take = null, at = 0, ready = false;
-let playing = null;
+const [thread, box, mic, note] = ["thread", "box", "mic", "note"].map(x => document.getElementById(x));
+let sentences = [], read = "", voice = "", text = "", take = null, at = 0, ready = false;
+let playing = null, next = null;  // `next` gets what the microphone records
 
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); for (const [k, v] of Object.entries(props.attrs || {})) n.setAttribute(k, v); n.append(...kids.filter(Boolean)); return n; };
-const show = (...kids) => { halt(); app.replaceChildren(...kids.filter(Boolean)); scrollTo(0, 0); };
-const foot = (...kids) => el("div", { className: "foot" }, ...kids);
+const small = t => el("p", { className: "small", textContent: t }), title = t => el("h1", { textContent: t });
+// The page is one conversation. What the person says stands on the right. What is over (class "once") goes away.
+const add = (mine, ...kids) => { const m = el("section", { className: mine ? "mine" : "" }, ...kids); thread.append(m); return m; };
+const settle = () => thread.querySelectorAll(".once").forEach(n => n.remove());
+const bring = m => m.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
+// One rule leads the person through: the next thing to press is blue. When it has been heard or done, the one after it is.
+let cued = null;
+const cue = n => { cued?.classList.remove("cue"); cued = n; n?.classList.add("cue"); };
+const lead = (...way) => { way.forEach((n, i) => { const then = way[i + 1]; n.done = () => { if (cued !== n || !then) return; cue(then); show(then); }; }); cue(way[0]); };
+// What turns blue is never off the screen. The microphone always is on it.
+const show = n => { if (n === mic) return; if (n.top) return bring(n.top); const r = n.getBoundingClientRect(); if (r.top < 0 || r.bottom > document.querySelector("footer").getBoundingClientRect().top) bring(n); };
+const how = t => el("p", { textContent: t }), says = t => el("p", { className: "tip", textContent: t });
+const wait = (hint, send) => { box.placeholder = hint; box.setAttribute("aria-label", hint); next = send; };
 
 // ---- sound out: one ordinary audio player. Safari can block other ways once the microphone was on.
-const cache = new Map(), speaker = new Audio(), FADE = .015, QUIET = .35;
-const url = which => `/takes/${take.id}/${which}.wav`;
-async function sound(which) {
-  const u = url(which);
+const cache = new Map(), speaker = new Audio(), FADE = .015, QUIET = .35, LEAD = .015;  // seconds
+async function sound(u) {
   if (!cache.has(u)) cache.set(u, fetch(u).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).then(samples).catch(e => { cache.delete(u); throw e; }));
   const s = await cache.get(u); cache.set(u, s); return s;
 }
@@ -84,9 +119,9 @@ function samples(bytes) {
 }
 function halt() { const p = playing; playing = null; speaker.pause(); if (p) p.end(); }
 // Starts at once, inside the click: browsers only allow sound then. Every button waits until its clip is here.
-function play(which, end = () => {}) {
-  halt(); const { rate, x } = cache.get(url(which));
-  const whole = Float32Array.from(x, y => y / 32768), n = Math.min(Math.round(FADE * rate), whole.length >> 1);
+function play(u, from, end) {
+  halt(); const { rate, x } = cache.get(u);
+  const whole = Float32Array.from(x.subarray(Math.round(from * rate)), y => y / 32768), n = Math.min(Math.round(FADE * rate), whole.length >> 1);
   for (let i = 0; i < n; i++) { whole[i] *= i / n; whole[whole.length - 1 - i] *= i / n; }
   // Headphones and speakers can swallow the first moment of a sound, so every clip starts with silence.
   const all = new Float32Array(whole.length + 2 * Math.round(QUIET * rate)); all.set(whole, Math.round(QUIET * rate));
@@ -94,20 +129,25 @@ function play(which, end = () => {}) {
   const me = { end }; playing = me; speaker.onended = () => { if (playing === me) halt(); };
   return speaker.play().catch(e => { if (playing === me) { halt(); throw e; } });
 }
-// `about` = {steps} of the clip; `follow(steps)(seconds)` is called while it plays, and with null at the end.
-function player(label, which, about, follow) {
-  const b = el("button", { className: "player", disabled: true }, el("i"), el("span", { textContent: W.making }));
-  const oops = e => { b.lastChild.textContent = e?.message === "404" ? W.unsure : W.failed; };
+// A clip with its tiles: the sounds of a word, or the words of a sentence. `parts` = [{text, small, at: its number in the
+// steps}], `about` = {steps: [from this second on, first, last]}. A tile plays from there to the end, never one sound alone.
+function player(label, which, about, parts, kind) {
+  const u = `/takes/${take.id}/${which}.wav`, name = el("span", { textContent: W.making }), go = el("button", { className: "go", disabled: true }, el("i"), name);
+  const tiles = parts.map((p, i) => el("button", { className: p.target ? "target" : "", disabled: true, onclick: () => run(i) }, el("span", { textContent: p.text }), p.small && el("small", { textContent: p.small })));
+  const track = el("div", { className: "track " + kind }, ...tiles), card = el("div", { className: "player" }, go, track);
+  track.style.setProperty("--n", parts.reduce((n, p) => n + p.text.length, 0) + parts.length * .4);
+  const oops = e => { name.textContent = e?.message === "404" ? W.unsure : W.failed; card.done?.(); };
   let steps = [];
-  Promise.all([sound(which), about]).then(([, a]) => { steps = a?.steps || []; b.disabled = false; b.lastChild.textContent = label; }).catch(oops);
-  b.onclick = () => {
-    if (b.classList.contains("on")) return halt();
-    const light = follow?.(steps); let tick = 0;
-    const p = play(which, () => { b.classList.remove("on"); cancelAnimationFrame(tick); light?.(null); });
-    b.classList.add("on"); p.catch(oops);
-    if (light) (function step() { light(speaker.currentTime - QUIET); tick = requestAnimationFrame(step); })();
+  const begins = i => steps[parts[i].at]?.[0] ?? Infinity;
+  const run = first => {
+    const from = first ? Math.max(0, begins(first) - LEAD) : 0; let tick = 0;
+    const p = play(u, from, () => { cancelAnimationFrame(tick); card.classList.remove("on"); tiles.forEach(b => b.classList.remove("said")); card.done?.(); });
+    card.classList.add("on"); p.catch(oops);
+    (function follow() { const t = speaker.currentTime - QUIET + from; tiles.forEach((b, i) => b.classList.toggle("said", i >= first && begins(i) <= t + .02)); tick = requestAnimationFrame(follow); })();
   };
-  return b;
+  go.onclick = () => card.classList.contains("on") ? halt() : run(0);
+  Promise.all([sound(u), about]).then(([, a]) => { steps = a?.steps || []; name.textContent = label; go.disabled = false; tiles.forEach((b, i) => { b.disabled = !!i && begins(i) === Infinity; }); }).catch(oops);
+  return card;
 }
 
 // ---- sound in: decoded here and sent as WAV, so the server needs no converter
@@ -118,25 +158,32 @@ function wav(x, r) {
   return new Blob([v], { type: "audio/wav" });
 }
 async function heard(blob) { const b = await new OfflineAudioContext(1, 1, 48000).decodeAudioData(await blob.arrayBuffer()); return wav(b.getChannelData(0), b.sampleRate); }
-function recorder(label, send) {
-  const b = el("button", { className: "main", textContent: label }), note = el("p", { className: "alert", attrs: { role: "alert" } });
-  let rec = null;
-  b.onclick = async () => {
-    if (rec) return rec.stop();
-    halt(); note.textContent = "";
-    let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); } catch { note.textContent = W.mic; return; }
-    const parts = []; rec = new MediaRecorder(stream, { audioBitsPerSecond: 192000 }); rec.ondataavailable = e => parts.push(e.data);
-    rec.onstop = async () => {
-      stream.getTracks().forEach(t => t.stop()); rec = null; b.classList.remove("live"); b.disabled = true; b.textContent = ready ? W.listening : W.loading;
-      try { const form = new FormData(); form.append("audio", await heard(new Blob(parts)), "take.wav"); await send(form); }
-      catch (e) { const m = W.errors[e.code]; note.textContent = typeof m === "function" ? m(e.word) : m || W.failed; b.disabled = false; b.textContent = label; }
-    };
-    // A microphone needs a moment. The button only says "Stop" once nothing gets lost any more.
-    b.disabled = true; await new Promise(go => { rec.onstart = go; rec.start(); setTimeout(go, 600); }); await new Promise(go => setTimeout(go, 250));
-    b.disabled = false; b.classList.add("live"); b.textContent = W.stop;  // it records until the person clicks
-  };
-  return [note, b];
+const ICON = { mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3" fill="currentColor"/><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5v3"/></svg>', stop: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="4" fill="currentColor"/></svg>' };
+let rec = null;
+function micIs(state) {
+  mic.dataset.state = state; mic.innerHTML = state === "live" ? ICON.stop + W.stop : ICON.mic; mic.setAttribute("aria-label", state === "live" ? W.stop : W.record);
+  mic.disabled = state === "busy"; box.disabled = !!state || !voice; thread.inert = !!state;  // nothing else can be pressed while the person speaks
 }
+mic.onclick = async () => {
+  if (rec) return rec.stop();
+  // A sentence typed in the bar is always the next thing to say, wherever the person is.
+  const own = voice && box.value.trim(), send = own ? form => sentence(own, form) : next;
+  halt(); note.textContent = ""; micIs("busy");
+  let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); } catch { micIs(""); note.textContent = W.mic; return; }
+  const parts = []; rec = new MediaRecorder(stream, { audioBitsPerSecond: 192000 }); rec.ondataavailable = e => parts.push(e.data);
+  rec.onstop = async () => {
+    stream.getTracks().forEach(t => t.stop()); rec = null; micIs("busy"); note.textContent = ready ? W.listening : W.loading;
+    let wrong = "";
+    try { const form = new FormData(); form.append("audio", await heard(new Blob(parts)), "take.wav"); await send(form); if (own) { box.value = ""; grow(box); } }
+    catch (e) { const m = W.errors[e.code]; wrong = typeof m === "function" ? m(e.word) : m || W.failed; }
+    micIs(""); note.textContent = wrong;
+  };
+  // A microphone needs a moment. The button only says "Stop" once nothing gets lost any more.
+  await new Promise(go => { rec.onstart = go; rec.start(); setTimeout(go, 600); }); await new Promise(go => setTimeout(go, 250));
+  micIs("live");  // it records until the person clicks
+};
+box.onkeydown = e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); if (box.value.trim()) mic.click(); } };
+box.oninput = () => { grow(box); choose(); };
 async function post(path, form) {
   const r = await fetch(path, { method: "POST", body: form }), d = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(Error(d.error), { code: d.error, word: d.word, status: r.status }); return d;
@@ -148,84 +195,95 @@ const facts = which => fetch(`/takes/${take.id}/${which}.json`).then(r => r.json
 // The box is always as high as its text, so no line hides.
 const grow = box => { box.style.height = "auto"; box.style.height = `${box.offsetHeight - box.clientHeight + box.scrollHeight}px`; };
 
-// ---- screens
+// ---- the conversation
 function hello() {
-  take = null;
-  const [note, button] = recorder(W.record, async form => { voice = (await post("/voices", form)).id; try { localStorage.setItem("voice", voice); } catch {} ready = true; start(); });
-  show(el("h1", { textContent: W.voice }), el("p", { textContent: read }), foot(note, button, el("p", { className: "small", textContent: W.voiceWhy }), el("p", { className: "small", textContent: W.privacy })));
+  thread.replaceChildren(); voice = ""; box.value = "";
+  const m = add(false, title(W.hi), how(W.hiHow), el("p", { className: "read", textContent: read }), small(W.privacy)); m.classList.add("once");
+  wait(W.voice, async form => { voice = (await post("/voices", form)).id; try { localStorage.setItem("voice", voice); } catch {} ready = true; settle(); bring(pick(W.thanks)); }); lead(mic);
 }
-function start() {
-  take = null; at = 0; cache.clear();
-  const box = el("textarea", { rows: 2, maxLength: 300, placeholder: W.own, value: own ? text : "" }), list = el("div", { attrs: { role: "radiogroup" }, style: "display:grid;gap:10px" });
-  const [note, button] = recorder(W.record, async form => {
-    form.append("text", text); form.append("voice", voice);
-    try { take = await post("/takes", form); } catch (e) { if (e.status === 404) return hello(); throw e; }  // the program was started again: it forgot the voice
-    at = 0; take.found.forEach((f, n) => { f.n = n; }); take.count = take.found.length; take.count ? lesson() : whole(W.nothing);
-  });
-  const paint = () => { [...list.children].forEach((c, i) => c.setAttribute("aria-checked", String(!own && text === sentences[i]))); button.disabled = !text.trim(); };
-  sentences.forEach(s => list.append(el("button", { className: "pick", textContent: s, attrs: { role: "radio" }, onclick: () => { own = false; text = s; box.value = ""; paint(); } })));
-  box.oninput = () => { own = !!box.value.trim(); text = own ? box.value : sentences[0]; paint(); grow(box); };
-  if (!text) text = sentences[0]; paint();
-  show(el("h1", { textContent: W.title }), list, box, foot(note, button, el("p", { className: "small", textContent: W.privacy }))); grow(box);
+const choose = () => thread.querySelectorAll(".pick").forEach(c => c.setAttribute("aria-checked", String(!box.value.trim() && c.textContent === text)));
+function pick(heading) {
+  text = sentences[(sentences.indexOf(text) + 1) % sentences.length];  // the next one is already chosen
+  const cards = sentences.map(s => el("button", { className: "pick", textContent: s, attrs: { role: "radio" }, onclick: () => { text = s; box.value = ""; grow(box); choose(); } }));
+  const m = add(false, title(heading), how(W.pickHow), el("div", { attrs: { role: "radiogroup" }, style: "display:grid;gap:12px" }, ...cards), small(W.privacy)); m.classList.add("once");
+  choose(); wait(W.own, form => sentence(text, form)); lead(mic); return m;
 }
-// Follows the sound: what has been said turns black, the rest waits in grey. `steps`: [from this second on, first, last].
-function follower(box) {
-  const all = () => box.querySelectorAll("[data-s]");
-  return steps => t => {
-    const now = t === null ? null : steps.findLast(s => s[0] <= t + .02) || [0, 0, -1];
-    box.classList.toggle("follow", !!now);
-    all().forEach(x => x.classList.toggle("said", !!now && x.dataset.s.split(" ").some(k => k >= now[1] && k <= now[2])));
-  };
+async function sentence(said, form) {
+  form.append("text", said); form.append("voice", voice); let made;
+  try { made = await post("/takes", form); } catch (e) { if (e.status === 404) return hello(); throw e; }  // the program was started again: it forgot the voice
+  take = made; at = 0; take.found.forEach((f, n) => { f.n = n; }); take.count = take.found.length; settle();
+  if (!take.count) return bring(whole(W.nothing));
+  add(true, clip(W.mine, "take")); bring(lesson());
 }
-// The word, with the sound to learn as a capital, and its pronunciation in grey.
-function theWord() {
-  const box = el("div", { style: "display:grid;gap:12px" }), { letters, ipa } = take.found[at], mark = (x, s) => { x.dataset.s = s; return x; };
-  box.append(el("h1", { className: "word" }, ...letters.map(p => mark(el("span", { textContent: p.target ? p.text.toUpperCase() : p.text, className: p.target ? "target" : "" }), p.sounds.join(" ")))),
-    el("p", { className: "ipa" }, "/", ...ipa.map((x, k) => mark(el("span", { textContent: x }), k)), "/"));
-  return box;
+// The whole sentence, word by word.
+const clip = (label, which) => player(label, which, facts(which), take.words.map((w, i) => ({ text: w.text, at: i })), "");
+// One word, sound by sound: its letters, the pronunciation under them, and the sound to learn as a capital. A silent letter goes with the one before it.
+function sounds({ letters, ipa }) {
+  const out = [];
+  for (const { text, sounds: s, target } of letters) { const last = out.at(-1); if (last && last.key === s.join()) last.text += text; else out.push({ key: s.join(), text, target, at: s[0], small: s.map(k => ipa[k]).join("") }); }
+  return out.map(p => p.target ? { ...p, text: p.text.toUpperCase() } : p);
 }
-function tip() {
-  const { want, said } = take.found[at], bold = t => el("b", { textContent: t }), p = el("p", {}, bold(want[0]), ` ${W.like} `, bold(want[1]));
+function tip({ want, said }) {
+  const bold = t => el("b", { textContent: t }), p = el("p", { className: "tip" }, bold(want[0]), ` ${W.like} `, bold(want[1]));
   p.append(said ? `, ${W.not} ${said[0]} ${W.like} ${said[1]}.` : said === null ? `. ${W.dropped}` : ".");  // no `said`: nothing was wrong
   return p;
 }
+const go = on => el("button", { className: "once quiet", textContent: W.next, onclick: on });
+const onward = () => at < take.found.length ? lesson() : whole(W.whole);
 // One sound: hear your own word, then the word said right. Then the person says the word.
-function lesson(tried = null, count = 0) {
-  const one = take.found[at], which = String(one.n), word = theWord(), about = facts(which);
-  const follow = follower(word);
-  const better = tried && (tried.now > tried.before + .1 || tried.now > .6), enough = tried && (tried.now > .6 || count >= 3);
-  const say = recorder(tried ? W.again : W.say, async form => { const r = await post(`/takes/${take.id}/tries/${which}`, form); lesson(r, count + 1); });
-  const go = el("button", { className: enough ? "main" : "quiet", textContent: W.next, onclick: () => { at++; at < take.found.length ? lesson() : whole(W.whole); } });
-  if (enough) say[1].className = "quiet";
+function lesson() {
+  settle();
+  const now = take, one = take.found[at], which = String(one.n), about = facts(which), parts = sounds(one), many = take.found.length, first = !at && !one.picked;
+  const onto = () => { at++; bring(onward()); }, mine = player(W.mine, one.mine.clip, one.mine, parts, "word"), right = player(W.right, which, about, parts, "word");
+  const m = add(false, first ? says(W.found(many)) : small(W.number(at + 1, many)), tip(one), how(first ? `${W.wordHow} ${W.letters}` : W.wordHow), mine, right, go(onto));
+  let tries = 0;
+  wait(W.say, async function again(form) {
+    const { clip: tried, now: close, before } = await post(`/takes/${now.id}/tries/${which}`, form), better = close > before + .1 || close > .6; tries++; settle();
+    const said = add(true, player(W.mine, tried, facts(tried), parts, "word")), enough = better || tries >= 3, right = player(W.right, which, about, parts, "word"), next = go(onto);
+    const told = add(false, title(better ? W.closer : W.keep), el("div", { className: "bar", attrs: { "aria-hidden": "true" } }, el("b", { style: `width:${Math.max(12, Math.round(close * 100))}%` })),
+      how(better ? W.closerHow : enough ? W.hardHow : W.keepHow), right, next);
+    wait(W.again, again); bring(next.getBoundingClientRect().bottom - said.getBoundingClientRect().top + 24 < document.querySelector("footer").getBoundingClientRect().top ? said : told); enough ? lead(next) : lead(right, mic);
+  });
+  lead(mine, right, mic);
   // We cannot say this one well: go on with the next sound. A word the person picked stays, and the button says why.
   about.then(({ ok }) => {
-    if (ok || one.picked || tried || !word.isConnected || say[1].disabled || say[1].classList.contains("live")) return;
-    take.found.splice(at, 1); at < take.found.length ? lesson() : whole(W.whole);
+    if (ok || one.picked || tries || take !== now || take.found[at] !== one || mic.dataset.state) return;
+    m.remove(); take.found.splice(at, 1); onward();
   }).catch(() => {});
-  show(el("p", { className: "small", textContent: W.number(at + 1, take.found.length) }), word,
-    tried ? el("div", {}, el("p", { textContent: better ? W.closer : W.keep }), el("div", { className: "bar", attrs: { role: "img", "aria-label": better ? W.closer : W.keep } }, el("b", { style: `width:${Math.max(12, Math.round(tried.now * 100))}%` }))) : tip(),
-    player(W.mine, (tried || one.mine).clip, tried || one.mine, follow), player(W.right, which, about, follow),
-    foot(...(enough ? [go, ...say] : [...say, go])));
+  return m;
 }
-function whole(title) {
-  const say = recorder(W.sayWhole, async form => { const r = await post(`/takes/${take.id}/tries/whole`, form); finish(r.clip); });
+function whole(heading) {
+  settle();
   // The ear misses things, so every word can be picked by hand.
-  const words = el("div", { className: "words" }, ...take.words.map((w, i) => el("button", { textContent: w.text, disabled: !w.pick, onclick: async () => {
+  const words = take.words.map((w, i) => w.pick && el("button", { textContent: w.text, onclick: async () => {
     const { found } = await post(`/takes/${take.id}/words/${i}`); if (!found.length) return;
-    at = take.found.length; take.found.push(...found.map(f => ({ ...f, n: take.count++, picked: true }))); lesson();
-  } })));
-  const follow = follower(words); [...words.children].forEach((b, i) => { b.dataset.s = i; });
-  show(el("h1", { textContent: title }), player(W.mine, "take", facts("take"), follow), player(W.right, "whole", facts("whole"), follow), el("p", { className: "small", textContent: W.pick }), words,
-    foot(...say, el("button", { className: "quiet", textContent: W.next, onclick: () => finish(null) })));
+    at = take.found.length; take.found.push(...found.map(f => ({ ...f, n: take.count++, picked: true }))); bring(lesson());
+  } }));
+  const mine = clip(W.mine, "take"), right = clip(W.right, "whole");
+  const m = add(false, title(heading), how(W.wholeHow), mine, right, el("div", { className: "once", style: "display:grid;gap:12px" }, small(W.pick), el("div", { className: "words" }, ...words)), go(() => finish(null)));
+  wait(W.sayWhole, async form => finish((await post(`/takes/${take.id}/tries/whole`, form)).clip));
+  take.words.length > 12 ? lead(mine, mic) : lead(mine, right, mic);  // a long text takes minutes to say: nobody waits for it
+  return m;
 }
 function finish(last) {
-  let helped = ""; const box = el("textarea", { rows: 2, placeholder: W.tell, oninput: () => grow(box) }), row = el("div", { className: "row" }), send = el("button", { className: "main", textContent: W.send, disabled: true });
-  [W.yes, W.some, W.no].forEach(t => row.append(el("button", { textContent: t, attrs: { "aria-pressed": "false" }, onclick: e => { helped = t; [...row.children].forEach(c => c.setAttribute("aria-pressed", String(c === e.target))); send.disabled = false; } })));
-  send.onclick = async () => { send.disabled = true; await fetch("/answers", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ helped, text: box.value }) }).catch(() => {}); send.textContent = W.thanks; };
-  show(el("h1", { textContent: W.done }), player(W.before, "take"), last && player(W.after, last), player(W.right, "whole"), el("p", { textContent: W.helped }), row, box, foot(send, el("button", { className: "quiet", textContent: W.other, onclick: start })));
+  settle();
+  const answer = body => fetch("/answers", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => {});
+  const more = el("textarea", { rows: 2, placeholder: W.tell, attrs: { "aria-label": W.tell }, oninput: () => grow(more) }), send = el("button", { className: "main", textContent: W.send }), row = el("div", { className: "row" });
+  send.onclick = () => { answer({ text: more.value }); more.remove(); send.replaceWith(says(W.thankYou)); };
+  // One tap is an answer. Only then comes the place to write more.
+  [W.yes, W.some, W.no].forEach(t => row.append(el("button", { textContent: t, onclick: e => { answer({ helped: t }); [...row.children].forEach(c => { c.disabled = true; }); e.target.setAttribute("aria-pressed", "true"); row.after(more, send); row.done(); } })));
+  const asked = row.top = says(W.helped), before = clip(W.before, "take"), after = last ? clip(W.after, last) : clip(W.right, "whole");
+  const m = add(false, title(W.done), how(W.doneHow), before, after, last && clip(W.right, "whole"), asked, row);
+  pick(W.another); lead(before, after, row, mic); bring(m);
 }
+micIs("busy");
 (async function warm() {
-  try { const d = await (await fetch("/warm")).json(); ready = d.ready; if (!sentences.length) { sentences = d.sentences; read = d.read; try { voice = localStorage.getItem("voice") || ""; } catch {} voice ? start() : hello(); } } catch {}
+  try {
+    if (!sentences.length) try { voice = localStorage.getItem("voice") || ""; } catch {}
+    // The program forgets every voice when it stops. Then the text comes first again, before any sentence.
+    const d = await (await fetch(`/warm?voice=${encodeURIComponent(voice)}`)).json(); ready = d.ready;
+    if (!sentences.length) { sentences = d.sentences; read = d.read; d.known ? pick(W.back) : hello(); micIs(""); }
+  } catch {}
   if (!ready) setTimeout(warm, 3000);
 })();
 </script>
