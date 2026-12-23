@@ -20,7 +20,7 @@
   .quiet { width:100%; min-height:48px; color:var(--soft) }
   .pick { width:100%; text-align:left; padding:16px; border-radius:14px; background:var(--card); border:2px solid transparent }
   .pick[aria-checked=true] { border-color:var(--ink); background:#fff }
-  textarea { width:100%; padding:14px 16px; border-radius:14px; border:2px solid transparent; background:var(--card); resize:none }
+  textarea { width:100%; padding:14px 16px; border-radius:14px; border:2px solid transparent; background:var(--card); resize:none; overflow:hidden }
   .player { width:100%; display:flex; align-items:center; gap:14px; padding:12px 14px; border-radius:14px; background:var(--card); text-align:left }
   .player i { flex:none; width:44px; height:44px; border-radius:50%; background:var(--ink); position:relative }
   .player i::after { content:""; position:absolute; left:17px; top:13px; border:9px solid transparent; border-left:14px solid #fff; border-right:0 }
@@ -60,7 +60,7 @@ const W = {
   errors: { not_the_sentence: "That didn't sound like it. Try again.", length: "That was too short or too long. Try again.", unknown_word: w => `We don't know the word "${w}". Try another sentence.`, no_audio: "We didn't hear anything. Try again." },
   failed: "Something went wrong. Try again.", unsure: "We can't say this word well enough yet",
 };
-const app = document.getElementById("app"), LIMIT = 10, LIMIT_READ = 28;
+const app = document.getElementById("app");
 let sentences = [], read = "", voice = "", text = "", own = false, take = null, at = 0, ready = false;
 let playing = null;
 
@@ -118,22 +118,22 @@ function wav(x, r) {
   return new Blob([v], { type: "audio/wav" });
 }
 async function heard(blob) { const b = await new OfflineAudioContext(1, 1, 48000).decodeAudioData(await blob.arrayBuffer()); return wav(b.getChannelData(0), b.sampleRate); }
-function recorder(label, send, limit = LIMIT) {
+function recorder(label, send) {
   const b = el("button", { className: "main", textContent: label }), note = el("p", { className: "alert", attrs: { role: "alert" } });
-  let rec = null, timer = 0;
+  let rec = null;
   b.onclick = async () => {
     if (rec) return rec.stop();
     halt(); note.textContent = "";
     let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); } catch { note.textContent = W.mic; return; }
     const parts = []; rec = new MediaRecorder(stream); rec.ondataavailable = e => parts.push(e.data);
     rec.onstop = async () => {
-      clearTimeout(timer); stream.getTracks().forEach(t => t.stop()); rec = null; b.classList.remove("live"); b.disabled = true; b.textContent = ready ? W.listening : W.loading;
+      stream.getTracks().forEach(t => t.stop()); rec = null; b.classList.remove("live"); b.disabled = true; b.textContent = ready ? W.listening : W.loading;
       try { const form = new FormData(); form.append("audio", await heard(new Blob(parts)), "take.wav"); await send(form); }
       catch (e) { const m = W.errors[e.code]; note.textContent = typeof m === "function" ? m(e.word) : m || W.failed; b.disabled = false; b.textContent = label; }
     };
     // A microphone needs a moment. The button only says "Stop" once nothing gets lost any more.
     b.disabled = true; await new Promise(go => { rec.onstart = go; rec.start(); setTimeout(go, 600); }); await new Promise(go => setTimeout(go, 250));
-    b.disabled = false; b.classList.add("live"); b.textContent = W.stop; timer = setTimeout(() => rec?.stop(), limit * 1000);
+    b.disabled = false; b.classList.add("live"); b.textContent = W.stop;  // it records until the person clicks
   };
   return [note, b];
 }
@@ -145,15 +145,18 @@ async function post(path, form) {
 // What is said when in a clip, and where the person said the word in their own take.
 const facts = which => fetch(`/takes/${take.id}/${which}.json`).then(r => r.json());
 
+// The box is always as high as its text, so no line hides.
+const grow = box => { box.style.height = "auto"; box.style.height = `${box.offsetHeight - box.clientHeight + box.scrollHeight}px`; };
+
 // ---- screens
 function hello() {
   take = null;
-  const [note, button] = recorder(W.record, async form => { voice = (await post("/voices", form)).id; try { localStorage.setItem("voice", voice); } catch {} ready = true; start(); }, LIMIT_READ);
+  const [note, button] = recorder(W.record, async form => { voice = (await post("/voices", form)).id; try { localStorage.setItem("voice", voice); } catch {} ready = true; start(); });
   show(el("h1", { textContent: W.voice }), el("p", { textContent: read }), foot(note, button, el("p", { className: "small", textContent: W.voiceWhy }), el("p", { className: "small", textContent: W.privacy })));
 }
 function start() {
   take = null; at = 0; cache.clear();
-  const box = el("textarea", { rows: 2, maxLength: 120, placeholder: W.own, value: own ? text : "" }), list = el("div", { attrs: { role: "radiogroup" }, style: "display:grid;gap:10px" });
+  const box = el("textarea", { rows: 2, maxLength: 300, placeholder: W.own, value: own ? text : "" }), list = el("div", { attrs: { role: "radiogroup" }, style: "display:grid;gap:10px" });
   const [note, button] = recorder(W.record, async form => {
     form.append("text", text); form.append("voice", voice);
     try { take = await post("/takes", form); } catch (e) { if (e.status === 404) return hello(); throw e; }  // the program was started again: it forgot the voice
@@ -161,9 +164,9 @@ function start() {
   });
   const paint = () => { [...list.children].forEach((c, i) => c.setAttribute("aria-checked", String(!own && text === sentences[i]))); button.disabled = !text.trim(); };
   sentences.forEach(s => list.append(el("button", { className: "pick", textContent: s, attrs: { role: "radio" }, onclick: () => { own = false; text = s; box.value = ""; paint(); } })));
-  box.oninput = () => { own = !!box.value.trim(); text = own ? box.value : sentences[0]; paint(); };
+  box.oninput = () => { own = !!box.value.trim(); text = own ? box.value : sentences[0]; paint(); grow(box); };
   if (!text) text = sentences[0]; paint();
-  show(el("h1", { textContent: W.title }), list, box, foot(note, button, el("p", { className: "small", textContent: W.privacy })));
+  show(el("h1", { textContent: W.title }), list, box, foot(note, button, el("p", { className: "small", textContent: W.privacy }))); grow(box);
 }
 // Follows the sound: what has been said turns black, the rest waits in grey. `steps`: [from this second on, first, last].
 function follower(box) {
@@ -216,7 +219,7 @@ function whole(title) {
     foot(...say, el("button", { className: "quiet", textContent: W.next, onclick: () => finish(null) })));
 }
 function finish(last) {
-  let helped = ""; const box = el("textarea", { rows: 2, placeholder: W.tell }), row = el("div", { className: "row" }), send = el("button", { className: "main", textContent: W.send, disabled: true });
+  let helped = ""; const box = el("textarea", { rows: 2, placeholder: W.tell, oninput: () => grow(box) }), row = el("div", { className: "row" }), send = el("button", { className: "main", textContent: W.send, disabled: true });
   [W.yes, W.some, W.no].forEach(t => row.append(el("button", { textContent: t, attrs: { "aria-pressed": "false" }, onclick: e => { helped = t; [...row.children].forEach(c => c.setAttribute("aria-pressed", String(c === e.target))); send.disabled = false; } })));
   send.onclick = async () => { send.disabled = true; await fetch("/answers", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ helped, text: box.value }) }).catch(() => {}); send.textContent = W.thanks; };
   show(el("h1", { textContent: W.done }), player(W.before, "take"), last && player(W.after, last), player(W.right, "whole"), el("p", { textContent: W.helped }), row, box, foot(send, el("button", { className: "quiet", textContent: W.other, onclick: start })));

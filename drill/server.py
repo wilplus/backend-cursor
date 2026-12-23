@@ -28,7 +28,8 @@ KEEP_IN = os.getenv("DRILL_KEEP")
 READY = os.getenv("DRILL_READY")  # a file that says: everything is downloaded, later starts need no internet
 SENTENCES = json.loads((HERE / "sentences.json").read_text(encoding="utf-8"))
 READ = "Today I want to hear my own voice at its best. I read this slowly and clearly, the way I talk to a good friend. Then I will learn one small sound at a time."
-LONGEST, LONGEST_READ = 12, 30  # seconds
+LONGEST = 120  # seconds. The page never stops a recording by itself; this only protects the memory.
+LONG = 12  # words
 KEEP = 20  # takes and voices held in memory
 
 app = Flask(__name__)
@@ -95,7 +96,7 @@ class BadTake(ValueError):
     pass
 
 
-def read_wave(longest: int = LONGEST) -> tuple[np.ndarray, int]:
+def read_wave() -> tuple[np.ndarray, int]:
     import soundfile as sf
 
     upload = request.files.get("audio")
@@ -105,7 +106,7 @@ def read_wave(longest: int = LONGEST) -> tuple[np.ndarray, int]:
         wave, rate = sf.read(io.BytesIO(upload.read()), dtype="float32", always_2d=True)
     except (sf.LibsndfileError, RuntimeError) as exc:
         raise BadTake("no_audio") from exc
-    if not 0.4 * rate <= len(wave) <= longest * rate:
+    if not 0.4 * rate <= len(wave) <= LONGEST * rate:
         raise BadTake("length")
     return wave.mean(1), int(rate)
 
@@ -168,7 +169,7 @@ def _found(shelf: OrderedDict[str, Any], key: str) -> Any:
 @app.post("/voices")
 def new_voice() -> Response:
     """The person reads a short text once, so everything after it can be said in their voice."""
-    wave, rate = read_wave(LONGEST_READ)
+    wave, rate = read_wave()
 
     ask(lambda e: e.listen(wave, rate, READ))
     person = host.make(lambda e: e.person(wave, rate)).result()
@@ -182,7 +183,7 @@ def _lesson(e: Any, session: Session, i: int) -> dict:
     take = session.take
     p = take.found[i]
     name, mine = f"{time.strftime('%H-%M-%S')} {i + 1} {take.text.split()[p.word]}", e.place(take, p)
-    keep(f"{name} - you", even(take.wave, RATE)[int(mine["from"] * RATE) : int(mine["to"] * RATE)])
+    keep(f"{name} - you", even(take.wave, RATE, take.times)[int(mine["from"] * RATE) : int(mine["to"] * RATE)])
     try:
         made = e.learn(take, session.person, p)
     except CannotSay:
@@ -194,14 +195,14 @@ def _lesson(e: Any, session: Session, i: int) -> dict:
 @app.post("/takes")
 def new_take() -> Response:
     from drill.engine import RATE, WHOLE, Engine, even, shown
-    from drill.sounds import SMALL
+    from drill.sounds import SMALL, guessed
 
     person = _found(host.voices, request.form.get("voice", ""))
     wave, rate = read_wave()
-    text = request.form.get("text", "")[:200]
+    text = request.form.get("text", "")[:300]
     take = ask(lambda e: e.listen(wave, rate, text))
     session, found, stamp = Session(take, person), take.found, time.strftime("%H-%M-%S")
-    session.clips["take"] = _ready({"wave": even(take.wave, RATE), "steps": Engine.words(take.times)})
+    session.clips["take"] = _ready({"wave": even(take.wave, RATE, take.times), "steps": Engine.words(take.times)})
     keep(f"{stamp} 0 your take - {take.text}", take.wave)
 
     def whole(e: Any) -> dict:
@@ -212,12 +213,15 @@ def new_take() -> Response:
     # The first lesson alone, so it is there soon. All the rest is said in one go while the person practises.
     for i in range(len(found)):
         if i == 1:
-            host.make(lambda e: e.say(take, person, [*dict.fromkeys(p.word for p in found), WHOLE]))
+            # A long sentence takes long, so then the words do not wait for it.
+            rest = [*dict.fromkeys(p.word for p in found), *([WHOLE] if len(take.rows) <= LONG else [])]
+            host.make(lambda e: e.say(take, person, rest))
         session.clips[str(i)] = host.make(lambda e, i=i: _lesson(e, session, i))
     session.clips["whole"] = host.make(whole)
+    names = guessed(take.text)
     return jsonify(
         id=host.keep(host.sessions, session),
-        words=[{"text": w, "pick": w.lower() not in SMALL} for w in take.text.split()],
+        words=[{"text": w, "pick": w.lower() not in SMALL and k not in names} for k, w in enumerate(take.text.split())],
         found=[shown(take.text, take.rows, p) for p in found],
     )
 
@@ -263,12 +267,12 @@ def audio(key: str, which: str) -> Response:
     return Response(out.getvalue(), mimetype="audio/wav")
 
 
-def _tried(session: Session, wave: np.ndarray, **more: Any) -> Response:
+def _tried(session: Session, tried: Any, **more: Any) -> Response:
     from drill.engine import RATE, even
 
     name = f"try-{uuid.uuid4().hex[:8]}"
-    session.clips[name] = _ready({"wave": even(wave, RATE)})
-    keep(f"{time.strftime('%H-%M-%S')} {name}", wave)
+    session.clips[name] = _ready({"wave": even(tried.wave, RATE, tried.times)})
+    keep(f"{time.strftime('%H-%M-%S')} {name}", tried.wave)
     return jsonify(clip=name, **more)
 
 
@@ -279,15 +283,15 @@ def try_word(key: str, which: int) -> Response:
     if which >= len(session.take.found):
         abort(404)
     wave, rate = read_wave()
-    heard, close = ask(lambda e: e.again(session.take, wave, rate, session.take.found[which]))
-    return _tried(session, heard, **close)
+    tried, close = ask(lambda e: e.again(session.take, wave, rate, session.take.found[which]))
+    return _tried(session, tried, **close)
 
 
 @app.post("/takes/<key>/tries/whole")
 def try_whole(key: str) -> Response:
     session = _found(host.sessions, key)
     wave, rate = read_wave()
-    return _tried(session, ask(lambda e: e.listen(wave, rate, session.take.text)).wave)
+    return _tried(session, ask(lambda e: e.listen(wave, rate, session.take.text)))
 
 
 @app.post("/answers")

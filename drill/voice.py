@@ -62,7 +62,7 @@ class Voice:
         torch.manual_seed(seed)
         longest = max(len(t.split()) for t in texts)
         waves, _ = self.model.generate_voice_clone(
-            text=[t[:1].upper() + t[1:] + "." for t in texts],
+            text=[t[:1].upper() + t[1:] + ("" if t[-1] in ".!?" else ".") for t in texts],
             language=["English"] * len(texts),
             voice_clone_prompt=[person] * len(texts),
             max_new_tokens=int((3 + 0.8 * longest) * STEPS),  # it must never talk on and on

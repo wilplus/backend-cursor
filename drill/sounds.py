@@ -53,7 +53,7 @@ Unit = tuple[str, str | None]  # (Kokoro's letters, our class; None when the sou
 
 
 class UnknownWord(ValueError):
-    """The dictionary does not know a word, so nobody can say what is right."""
+    """Not a word at all."""
 
 
 @functools.lru_cache(maxsize=1)
@@ -68,27 +68,55 @@ def tidy(text: str) -> str:
     return " ".join("I" if w.lower() == "i" else w for w in words)
 
 
+@functools.lru_cache(maxsize=1)
+def _guesser():
+    """Reads a word the dictionary does not know from its letters. It comes with the dictionary."""
+    from misaki import espeak
+
+    return espeak.EspeakFallback(british=False)
+
+
+def typed(text: str) -> str:
+    """The same words as `tidy`, with the commas and full stops the person wrote."""
+    text = re.sub(r"[^A-Za-z',.!? ]", " ", text.replace("’", "'"))
+    return re.sub(r"\s+([,.!?])", r"\1", " ".join(text.split())).lstrip(",.!? ").rstrip(", ")
+
+
 def _bare(text: str) -> str:
     return re.sub(r"[^a-z']", "", text.lower())
 
 
-@functools.lru_cache(maxsize=512)
 def letters(text: str) -> tuple[str, ...]:
     """Kokoro's letters for every word of a tidy sentence."""
+    return tuple(said for said, _ in _looked_up(text))
+
+
+def guessed(text: str) -> set[int]:
+    """The words the dictionary does not know, mostly names. The person knows better how to say them."""
+    return {k for k, (_, guess) in enumerate(_looked_up(text)) if guess}
+
+
+@functools.lru_cache(maxsize=512)
+def _looked_up(text: str) -> tuple[tuple[str, bool], ...]:
+    """Every word in Kokoro's letters, and if that is only a guess."""
     _, tokens = _dictionary()(text)
     out, k = [], 0
     for word in text.split():
-        have = said = ""
+        have, said, guess = "", "", False
         while k < len(tokens) and len(have) < len(_bare(word)):
             token = tokens[k]
             k += 1
             have += _bare(token.text)
-            if token.phonemes is None:
-                raise UnknownWord(word)
-            said += token.phonemes if re.search(r"\w|'", token.text) else ""
+            letters_ = token.phonemes
+            if letters_ is None:
+                try:
+                    letters_, guess = _guesser()(token)[0] or "", True
+                except Exception as exc:  # it is a program of its own; without it, only known words work
+                    raise UnknownWord(word) from exc
+            said += letters_ if re.search(r"\w|'", token.text) else ""
         if have != _bare(word) or not units(said):
             raise UnknownWord(word)
-        out.append(said)
+        out.append((said, guess))
     return tuple(out)
 
 

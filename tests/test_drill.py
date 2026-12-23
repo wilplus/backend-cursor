@@ -31,16 +31,16 @@ from drill import ear, lesson, server, sounds
 from drill.ear import Pattern
 from drill.engine import CannotSay, WHOLE, Engine, NotTheSentence, Take, shown, even
 
-LETTERS = {"i": "ˌI", "think": "θˈɪŋk", "the": "ðə", "pencil": "pˈɛnsᵊl", "extinguisher": "ɪkstˈɪŋɡwɪʃəɹ"}
+LETTERS = {"i": "ˌI", "think": "θˈɪŋk", "the": "ðə", "pencil": "pˈɛnsᵊl", "extinguisher": "ɪkstˈɪŋɡwɪʃəɹ", "pawel": "pˈɑvɛl"}
 TEXT = "I think the pencil"
 RATE = 24000
 
 
-def _dictionary(text: str) -> tuple[str, ...]:
+def _dictionary(text: str) -> tuple[tuple[str, bool], ...]:
     for word in text.split():
         if word.lower() not in LETTERS:
             raise sounds.UnknownWord(word)
-    return tuple(LETTERS[w.lower()] for w in text.split())
+    return tuple((LETTERS[w.lower()], w == "Pawel") for w in text.split())
 
 
 def _heard(said: list[str]) -> np.ndarray:
@@ -56,7 +56,7 @@ def _heard(said: list[str]) -> np.ndarray:
 
 class TheEar(unittest.TestCase):
     def setUp(self) -> None:
-        patch = mock.patch.object(sounds, "letters", _dictionary)
+        patch = mock.patch.object(sounds, "_looked_up", _dictionary)
         patch.start()
         self.addCleanup(patch.stop)
         self.right = [s for w in sounds.expected(TEXT) for s in w]
@@ -91,10 +91,28 @@ class TheEar(unittest.TestCase):
         self.assertLess(ear.closeness(wrong, rows, p), 0.3)
         self.assertGreater(ear.closeness(ear.score(_heard(self.right), rows), rows, p), 0.7)
 
+    def test_a_name_is_never_corrected(self) -> None:
+        text = "I think Pawel"
+        rows = sounds.expected(text)
+        heard = _heard(["aɪ", "f", "ɪ", "ŋ", "k", "p", "a", "v", "uː"])  # "fink", and the name in its own way
+        score = ear.score(heard, rows)
+        self.assertEqual({p.word for p in ear.patterns(score, text)}, {1})
+        self.assertEqual(ear.weakest(score, text, 2), [])
+
+    def test_a_word_i_did_not_say_is_not_corrected(self) -> None:
+        rows = sounds.expected("I think the extinguisher")
+        heard = _heard([x for w in rows[:3] for x in w])  # stopped too early
+        self.assertEqual(ear.patterns(ear.score(heard, rows), "I think the extinguisher"), [])
+
+    def test_the_voice_gets_my_commas_and_full_stops(self) -> None:
+        mine = "  I’m Pawel, and I'm here (now). Before 2020 , I left -"
+        self.assertEqual(sounds.typed(mine), "I'm Pawel, and I'm here now. Before, I left")
+        self.assertEqual(sounds.tidy(sounds.typed(mine)), sounds.tidy(mine))
+
 
 class TheLesson(unittest.TestCase):
     def setUp(self) -> None:
-        patch = mock.patch.object(sounds, "letters", _dictionary)
+        patch = mock.patch.object(sounds, "_looked_up", _dictionary)
         patch.start()
         self.addCleanup(patch.stop)
         self.rows = sounds.expected("extinguisher")
@@ -141,12 +159,16 @@ class TheLesson(unittest.TestCase):
 
     def test_my_own_recording_has_no_volume_jumps(self) -> None:
         t = np.arange(4 * RATE) / RATE
-        voice = np.sin(2 * np.pi * 150 * t) * (np.sin(2 * np.pi * 2 * t) > -0.6) * np.where(t < 2, 0.3, 0.06)
-        calm = even(voice.astype(np.float32), RATE)
-        loud = lambda w, a, b: float(np.sqrt(np.mean(w[int(a * RATE) : int(b * RATE)] ** 2)))  # noqa: E731
-        self.assertGreater(loud(voice, 0.5, 1.5) / loud(voice, 2.5, 3.5), 4.9)
-        self.assertLess(loud(calm, 0.5, 1.5) / loud(calm, 2.5, 3.5), 1.3)
-        self.assertEqual(len(calm), len(voice))  # so the letters still follow
+        times = [[(k + 0.3, k + 0.35), (k + 0.6, k + 0.65)] for k in range(4)]  # four words, one every second
+        spoken = np.sin(2 * np.pi * 150 * t) * ((t % 1 > 0.2) & (t % 1 < 0.75))
+        loud = lambda w, k: float(np.sqrt(np.mean(w[int((k + 0.3) * RATE) : int((k + 0.65) * RATE)] ** 2)))  # noqa: E731
+        for first in (0.2, 0.05, 0.02):  # the first word 14, 26 and 34 dB too quiet
+            voice = (spoken * np.where(t < 1, first, 1.0) * 0.3).astype(np.float32)
+            calm = even(voice, RATE, times)
+            for k in (1, 2, 3):
+                self.assertLess(loud(calm, k) / loud(calm, 0), 1.6)
+                self.assertGreater(loud(calm, k) / loud(calm, 0), 0.7)
+            self.assertEqual(len(calm), len(voice))  # so the letters still follow
 
     def test_the_ear_knows_when_each_sound_was_said(self) -> None:
         heard = np.full((60, len(sounds.NAMES) + 1), -9.0)
@@ -247,7 +269,7 @@ class FakeEngine:
     words = staticmethod(Engine.words)
 
     def again(self, take, wave_, rate, p):
-        return np.zeros(2400, np.float32), {"before": 0.1, "now": 0.8}
+        return self.listen(wave_, rate, "think"), {"before": 0.1, "now": 0.8}
 
 
 class Now:
@@ -274,7 +296,7 @@ class ThePage(unittest.TestCase):
         host = server.Host()
         host.engine = self.engine = FakeEngine()
         for thing, name, value in ((server, "host", host), (server, "_making", Now()), (server, "_hearing", Now()),
-                                   (sounds, "letters", _dictionary)):
+                                   (sounds, "_looked_up", _dictionary)):
             patch = mock.patch.object(thing, name, value)
             patch.start()
             self.addCleanup(patch.stop)

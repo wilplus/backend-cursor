@@ -214,6 +214,7 @@ class Score:
     gain: np.ndarray
     drop: np.ndarray
     fit: float  # per frame
+    gone: np.ndarray | None = None  # gone[w]: how much better it fits that word w was never said
 
 
 def score(heard: np.ndarray, rows: list[list[str]]) -> Score:
@@ -221,7 +222,9 @@ def score(heard: np.ndarray, rows: list[list[str]]) -> Score:
     seq = np.array([sounds.NUMBER[s] for w in rows for s in w])
     base = fit(heard, seq)
     drop = np.array([fit(heard, np.delete(seq, i)) for i in range(len(seq))]) if len(seq) > 1 else np.array([NEVER])
-    return Score(swaps(heard, seq) - base, drop - base, base / len(heard))
+    word = np.repeat(np.arange(len(rows)), [len(w) for w in rows])
+    gone = np.array([fit(heard, seq[word != w]) for w in range(len(rows))]) - base if len(rows) > 1 else None
+    return Score(swaps(heard, seq) - base, drop - base, base / len(heard), gone)
 
 
 def _counts(want: str, said: str | None, word: str, last: bool, strong: bool = False) -> bool:
@@ -245,15 +248,29 @@ def _best(s: Score, i: int, want: str, word: str, last: bool, strong: bool, sque
     return max(options, key=lambda o: o[0]) if options else None
 
 
+def _said(s: Score, words: int) -> int:
+    """How many words the person got to before the recording ended.
+
+    Only words missing at the end count. In the middle, a "missing" word is mostly one said
+    badly, and leaving those out hid one in ten of the mistakes that experts marked.
+    """
+    while words and s.gone is not None and s.gone[words - 1] > 0:
+        words -= 1
+    return words
+
+
 def _candidates(s: Score, text: str) -> list[Pattern]:
     """For every sound that counts: what it sounded most like instead, and how much better that fits. Clearest first."""
     found, i = [], 0
+    names, said = sounds.guessed(text), _said(s, len(text.split()))
     for w, (word, said_as) in enumerate(zip(text.lower().split(), sounds.letters(text))):
         row = sounds.units(said_as)
         silent = sounds.glides(word, [str(want) for _, want in row])
         for k, (mark, want) in enumerate(row):
             here = i
             i += 1
+            if w in names or w >= said:
+                continue  # nobody corrects a name, or a word that was not said
             if want is None or k in silent or _skip(mark.lstrip(sounds.STRESS)[:2].rstrip("ɹl") or mark, want, word, k):
                 continue
             strong = k + 1 < len(row) and "ˈ" in row[k + 1][0]

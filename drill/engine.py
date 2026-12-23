@@ -24,7 +24,7 @@ from drill.voice import RATE, Voice
 
 HEARD = 0.5  # the ear must find the sound to learn at least this close
 CLEAR = 0.3  # a piece is short and hard to judge; below this, the whole word is repeated instead
-MOST = 12.0  # dB: how much louder or quieter a part of the person's own recording may be made
+MOST, NATURAL = 36.0, 3.0  # dB: how much one word may be changed, and how much words may differ
 TRIES, COPIES = 2, 2  # rounds the voice gets, and times it says a word in each round; the best one stays
 CHIPS = {"mps": "the graphics chip (GPU)", "cuda": "the graphics card (GPU)", "cpu": "the processor (no GPU)"}
 WHOLE = -1  # the whole sentence, where otherwise a word is named
@@ -46,6 +46,7 @@ class Take:
     score: ear.Score
     found: list[Pattern]
     times: ear.Times = field(default_factory=list)  # when each sound of `wave` is heard
+    typed: str = ""  # with its commas and full stops, so the voice can pause
     said: dict[int, np.ndarray] = field(default_factory=dict)  # said well in the person's voice
     sure: dict[int, float] = field(default_factory=dict)  # and how clearly the ear heard the sounds to learn there
 
@@ -73,26 +74,48 @@ def level(wave: np.ndarray, rate: int) -> np.ndarray:
     return (wave * min(0.08 / loud, 0.95 / (np.abs(wave).max() + 1e-9))).astype(np.float32)
 
 
-def even(wave: np.ndarray, rate: int) -> np.ndarray:
-    """The person's own recording for playing back: no part much louder or quieter than the rest.
+def even(wave: np.ndarray, rate: int, times: ear.Times) -> np.ndarray:
+    """The person's own recording for playing back: no word much louder or quieter than the rest.
 
-    Only the slow ups and downs go (a microphone that sets its own volume, a head that turns).
-    In the pauses the volume glides, so the room does not get louder.
+    A microphone that sets its own volume, or a careful first word, can make one word 30 dB
+    quieter than the next. Every word is brought to within NATURAL dB of the usual one. What
+    is left inside the words (a volume that creeps up) goes in a second step.
     """
-    step, half = rate // 100, 0.18  # 10 ms, and seconds the volume needs to change
-    power = np.convolve(wave.astype(np.float64) ** 2, np.ones(5 * step) / (5 * step), "same")[::step]
-    db = 10 * np.log10(power + 1e-10)
+    step = rate // 100  # 10 ms
+    db = _loudness(wave, step)
+    room, at, gains = np.percentile(db, 8), [], []
+    # Close around the word: the edge of a loud neighbour would hide how quiet it is.
+    spans = [(max(0, int(w[0][0] * 100) - 2), int(w[-1][1] * 100) + 4) for w in times]
+    words = [np.percentile(db[min(a, len(db) - 1) : max(b, a + 1)], 80) for a, b in spans]
+    usual = np.median(words)
+    for w, word in enumerate(words):
+        if word < room + 6:
+            continue  # nothing to hear there: the word was left out
+        gain = np.clip(np.clip(word - usual, -NATURAL, NATURAL) - (word - usual), -MOST, MOST)
+        at += [times[w][0][0], times[w][-1][1]]
+        gains += [gain, gain]
+    if at:
+        wave = wave * _curve(np.array(at) * 100, np.array(gains), len(wave), step)
+    db = _loudness(wave, step)
     speech = (db > np.percentile(db, 95) - 25) & (db > np.percentile(db, 8) + 6)
-    if not speech.any():
-        return wave
-    bell = np.exp(-0.5 * (np.arange(-3 * half, 3 * half, 0.01) / half) ** 2)
-    slow = np.convolve(db * speech, bell, "full")[len(bell) // 2 :][: len(db)]
-    slow /= np.convolve(speech, bell, "full")[len(bell) // 2 :][: len(db)] + 1e-9
-    spoken = np.flatnonzero(speech)
-    slow = np.interp(np.arange(len(db)), spoken, slow[spoken])
-    gain = np.clip(np.median(slow[spoken]) - slow, -MOST, MOST)
-    out = wave * 10 ** (np.interp(np.arange(len(wave)), np.arange(len(db)) * step, gain) / 20)
-    return (out * min(1.0, 0.95 / (np.abs(out).max() + 1e-9))).astype(np.float32)
+    if speech.any():
+        bell = np.exp(-0.5 * (np.arange(-0.54, 0.54, 0.01) / 0.18) ** 2)
+        slow = np.convolve(db * speech, bell, "full")[len(bell) // 2 :][: len(db)]
+        slow /= np.convolve(speech, bell, "full")[len(bell) // 2 :][: len(db)] + 1e-9
+        spoken = np.flatnonzero(speech)
+        wave = wave * _curve(spoken, np.clip(np.median(slow[spoken]) - slow[spoken], -12, 12), len(wave), step)
+    wave = wave * 0.08 / (np.sqrt(np.mean(wave**2)) + 1e-9)
+    return (wave * min(1.0, 0.95 / (np.abs(wave).max() + 1e-9))).astype(np.float32)
+
+
+def _loudness(wave: np.ndarray, step: int) -> np.ndarray:
+    """dB, for every step of the recording."""
+    return 10 * np.log10(np.convolve(wave.astype(np.float64) ** 2, np.ones(5 * step) / (5 * step), "same")[::step] + 1e-10)
+
+
+def _curve(at: np.ndarray, gains: np.ndarray, length: int, step: int) -> np.ndarray:
+    """A volume that glides from one point to the next."""
+    return 10 ** (np.interp(np.arange(length) / step, at, gains) / 20)
 
 
 def _to(wave: np.ndarray, rate: int, wanted: int) -> np.ndarray:
@@ -178,7 +201,7 @@ class Engine:
         score = ear.score(heard, rows)
         if score.fit < ear.NOT_THE_SENTENCE:
             raise NotTheSentence("something else")
-        return Take(text, rows, wave, score, ear.patterns(score, text) if len(rows) > 1 else [], ear.moments(heard, rows))
+        return Take(text, rows, wave, score, ear.patterns(score, text) if len(rows) > 1 else [], ear.moments(heard, rows), sounds.typed(sentence))
 
     def say(self, take: Take, person: Any, which: list[int]) -> None:
         """These words (or WHOLE), said well in the person's voice. Said again if the ear is not sure."""
@@ -187,7 +210,7 @@ class Engine:
             if not todo:
                 return
             todo = [w for w in todo for _ in range(1 if w == WHOLE else COPIES)]
-            texts = [take.text if w == WHOLE else take.text.split()[w].lower() for w in todo]
+            texts = [take.typed or take.text if w == WHOLE else take.text.split()[w].lower() for w in todo]
             for w, wave in zip(todo, self.voice.say(texts, person, seed)):
                 self._keep(take, w, wave)
 
@@ -250,11 +273,11 @@ class Engine:
         guide = self.reader.say([units[w] for w in words])
         return self.ear.follow(_to(guide.wave, GUIDE_RATE, ear.RATE), guide.times, _to(wave, RATE, ear.RATE))
 
-    def again(self, take: Take, wave: np.ndarray, rate: int, p: Pattern) -> tuple[np.ndarray, dict]:
+    def again(self, take: Take, wave: np.ndarray, rate: int, p: Pattern) -> tuple[Take, dict]:
         """The person says only the word. Soft on purpose: the ear is not a judge."""
         rows = [take.rows[p.word]]
         tried = self.listen(wave, rate, take.text.split()[p.word], rows)
         before = ear.closeness(take.score, take.rows, p)
         now = ear.closeness(tried.score, rows, replace(p, word=0))
         follow = steps(tried.times[0], 0, len(rows[0]) - 1, 0.0, 0.0)
-        return tried.wave, {"before": round(before, 2), "now": round(now, 2), "steps": follow}
+        return tried, {"before": round(before, 2), "now": round(now, 2), "steps": follow}
