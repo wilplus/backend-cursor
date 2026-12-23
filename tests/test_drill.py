@@ -4,8 +4,7 @@ STORY    As a speaker, I want to say one sentence and learn one sound of it at a
 OUTCOME
   O1  A sentence said right gets nothing to fix. A wrong sound is named with
       its word, and the weak vowel is never called a mistake.
-  O2  For each sound I hear my whole word, then the word said right, the piece
-      three times and the word again: "gui, gui, gui … extinGuisher". The
+  O2  For each sound I hear my whole word, then the whole word said right. The
       letters and the pronunciation follow what is being said.
   O3  A word that came out wrong is said again before I hear it.
   O4  I read a text once so the drill knows my voice. I get the first lesson
@@ -27,7 +26,7 @@ from unittest import mock
 
 import numpy as np
 
-from drill import ear, lesson, server, sounds
+from drill import ear, server, sounds
 from drill.ear import Pattern
 from drill.engine import CannotSay, WHOLE, Engine, NotTheSentence, Take, shown, even
 
@@ -140,26 +139,14 @@ class TheLesson(unittest.TestCase):
         for gain, said in ((9.0, True), (-2.0, False)):
             self.assertEqual("said" in shown("extinguisher", self.rows, Pattern(0, 6, "ɡ", "k", gain)), said)
 
-    def test_the_piece_is_what_a_teacher_would_say(self) -> None:
-        said = lambda k: self.rows[0][slice(lesson.piece(self.rows[0], k)[0], lesson.piece(self.rows[0], k)[1] + 1)]  # noqa: E731
-        self.assertEqual(said(self.rows[0].index("t")), ["ɪ", "k", "s", "t"])  # "ext"
-        self.assertEqual(said(self.rows[0].index("ɡ")), ["ɡ", "w", "ɪ"])  # "gui"
-        self.assertEqual(lesson.piece(["ʃ", "ɛ", "l", "f"], 3), (1, 3))  # "elf"
-        self.assertEqual(lesson.piece(["θ", "ɪ", "ŋ", "k"], 0), (0, 1))  # "thi"
-
-    def test_the_word_the_piece_three_times_and_the_word_again(self) -> None:
-        word = (0.1 * np.sin(2 * np.pi * 150 * np.arange(int(1.4 * RATE)) / RATE)).astype(np.float32)
-        times = [(0.2 + 0.08 * i, 0.28 + 0.08 * i) for i in range(len(self.rows[0]))]
-        part = lesson.cuts(word, RATE, times, 6, 8)[0]
-        made = lesson.lesson(word, RATE, times, part)
-        for one in (made.wave[: len(word)], made.wave[-len(word) :]):  # nothing louder, longer or slower: the founder hears that as a jump
-            np.testing.assert_array_equal(one, word)
-        self.assertEqual(len(made.wave), 2 * len(word) + 3 * len(part.wave) + int(2 * lesson.PAUSE * RATE) + int(2 * lesson.GAP * RATE))
-        # The page follows: all sounds of the word, "gui" three times, all sounds again.
-        every = [(0, k) for k in range(11)]
-        self.assertEqual([(a, b) for _, a, b in made.steps], every + [(6, 6), (6, 7), (6, 8)] * 3 + every)
-        self.assertEqual([t for t, _, _ in made.steps], sorted(t for t, _, _ in made.steps))
-        self.assertAlmostEqual(made.steps[11][0], 1.4 + lesson.PAUSE, places=2)
+    def test_the_word_said_right_plays_once_exactly_as_the_voice_said_it(self) -> None:
+        word = np.random.default_rng(1).normal(0, 0.1, RATE).astype(np.float32)
+        engine = Engine.__new__(Engine)
+        engine.when = lambda wave, rows: [[(0.1 * k, 0.1 * k + 0.02) for k in range(len(rows[0]))]]
+        take = Take("extinguisher", self.rows, np.zeros(1), mock.Mock(), [], said={0: word}, sure={0: 0.9})
+        made = engine.learn(take, "me", Pattern(0, 6, "ɡ", None, 9.0))
+        np.testing.assert_array_equal(made.wave, word)  # no syllable cut out or repeated: that can sound like a jump
+        self.assertEqual([(a, b) for _, a, b in made.steps], [(0, k) for k in range(len(self.rows[0]))])  # and the letters follow
 
     def test_my_own_word_is_whole_and_clean_of_its_neighbours(self) -> None:
         cut = lambda times, rows, word: [round(t, 2) for t in ear.around(times, rows, word, 2.0)]  # noqa: E731

@@ -189,7 +189,7 @@ function tip() {
   p.append(said ? `, ${W.not} ${said[0]} ${W.like} ${said[1]}.` : said === null ? `. ${W.dropped}` : ".");  // no `said`: nothing was wrong
   return p;
 }
-// One sound: hear the word, the piece three times, the word. Then the person says the word.
+// One sound: hear your own word, then the word said right. Then the person says the word.
 function lesson(tried = null, count = 0) {
   const one = take.found[at], which = String(one.n), word = theWord(), about = facts(which);
   const follow = follower(word);

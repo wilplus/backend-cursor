@@ -40,7 +40,6 @@ TO_LETTERS = {
 STRESS = "ˈˌ"
 VOWELS = set("iː ɪ ɨ eɪ ɛ æ a ɑː ʌ ɚ oʊ uː ʊ aɪ aʊ ɔɪ əl ɑːɹ ɔːɹ ɛɹ ɪɹ ʊɹ iə aɪɚ aɪə".split())
 WEAK = set("əᵊᵻɐ")
-HARD = set("p b t d k ɡ f v θ ð s z ʃ ʒ tʃ dʒ ts".split())  # the consonants people drop when several meet
 
 # Small words have many correct vowels in real speech, so only their consonants count.
 SMALL = set(

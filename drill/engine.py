@@ -16,14 +16,12 @@ from typing import Any
 import numpy as np
 
 from drill import ear, sounds
-from drill.ear import Ear, Pattern
-from drill.lesson import Lesson, Step, cuts, lesson, piece, steps
+from drill.ear import Ear, Pattern, Step, steps
 from drill.reader import RATE as GUIDE_RATE
 from drill.reader import Reader
 from drill.voice import RATE, Voice
 
 HEARD = 0.5  # the ear must find the sound to learn at least this close
-CLEAR = 0.3  # a piece is short and hard to judge; below this, the whole word is repeated instead
 NATURAL, REPAIRED, MOST = 8.0, 1.0, 36.0  # dB: how much words may differ, what is left after a repair, the biggest repair
 TRIES, COPIES = 2, 2  # rounds the voice gets, and times it says a word in each round; the best one stays
 CHIPS = {"mps": "the graphics chip (GPU)", "cuda": "the graphics card (GPU)", "cpu": "the processor (no GPU)"}
@@ -37,6 +35,12 @@ class CannotSay(ValueError):
 
 class NotTheSentence(ValueError):
     """The recording does not sound like the chosen sentence."""
+
+
+@dataclass(frozen=True)
+class Lesson:
+    wave: np.ndarray
+    steps: list[Step]
 
 
 @dataclass
@@ -107,6 +111,15 @@ def _loudness(wave: np.ndarray, step: int) -> np.ndarray:
     return 10 * np.log10(np.convolve(wave.astype(np.float64) ** 2, np.ones(5 * step) / (5 * step), "same")[::step] + 1e-10)
 
 
+def _faded(wave: np.ndarray) -> np.ndarray:
+    """A word cut out of a sentence, without the edges of its neighbours. The page does the same with the person's own word."""
+    n = min(int(0.05 * RATE), len(wave) // 2)
+    out, rise = wave.copy(), 0.5 - 0.5 * np.cos(np.pi * np.arange(n) / max(n, 1))
+    out[:n] *= rise
+    out[len(out) - n :] *= rise[::-1]
+    return out
+
+
 def _curve(at: np.ndarray, gains: np.ndarray, length: int, step: int) -> np.ndarray:
     """A volume that glides from one point to the next."""
     return 10 ** (np.interp(np.arange(length) / step, at, gains) / 20)
@@ -172,10 +185,10 @@ class Engine:
     def warm(self) -> None:
         """One full run on a made-up voice, so the first person does not wait. The ear checks the result."""
         text = "This is a test of the whole machine before anyone speaks"
-        guide = self.reader.say([sounds.units(w) for w in sounds.letters(text)])
+        guide = self.reader.say(["".join(u[0] for u in sounds.units(w)) for w in sounds.letters(text)])
         try:
-            take = self.listen(guide.wave, GUIDE_RATE, text)
-            self.say(take, self.person(guide.wave, GUIDE_RATE), [7])
+            take = self.listen(guide, GUIDE_RATE, text)
+            self.say(take, self.person(guide, GUIDE_RATE), [7])
             self.listen(take.said[7], RATE, "machine")
         except NotTheSentence as exc:
             # Some chips finish without an error and return noise.
@@ -225,23 +238,14 @@ class Engine:
         return min([ear.closeness(score, rows, p) for p in learn], default=1.0) if score.fit > ear.NOT_THE_SENTENCE else 0.0
 
     def learn(self, take: Take, person: Any, p: Pattern) -> Lesson:
-        """The word, the piece three times, the word again. All out of one recording, so nothing jumps."""
+        """The word said right, once, just as the voice said it: nothing cut out, repeated, louder or longer."""
         self.say(take, person, [p.word])
         if take.sure[p.word] < HEARD:  # some words fail alone and are right in the sentence: "fifth"
             self._from_sentence(take, person, p.word)
         if take.sure[p.word] < HEARD:
             raise CannotSay(take.text.split()[p.word])
-        said, row = take.said[p.word], take.rows[p.word]
-        times = self._times(said, take, [p.word])[0]
-        first, last = piece(row, p.sound)
-        for end in range(last, min(last + 2, len(row))):  # "thi", and "thin" when that is not clear
-            if (first, end) == (0, len(row) - 1):
-                break  # that is the word itself
-            parts = cuts(said, RATE, times, first, end)
-            clear = [self._heard(x.wave, [row[first : end + 1]], [replace(p, word=0, sound=p.sound - first)]) for x in parts]
-            if max(clear) >= CLEAR:
-                return lesson(said, RATE, self.when(said, [row])[0], parts[int(np.argmax(clear))])
-        return lesson(said, RATE, self.when(said, [row])[0], None)
+        said = take.said[p.word]
+        return Lesson(said, steps(self.when(said, [take.rows[p.word]])[0]))
 
     def _from_sentence(self, take: Take, person: Any, word: int) -> None:
         """The word cut out of the whole sentence, or in a long text out of the few words around it."""
@@ -255,7 +259,7 @@ class Engine:
         rows = take.rows[first:last]
         for wave in said:
             start, end = ear.around(self.when(wave, rows), rows, word - first, len(wave) / RATE)
-            self._keep(take, word, wave[int(start * RATE) : int(end * RATE)])
+            self._keep(take, word, _faded(wave[int(start * RATE) : int(end * RATE)]))
 
     def when(self, wave: np.ndarray, rows: list[list[str]]) -> ear.Times:
         """When each sound of a RATE recording is heard."""
@@ -264,20 +268,13 @@ class Engine:
     @staticmethod
     def words(times: ear.Times) -> list[Step]:
         """For a whole sentence: from which second on each word is being said."""
-        return steps([(w[0][0], w[-1][1]) for w in times], 0, len(times) - 1, 0.0, 0.0)
+        return steps([(w[0][0], w[-1][1]) for w in times])
 
     @staticmethod
     def place(take: Take, p: Pattern) -> dict:
         """The whole word in the person's own take, and what is said when."""
         start, end = ear.around(take.times, take.rows, p.word, len(take.wave) / RATE)
-        times = take.times[p.word]
-        return {"from": round(start, 3), "to": round(end, 3), "steps": steps(times, 0, len(times) - 1, start, 0.0)}
-
-    def _times(self, wave: np.ndarray, take: Take, words: list[int]) -> ear.Times:
-        """Start and end of every sound of these words in the recording."""
-        units = [sounds.units(w) for w in sounds.letters(take.text)]
-        guide = self.reader.say([units[w] for w in words])
-        return self.ear.follow(_to(guide.wave, GUIDE_RATE, ear.RATE), guide.times, _to(wave, RATE, ear.RATE))
+        return {"from": round(start, 3), "to": round(end, 3), "steps": steps(take.times[p.word], start)}
 
     def again(self, take: Take, wave: np.ndarray, rate: int, p: Pattern) -> tuple[Take, dict]:
         """The person says only the word. Soft on purpose: the ear is not a judge."""
@@ -285,5 +282,4 @@ class Engine:
         tried = self.listen(wave, rate, take.text.split()[p.word], rows)
         before = ear.closeness(take.score, take.rows, p)
         now = ear.closeness(tried.score, rows, replace(p, word=0))
-        follow = steps(tried.times[0], 0, len(rows[0]) - 1, 0.0, 0.0)
-        return tried, {"before": round(before, 2), "now": round(now, 2), "steps": follow}
+        return tried, {"before": round(before, 2), "now": round(now, 2), "steps": steps(tried.times[0])}

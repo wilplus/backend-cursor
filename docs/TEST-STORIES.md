@@ -165,7 +165,7 @@ golden eval set. Do not edit by hand: change the test or the eval, then run the 
 `tests/test_drill.py` · Story
 
 - **O1** A sentence said right gets nothing to fix. A wrong sound is named with its word, and the weak vowel is never called a mistake.
-- **O2** For each sound I hear my whole word, then the word said right, the piece three times and the word again: "gui, gui, gui … extinGuisher". The letters and the pronunciation follow what is being said.
+- **O2** For each sound I hear my whole word, then the whole word said right. The letters and the pronunciation follow what is being said.
 - **O3** A word that came out wrong is said again before I hear it.
 - **O4** I read a text once so the drill knows my voice. I get the first lesson before the rest is made, and I can play my take, each lesson, the whole sentence and every try. I can also pick a word myself.
 - **O5** A better try shows as closer. A take that cannot be used says why.
