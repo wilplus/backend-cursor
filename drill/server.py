@@ -194,14 +194,14 @@ def _lesson(e: Any, session: Session, i: int) -> dict:
 
 def _found_words(session: Session, first: int) -> list[dict]:
     """The words to practise, for the page. The person's own word is there at once: it needs no voice."""
-    from drill.engine import RATE, Engine, shown
+    from drill.engine import Engine, shown
 
     take, out = session.take, []
     for i, p in enumerate(take.found[first:], first):
-        mine = Engine.place(take, p)
-        wave = session.clips["take"].result()["wave"]
-        keep(f"{time.strftime('%H-%M-%S')} {i + 1} {take.text.split()[p.word]} - you", wave[int(mine["from"] * RATE) : int(mine["to"] * RATE)])
-        out.append({**shown(take.text, take.rows, p), "mine": mine})
+        mine, name = Engine.mine(take, session.clips["take"].result()["wave"], p), f"{i}-you"
+        session.clips[name] = _ready({"wave": mine.wave})
+        keep(f"{time.strftime('%H-%M-%S')} {i + 1} {take.text.split()[p.word]} - you", mine.wave)
+        out.append({**shown(take.text, take.rows, p), "mine": {"clip": name, "steps": mine.steps}})
     return out
 
 
@@ -269,13 +269,13 @@ def about(key: str, which: str) -> Response:
 def audio(key: str, which: str) -> Response:
     import soundfile as sf
 
-    from drill.voice import RATE
+    from drill.engine import RATE, matched
 
     out = io.BytesIO()
     made = _clip(key, which)
     if "wave" not in made:
         abort(404)
-    sf.write(out, np.clip(made["wave"], -1, 1), RATE, format="WAV", subtype="PCM_16")
+    sf.write(out, matched(made["wave"]), RATE, format="WAV", subtype="PCM_16")
     return Response(out.getvalue(), mimetype="audio/wav")
 
 

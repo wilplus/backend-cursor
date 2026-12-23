@@ -69,7 +69,7 @@ const show = (...kids) => { halt(); app.replaceChildren(...kids.filter(Boolean))
 const foot = (...kids) => el("div", { className: "foot" }, ...kids);
 
 // ---- sound out: one ordinary audio player. Safari can block other ways once the microphone was on.
-const cache = new Map(), speaker = new Audio(), FADE = .015, SOFT = .05, QUIET = .35;
+const cache = new Map(), speaker = new Audio(), FADE = .015, QUIET = .35;
 const url = which => `/takes/${take.id}/${which}.wav`;
 async function sound(which) {
   const u = url(which);
@@ -84,26 +84,26 @@ function samples(bytes) {
 }
 function halt() { const p = playing; playing = null; speaker.pause(); if (p) p.end(); }
 // Starts at once, inside the click: browsers only allow sound then. Every button waits until its clip is here.
-function play(which, { from = 0, to = null } = {}, end = () => {}) {
+function play(which, end = () => {}) {
   halt(); const { rate, x } = cache.get(url(which));
-  const whole = Float32Array.from(x.subarray(Math.floor(from * rate), to ? Math.ceil(to * rate) : x.length), y => y / 32768), n = Math.min(Math.round((to ? SOFT : FADE) * rate), whole.length >> 1);  // a word out of a sentence fades in and out of its neighbours
-  for (let i = 0; i < n; i++) { const g = .5 - .5 * Math.cos(Math.PI * i / n); whole[i] *= g; whole[whole.length - 1 - i] *= g; }
+  const whole = Float32Array.from(x, y => y / 32768), n = Math.min(Math.round(FADE * rate), whole.length >> 1);
+  for (let i = 0; i < n; i++) { whole[i] *= i / n; whole[whole.length - 1 - i] *= i / n; }
   // Headphones and speakers can swallow the first moment of a sound, so every clip starts with silence.
   const all = new Float32Array(whole.length + 2 * Math.round(QUIET * rate)); all.set(whole, Math.round(QUIET * rate));
   URL.revokeObjectURL(speaker.src); speaker.src = URL.createObjectURL(wav(all, rate));
   const me = { end }; playing = me; speaker.onended = () => { if (playing === me) halt(); };
   return speaker.play().catch(e => { if (playing === me) { halt(); throw e; } });
 }
-// `part` = {from, to, steps} of the clip; `follow(steps)(seconds)` is called while it plays, and with null at the end.
-function player(label, which, part, follow) {
+// `about` = {steps} of the clip; `follow(steps)(seconds)` is called while it plays, and with null at the end.
+function player(label, which, about, follow) {
   const b = el("button", { className: "player", disabled: true }, el("i"), el("span", { textContent: W.making }));
   const oops = e => { b.lastChild.textContent = e?.message === "404" ? W.unsure : W.failed; };
-  let cut = {};
-  Promise.all([sound(which), part]).then(([, p]) => { cut = p || {}; b.disabled = false; b.lastChild.textContent = label; }).catch(oops);
+  let steps = [];
+  Promise.all([sound(which), about]).then(([, a]) => { steps = a?.steps || []; b.disabled = false; b.lastChild.textContent = label; }).catch(oops);
   b.onclick = () => {
     if (b.classList.contains("on")) return halt();
-    const light = follow?.(cut.steps || []); let tick = 0;
-    const p = play(which, cut, () => { b.classList.remove("on"); cancelAnimationFrame(tick); light?.(null); });
+    const light = follow?.(steps); let tick = 0;
+    const p = play(which, () => { b.classList.remove("on"); cancelAnimationFrame(tick); light?.(null); });
     b.classList.add("on"); p.catch(oops);
     if (light) (function step() { light(speaker.currentTime - QUIET); tick = requestAnimationFrame(step); })();
   };
@@ -204,7 +204,7 @@ function lesson(tried = null, count = 0) {
   }).catch(() => {});
   show(el("p", { className: "small", textContent: W.number(at + 1, take.found.length) }), word,
     tried ? el("div", {}, el("p", { textContent: better ? W.closer : W.keep }), el("div", { className: "bar", attrs: { role: "img", "aria-label": better ? W.closer : W.keep } }, el("b", { style: `width:${Math.max(12, Math.round(tried.now * 100))}%` }))) : tip(),
-    tried ? player(W.mine, tried.clip, tried, follow) : player(W.mine, "take", one.mine, follow), player(W.right, which, about, follow),
+    player(W.mine, (tried || one.mine).clip, tried || one.mine, follow), player(W.right, which, about, follow),
     foot(...(enough ? [go, ...say] : [...say, go])));
 }
 function whole(title) {

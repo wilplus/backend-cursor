@@ -23,6 +23,7 @@ from drill.voice import RATE, Voice
 
 HEARD = 0.5  # the ear must find the sound to learn at least this close
 NATURAL, REPAIRED, MOST = 8.0, 1.0, 36.0  # dB: how much words may differ, what is left after a repair, the biggest repair
+LOUD, PEAK = -19.5, 0.7  # dB: how loud every clip sounds; and from which peak on it is rounded off
 TRIES, COPIES = 2, 2  # rounds the voice gets, and times it says a word in each round; the best one stays
 CHIPS = {"mps": "the graphics chip (GPU)", "cuda": "the graphics card (GPU)", "cpu": "the processor (no GPU)"}
 WHOLE = -1  # the whole sentence, where otherwise a word is named
@@ -106,13 +107,35 @@ def even(wave: np.ndarray, rate: int, times: ear.Times) -> np.ndarray:
     return wave.astype(np.float32)
 
 
+def matched(wave: np.ndarray) -> np.ndarray:
+    """The same clip, as loud as every other one. All that anyone hears goes through here.
+
+    The volume follows how loud the voice sounds (weighted as in broadcasting, ITU BS.1770), not
+    the highest peak: one mouse click made the person's whole recording 6 to 15 dB quieter than
+    the clip next to it. A peak that does not fit is rounded off on its own.
+    """
+    from scipy.signal import lfilter
+
+    heard = _to(wave, RATE, 48000).astype(np.float64)  # the rate the published filters are for
+    heard = lfilter([1.53512485958697, -2.69169618940638, 1.19839281085285], [1, -1.69065929318241, 0.73248077421585], heard)
+    heard = lfilter([1, -2, 1], [1, -1.99004745483398, 0.99007225036621], heard)
+    db = _loudness(heard, 480)
+    top = np.percentile(db, 95)
+    voice = np.minimum(db[db > top - 15], top)  # not the pauses, and no click counts for more than the voice
+    if top < -80:
+        return wave
+    out = wave * 10 ** ((LOUD - 10 * np.log10(np.mean(10 ** (voice / 10)))) / 20)
+    over = np.maximum(np.abs(out) - PEAK, 0) / (1 - PEAK)
+    return np.where(over > 0, np.sign(out) * (PEAK + (1 - PEAK) * np.tanh(over)), out).astype(np.float32)
+
+
 def _loudness(wave: np.ndarray, step: int) -> np.ndarray:
     """dB, for every step of the recording."""
     return 10 * np.log10(np.convolve(wave.astype(np.float64) ** 2, np.ones(5 * step) / (5 * step), "same")[::step] + 1e-10)
 
 
 def _faded(wave: np.ndarray) -> np.ndarray:
-    """A word cut out of a sentence, without the edges of its neighbours. The page does the same with the person's own word."""
+    """A word cut out of a sentence, without the edges of its neighbours."""
     n = min(int(0.05 * RATE), len(wave) // 2)
     out, rise = wave.copy(), 0.5 - 0.5 * np.cos(np.pi * np.arange(n) / max(n, 1))
     out[:n] *= rise
@@ -271,10 +294,10 @@ class Engine:
         return steps([(w[0][0], w[-1][1]) for w in times])
 
     @staticmethod
-    def place(take: Take, p: Pattern) -> dict:
-        """The whole word in the person's own take, and what is said when."""
-        start, end = ear.around(take.times, take.rows, p.word, len(take.wave) / RATE)
-        return {"from": round(start, 3), "to": round(end, 3), "steps": steps(take.times[p.word], start)}
+    def mine(take: Take, wave: np.ndarray, p: Pattern) -> Lesson:
+        """The whole word out of `wave`, the person's own take."""
+        start, end = ear.around(take.times, take.rows, p.word, len(wave) / RATE)
+        return Lesson(_faded(wave[int(start * RATE) : int(end * RATE)]), steps(take.times[p.word], start))
 
     def again(self, take: Take, wave: np.ndarray, rate: int, p: Pattern) -> tuple[Take, dict]:
         """The person says only the word. Soft on purpose: the ear is not a judge."""

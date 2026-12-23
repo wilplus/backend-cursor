@@ -28,7 +28,7 @@ import numpy as np
 
 from drill import ear, server, sounds
 from drill.ear import Pattern
-from drill.engine import CannotSay, WHOLE, Engine, NotTheSentence, Take, shown, even
+from drill.engine import CannotSay, WHOLE, Engine, NotTheSentence, Take, even, matched, shown
 
 LETTERS = {"i": "ˌI", "think": "θˈɪŋk", "the": "ðə", "pencil": "pˈɛnsᵊl", "extinguisher": "ɪkstˈɪŋɡwɪʃəɹ", "pawel": "pˈɑvɛl"}
 TEXT = "I think the pencil"
@@ -156,6 +156,16 @@ class TheLesson(unittest.TestCase):
         fast = [[(0.5, 0.52)], [(0.7, 0.72), (0.8, 0.82)], [(0.95, 0.97)]]
         self.assertEqual(cut(fast, [["ð"], ["ʌ", "n"], ["t"]], 1), [0.64, 0.92])  # only the edges, and they are faded
         self.assertEqual(cut(fast, [["ð"], ["s", "n"], ["ɪ"]], 1), [0.61, 0.95])  # a consonant begins earlier than a vowel
+
+    def test_my_voice_and_the_voice_said_right_are_equally_loud(self) -> None:
+        t = np.arange(2 * RATE) / RATE
+        voice = (0.1 * np.sin(2 * np.pi * 300 * t) * (t % 1 > 0.3)).astype(np.float32)
+        clicked = voice.copy()
+        clicked[-1000:-930] = 0.95  # the mouse on "Stop"
+        loud = lambda x: 20 * np.log10(np.sqrt(np.mean(matched(x)[: RATE] ** 2)))  # noqa: E731
+        for name, mine in (("a quiet microphone", 0.03 * voice), ("a click", clicked), ("a quiet one with a click", 0.1 * clicked)):
+            self.assertAlmostEqual(loud(mine), loud(voice), delta=1.0, msg=name)
+            self.assertLessEqual(np.abs(matched(mine)).max(), 1.0)
 
     def test_a_good_recording_plays_exactly_as_it_was_made(self) -> None:
         t = np.arange(4 * RATE) / RATE
@@ -329,7 +339,7 @@ class ThePage(unittest.TestCase):
         about = self.web.get(f"/takes/{body['id']}/0.json").get_json()
         self.assertEqual((about["ok"], about["steps"]), (True, [[0.0, 0, 0], [0.1, 0, 1]]))
         for f in body["found"]:  # my own word can be heard at once, before any clip is made
-            self.assertLess(f["mine"]["from"], f["mine"]["to"])
+            self.assertEqual(self.web.get(f"/takes/{body['id']}/{f['mine']['clip']}.wav").mimetype, "audio/wav")
         for clip in ("take", "whole"):  # word by word
             follow = self.web.get(f"/takes/{body['id']}/{clip}.json").get_json()["steps"]
             self.assertEqual([s[1:] for s in follow], [[0, k] for k in range(len(TEXT.split()))])
