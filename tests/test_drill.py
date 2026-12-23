@@ -269,12 +269,15 @@ class TheStart(unittest.TestCase):
 class FakeEngine:
     def __init__(self) -> None:
         self.made: list[object] = []
+        self.people: list[str] = []  # whose voice each clip was made in
+        self.known = 0
 
     def do(self, job):
         return job(self)
 
     def person(self, wave_: np.ndarray, rate: int) -> str:
-        return "me"
+        self.known += 1
+        return f"person {self.known}"
 
     def listen(self, wave_: np.ndarray, rate: int, text: str):
         if text == "something else":
@@ -290,9 +293,11 @@ class FakeEngine:
 
     def say(self, take, person, which) -> None:
         self.made.append(which)
+        self.people.append(person)
 
     def learn(self, take, person, p):
         self.made.append(p.word)
+        self.people.append(person)
         return mock.Mock(wave=np.zeros(2400, np.float32), steps=[(0.0, 0, 0), (0.1, 0, 1)])
 
     def when(self, wave_, rows):
@@ -361,6 +366,17 @@ class ThePage(unittest.TestCase):
     def test_the_drill_must_know_the_voice_first(self) -> None:
         self.voice = "gone"
         self.assertEqual(self.record(TEXT).status_code, 404)
+
+    def test_two_people_at_one_computer_each_hear_their_own_voice(self) -> None:
+        self.record(TEXT)
+        self.assertEqual(set(self.engine.people), {"person 1"})
+        first, self.engine.people = self.voice, []
+        self.voice = self.web.post("/voices", data={"audio": (_wav(), "voice.wav")}).get_json()["id"]
+        self.record(TEXT)
+        self.assertEqual(set(self.engine.people), {"person 2"})
+        self.voice, self.engine.people = first, []
+        self.record(TEXT)
+        self.assertEqual(set(self.engine.people), {"person 1"})
 
     def test_the_person_can_pick_a_word(self) -> None:
         key = self.record(TEXT).get_json()["id"]
